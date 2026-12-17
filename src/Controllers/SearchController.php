@@ -16,7 +16,7 @@ class SearchController extends Controller
         try {
             $this->requireAuth();
             
-            $query = $this->getRequest()->getQuery('query');
+            $query = $this->getRequest()->getQuery('query') ?? $this->getRequest()->getQuery('q');
             $limit = (int)($this->getRequest()->getQuery('limit') ?? 10);
             
             if (empty($query) || strlen($query) < 2) {
@@ -121,7 +121,7 @@ class SearchController extends Controller
     {
         try {
             $this->requireAuth();
-            $query = $this->getRequest()->getQuery('query');
+            $query = $this->getRequest()->getQuery('query') ?? $this->getRequest()->getQuery('q');
             
             if (empty($query) || strlen($query) < 2) {
                 return $this->success(['results' => []]);
