@@ -1,0 +1,64 @@
+flowchart LR
+
+subgraph ROUTES["📋 ROUTES (routes/*.php)"]
+    A["Auth\nroutes/auth.php\nJWT · login · register"]
+    B["Klanten & Voertuigen\nroutes/customers.php\nroutes/vehicles.php"]
+    C["Werkorders\nroutes/workorders.php"]
+    D["Inkooporders\nroutes/stock.php\nimport.php"]
+    E["Facturatie\nroutes/invoices.php"]
+    F["Klantenportaal\nroutes/portal.php"]
+    G["Integraties\nroutes/integrations.php\ncoda.php · automation.php"]
+end
+
+subgraph CONTROLLERS["🎮 CONTROLLERS (src/Controllers/)"]
+    H["CustomerController\nVehicleController\nFleetController"]
+    I["WorkorderController\nWorkorderStatusService"]
+    J["OrderController\nStockController\nSupplierController"]
+    K["InvoiceController"]
+    L["PortalController"]
+    M["CodaController\nAutomationController\nIntegrationController"]
+end
+
+subgraph SERVICES["⚙️ SERVICES (src/Services/)"]
+    N["BridgeTimeOrchestrator\nTimeEntryService"]
+    O["OrderService\nInvoiceService"]
+    P["NotificationService\nEmailService"]
+    Q["AuthService\nJWTService"]
+end
+
+subgraph VALIDATORS["✅ VALIDATORS (src/Validators/)"]
+    R["WorkorderValidator\nOrderValidator\nCustomerValidator"]
+end
+
+subgraph DB["🗄️ DATABASE (MySQL)"]
+    S["customers · vehicles\nworkorders · workorder_lines\ntime_entries"]
+    T["orders · order_items\nstock_items · stock_movements"]
+    U["invoices · invoice_lines\ncashbook_entries"]
+    V["notifications\ncustomer_portal_accounts"]
+end
+
+A --> Q
+B --> H
+C --> I
+D --> J
+E --> K
+F --> L
+G --> M
+
+H --> N
+I --> N
+I --> O
+I --> P
+J --> O
+K --> O
+K --> P
+L --> Q
+
+O --> R
+I --> R
+
+N --> S
+O --> T
+O --> U
+P --> V
+Q --> V

@@ -1,0 +1,4 @@
+-- Migration v12: GDPR support columns
+ALTER TABLE customers
+    ADD COLUMN IF NOT EXISTS gdpr_erased_at DATETIME NULL DEFAULT NULL,
+    ADD COLUMN IF NOT EXISTS gdpr_erased_by INT UNSIGNED NULL DEFAULT NULL;

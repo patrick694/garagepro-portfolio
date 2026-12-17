@@ -1,0 +1,41 @@
+flowchart TD
+    subgraph FACTURATIE["Factuur + Email Automatisering"]
+        FA1([WO AFGELEVERD]) --> FA2{Auto-factuur aan?}
+        FA2 -->|ja| FA3[WO-lijnen naar factuurlijnen]
+        FA2 -->|nee| FA4([Manueel via knop Factuur])
+        FA4 --> FA3
+        FA3 --> FA5[Factuur concept aangemaakt]
+        FA5 --> FA6([Medewerker klikt Verstuur])
+        FA6 --> FA7[InvoiceEmailService]
+        FA7 --> FA8[DB queries - data ophalen]
+        FA7 --> FA9[HTML en PDF renderen]
+        FA7 --> FA10[SMTP - email versturen]
+        FA7 --> FA11[Audit log schrijven]
+        FA8 & FA9 & FA10 & FA11 --> FA12([Email verstuurd])
+        FA12 --> FA13{Betaald?}
+        FA13 -->|ja - Coda import| FA14[status betaald]
+        FA13 -->|verlopen| FA15[status vervallen]
+    end
+
+    subgraph CRON["Cron - Automatische checks elk uur"]
+        CR1([Cron elk uur]) --> CR2[cron-reminders.sh]
+        CR2 --> CR3{APK vervaldatum binnen 30 dagen?}
+        CR3 -->|ja| CR4[Email klant - APK herinnering]
+        CR2 --> CR5{Factuur verlopen datum?}
+        CR5 -->|ja| CR6[Status vervallen + email klant]
+    end
+
+    subgraph ORDERS["Bestellingen Workflow"]
+        OR1([WO WACHT_GOEDKEURING]) --> OR2{Workflow hook actief?}
+        OR2 -->|ja| OR3[Suggestie - maak bestelbon aan]
+        OR3 --> OR4([Medewerker bevestigt])
+        OR4 --> OR5[Bestelbon aanmaken bij leverancier]
+        OR5 --> OR6([Status BESTELLEN])
+        OR6 --> OR7([Leverancier levert onderdelen])
+        OR7 --> OR8[Order status DELIVERED]
+        OR8 --> OR9[Suggestie - WO naar ONDERDELEN_ONTVANGEN]
+        OR9 --> OR10([Medewerker bevestigt])
+        OR10 --> OR11([WO terug naar WERKEN_GESTART])
+    end
+
+    FA15 -.-> CRON

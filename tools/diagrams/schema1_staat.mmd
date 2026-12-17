@@ -1,0 +1,72 @@
+flowchart TB
+    subgraph FE["Frontend (index.html)"]
+        direction TB
+        FE1["OK: Werkbrug multi-brug"]
+        FE2["OK: Stopwatch + auto-arbeidsregel"]
+        FE3["OK: Status UI-flow"]
+        FE4["WARN: openNewFactuurFromWO - WO-lijnen niet prefilled"]
+        FE5["WARN: swStop geen null-check"]
+        FE6["WARN: brugStop brugnummer ontbreekt"]
+        FE7["WARN: Facturatie dropdown value=open ipv verstuurd"]
+    end
+
+    subgraph CTRL["Controllers"]
+        C1["WARN: WorkorderController - TE GROOT"]
+        C2["OK: InvoiceController"]
+        C3["OK: CustomerController"]
+        C4["OK: ResourceController base"]
+        C5["WARN: TimeEntryController - total_hours vs duration"]
+        C6["ONTBREEKT: WorkorderStatusController"]
+        C7["ONTBREEKT: WorkorderSearchController"]
+        C8["ONTBREEKT: WorkorderRevisionController"]
+    end
+
+    subgraph SVC["Services"]
+        S1["WARN: InvoiceEmailService - doet te veel"]
+        S2["WARN: WorkorderPlanningService - te groot"]
+        S3["WARN: KeuringReminderService - test kapot"]
+        S4["ONTBREEKT: WorkorderStatusService"]
+        S5["ONTBREEKT: StatusRegistry"]
+    end
+
+    subgraph DB["Database"]
+        D1["OK: workorders"]
+        D2["OK: workorder_lines"]
+        D3["OK: time_entries kolom=total_hours"]
+        D4["OK: invoices / invoice_lines"]
+        D5["WARN: workorder_revisions - ongebruikt"]
+        D6["ONTBREEKT: workorder_status_history"]
+        D7["OK: orders / order_lines"]
+    end
+
+    FE --> CTRL
+    CTRL --> SVC
+    SVC --> DB
+
+    style FE1 fill:#22c55e,color:#fff
+    style FE2 fill:#22c55e,color:#fff
+    style FE3 fill:#22c55e,color:#fff
+    style FE4 fill:#f59e0b,color:#000
+    style FE5 fill:#f59e0b,color:#000
+    style FE6 fill:#f59e0b,color:#000
+    style FE7 fill:#f59e0b,color:#000
+    style C1 fill:#f59e0b,color:#000
+    style C2 fill:#22c55e,color:#fff
+    style C3 fill:#22c55e,color:#fff
+    style C4 fill:#22c55e,color:#fff
+    style C5 fill:#f59e0b,color:#000
+    style C6 fill:#ef4444,color:#fff
+    style C7 fill:#ef4444,color:#fff
+    style C8 fill:#ef4444,color:#fff
+    style S1 fill:#f59e0b,color:#000
+    style S2 fill:#f59e0b,color:#000
+    style S3 fill:#f59e0b,color:#000
+    style S4 fill:#ef4444,color:#fff
+    style S5 fill:#ef4444,color:#fff
+    style D1 fill:#22c55e,color:#fff
+    style D2 fill:#22c55e,color:#fff
+    style D3 fill:#22c55e,color:#fff
+    style D4 fill:#22c55e,color:#fff
+    style D5 fill:#f59e0b,color:#000
+    style D6 fill:#ef4444,color:#fff
+    style D7 fill:#22c55e,color:#fff

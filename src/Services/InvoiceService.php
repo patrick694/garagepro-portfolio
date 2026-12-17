@@ -1,0 +1,307 @@
+<?php
+
+declare(strict_types=1);
+
+namespace GaragePro\Services;
+
+use GaragePro\Core\Database;
+use GaragePro\Core\Service;
+use GaragePro\Exceptions\ResourceNotFoundException;
+use GaragePro\Exceptions\ValidationException;
+
+class InvoiceService extends Service
+{
+    public function listWithRelations(int $page, int $perPage, array $filters = [], bool $all = false): array
+    {
+        [$whereSql, $params] = $this->buildWhere($filters);
+
+        $countSql = "SELECT COUNT(*) AS total
+                     FROM invoices i
+                     LEFT JOIN customers c ON c.id = i.customer_id
+                     LEFT JOIN workorders w ON w.id = i.workorder_id
+                     {$whereSql}";
+        $count = Database::fetchOne($countSql, $params);
+        $total = (int) ($count['total'] ?? 0);
+
+        $limitSql = '';
+        if (!$all) {
+            $offset = ($page - 1) * $perPage;
+            $limitSql = " LIMIT {$perPage} OFFSET {$offset}";
+        }
+
+        $sql = "SELECT
+                    i.*, 
+                    c.name AS customer_name_join,
+                    c.email AS customer_email,
+                    c.phone AS customer_phone,
+                    w.workorder_number,
+                    w.status AS workorder_status
+                FROM invoices i
+                LEFT JOIN customers c ON c.id = i.customer_id
+                LEFT JOIN workorders w ON w.id = i.workorder_id
+                {$whereSql}
+                ORDER BY i.id DESC{$limitSql}";
+
+        $items = Database::fetchAll($sql, $params);
+        $items = array_map(fn(array $row): array => $this->hydrateRelations($row), $items);
+
+        return [
+            'items' => $items,
+            'total' => $total,
+            'page' => $page,
+            'per_page' => $all ? max($total, 1) : $perPage,
+            'pages' => $all ? 1 : ($total > 0 ? (int) ceil($total / $perPage) : 0),
+        ];
+    }
+
+    public function findByIdWithRelations(int $id): ?array
+    {
+        $sql = "SELECT
+                    i.*,
+                    c.name AS customer_name_join,
+                    c.email AS customer_email,
+                    c.phone AS customer_phone,
+                    w.workorder_number,
+                    w.status AS workorder_status
+                FROM invoices i
+                LEFT JOIN customers c ON c.id = i.customer_id
+                LEFT JOIN workorders w ON w.id = i.workorder_id
+                WHERE i.id = ?
+                LIMIT 1";
+
+        $item = Database::fetchOne($sql, [$id]);
+        if (!$item) {
+            return null;
+        }
+
+        return $this->hydrateRelations($item);
+    }
+
+    private function buildWhere(array $filters): array
+    {
+        $allowedFilters = ['type', 'payment_status', 'customer_id', 'tracked_status'];
+        $where = [];
+        $params = [];
+
+        foreach ($filters as $col => $value) {
+            if ($col === 'search') {
+                $needle = '%' . $value . '%';
+                $where[] = '(CAST(i.id AS CHAR) LIKE ? OR i.invoice_number LIKE ? OR CAST(i.customer_id AS CHAR) LIKE ? OR i.customer_name LIKE ? OR CAST(i.workorder_id AS CHAR) LIKE ? OR i.notes LIKE ? OR c.name LIKE ? OR w.workorder_number LIKE ?)';
+                $params[] = $needle;
+                $params[] = $needle;
+                $params[] = $needle;
+                $params[] = $needle;
+                $params[] = $needle;
+                $params[] = $needle;
+                $params[] = $needle;
+                $params[] = $needle;
+                continue;
+            }
+
+            if (!in_array($col, $allowedFilters, true)) {
+                continue;
+            }
+
+            $where[] = "i.{$col} = ?";
+            $params[] = $value;
+        }
+
+        $whereSql = empty($where) ? '' : ' WHERE ' . implode(' AND ', $where);
+        return [$whereSql, $params];
+    }
+
+    private function hydrateRelations(array $row): array
+    {
+        $name = trim((string) ($row['customer_name'] ?? ''));
+        if ($name === '') {
+            $row['customer_name'] = (string) ($row['customer_name_join'] ?? '');
+        }
+
+        return $row;
+    }
+
+    /**
+     * @return array{invoice: array<string, mixed>, lines: array<int, array<string, mixed>>}
+     */
+    public function createFromWorkOrder(int $workorderId): array
+    {
+        $db = Database::getInstance();
+
+        $stmt = $db->prepare('SELECT * FROM workorders WHERE id = ? LIMIT 1');
+        $stmt->execute([$workorderId]);
+        $workorder = $stmt->fetch(\PDO::FETCH_ASSOC);
+
+        if (!$workorder) {
+            throw new ResourceNotFoundException('Werkorder niet gevonden');
+        }
+
+        $stmt = $db->prepare('SELECT * FROM workorder_lines WHERE workorder_id = ? ORDER BY id');
+        $stmt->execute([$workorderId]);
+        $workorderLines = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+
+        $subtotal = 0.0;
+        $vatTotal = 0.0;
+
+        foreach ($workorderLines as $line) {
+            $lineExcl  = (float) $line['quantity'] * (float) $line['unit_price'];
+            $subtotal += $lineExcl;
+            $vatTotal += $lineExcl * (float) ($line['vat_percentage'] ?? 21.0) / 100;
+        }
+
+        $nextId = (int) $db->query('SELECT COALESCE(MAX(id), 0) + 1 FROM invoices')->fetchColumn();
+        $invoiceNumber = sprintf('%02d-%04d', (int) date('y'), $nextId);
+        $today = date('Y-m-d');
+        $dueDate = date('Y-m-d', strtotime('+30 days'));
+
+        $db->beginTransaction();
+
+        try {
+            $stmt = $db->prepare('
+                INSERT INTO invoices
+                    (invoice_number, type, customer_id, customer_name, workorder_id,
+                     subtotal, vat_amount, total_amount, payment_status,
+                     issue_date, due_date, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+            ');
+
+            $stmt->execute([
+                $invoiceNumber,
+                'factuur',
+                $workorder['customer_id'],
+                $workorder['customer_name'] ?? '',
+                $workorderId,
+                round($subtotal, 2),
+                round($vatTotal, 2),
+                round($subtotal + $vatTotal, 2),
+                'concept',
+                $today,
+                $dueDate,
+            ]);
+
+            $invoiceId = (int) $db->lastInsertId();
+
+            $realNumber = sprintf('%02d-%04d', (int) date('y'), $invoiceId);
+            if ($realNumber !== $invoiceNumber) {
+                $db->prepare('UPDATE invoices SET invoice_number = ? WHERE id = ?')
+                    ->execute([$realNumber, $invoiceId]);
+                $invoiceNumber = $realNumber;
+            }
+
+            $insertLine = $db->prepare('
+                INSERT INTO invoice_lines
+                    (invoice_id, description, quantity, unit_price, vat_percentage, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, NOW(), NOW())
+            ');
+
+            foreach ($workorderLines as $line) {
+                $insertLine->execute([
+                    $invoiceId,
+                    $line['description'],
+                    $line['quantity'],
+                    $line['unit_price'],
+                    $line['vat_percentage'] ?? 21.0,
+                ]);
+            }
+
+            $db->commit();
+        } catch (\Throwable $e) {
+            $db->rollBack();
+            throw $e;
+        }
+
+        $stmt = $db->prepare('SELECT * FROM invoices WHERE id = ? LIMIT 1');
+        $stmt->execute([$invoiceId]);
+        $invoice = $stmt->fetch(\PDO::FETCH_ASSOC) ?: [];
+
+        $stmt = $db->prepare('SELECT * FROM invoice_lines WHERE invoice_id = ? ORDER BY id');
+        $stmt->execute([$invoiceId]);
+        $lines = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+
+        return [
+            'invoice' => $invoice,
+            'lines' => $lines,
+        ];
+    }
+
+    /**
+     * @return array{message: string, invoice_id: int, sent_to: string}
+     */
+    public function sendEmail(int $invoiceId): array
+    {
+        if ($invoiceId <= 0) {
+            throw new ValidationException('Ongeldig factuur-ID');
+        }
+
+        $db = Database::getInstance();
+
+        $stmt = $db->prepare(
+            "SELECT i.*, c.email AS customer_email, c.company_name, c.first_name, c.name AS last_name
+             FROM invoices i
+             LEFT JOIN customers c ON c.id = i.customer_id
+             WHERE i.id = ? LIMIT 1"
+        );
+        $stmt->execute([$invoiceId]);
+        $invoice = $stmt->fetch(\PDO::FETCH_ASSOC);
+
+        if (!$invoice) {
+            throw new ResourceNotFoundException('Factuur niet gevonden');
+        }
+
+        $toEmail = trim((string) ($invoice['customer_email'] ?? ''));
+        if ($toEmail === '' || !filter_var($toEmail, FILTER_VALIDATE_EMAIL)) {
+            throw new ValidationException('Klant heeft geen geldig emailadres');
+        }
+
+        $bedrijf = Database::fetchOne('SELECT * FROM company_settings WHERE id = 1') ?? [];
+        $bedrijfNaam = $bedrijf['company_name'] ?? 'GaragePro';
+        $bedrijfMail = $bedrijf['email'] ?? 'noreply@garagepro.be';
+
+        $klantNaam = ($invoice['company_name'] ?? '')
+            ?: trim((string) ($invoice['first_name'] ?? '') . ' ' . (string) ($invoice['last_name'] ?? ''));
+        $invoiceNumber = $invoice['invoice_number'] ?? "#{$invoiceId}";
+        $totaal = number_format((float) ($invoice['total_amount'] ?? 0), 2, ',', '.');
+
+        $subject = "Factuur {$invoiceNumber} — {$bedrijfNaam}";
+
+        $htmlBody = "<!DOCTYPE html><html><body style='font-family:Arial,sans-serif;color:#333'>
+            <h2 style='color:#c18e1f'>{$bedrijfNaam}</h2>
+            <p>Beste {$klantNaam},</p>
+            <p>Gelieve bijgaand factuur <strong>{$invoiceNumber}</strong> te vinden voor een totaal bedrag van
+            <strong style='color:#16a34a'>&euro; {$totaal}</strong>.</p>
+            <p>Betaal uiterlijk op de vervaldatum vermeld op de factuur.</p>
+            <hr><p style='font-size:12px;color:#666'>{$bedrijfNaam} &mdash; verstuurd via GaragePro</p>
+            </body></html>";
+
+        $headers  = "MIME-Version: 1.0\r\n";
+        $headers .= "Content-type: text/html; charset=UTF-8\r\n";
+        $headers .= "From: {$bedrijfNaam} <{$bedrijfMail}>\r\n";
+        $headers .= "Reply-To: {$bedrijfMail}\r\n";
+
+        $sent = mail($toEmail, $subject, $htmlBody, $headers);
+
+        if (!$sent) {
+            $this->logError('Invoice sendEmail: mail() mislukt', [
+                'invoice_id' => $invoiceId,
+                'to' => $toEmail,
+            ]);
+
+            throw new \RuntimeException('E-mail kon niet worden verstuurd (controleer de mailconfiguratie)');
+        }
+
+        if (($invoice['payment_status'] ?? '') === 'concept') {
+            $db->prepare('UPDATE invoices SET payment_status = ? WHERE id = ?')
+                ->execute(['verstuurd', $invoiceId]);
+        }
+
+        $this->logInfo('Invoice verstuurd per e-mail', [
+            'invoice_id' => $invoiceId,
+            'to' => $toEmail,
+        ]);
+
+        return [
+            'message' => "Factuur {$invoiceNumber} verstuurd naar {$toEmail}",
+            'invoice_id' => $invoiceId,
+            'sent_to' => $toEmail,
+        ];
+    }
+}

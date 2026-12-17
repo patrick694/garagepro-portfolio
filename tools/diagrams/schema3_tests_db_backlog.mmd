@@ -1,0 +1,57 @@
+flowchart TD
+    subgraph TESTS["Testsuite — 134 tests / 319 assertions (commit a40aae2)"]
+        direction LR
+        subgraph T1["Unit/Services/ (6 testklassen)"]
+            TS1["AuthServiceTest\n OK ~20 tests"]
+            TS2["WorkorderServiceTest\n OK ~25 tests"]
+            TS3["InvoiceServiceTest\n OK ~20 tests"]
+            TS4["KeuringReminderServiceTest\n OK ~17 tests"]
+            TS5["ReportingServiceTest NEW\n OK 18 tests / 30 assertions"]
+            TS6["CodaParserServiceTest NEW\n OK 27 tests / 39 assertions"]
+        end
+    end
+
+    subgraph DB["Database Migraties (MySQL 8)"]
+        direction TB
+        M1["schema_v2.sql\nbasis: workorders, customers\nvehicles, invoices, users"]
+        M2["migration_v3\nstockbeheer"]
+        M3["migration_v4\nGoogle Calendar"]
+        M4["migration_v10\ndata integrity"]
+        M5["migration_v11\ncompany settings"]
+        M6["migration_v12\nGDPR kolommen"]
+        M7["migration_v13\nklantportaal"]
+        M8["migration_v14\nCODA bankimport"]
+        M9["migration_v15\nforeign keys"]
+        M10["migration_v16\nnotificaties / email"]
+        M11["migration_v17\nbidirectionele workflow"]
+        M12["migration_v18\njob queue"]
+        M13["migration_v19\nrate limits + indexes"]
+        M1 --> M2 --> M3 --> M4 --> M5 --> M6
+        M6 --> M7 --> M8 --> M9 --> M10
+        M10 --> M11 --> M12 --> M13
+    end
+
+    subgraph TODO["Backlog (nog te doen)"]
+        direction TB
+        TD1["OPEN: Orders workflow\nbestelling - leverancier - ontvangst - stock"]
+        TD2["OPEN: Unit tests OrderService"]
+        TD3["OPEN: Crontab activeren op server\nsudo crontab -e www-data"]
+        TD4["OPEN: Frontend KPI-dashboard widgets\nAPI live, UI ontbreekt"]
+        TD5["OPEN: NotificationService testen"]
+        TD6["OPEN: Integration tests docker_api_test.sh"]
+    end
+
+    subgraph GIT["Git Historie (master)"]
+        G1["1ce50e6\ncron hardening\nKeuringReminderService refactor"]
+        G2["30b5c00\nReportingService + CSV endpoint\n107 tests / 279 assertions"]
+        G3["a40aae2 HEAD\nCodaParserServiceTest\n134 tests / 319 assertions"]
+        G1 --> G2 --> G3
+    end
+
+    style TS5 fill:#d4edda,stroke:#28a745
+    style TS6 fill:#d4edda,stroke:#28a745
+    style G3 fill:#d4edda,stroke:#28a745
+    style TD1 fill:#fff3cd,stroke:#856404
+    style TD2 fill:#fff3cd,stroke:#856404
+    style TD3 fill:#fff3cd,stroke:#856404
+    style TD4 fill:#fff3cd,stroke:#856404

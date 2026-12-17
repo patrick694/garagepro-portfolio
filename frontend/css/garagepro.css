@@ -1,0 +1,66 @@
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   GaragePro — Main Stylesheet
+   Extracted from monolith index.html
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+
+*{box-sizing:border-box}
+body{font-family:system-ui,sans-serif;margin:0;background:#181818}
+.scrollbar-hide::-webkit-scrollbar{display:none}
+.module{display:none}.module.active{display:block}
+.nav-item{display:flex;align-items:center;gap:10px;padding:7px 10px 7px 8px;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;color:#555;border-left:3px solid transparent;transition:all .12s}
+.nav-item:hover{background:rgba(255,255,255,.07);color:#e2e8f0}
+.nav-item.active{background:rgba(59,130,246,.15);color:#60a5fa;border-left-color:#D4AF37}
+.nav-item svg{width:15px;height:15px;flex-shrink:0}
+.badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600}
+.btn-p{background:#c18e1f;color:white;border:none;border-radius:8px;padding:7px 14px;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:background .12s}
+.btn-p:hover{background:#a07318}
+.btn-g{background:#2a2a2a;border:1px solid #3a3a3a;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:500;cursor:pointer;color:#c8b87a;display:inline-flex;align-items:center;gap:5px}
+.btn-g:hover{background:#333}
+.inp{width:100%;border:1px solid #3a3a3a;border-radius:8px;padding:7px 11px;font-size:13px;color:#e8e0cc;outline:none;background:#2a2a2a}
+.inp:focus{border-color:#D4AF37;box-shadow:0 0 0 3px rgba(59,130,246,.1)}
+.lbl{font-size:11px;font-weight:600;color:#9a8a60;margin-bottom:4px;display:block}
+.card{background:#232323;border-radius:12px;border:1px solid #333;overflow:hidden}
+.sec{font-size:14px;font-weight:700;color:#e8d9a0}
+.plate{font-family:monospace;font-weight:800;font-size:12px;background:#fef08a;border:2px solid #ca8a04;border-radius:4px;padding:0 5px;color:#713f12;display:inline-block}
+.k-col{background:#1e1e1e;border-radius:10px;padding:10px;flex:1;min-width:190px}
+.k-card{background:#2a2a2a;border-radius:8px;padding:10px;margin-bottom:8px;border:1px solid #3a3a3a;cursor:pointer}
+.k-card:hover{border-color:#D4AF37;box-shadow:0 2px 8px rgba(212,175,55,.12)}
+.tbl{width:100%;border-collapse:collapse}
+.tbl th{padding:9px 16px;text-align:left;font-size:10px;font-weight:700;color:#9a8a60;text-transform:uppercase;letter-spacing:.05em;background:#1e1e1e;border-bottom:1px solid #333}
+.tbl td{padding:10px 16px;font-size:13px;border-bottom:1px solid #2e2e2e;vertical-align:middle;color:#d4cbb8}
+.tbl tr:hover td{background:#2a2a2a}
+.tab{padding:8px 14px;font-size:12px;font-weight:500;cursor:pointer;border-bottom:2px solid transparent;color:#7a7a7a}
+.tab.active{color:#c18e1f;border-bottom-color:#D4AF37}
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:200;align-items:center;justify-content:center}
+.modal-bg.open{display:flex}
+.modal{background:#232323;border-radius:16px;width:520px;max-height:88vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.2)}
+.modal-box{background:#232323;border:1px solid #333;border-radius:14px;width:90%;max-height:88vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.modal-hdr{display:flex;justify-content:space-between;align-items:center;padding:18px 20px;border-bottom:1px solid #2e2e2e;font-size:15px;font-weight:700;color:#e8e0cc}
+.modal-close{background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1;padding:0 4px}
+.modal-close:hover{color:#e8e0cc}
+.slideover{display:none;position:fixed;top:0;right:0;bottom:0;width:420px;background:#232323;box-shadow:-4px 0 30px rgba(0,0,0,.12);z-index:100;overflow-y:auto}
+.slideover.open{display:block}
+.ph{height:320px;display:flex;align-items:center;justify-content:center;color:#6b6b6b;font-size:13px;background:#1e1e1e;border-radius:12px;border:1px solid #333;flex-direction:column;gap:8px}
+/* Login overlay */
+#login-overlay{position:fixed;inset:0;background:#111;z-index:9999;display:flex;align-items:center;justify-content:center}
+#login-overlay.hidden{display:none}
+.hidden{display:none !important}
+.login-box{background:#1e1e1e;border:1px solid #333;border-radius:16px;padding:36px 40px;width:380px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.login-err{background:#3c1a1a;border:1px solid #7f1d1d;border-radius:8px;padding:10px 14px;font-size:12px;color:#f87171;margin-bottom:14px;display:none}
+.spin{border:3px solid #3a3a3a;border-top-color:#D4AF37;border-radius:50%;width:18px;height:18px;animation:spin .7s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* Klant list item */
+.kl-item{padding:10px 12px;border-bottom:1px solid #2e2e2e;cursor:pointer;border-left:3px solid transparent;transition:all .1s}
+.kl-item:hover{background:#2a2a2a}
+.kl-item.active{background:#fdf8ec;border-left-color:#3b82f6}
+/* Status badges */
+.st-open{background:#fef3c7;color:#92400e}
+.st-inprogress{background:#fef3c7;color:#92400e}
+.st-waiting{background:#ede9fe;color:#4c1d95}
+.st-done{background:#f0fdf4;color:#14532d}
+.st-invoiced{background:#f1f5f9;color:#475569}
+.st-cancelled{background:#fef2f2;color:#991b1b}
+.inv-open{background:#fef9e7;color:#92400e}
+.inv-paid{background:#f0fdf4;color:#14532d}
+.inv-overdue{background:#fef2f2;color:#991b1b}
+.inv-concept{background:#f8fafc;color:#64748b}

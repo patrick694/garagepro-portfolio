@@ -1,0 +1,99 @@
+<?php
+
+declare(strict_types=1);
+
+namespace GaragePro\Validators;
+
+class InvoiceValidator extends BaseValidator
+{
+    private const TYPES = ['factuur', 'offerte', 'creditnota'];
+    private const PAYMENT_STATUSES = ['concept', 'verstuurd', 'betaald', 'vervallen'];
+
+    protected function validateData(array $data): void
+    {
+        $this->required($data, 'customer_id');
+        $this->integer($data, 'customer_id');
+        $this->minValue($data, 'customer_id', 1);
+
+        if (isset($data['type'])) {
+            $this->inArray($data, 'type', self::TYPES);
+        }
+
+        if (isset($data['subtotal'])) {
+            $this->numeric($data, 'subtotal');
+        }
+
+        if (isset($data['vat_amount'])) {
+            $this->numeric($data, 'vat_amount');
+            $this->minValue($data, 'vat_amount', 0);
+        }
+
+        if (isset($data['total_amount'])) {
+            $this->numeric($data, 'total_amount');
+        }
+
+        if (isset($data['payment_status'])) {
+            $lower = strtolower(trim((string)$data['payment_status']));
+            // Allow mapped values too
+            $allAllowed = array_merge(self::PAYMENT_STATUSES, ['niet_betaald', 'open', 'unpaid', 'paid', 'sent', 'overdue']);
+            if (!in_array($lower, $allAllowed, true)) {
+                $this->addError('payment_status', 'Ongeldige betalingsstatus');
+            }
+        }
+
+        if (!empty($data['issue_date'])) {
+            $this->date($data, 'issue_date');
+        }
+
+        if (!empty($data['due_date'])) {
+            $this->date($data, 'due_date');
+        }
+
+        if (isset($data['workorder_id'])) {
+            $this->integer($data, 'workorder_id');
+        }
+
+        $this->maxLength($data, 'customer_name', 255);
+        $this->maxLength($data, 'notes', 5000);
+    }
+
+    public function validateUpdate(array $data): bool
+    {
+        $this->errors = [];
+
+        if (isset($data['customer_id'])) {
+            $this->integer($data, 'customer_id');
+            $this->minValue($data, 'customer_id', 1);
+        }
+
+        if (isset($data['type'])) {
+            $this->inArray($data, 'type', self::TYPES);
+        }
+
+        if (isset($data['subtotal'])) {
+            $this->numeric($data, 'subtotal');
+        }
+
+        if (isset($data['vat_amount'])) {
+            $this->numeric($data, 'vat_amount');
+            $this->minValue($data, 'vat_amount', 0);
+        }
+
+        if (isset($data['total_amount'])) {
+            $this->numeric($data, 'total_amount');
+        }
+
+        if (!empty($data['issue_date'])) {
+            $this->date($data, 'issue_date');
+        }
+
+        if (!empty($data['due_date'])) {
+            $this->date($data, 'due_date');
+        }
+
+        $this->maxLength($data, 'customer_name', 255);
+        $this->maxLength($data, 'notes', 5000);
+
+        return empty($this->errors);
+    }
+}

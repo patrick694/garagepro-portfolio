@@ -1,0 +1,205 @@
+<?php
+
+declare(strict_types=1);
+
+namespace GaragePro\Controllers;
+
+use GaragePro\Core\Controller;
+use GaragePro\Core\Response;
+use GaragePro\Services\GoogleCalendarService;
+
+/**
+ * GoogleCalendarController — handles Google Calendar OAuth2 and sync endpoints
+ */
+class GoogleCalendarController extends Controller
+{
+    private GoogleCalendarService $gcal;
+
+    public function __construct(?\GaragePro\Core\Request $request = null)
+    {
+        parent::__construct($request);
+        $this->gcal = new GoogleCalendarService();
+    }
+
+    /**
+     * GET /api/v1/google/status
+     * Check if current user has Google Calendar connected
+     */
+    public function status(): Response
+    {
+        $payload = $this->requireAuth();
+        $userId = (int) $payload['user_id'];
+
+        $connected = $this->gcal->isConnected($userId);
+
+        return $this->success([
+            'connected' => $connected,
+            'email'     => $connected ? ($payload['email'] ?? 'info@garagepro.local') : null,
+        ]);
+    }
+
+    /**
+     * GET /api/v1/google/auth
+     * Returns the Google OAuth2 authorization URL
+     */
+    public function auth(): Response
+    {
+        $payload = $this->requireAuth();
+        $userId = (int) $payload['user_id'];
+
+        $authUrl = $this->gcal->getAuthUrl($userId);
+
+        return $this->success([
+            'auth_url' => $authUrl,
+        ]);
+    }
+
+    /**
+     * GET /api/v1/google/callback?code=...&state=...
+     * Google redirects here after user authorizes.
+     * Stores tokens, then redirects back to the frontend.
+     */
+    public function callback(): Response
+    {
+        $code = $this->request->getQuery('code');
+        $state = $this->request->getQuery('state');  // user_id
+        $error = $this->request->getQuery('error');
+
+        // Google error (user denied access)
+        if ($error) {
+            $this->redirectToFrontend('error', 'Toegang geweigerd');
+            return $this->success(); // Won't reach here due to redirect
+        }
+
+        if (!$code || !$state) {
+            $this->redirectToFrontend('error', 'Ongeldige callback parameters');
+            return $this->success();
+        }
+
+        // Verify HMAC-signed state to prevent CSRF
+        $userId = $this->gcal->verifyState($state);
+        if (!$userId) {
+            $this->redirectToFrontend('error', 'Ongeldige of verlopen state parameter');
+            return $this->success();
+        }
+
+        $result = $this->gcal->handleCallback($code, $userId);
+
+        if ($result) {
+            $this->redirectToFrontend('success', 'Google Agenda gekoppeld!');
+        } else {
+            $this->redirectToFrontend('error', 'Koppeling mislukt');
+        }
+
+        return $this->success();
+    }
+
+    /**
+     * POST /api/v1/google/sync
+     * Sync all planning items to Google Calendar
+     */
+    public function syncAll(): Response
+    {
+        $payload = $this->requireAuth();
+        $userId = (int) $payload['user_id'];
+
+        $result = $this->gcal->syncAll($userId);
+
+        if (!$result['success']) {
+            return $this->error($result['error'] ?? 'Sync mislukt', 'SYNC_ERROR');
+        }
+
+        return $this->success([
+            'synced' => $result['synced'],
+            'failed' => $result['failed'],
+            'total'  => $result['total'],
+            'message' => "{$result['synced']} van {$result['total']} items gesynchroniseerd naar Google Agenda",
+        ]);
+    }
+
+    /**
+     * POST /api/v1/google/sync/{id}
+     * Sync a single planning item to Google Calendar
+     */
+    public function syncOne(): Response
+    {
+        $payload = $this->requireAuth();
+        $userId = (int) $payload['user_id'];
+        $itemId = (int) $this->request->getParam('id');
+
+        $item = \GaragePro\Core\Database::fetchOne(
+            "SELECT * FROM planning_items WHERE id = ?",
+            [$itemId]
+        );
+
+        if (!$item) {
+            return $this->notFound('Planning item niet gevonden');
+        }
+
+        $eventId = $this->gcal->syncPlanningItem($userId, $item);
+
+        if ($eventId) {
+            return $this->success([
+                'google_event_id' => $eventId,
+                'message' => 'Gesynchroniseerd naar Google Agenda',
+            ]);
+        }
+
+        return $this->error('Item synchroniseren mislukt', 'SYNC_ERROR');
+    }
+
+    /**
+     * POST /api/v1/google/import
+     * Import events from Google Calendar into planning
+     * Body: { dateFrom: "2026-02-01", dateTo: "2026-02-28" }
+     */
+    public function import(): Response
+    {
+        $payload = $this->requireAuth();
+        $userId = (int) $payload['user_id'];
+
+        $body = $this->request->getJson();
+        $dateFrom = $body['dateFrom'] ?? date('Y-m-01');
+        $dateTo = $body['dateTo'] ?? date('Y-m-t');
+
+        $result = $this->gcal->importFromGoogle($userId, $dateFrom, $dateTo);
+
+        if (!$result['success']) {
+            return $this->error($result['error'] ?? 'Import mislukt', 'IMPORT_ERROR');
+        }
+
+        return $this->success([
+            'imported' => $result['imported'],
+            'total'    => $result['total'],
+            'message'  => "{$result['imported']} afspraken geïmporteerd van Google Agenda",
+        ]);
+    }
+
+    /**
+     * DELETE /api/v1/google/disconnect
+     * Disconnect Google Calendar
+     */
+    public function disconnect(): Response
+    {
+        $payload = $this->requireAuth();
+        $userId = (int) $payload['user_id'];
+
+        $this->gcal->disconnect($userId);
+
+        return $this->success([
+            'message' => 'Google Agenda ontkoppeld',
+        ]);
+    }
+
+    /**
+     * Redirect to frontend with status
+     */
+    private function redirectToFrontend(string $status, string $message): void
+    {
+        $config = \GaragePro\Config\Config::getInstance();
+        $frontendUrl = $config->get('google.app_url', 'https://garagepro.local') . '/garagepro/';
+        $url = $frontendUrl . '?google_calendar=' . $status . '&message=' . urlencode($message);
+        header("Location: {$url}", true, 302);
+        exit;
+    }
+}

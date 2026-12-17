@@ -1,0 +1,19 @@
+erDiagram
+
+CUSTOMERS ||--o{ VEHICLES : owns
+CUSTOMERS ||--o{ WORKORDERS : creates
+
+VEHICLES ||--o{ WORKORDERS : used_in
+
+WORKORDERS ||--o{ DIAGNOSIS : contains
+WORKORDERS ||--o{ JOBS : includes
+WORKORDERS ||--o{ INVOICES : generates
+
+JOBS ||--o{ PARTS_USED : needs
+PARTS ||--o{ PARTS_USED : linked
+
+SUPPLIERS ||--o{ PARTS : supplies
+
+EMPLOYEES ||--o{ JOBS : performs
+
+INVOICES ||--o{ PAYMENTS : receives

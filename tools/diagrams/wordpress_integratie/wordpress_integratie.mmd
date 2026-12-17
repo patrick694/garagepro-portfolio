@@ -1,0 +1,69 @@
+---
+title: GaragePro Demo — WordPress + GaragePro Integratie
+---
+flowchart TD
+
+subgraph INTERNET["🌐 garagepro.local (HTTPS)"]
+    BEZOEKER["Websitebezoeker\n(SEO, Google Ads)"]
+    KLANT["Klant\n(afspraak, portaal)"]
+    MEDEWERKER["Medewerker / Admin\n(garage beheer)"]
+end
+
+subgraph SERVER["🖥️ Ubuntu Server"]
+
+    subgraph NGINX["Nginx (Reverse Proxy + SSL)"]
+        R1["/ → WordPress\n(publieke site)"]
+        R2["/garagepro/ → Vite SPA\n(garage admin frontend)"]
+        R3["/api/v1/ → Docker :8099\n(GaragePro PHP API)"]
+        R4["/portaal/ → Vite SPA\n(klantenportaal)"]
+    end
+
+    subgraph WP["WordPress (/var/www/wordpress) + PHP-FPM"]
+        WP1["Publieke site\nHomepage · Diensten\nContact · Over ons"]
+        WP2["GaragePro Plugin\nAfspraak Widget\nKlant Login Button\nKPI Shortcodes"]
+        WP3["WooCommerce (optioneel)\nOnline betaling\nWeb shop"]
+    end
+
+    subgraph DOCKER["🐳 Docker: GaragePro PHP API (:8099)"]
+        API["Apache + PHP 8.3\nRoutes · Controllers\nServices · Events · Jobs"]
+    end
+
+    subgraph DB["💾 MariaDB (host)"]
+        WPD[("wordpress_db\nWP tabellen")]
+        GPD[("garagepro_db\n22+ tabellen")]
+    end
+
+    subgraph STATIC["📁 Statische bestanden (Nginx direct)"]
+        VUE["/var/www/html/garagepro/\nVite SPA — Garage Admin"]
+        POR["/var/www/html/portaal/\nVite SPA — Klantenportaal"]
+        IMG["/var/www/html/images/\nLogo · Hero foto's"]
+    end
+end
+
+subgraph EXT["☁️ Externe diensten"]
+    GC["Google Calendar"]
+    PP["Peppol e-invoicing"]
+    SMTP["SMTP e-mail"]
+    GA["Google Analytics"]
+end
+
+BEZOEKER --> R1
+KLANT --> R1
+KLANT --> R4
+MEDEWERKER --> R2
+
+R1 --> WP
+R2 & R4 --> STATIC
+R3 --> DOCKER
+
+WP2 -->|"REST API calls\n/api/v1/"| API
+WP1 --> WPD
+API --> GPD
+
+API --> GC & PP & SMTP
+WP1 --> GA
+
+style WP fill:#21759b,color:#fff
+style DOCKER fill:#0db7ed,color:#fff
+style WPD fill:#4479a1,color:#fff
+style GPD fill:#4479a1,color:#fff

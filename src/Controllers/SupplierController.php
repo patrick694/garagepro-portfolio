@@ -1,0 +1,303 @@
+<?php
+
+declare(strict_types=1);
+
+namespace GaragePro\Controllers;
+
+use GaragePro\Core\Controller;
+use GaragePro\Core\Response;
+use GaragePro\Services\SupplierService;
+use GaragePro\Exceptions\ValidationException;
+use GaragePro\Exceptions\ResourceNotFoundException;
+
+/**
+ * Supplier Controller — V2
+ */
+class SupplierController extends Controller
+{
+    private SupplierService $service;
+
+    public function __construct(?\GaragePro\Core\Request $request = null)
+    {
+        parent::__construct($request);
+        $this->service = new SupplierService();
+    }
+
+    /**
+     * GET /api/suppliers?page=&per_page=&status=&category=&search=
+     */
+    public function index(): Response
+    {
+        try {
+            $this->requirePermission('supplier', 'index');
+            $pagination = $this->getPaginationParams();
+
+            $filters = [];
+            if ($status = $this->getRequest()->getQuery('status')) {
+                $filters['status'] = $status;
+            }
+            if ($category = $this->getRequest()->getQuery('category')) {
+                $filters['category'] = $category;
+            }
+            if ($search = $this->getRequest()->getQuery('search')) {
+                $filters['search'] = $search;
+            }
+
+            // Check if ?all=1 → return non-paginated list
+            if ($this->getRequest()->getQuery('all') === '1') {
+                $items = $this->service->getActiveSuppliers();
+                return $this->success(['items' => $items, 'total' => count($items)]);
+            }
+
+            $data = $this->service->getAllSuppliers($pagination['page'], $pagination['per_page'], $filters);
+            return $this->success($data);
+        } catch (\GaragePro\Exceptions\AuthorizationException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            $this->logger->error('Error in index', ['error' => $e->getMessage()]);
+            return $this->error('Interne fout', 'INTERNAL_ERROR', [], 500);
+        }
+    }
+
+    /**
+     * GET /api/suppliers/{id}
+     */
+    public function show(): Response
+    {
+        try {
+            $this->requirePermission('supplier', 'show');
+            $id = (int)$this->getRequest()->getParam('id');
+            $supplier = $this->service->getSupplierById($id);
+
+            if (!$supplier) {
+                return $this->notFound('Leverancier niet gevonden');
+            }
+
+            return $this->success($supplier);
+        } catch (\GaragePro\Exceptions\AuthorizationException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            return $this->error('Interne fout', 'INTERNAL_ERROR', [], 500);
+        }
+    }
+
+    /**
+     * POST /api/suppliers
+     */
+    public function store(): Response
+    {
+        try {
+            $this->requirePermission('supplier', 'store');
+            $data = $this->getRequest()->getJson();
+
+            $supplierId = $this->service->createSupplier($data);
+
+            return $this->success(['id' => $supplierId], 201);
+        } catch (ValidationException $e) {
+            return $this->error($e->getMessage(), 'VALIDATION_ERROR', [], 422);
+        } catch (\GaragePro\Exceptions\AuthorizationException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            return $this->handleInternalError('Supplier store error', $e);
+        }
+    }
+
+    /**
+     * PUT /api/suppliers/{id}
+     */
+    public function update(): Response
+    {
+        try {
+            $this->requirePermission('supplier', 'update');
+            $id = (int)$this->getRequest()->getParam('id');
+            $data = $this->getRequest()->getJson();
+
+            $this->service->updateSupplier($id, $data);
+
+            return $this->success(['id' => $id, 'message' => 'Leverancier bijgewerkt']);
+        } catch (ResourceNotFoundException $e) {
+            return $this->notFound($e->getMessage());
+        } catch (ValidationException $e) {
+            return $this->error($e->getMessage(), 'VALIDATION_ERROR', [], 422);
+        } catch (\GaragePro\Exceptions\AuthorizationException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            return $this->handleInternalError('Supplier update error', $e);
+        }
+    }
+
+    /**
+     * DELETE /api/suppliers/{id}
+     */
+    public function destroy(): Response
+    {
+        try {
+            $this->requirePermission('supplier', 'destroy');
+            $id = (int)$this->getRequest()->getParam('id');
+
+            $this->service->deleteSupplier($id);
+
+            return $this->success(['message' => 'Leverancier verwijderd']);
+        } catch (ResourceNotFoundException $e) {
+            return $this->notFound($e->getMessage());
+        } catch (\GaragePro\Exceptions\AuthorizationException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            return $this->error('Interne fout', 'INTERNAL_ERROR', [], 500);
+        }
+    }
+
+    /**
+     * GET /api/suppliers/search?q=
+     */
+    public function search(): Response
+    {
+        try {
+            $this->requirePermission('supplier', 'search');
+            $query = $this->getRequest()->getQuery('q', '');
+
+            if (mb_strlen($query) < 2) {
+                return $this->error('Zoektekst moet minimaal 2 tekens zijn', 'VALIDATION_ERROR', [], 422);
+            }
+
+            $results = $this->service->searchSuppliers($query);
+            return $this->success($results);
+        } catch (\GaragePro\Exceptions\AuthorizationException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            return $this->error('Interne fout', 'INTERNAL_ERROR', [], 500);
+        }
+    }
+
+    /**
+     * GET /api/suppliers/categories
+     */
+    public function categories(): Response
+    {
+        try {
+            $this->requirePermission('supplier', 'categories');
+
+            $categories = [
+                ['value' => 'onderdelen', 'label' => 'Onderdelen'],
+                ['value' => 'elektronica', 'label' => 'Elektronica'],
+                ['value' => 'banden', 'label' => 'Banden'],
+                ['value' => 'olie_vloeistoffen', 'label' => 'Olie & Vloeistoffen'],
+                ['value' => 'carrosserie', 'label' => 'Carrosserie'],
+                ['value' => 'gereedschap', 'label' => 'Gereedschap'],
+                ['value' => 'diensten', 'label' => 'Diensten'],
+                ['value' => 'overig', 'label' => 'Overig'],
+            ];
+
+            return $this->success($categories);
+        } catch (\GaragePro\Exceptions\AuthorizationException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            return $this->error('Interne fout', 'INTERNAL_ERROR', [], 500);
+        }
+    }
+
+    // ── Credentials ────────────────────────────────────────────────────
+
+    /**
+     * GET /api/suppliers/{id}/credentials
+     */
+    public function getCredentials(): Response
+    {
+        try {
+            $this->requirePermission('supplier', 'credentials');
+            $id = (int)$this->getRequest()->getParam('id');
+            $credentials = $this->service->getSupplierCredentials($id);
+
+            if (!$credentials) {
+                return $this->notFound('Credentials niet gevonden');
+            }
+
+            return $this->success($credentials);
+        } catch (\GaragePro\Exceptions\AuthorizationException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            return $this->error('Interne fout', 'INTERNAL_ERROR', [], 500);
+        }
+    }
+
+    /**
+     * POST /api/suppliers/{id}/credentials
+     */
+    public function saveCredentials(): Response
+    {
+        try {
+            $this->requirePermission('supplier', 'credentials');
+            $id = (int)$this->getRequest()->getParam('id');
+            $data = $this->getRequest()->getJson();
+
+            $this->service->saveSupplierCredentials($id, $data);
+
+            return $this->success(['message' => 'Credentials opgeslagen']);
+        } catch (\GaragePro\Exceptions\AuthorizationException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            return $this->handleInternalError('Supplier saveCredentials error', $e);
+        }
+    }
+
+    // ── Contactpersonen ────────────────────────────────────────────────
+
+    /**
+     * GET /api/suppliers/{id}/contacts
+     */
+    public function getContacts(): Response
+    {
+        try {
+            $this->requirePermission('supplier', 'contacts');
+            $id = (int)$this->getRequest()->getParam('id');
+            $contacts = $this->service->getContacts($id);
+
+            return $this->success($contacts);
+        } catch (\GaragePro\Exceptions\AuthorizationException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            return $this->error('Interne fout', 'INTERNAL_ERROR', [], 500);
+        }
+    }
+
+    /**
+     * POST /api/suppliers/{id}/contacts
+     */
+    public function addContact(): Response
+    {
+        try {
+            $this->requirePermission('supplier', 'contacts');
+            $id = (int)$this->getRequest()->getParam('id');
+            $data = $this->getRequest()->getJson();
+
+            $contactId = $this->service->addContact($id, $data);
+
+            return $this->success(['id' => $contactId], 201);
+        } catch (ValidationException $e) {
+            return $this->error($e->getMessage(), 'VALIDATION_ERROR', [], 422);
+        } catch (\GaragePro\Exceptions\AuthorizationException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            return $this->handleInternalError('Supplier addContact error', $e);
+        }
+    }
+
+    /**
+     * DELETE /api/suppliers/{id}/contacts/{contactId}
+     */
+    public function deleteContact(): Response
+    {
+        try {
+            $this->requirePermission('supplier', 'contacts');
+            $contactId = (int)$this->getRequest()->getParam('contactId');
+
+            $this->service->deleteContact($contactId);
+
+            return $this->success(['message' => 'Contactpersoon verwijderd']);
+        } catch (\GaragePro\Exceptions\AuthorizationException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            return $this->error('Interne fout', 'INTERNAL_ERROR', [], 500);
+        }
+    }
+}

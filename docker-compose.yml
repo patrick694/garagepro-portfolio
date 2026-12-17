@@ -1,0 +1,64 @@
+services:
+  db:
+    image: mariadb:10.11
+    container_name: garagepro-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: garagepro
+      MYSQL_USER: garagepro_user
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./database/docker_init.sql:/docker-entrypoint-initdb.d/01-init.sql
+      - ./config/my-docker.cnf:/etc/mysql/conf.d/garagepro.cnf:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    container_name: garagepro-app
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8099:80"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./logs:/var/www/html/logs
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_TIMEZONE: Europe/Brussels
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_NAME: garagepro
+      DB_USER: garagepro_user
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_ALGORITHM: HS256
+      LOG_LEVEL: WARNING
+      LOG_PATH: /var/www/html/logs
+      CORS_ALLOWED_ORIGINS: "https://garagepro.local,http://garagepro.local:8099,http://localhost:8099"
+      CRON_SECRET: ${CRON_SECRET}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET}
+      API_BASE_URL: "https://garagepro.local/api/v1"
+      FRONTEND_URL: "https://garagepro.local"
+      APP_URL: "https://garagepro.local"
+      GOOGLE_PROJECT_ID: "garagepro-487414"
+      GOOGLE_PROJECT_NUMBER: "1068389135817"
+      GOOGLE_CLIENT_ID: "1068389135817-adf6pabcaudgrfrde0on68j6iech3tb3.apps.googleusercontent.com"
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+      GOOGLE_REDIRECT_URI: "https://garagepro.local/garagepro/api/v1/google/callback"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf -H 'X-Cron-Key: ${CRON_SECRET}' http://localhost/api/v1/automation/status || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  db_data:

@@ -1,0 +1,64 @@
+flowchart TB
+
+    A["GaragePro — 21 Modules Stuurbord\nSenior Evaluatie 2026-02-27"]
+
+    subgraph HEALTH["Gezondheid per cluster"]
+      H1["Kern Workflow\nSterk (4.3-4.5)"]
+      H2["Operations\nMiddel-sterk (3.7-4.0)"]
+      H3["Ondersteunend\nMiddel (3.5-3.9)"]
+      H4["Portal\nSterk-middel (4.1)"]
+    end
+
+    subgraph CORE["Kern Workflow Modules"]
+      M4["4 Werkorders\n4.5"]
+      M8["8 Facturatie\n4.3"]
+      M14["14 Bestellingen\n4.4"]
+      M21["21 Klantenportaal\n4.1"]
+    end
+
+    subgraph OPS["Operations Modules"]
+      M2["2 Klanten\n4.0"]
+      M3["3 Voertuigen\n4.0"]
+      M5["5 Planning\n3.8"]
+      M6["6 Tijdregistratie\n3.8"]
+      M7["7 Werkbrug\n3.7"]
+      M12["12 Voorraad\n3.9"]
+      M13["13 Leveranciers\n3.9"]
+      M15["15 Personeel\n3.7"]
+    end
+
+    subgraph SUPPORT["Ondersteunende Modules"]
+      M1["1 Dashboard\n4.0"]
+      M9["9 Kasboek\n3.8"]
+      M10["10 Statistieken\n3.7"]
+      M11["11 Garageregister\n4.1"]
+      M16["16 Vervangwagens\n3.6"]
+      M17["17 Contracten\n3.7"]
+      M18["18 Car Hotel\n3.5"]
+      M19["19 Vlootbeheer\n3.6"]
+      M20["20 Instellingen\n4.0"]
+    end
+
+    subgraph P1["P1 Beslissingen (nu)"]
+      P1A["Workflow regressiepack\n4/8/14/21"]
+      P1B["Frontend error + RBAC hardening"]
+      P1C["Observability + request-id dashboards"]
+    end
+
+    subgraph EXEC["Uitvoering onder begeleiding"]
+      S1["Sessie 1\nBaseline + akkoord criteria"]
+      S2["Sessie 2\nP1 execution sprint"]
+      S3["Sessie 3\nGovernance + runbook"]
+      S4["Sessie 4\nRoadmap target state"]
+    end
+
+    A --> HEALTH
+    A --> CORE
+    A --> OPS
+    A --> SUPPORT
+
+    CORE --> P1
+    OPS --> P1
+    SUPPORT --> P1
+
+    P1 --> EXEC

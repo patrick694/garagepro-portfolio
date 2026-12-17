@@ -1,0 +1,46 @@
+flowchart TD
+    subgraph WERKBRUG["Werkbrug Automatisering"]
+        WB1([Medewerker kiest brug]) --> WB2[Scan kenteken of kies WO]
+        WB2 --> WB3{WO status?}
+        WB3 -->|NIEUW of INGEPLANT| WB4[Auto status naar WERKEN_GESTART]
+        WB3 -->|al WERKEN_GESTART| WB5[Doorgaan]
+        WB4 --> WB5
+        WB5 --> WB6[Stopwatch start]
+        WB6 --> WB7([Medewerker klikt STOP])
+        WB7 --> WB8[Duur berekend]
+        WB8 --> WB9[POST /time-entries]
+        WB9 --> WB10{Auto-arbeidsregel aan?}
+        WB10 -->|ja| WB11[POST /workorder-lines type=arbeid]
+        WB10 -->|nee| WB12([Klaar])
+        WB11 --> WB12
+    end
+
+    subgraph STATUSFLOW["Werkorder Statusflow"]
+        ST0([NIEUW]) --> ST1([INGEPLANT])
+        ST0 --> ST99([GEANNULEERD])
+        ST1 --> ST2([DIAGNOSE])
+        ST1 --> ST3([WERKEN_GESTART])
+        ST1 --> ST99
+        ST2 --> ST3
+        ST3 --> ST4([WERKEN_IN_PAUZE])
+        ST3 --> ST5([BIJKOMENDE_DIAGNOSE])
+        ST3 --> ST6([AFGEWERKT])
+        ST4 --> ST3
+        ST5 --> ST7([OFFERTE_MAKEN])
+        ST5 --> ST3
+        ST7 --> ST8([WACHT_GOEDKEURING])
+        ST8 -->|goedgekeurd| ST9([BESTELLEN])
+        ST8 -->|geweigerd| ST3
+        ST8 --> ST99
+        ST9 --> ST10([WACHT_ONDERDELEN])
+        ST10 --> ST12([ONDERDELEN_ONTVANGEN])
+        ST12 --> ST3
+        ST6 --> ST13([KWALITEITSCONTROLE])
+        ST13 -->|ok| ST14([KLAAR])
+        ST13 -->|nok| ST3
+        ST14 --> ST15([AFGELEVERD])
+        ST15 --> ST16([GEFACTUREERD])
+        ST16 --> ST17([BETAALD])
+    end
+
+    WB12 -.->|WO status update| STATUSFLOW

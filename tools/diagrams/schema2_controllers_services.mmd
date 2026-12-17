@@ -1,0 +1,75 @@
+flowchart LR
+    subgraph CTRL["Controllers (src/Controllers/)"]
+        direction TB
+        CT1["AuthController"]
+        CT2["WorkorderController"]
+        CT3["InvoiceController"]
+        CT4["CustomerController"]
+        CT5["VehicleController"]
+        CT6["EmployeeController"]
+        CT7["FleetController"]
+        CT8["StockController"]
+        CT9["SupplierController"]
+        CT10["UserController"]
+        CT11["PortalController"]
+        CT12["CodaController"]
+        CT13["ImportController"]
+        CT14["ReportController NEW"]
+        CT15["StatusController"]
+    end
+
+    subgraph SVC["Services (src/Services/)"]
+        direction TB
+        S1["AuthService"]
+        S2["WorkorderService"]
+        S3["InvoiceService"]
+        S4["CustomerService"]
+        S5["VehicleService"]
+        S6["StockService"]
+        S7["SupplierService"]
+        S8["CodaService\n(bankafschriften import)"]
+        S9["CodaParserService\n(Febelfin CODA v2 parser)"]
+        S10["KeuringReminderService\n(APK-reminders)"]
+        S11["ReportingService NEW\n(maandrapportage CSV/JSON)"]
+        S12["OrderService"]
+        S13["EmailService"]
+        S14["NotificationService"]
+        S15["GoogleCalendarService"]
+    end
+
+    subgraph REPO["Repositories (src/Repositories/)"]
+        direction TB
+        RP1["WorkorderRepository"]
+        RP2["InvoiceRepository"]
+        RP3["CustomerRepository"]
+        RP4["VehicleRepository"]
+        RP5["StockRepository"]
+    end
+
+    subgraph JOB["Jobs / Automation"]
+        direction TB
+        J1["JobQueue\n(migration_v18)"]
+        J2["cron-reminders.sh\n(APK-keuring)"]
+        J3["cron-automation.sh\n(overdue follow-up)"]
+    end
+
+    CT12 --> S8
+    S8 --> S9
+    CT14 --> S11
+    CT2 --> S2
+    CT3 --> S3
+    CT4 --> S4
+    CT5 --> S5
+    CT8 --> S6
+    CT9 --> S7
+    S10 --> S13
+    J2 --> S10
+    S2 --> RP1
+    S3 --> RP2
+    S4 --> RP3
+    S5 --> RP4
+    S6 --> RP5
+
+    style S11 fill:#d4edda,stroke:#28a745
+    style CT14 fill:#d4edda,stroke:#28a745
+    style S9 fill:#cce5ff,stroke:#004085

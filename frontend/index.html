@@ -1,0 +1,1290 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GaragePro — Beheer</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='16' fill='%23c18e1f'/><text y='.9em' font-size='72' x='12'>🔧</text></svg>">
+<link rel="stylesheet" href="css/garagepro.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- ══════ LOGIN OVERLAY ══════ -->
+<div id="login-overlay" class="hidden">
+  <div class="login-box">
+    <div style="text-align:center;margin-bottom:28px">
+      <div style="width:52px;height:52px;background:#c18e1f;border-radius:12px;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 20px rgba(193,142,31,.4)">
+        <span style="font-size:26px">🔧</span>
+      </div>
+      <div style="font-size:20px;font-weight:800;color:#e8e0cc">GaragePro</div>
+      <div style="font-size:13px;color:#555;margin-top:4px">Aanmelden bij beheerderspaneel</div>
+    </div>
+    <div id="login-err" class="login-err"></div>
+    <form onsubmit="doLogin();return false" autocomplete="on">
+    <div style="margin-bottom:14px">
+      <label class="lbl">E-mailadres</label>
+      <input id="login-user" class="inp" type="email" placeholder="info@garagepro.local" autocomplete="email">
+    </div>
+    <div style="margin-bottom:20px">
+      <label class="lbl">Wachtwoord</label>
+      <input id="login-pass" class="inp" type="password" placeholder="••••••••" autocomplete="current-password">
+    </div>
+    <button type="submit" id="login-btn" class="btn-p" style="width:100%;justify-content:center;padding:10px">Aanmelden</button>
+    </form>
+    <div style="margin-top:14px;text-align:center;font-size:11px;color:#444">GaragePro Demo</div>
+  </div>
+</div>
+
+<div style="display:flex;height:100vh;overflow:hidden">
+<!-- ══════ SIDEBAR ══════ -->
+<aside id="sidebar" style="width:220px;background:#1a1a1a;flex-shrink:0;display:flex;flex-direction:column;overflow:hidden">
+  <div style="padding:18px 14px 14px;border-bottom:1px solid rgba(255,255,255,.06)">
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="width:32px;height:32px;background:#c18e1f;border-radius:8px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(37,99,235,.4)" role="img" aria-label="GaragePro logo">
+        <span style="font-size:26px">🔧</span>
+      </div>
+      <div>
+        <div style="font-weight:800;color:white;font-size:13px">GaragePro</div>
+        <div style="font-size:10px;color:#9a9a9a;margin-top:1px">Carrosserie &amp; Mechaniek</div>
+      </div>
+    </div>
+  </div>
+  <nav style="flex:1;overflow-y:auto;padding:10px 8px" class="scrollbar-hide" id="nav">
+<div style="margin-bottom:14px">
+  <div style="font-size:10px;font-weight:700;color:#6b6b6b;text-transform:uppercase;letter-spacing:.07em;padding:0 6px;margin-bottom:5px">KERN</div>
+  <div class="nav-item active" onclick="show('dashboard',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>Dashboard</div>
+  <div class="nav-item" onclick="show('klanten',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>Klanten</div>
+  <div class="nav-item" onclick="show('voertuigen',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>Voertuigen</div>
+</div>
+<div style="margin-bottom:14px">
+  <div style="font-size:10px;font-weight:700;color:#6b6b6b;text-transform:uppercase;letter-spacing:.07em;padding:0 6px;margin-bottom:5px">WERKPLAATS</div>
+  <div class="nav-item" onclick="show('werkorders',this)" id="nav-werkorders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>Werkorders <span id="nav-wo-badge" style="margin-left:auto;background:#ef4444;color:white;font-size:10px;font-weight:700;border-radius:99px;padding:1px 6px;display:none">0</span></div>
+  <div class="nav-item" onclick="show('planning',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Planning</div>
+  <div class="nav-item" onclick="show('tijdregistratie',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Tijdregistratie</div>
+  <div class="nav-item" onclick="show('werkbrug',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="9" y1="18" x2="15" y2="18"/></svg>Werkbrug 🔧</div>
+</div>
+<div style="margin-bottom:14px">
+  <div style="font-size:10px;font-weight:700;color:#6b6b6b;text-transform:uppercase;letter-spacing:.07em;padding:0 6px;margin-bottom:5px">FINANCIEEL</div>
+  <div class="nav-item" onclick="show('facturatie',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>Facturatie</div>
+  <div class="nav-item" onclick="show('kasboek',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>Kasboek</div>
+  <div class="nav-item" onclick="show('statistieken',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>Statistieken</div>
+  <div class="nav-item" onclick="show('garageregister',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg>Garageregister</div>
+</div>
+<div style="margin-bottom:14px">
+  <div style="font-size:10px;font-weight:700;color:#6b6b6b;text-transform:uppercase;letter-spacing:.07em;padding:0 6px;margin-bottom:5px">BEHEER</div>
+  <div class="nav-item" onclick="show('voorraad',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 001 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/></svg>Voorraad</div>
+  <div class="nav-item" onclick="show('leveranciers',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/></svg>Leveranciers</div>
+  <div class="nav-item" onclick="show('bestellingen',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 002 1.61h9.72a2 2 0 001.96-1.61L23 6H6"/></svg>Bestellingen</div>
+  <div class="nav-item" onclick="show('personeel',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Personeel</div>
+  <div class="nav-item" onclick="show('vervangwagens',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>Vervangwagens</div>
+  <div class="nav-item" onclick="show('contracten',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>Contracten</div>
+</div>
+<div style="margin-bottom:14px">
+  <div style="font-size:10px;font-weight:700;color:#6b6b6b;text-transform:uppercase;letter-spacing:.07em;padding:0 6px;margin-bottom:5px">OVERIG</div>
+  <div class="nav-item" onclick="show('carhotel',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>Car Hotel</div>
+  <div class="nav-item" onclick="show('vlootbeheer',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/></svg>Vlootbeheer</div>
+  <div class="nav-item" onclick="show('instellingen',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93l-1.41 1.41M4.93 4.93l1.41 1.41M2 12h2M20 12h2M12 2v2M12 20v2M4.93 19.07l1.41-1.41M19.07 19.07l-1.41-1.41"/></svg>Instellingen</div>
+</div>
+  </nav>
+  <div style="padding:10px 8px;border-top:1px solid rgba(255,255,255,.06)">
+    <div style="display:flex;align-items:center;gap:10px;padding:8px;border-radius:8px;cursor:pointer" onclick="doLogout()" onmouseover="this.style.background='rgba(255,255,255,.07)'" onmouseout="this.style.background=''">
+      <div style="width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#D4AF37,#9a6f10);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:white;flex-shrink:0" id="user-avatar">JI</div>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:12px;font-weight:600;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="user-name">Laden…</div>
+        <div style="font-size:10px;color:#9a9a9a" id="user-role">Beheerder</div>
+      </div>
+      <svg viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2" width="13" height="13"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+    </div>
+  </div>
+</aside>
+
+<!-- ══════ MAIN ══════ -->
+<div style="flex:1;display:flex;flex-direction:column;overflow:hidden">
+  <!-- Topbar -->
+  <header style="height:52px;background:#1e1e1e;border-bottom:1px solid #333;display:flex;align-items:center;padding:0 20px;gap:14px;flex-shrink:0">
+    <div style="position:relative;flex:1;max-width:320px">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" width="14" height="14" style="position:absolute;left:9px;top:50%;transform:translateY(-50%)"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+      <input class="inp" id="gs-input" style="padding-left:30px;background:#2a2a2a;font-size:12px;color:#e0d8c0;border-color:#3a3a3a" placeholder="Zoek klant, kenteken, werkorder…" oninput="globalSearch(this.value)" onblur="setTimeout(()=>document.getElementById('gs-drop').style.display='none',200)" autocomplete="off">
+      <div id="gs-drop" style="display:none;position:absolute;top:38px;left:0;right:0;background:#1e1e1e;border:1px solid #333;border-radius:10px;z-index:9998;max-height:360px;overflow-y:auto;box-shadow:0 8px 24px rgba(0,0,0,.4)"></div>
+    </div>
+    <div id="keuring-alert" style="display:none;align-items:center;gap:6px;background:#fef3c7;border:1px solid #fcd34d;border-radius:8px;padding:4px 10px;font-size:11px;font-weight:600;color:#92400e;cursor:pointer">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/></svg>
+      <span id="keuring-alert-txt">keuringen vervallen binnenkort</span>
+    </div>
+    <div style="width:1px;height:20px;background:#333"></div>
+    <div style="font-size:11px;color:#666" id="topbar-date">—</div>
+  </header>
+  <!-- Content -->
+  <main style="flex:1;overflow-y:auto;padding:20px" id="content">
+
+<!-- ══════ DASHBOARD ══════ -->
+<div id="dashboard" class="module active">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+    <div><div class="sec">Dashboard</div><div style="font-size:11px;color:#666;margin-top:2px" id="dash-subtitle">Overzicht van vandaag</div></div>
+    <div style="display:flex;gap:8px"><button class="btn-g">Week</button><button class="btn-p" onclick="show('werkorders',null)">+ Werkorder</button></div>
+  </div>
+  <!-- KPI row -->
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
+    <div class="card" style="padding:14px;border-top:3px solid #fde68a">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div>
+          <div style="font-size:10px;font-weight:700;color:#92400e;text-transform:uppercase;letter-spacing:.05em">Actieve Werkorders</div>
+          <div style="font-size:24px;font-weight:800;color:#e8e0cc;margin:4px 0" id="kpi-wo">–</div>
+          <div style="font-size:11px;color:#666" id="kpi-wo-sub">laden…</div>
+        </div>
+        <div style="width:36px;height:36px;border-radius:10px;background:#fef9e7;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#1e40af" stroke-width="2" width="16" height="16"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+        </div>
+      </div>
+    </div>
+    <div class="card" style="padding:14px;border-top:3px solid #bbf7d0">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div>
+          <div style="font-size:10px;font-weight:700;color:#14532d;text-transform:uppercase;letter-spacing:.05em">Klanten Totaal</div>
+          <div style="font-size:24px;font-weight:800;color:#e8e0cc;margin:4px 0" id="kpi-klanten">–</div>
+          <div style="font-size:11px;color:#666">geregistreerde klanten</div>
+        </div>
+        <div style="width:36px;height:36px;border-radius:10px;background:#f0fdf4;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#14532d" stroke-width="2" width="16" height="16"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+        </div>
+      </div>
+    </div>
+    <div class="card" style="padding:14px;border-top:3px solid #fde68a">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div>
+          <div style="font-size:10px;font-weight:700;color:#78350f;text-transform:uppercase;letter-spacing:.05em">Openstaande Facturen</div>
+          <div style="font-size:24px;font-weight:800;color:#e8e0cc;margin:4px 0" id="kpi-facturen">–</div>
+          <div style="font-size:11px;color:#666" id="kpi-facturen-sub">laden…</div>
+        </div>
+        <div style="width:36px;height:36px;border-radius:10px;background:#fef3c7;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#78350f" stroke-width="2" width="16" height="16"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/></svg>
+        </div>
+      </div>
+    </div>
+    <div class="card" style="padding:14px;border-top:3px solid #ddd6fe">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div>
+          <div style="font-size:10px;font-weight:700;color:#4c1d95;text-transform:uppercase;letter-spacing:.05em">Bestellingen</div>
+          <div style="font-size:24px;font-weight:800;color:#e8e0cc;margin:4px 0" id="kpi-orders">–</div>
+          <div style="font-size:11px;color:#666" id="kpi-orders-sub">laden…</div>
+        </div>
+        <div style="width:36px;height:36px;border-radius:10px;background:#f5f3ff;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#4c1d95" stroke-width="2" width="16" height="16"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 002 1.61h9.72a2 2 0 001.96-1.61L23 6H6"/></svg>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- WO table + facturen list -->
+  <!-- Omzet chart + Reporting KPI widgets (TD4) -->
+  <div style="display:grid;grid-template-columns:1fr 380px;gap:12px;margin-bottom:16px">
+    <!-- Omzet bar chart: laatste 6 maanden -->
+    <div class="card" style="padding:14px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <span class="sec" style="font-size:13px">Omzet incl. BTW — laatste 6 maanden</span>
+        <span id="kpi-marge-badge" style="font-size:11px;font-weight:700;color:#a3e635"></span>
+      </div>
+      <div style="position:relative;height:130px"><canvas id="dash-omzet-chart"></canvas></div>
+    </div>
+    <!-- Drie stats cards rechterkant -->
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <!-- Maandomzet -->
+      <div class="card" style="padding:12px 14px;border-top:3px solid #818cf8;flex:1">
+        <div style="font-size:10px;font-weight:700;color:#312e81;text-transform:uppercase;letter-spacing:.05em">Maandomzet (incl. BTW)</div>
+        <div style="font-size:22px;font-weight:800;color:#e8e0cc;margin:4px 0" id="kpi-maandomzet">–</div>
+        <div style="font-size:10px;color:#666" id="kpi-maandomzet-sub">huidige maand</div>
+      </div>
+      <!-- Bezetting werkplaats -->
+      <div class="card" style="padding:12px 14px;border-top:3px solid #a3e635;flex:1">
+        <div style="font-size:10px;font-weight:700;color:#365314;text-transform:uppercase;letter-spacing:.05em">Werkplaats Bezetting</div>
+        <div style="display:flex;gap:20px;margin-top:6px">
+          <div>
+            <div style="font-size:20px;font-weight:800;color:#a3e635" id="kpi-bezetting-werken">–</div>
+            <div style="font-size:10px;color:#777">In Uitvoering</div>
+          </div>
+          <div>
+            <div style="font-size:20px;font-weight:800;color:#f59e0b" id="kpi-bezetting-wacht">–</div>
+            <div style="font-size:10px;color:#777">Wacht Onderdelen</div>
+          </div>
+        </div>
+      </div>
+      <!-- Gemiddelde marge -->
+      <div class="card" style="padding:12px 14px;border-top:3px solid #c18e1f;flex:1">
+        <div style="font-size:10px;font-weight:700;color:#78350f;text-transform:uppercase;letter-spacing:.05em">Gem. Bruto Marge / Order</div>
+        <div style="font-size:22px;font-weight:800;color:#e8e0cc;margin:4px 0" id="kpi-marge-pct">–</div>
+        <div style="font-size:10px;color:#666">op afgewerkte orders</div>
+      </div>
+    </div>
+  </div>
+  <!-- /TD4 widgets -->
+  <div style="display:grid;grid-template-columns:1fr 340px;gap:14px">
+    <div class="card">
+      <div style="padding:14px 16px;border-bottom:1px solid #2e2e2e;display:flex;justify-content:space-between;align-items:center"><span class="sec" style="font-size:13px">Recente Werkorders</span><button class="btn-g" onclick="show('werkorders',null)" style="font-size:11px">Alles →</button></div>
+      <table class="tbl"><thead><tr><th>WO#</th><th>Klant</th><th>Voertuig</th><th>Status</th><th>Monteur</th><th>Aangemaakt</th></tr></thead>
+      <tbody id="dash-wo-tbody"><tr><td colspan="6" style="text-align:center;color:#555;padding:20px"><div class="spin"></div></td></tr></tbody></table>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div class="card" style="padding:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><span class="sec" style="font-size:13px">Openstaande Facturen</span><button class="btn-g" onclick="show('facturatie',null)" style="font-size:11px">→</button></div>
+        <div id="dash-facturen-list"><div style="text-align:center;color:#555;padding:20px"><div class="spin" style="margin:0 auto"></div></div></div>
+      </div>
+      <div class="card" style="padding:14px">
+        <div class="sec" style="font-size:13px;margin-bottom:10px">Snelle links</div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <button class="btn-g" onclick="show('klanten',null)" style="width:100%;justify-content:flex-start">👥 Klanten beheren</button>
+          <button class="btn-g" onclick="show('leveranciers',null)" style="width:100%;justify-content:flex-start">🏭 Leveranciers</button>
+          <button class="btn-g" onclick="show('voorraad',null)" style="width:100%;justify-content:flex-start">📦 Voorraad controleren</button>
+          <button class="btn-g" onclick="show('kasboek',null)" style="width:100%;justify-content:flex-start">💰 Kasboek</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ WERKORDERS ══════ -->
+<div id="werkorders" class="module">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+    <div><div class="sec">Werkorders</div><div style="font-size:11px;color:#666" id="wo-subtitle">laden…</div></div>
+    <div style="display:flex;gap:8px"><button class="btn-g">Lijst</button><button class="btn-p" onclick="openNewWO()">+ Nieuwe Werkorder</button></div>
+  </div>
+  <div style="display:flex;gap:8px;margin-bottom:14px">
+    <input class="inp" style="max-width:220px;font-size:12px" placeholder="Zoek werkorder…" oninput="filterWO(this.value)">
+    <select class="inp" style="width:auto;font-size:12px" onchange="filterWOStatus(this.value)">
+      <option value="">Alle statussen</option>
+      <option value="NIEUW">Nieuw</option>
+      <option value="INGEPLANT">Ingepland</option>
+      <option value="WERKEN_GESTART">Werken Gestart</option>
+      <option value="WACHT_ONDERDELEN">Wacht Onderdelen</option>
+      <option value="WACHT_GOEDKEURING">Wacht Goedkeuring</option>
+      <option value="AFGEWERKT">Afgewerkt</option>
+      <option value="GEFACTUREERD">Gefactureerd</option>
+      <option value="GEANNULEERD">Geannuleerd</option>
+    </select>
+  </div>
+  <div style="display:flex;gap:12px;overflow-x:auto;padding-bottom:8px" id="wo-kanban">
+    <div style="text-align:center;color:#555;padding:40px;width:100%"><div class="spin" style="margin:0 auto 10px"></div>Werkorders laden…</div>
+  </div>
+</div>
+
+<!-- ══════ KLANTEN ══════ -->
+<div id="klanten" class="module">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+    <div><div class="sec">Klanten</div><div style="font-size:11px;color:#666" id="klanten-subtitle">laden…</div></div>
+    <div style="display:flex;gap:8px">
+      <input class="inp" style="max-width:220px;font-size:12px" placeholder="Zoek naam, email…" oninput="filterKlanten(this.value)">
+      <button class="btn-p" onclick="openNewKlant()">+ Nieuwe Klant</button>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:300px 1fr;gap:14px">
+    <div class="card" style="overflow:hidden">
+      <div style="padding:10px 12px;border-bottom:1px solid #2e2e2e;font-size:11px;font-weight:700;color:#777;text-transform:uppercase" id="klanten-list-header">Klanten</div>
+      <div style="overflow-y:auto;max-height:calc(100vh - 230px)" id="klanten-list">
+        <div style="padding:20px;text-align:center;color:#555"><div class="spin" style="margin:0 auto"></div></div>
+      </div>
+    </div>
+    <div class="card" id="klant-detail">
+      <div style="padding:40px;text-align:center;color:#555">Selecteer een klant uit de lijst</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ VOERTUIGEN ══════ -->
+<div id="voertuigen" class="module">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+    <div><div class="sec">Voertuigen</div><div style="font-size:11px;color:#666" id="vt-subtitle">laden…</div></div>
+    <div style="display:flex;gap:8px">
+      <input class="inp" style="max-width:200px;font-size:12px" placeholder="Zoek kenteken, merk, klant…" oninput="filterVoertuigen(this.value)">
+      <select class="inp" style="width:auto;font-size:12px" onchange="filterVoertuigenBrandstof(this.value)">
+        <option value="">Alle brandstof</option>
+        <option value="diesel">Diesel</option>
+        <option value="benzine">Benzine</option>
+        <option value="elektrisch">Elektrisch</option>
+        <option value="hybride">Hybride</option>
+      </select>
+      <button class="btn-g" onclick="openNewVoertuig()">+ Voertuig</button>
+      <button class="btn-p" onclick="openNewWO()">+ Werkorder</button>
+    </div>
+  </div>
+  <div class="card">
+    <table class="tbl">
+      <thead><tr><th>Kenteken</th><th>Merk &amp; Model</th><th>Jaar</th><th>Brandstof</th><th>Km-stand</th><th>Klant</th><th>Keuring</th><th></th></tr></thead>
+      <tbody id="vt-tbody"><tr><td colspan="8" style="text-align:center;padding:20px;color:#555"><div class="spin"></div></td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ══════ PLANNING ══════ -->
+<div id="planning" class="module">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+    <div><div class="sec">Planning</div><div style="font-size:11px;color:#666" id="planning-subtitle">laden…</div></div>
+    <div style="display:flex;gap:8px">
+      <button class="btn-g" onclick="planWeekOffset(-1)">◀</button>
+      <button class="btn-g" onclick="planWeekOffset(0)">Vandaag</button>
+      <button class="btn-g" onclick="planWeekOffset(1)">▶</button>
+      <button class="btn-p" onclick="openNewAfspraak()">+ Afspraak</button>
+    </div>
+  </div>
+  <div class="card" style="overflow:auto">
+    <div id="planning-cal"><div style="text-align:center;color:#555;padding:40px"><div class="spin" style="margin:0 auto 10px"></div>Planning laden…</div></div>
+  </div>
+  <!-- Lijst onder kalender voor deze week -->
+  <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap" id="planning-list"></div>
+</div>
+
+<!-- ══════ TIJDREGISTRATIE ══════ -->
+<div id="tijdregistratie" class="module">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+    <div><div class="sec">Tijdregistratie</div><div style="font-size:11px;color:#666" id="tijd-subtitle">laden…</div></div>
+    <div style="display:flex;gap:8px"><button class="btn-g" onclick="exportTijdCSV()">Export CSV</button><button class="btn-p" onclick="openNewTijdregistratie()">+ Manueel</button></div>
+  </div>
+
+  <!-- STOPWATCH WIDGET -->
+  <div class="card" style="margin-bottom:14px;padding:20px" id="tijd-stopwatch-card">
+    <div style="display:grid;grid-template-columns:auto 1fr auto;gap:20px;align-items:center">
+      <!-- Clock display -->
+      <div style="text-align:center">
+        <div id="sw-display" style="font-size:48px;font-weight:900;font-variant-numeric:tabular-nums;color:#e8e0cc;letter-spacing:4px;font-family:monospace;line-height:1">00:00:00</div>
+        <div id="sw-status" style="font-size:11px;color:#555;margin-top:4px;text-transform:uppercase;letter-spacing:1px">Gestopt</div>
+      </div>
+      <!-- Context selects -->
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div>
+            <div style="font-size:10px;color:#777;text-transform:uppercase;margin-bottom:3px">Medewerker</div>
+            <select id="sw-emp" class="inp" style="font-size:12px;width:100%"><option value="">— Selecteer —</option></select>
+          </div>
+          <div>
+            <div style="font-size:10px;color:#777;text-transform:uppercase;margin-bottom:3px">Werkorder</div>
+            <select id="sw-wo" class="inp" style="font-size:12px;width:100%"><option value="">— Geen —</option></select>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:10px;color:#777;text-transform:uppercase;margin-bottom:3px">Activiteit</div>
+          <input id="sw-desc" class="inp" style="font-size:12px;width:100%" placeholder="Bijv. olie verversen, diagnose…">
+        </div>
+        <div id="sw-pause-log" style="font-size:11px;color:#777;display:none"></div>
+      </div>
+      <!-- Buttons -->
+      <div style="display:flex;flex-direction:column;gap:8px;min-width:120px">
+        <button id="sw-btn-start" onclick="swStart()" style="padding:12px 20px;border-radius:10px;border:none;background:#16a34a;color:white;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px">▶ Start</button>
+        <button id="sw-btn-pause" onclick="swPause()" style="padding:10px 20px;border-radius:10px;border:none;background:#b45309;color:white;font-size:13px;font-weight:600;cursor:pointer;display:none;align-items:center;justify-content:center;gap:6px">⏸ Pauze</button>
+        <button id="sw-btn-stop" onclick="swStop()" style="padding:10px 20px;border-radius:10px;border:none;background:#dc2626;color:white;font-size:13px;font-weight:600;cursor:pointer;display:none;align-items:center;justify-content:center;gap:6px">⏹ Opslaan</button>
+      </div>
+    </div>
+    <div id="sw-err" style="color:#f87171;font-size:12px;margin-top:10px;display:none"></div>
+  </div>
+
+  <div class="card">
+    <table class="tbl"><thead><tr><th>Datum</th><th>Medewerker</th><th>Werkorder</th><th>Activiteit</th><th>Van</th><th>Tot</th><th>Uren</th></tr></thead>
+    <tbody id="tijd-tbody"><tr><td colspan="7" style="text-align:center;color:#555;padding:20px"><div class="spin"></div></td></tr></tbody></table>
+  </div>
+</div>
+
+<!-- ══════ WERKBRUG TABLET VIEW ══════ -->
+<div id="werkbrug" class="module" style="padding:0">
+
+  <!-- STAP 0: Welke brug? -->
+  <div id="brug-s0" style="display:none;min-height:100vh;flex-direction:column;align-items:center;justify-content:center;padding:40px 20px">
+    <div style="font-size:36px;font-weight:900;color:#e8e0cc;margin-bottom:6px">&#128296; Werkbrug</div>
+    <div style="font-size:18px;color:#777;margin-bottom:40px">Selecteer uw werkbrug</div>
+    <div id="brug-nr-grid" style="display:flex;gap:24px;flex-wrap:wrap;justify-content:center"></div>
+  </div>
+
+  <!-- STAP 1: Wie bent u? -->
+  <div id="brug-s1" style="display:none;min-height:100vh;flex-direction:column;align-items:center;justify-content:center;padding:40px 20px">
+    <div style="display:flex;align-items:center;gap:16px;margin-bottom:6px">
+      <div style="font-size:36px;font-weight:900;color:#e8e0cc">&#128296; Werkbrug</div>
+      <div id="brug-nr-badge" style="background:#c18e1f;color:#111;font-size:22px;font-weight:900;padding:6px 18px;border-radius:10px;letter-spacing:1px;display:none"></div>
+    </div>
+    <div style="font-size:18px;color:#777;margin-bottom:40px">Tik op uw naam om te beginnen</div>
+    <div id="brug-emp-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;width:100%;max-width:900px"></div>
+    <button id="brug-back-to-s0" onclick="brugGoS0()" style="margin-top:32px;background:#2a2a2e;border:none;color:#777;font-size:14px;padding:10px 20px;border-radius:10px;cursor:pointer;display:none">&#8592; Andere brug</button>
+  </div>
+
+  <!-- STAP 2: Werkorder kiezen -->
+  <div id="brug-s2" style="display:none;min-height:100vh;padding:24px">
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:24px">
+      <button onclick="brugGoS1()" style="background:#2a2a2e;border:none;color:#e8e0cc;font-size:15px;font-weight:600;padding:10px 18px;border-radius:10px;cursor:pointer">&#8592; Terug</button>
+      <div>
+        <div style="font-size:22px;font-weight:800;color:#e8e0cc" id="brug-emp-label"></div>
+        <div style="font-size:13px;color:#666">Kies de werkorder die u gaat verwerken</div>
+      </div>
+    </div>
+    <input id="brug-wo-search" oninput="brugFilterWO()" placeholder="&#128269; Zoek kenteken, klant, WO-nummer..." style="width:100%;padding:16px 18px;font-size:18px;border-radius:12px;border:2px solid #3a3a3e;background:#1a1a1e;color:#e8e0cc;margin-bottom:16px;box-sizing:border-box;outline:none">
+    <div id="brug-wo-list" style="display:flex;flex-direction:column;gap:10px;max-height:calc(100vh - 180px);overflow-y:auto"></div>
+  </div>
+
+  <!-- STAP 3: Werkscherm -->
+  <div id="brug-s3" style="display:none;min-height:100vh;padding:24px">
+    <!-- Header row -->
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap">
+      <button onclick="brugGoS2()" style="background:#2a2a2e;border:none;color:#e8e0cc;font-size:14px;font-weight:600;padding:10px 16px;border-radius:10px;cursor:pointer;flex-shrink:0">&#8592; Andere WO</button>
+      <div id="brug-s3-brugnr" style="background:#c18e1f;color:#111;font-size:14px;font-weight:900;padding:5px 14px;border-radius:8px;display:none"></div>
+      <div style="font-size:14px;color:#666">Medewerker: <span id="brug-emp-info" style="color:#D4AF37;font-weight:700"></span></div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:1100px">
+
+      <!-- Linker kolom: stopwatch -->
+      <div style="background:#111118;border:1px solid #2a2a2e;border-radius:16px;padding:28px;text-align:center">
+        <!-- WO banner -->
+        <div id="brug-wo-banner" style="background:#1a1a1e;border-radius:12px;padding:14px 16px;margin-bottom:24px;text-align:left"></div>
+
+        <!-- Clock -->
+        <div id="brug-clock" style="font-size:80px;font-weight:900;letter-spacing:6px;color:#e8e0cc;font-variant-numeric:tabular-nums;line-height:1;margin-bottom:8px">00:00:00</div>
+        <div id="brug-clock-status" style="font-size:20px;color:#555;margin-bottom:4px;font-weight:600">Gestopt</div>
+        <div id="brug-pause-info" style="font-size:13px;color:#f59e0b;min-height:20px;margin-bottom:24px"></div>
+
+        <!-- Timer knoppen -->
+        <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-bottom:16px">
+          <button id="brug-btn-start" onclick="brugStart()" style="background:#16a34a;border:none;color:white;font-size:20px;font-weight:800;padding:18px 32px;border-radius:14px;cursor:pointer;min-width:140px">&#9654; Start</button>
+          <button id="brug-btn-pause" onclick="brugPause()" style="background:#f59e0b;border:none;color:#111;font-size:20px;font-weight:800;padding:18px 32px;border-radius:14px;cursor:pointer;min-width:140px;display:none">&#9646;&#9646; Pauze</button>
+          <button id="brug-btn-stop" onclick="brugStop()" style="background:#dc2626;border:none;color:white;font-size:20px;font-weight:800;padding:18px 32px;border-radius:14px;cursor:pointer;min-width:140px;display:none">&#9209; Opslaan</button>
+        </div>
+        <div id="brug-err" style="color:#ef4444;font-size:14px;margin-top:8px;display:none"></div>
+      </div>
+
+      <!-- Rechter kolom: status wijzigen -->
+      <div style="background:#111118;border:1px solid #2a2a2e;border-radius:16px;padding:28px">
+        <div style="font-size:13px;font-weight:700;color:#6b6b6b;text-transform:uppercase;letter-spacing:1px;margin-bottom:16px">Status werkorder</div>
+        <div id="brug-status-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ FACTURATIE ══════ -->
+<div id="facturatie" class="module">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+    <div><div class="sec">Facturatie</div><div style="font-size:11px;color:#666" id="fact-subtitle">laden…</div></div>
+    <div style="display:flex;gap:8px">
+      <select class="inp" style="width:auto;font-size:12px" onchange="filterFacturen(this.value)">
+        <option value="">Alle statussen</option>
+        <option value="concept">Concept (niet definitief)</option>
+        <option value="verstuurd">Verstuurd (wacht op betaling)</option>
+        <option value="betaald">Betaald (afgehandeld)</option>
+        <option value="vervallen">Vervallen (te laat)</option>
+      </select>
+      <button class="btn-p" onclick="openNewFactuur()">+ Nieuwe Factuur</button>
+    </div>
+  </div>
+  <div class="card">
+    <table class="tbl"><thead><tr><th>Factuur#</th><th>Klant</th><th>Datum</th><th>Vervaldag</th><th>Excl. BTW</th><th>Totaal</th><th>Status</th><th></th></tr></thead>
+    <tbody id="fact-tbody"><tr><td colspan="8" style="text-align:center;color:#555;padding:20px"><div class="spin"></div></td></tr></tbody></table>
+  </div>
+</div>
+
+<!-- ══════ KASBOEK ══════ -->
+<div id="kasboek" class="module">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+    <div><div class="sec">Kasboek</div><div style="font-size:11px;color:#666" id="kas-subtitle">laden…</div></div>
+    <div style="display:flex;gap:8px"><button class="btn-g" onclick="exportKasboekCODA()">Export CODA</button><button class="btn-p" onclick="document.getElementById('kas-datum').focus();document.getElementById('kas-datum').scrollIntoView({behavior:'smooth'})">+ Boeking</button></div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 250px;gap:14px">
+    <div class="card">
+      <table class="tbl"><thead><tr><th>Datum</th><th>Omschrijving</th><th>Type</th><th>Bedrag</th><th>Referentie</th></tr></thead>
+      <tbody id="kas-tbody"><tr><td colspan="5" style="text-align:center;color:#555;padding:20px"><div class="spin"></div></td></tr></tbody></table>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div class="card" style="padding:14px" id="kas-summary">
+        <div class="sec" style="font-size:13px;margin-bottom:10px">Samenvatting</div>
+        <div style="color:#555;text-align:center;padding:10px"><div class="spin" style="margin:0 auto"></div></div>
+      </div>
+      <div class="card" style="padding:14px">
+        <div class="sec" style="font-size:13px;margin-bottom:10px">Snel boeken</div>
+        <div style="margin-bottom:8px"><label class="lbl">Datum</label><input class="inp" type="date" id="kas-datum"></div>
+        <div style="margin-bottom:8px"><label class="lbl">Bedrag</label><input class="inp" type="number" step="0.01" min="0" placeholder="0.00" id="kas-bedrag"></div>
+        <div style="margin-bottom:8px"><label class="lbl">Omschrijving</label><input class="inp" placeholder="Bijv. onderdelen" id="kas-omschr"></div>
+        <div style="margin-bottom:8px"><label class="lbl">Type</label><select class="inp" id="kas-type"><option value="in">Ontvangst</option><option value="uit">Uitgave</option></select></div>
+        <div style="margin-bottom:8px"><label class="lbl">Categorie</label><input class="inp" placeholder="Bijv. materiaal" id="kas-cat"></div>
+        <div style="margin-bottom:8px"><label class="lbl">Referentie</label><input class="inp" placeholder="Factuur nr" id="kas-ref"></div>
+        <div id="kas-err" style="color:#ef4444;font-size:12px;margin-bottom:8px;display:none"></div>
+        <button class="btn-p" style="width:100%" id="kas-btn" onclick="saveKasboekEntry()">Boeken</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ STATISTIEKEN ══════ -->
+<div id="statistieken" class="module">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+    <div><div class="sec">Statistieken</div><div style="font-size:11px;color:#666">KPI overzicht</div></div>
+    <div style="display:flex;gap:8px"><button class="btn-g">Export PDF</button></div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px">
+    <div class="card" style="padding:14px"><div style="font-size:10px;font-weight:700;color:#777;text-transform:uppercase;letter-spacing:.05em">Werkorders Totaal</div><div style="font-size:22px;font-weight:800;color:#e8e0cc;margin:4px 0" id="stat-wo">–</div><div style="font-size:11px;color:#2563eb">in de database</div></div>
+    <div class="card" style="padding:14px"><div style="font-size:10px;font-weight:700;color:#777;text-transform:uppercase;letter-spacing:.05em">Klanten</div><div style="font-size:22px;font-weight:800;color:#e8e0cc;margin:4px 0" id="stat-klanten">–</div><div style="font-size:11px;color:#16a34a">geregistreerd</div></div>
+    <div class="card" style="padding:14px"><div style="font-size:10px;font-weight:700;color:#777;text-transform:uppercase;letter-spacing:.05em">Facturen Totaal</div><div style="font-size:22px;font-weight:800;color:#e8e0cc;margin:4px 0" id="stat-fact">–</div><div style="font-size:11px;color:#16a34a">aangemaakt</div></div>
+    <div class="card" style="padding:14px"><div style="font-size:10px;font-weight:700;color:#777;text-transform:uppercase;letter-spacing:.05em">Leveranciers</div><div style="font-size:22px;font-weight:800;color:#e8e0cc;margin:4px 0" id="stat-lev">–</div><div style="font-size:11px;color:#16a34a">in systeem</div></div>
+  </div>
+  <div class="ph">📊<span>Geavanceerde statistieken komen in een volgende versie</span></div>
+</div>
+
+<!-- ══════ GARAGEREGISTER ══════ -->
+<div id="garageregister" class="module">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+    <div><div class="sec">Garageregister</div><div style="font-size:11px;color:#666" id="gr-subtitle">Officieel register van ontvangen voertuigen</div></div>
+    <div style="display:flex;gap:8px"><button class="btn-g">Export Excel</button><button class="btn-p">+ Ontvangst</button></div>
+  </div>
+  <div class="card">
+    <table class="tbl"><thead><tr><th>Datum ontvangst</th><th>Kenteken</th><th>Klant</th><th>Reden</th><th>Km-stand in</th><th>Verwacht klaar</th><th>Status</th></tr></thead>
+    <tbody id="gr-tbody"><tr><td colspan="7" style="text-align:center;color:#555;padding:20px"><div class="spin"></div></td></tr></tbody></table>
+  </div>
+</div>
+
+<!-- ══════ VOORRAAD ══════ -->
+<div id="voorraad" class="module">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+    <div><div class="sec">Voorraad</div><div style="font-size:11px;color:#666" id="vr-subtitle">laden…</div></div>
+    <div style="display:flex;gap:8px">
+      <input class="inp" style="max-width:200px;font-size:12px" placeholder="Zoek artikel…" oninput="filterVoorraad(this.value)">
+      <button class="btn-p" onclick="openNewArtikel()">+ Artikel</button>
+    </div>
+  </div>
+  <div class="card">
+    <table class="tbl"><thead><tr><th>Art.nr</th><th>Omschrijving</th><th>Categorie</th><th>Voorraad</th><th>Min.</th><th>Locatie</th><th>Inkoop</th><th>Verkoop</th><th>Status</th></tr></thead>
+    <tbody id="vr-tbody"><tr><td colspan="9" style="text-align:center;color:#555;padding:20px"><div class="spin"></div></td></tr></tbody></table>
+  </div>
+</div>
+
+<!-- ══════ LEVERANCIERS ══════ -->
+<div id="leveranciers" class="module">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+    <div><div class="sec">Leveranciers</div><div style="font-size:11px;color:#666" id="lev-subtitle">laden…</div></div>
+    <div style="display:flex;gap:8px"><input class="inp" style="max-width:200px;font-size:12px" placeholder="Zoek leverancier…" oninput="filterLeveranciers(this.value)"><button class="btn-p" onclick="openNewLeverancier()">+ Leverancier</button></div>
+  </div>
+  <div style="display:grid;grid-template-columns:300px 1fr;gap:14px">
+    <div class="card" style="overflow:hidden">
+      <div style="padding:10px 12px;border-bottom:1px solid #2e2e2e;font-size:11px;font-weight:700;color:#777;text-transform:uppercase" id="lev-list-header">Leveranciers</div>
+      <div style="overflow-y:auto;max-height:calc(100vh - 230px)" id="lev-list">
+        <div style="padding:20px;text-align:center;color:#555"><div class="spin" style="margin:0 auto"></div></div>
+      </div>
+    </div>
+    <div class="card" id="lev-detail">
+      <div style="padding:40px;text-align:center;color:#555">Selecteer een leverancier</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ BESTELLINGEN ══════ -->
+<div id="bestellingen" class="module">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+    <div><div class="sec">Bestellingen</div><div style="font-size:11px;color:#666" id="best-subtitle">laden…</div></div>
+    <div style="display:flex;gap:8px">
+      <select class="inp" style="width:auto;font-size:12px" onchange="filterBestellingen(this.value)">
+        <option value="">Alle statussen</option>
+        <option value="draft">Aangevraagd</option>
+        <option value="ordered">Besteld</option>
+        <option value="partial">Gedeeltelijk</option>
+        <option value="received">Ontvangen</option>
+        <option value="cancelled">Geannuleerd</option>
+      </select>
+      <button class="btn-p" onclick="openNewBestelling()">+ Bestelling</button>
+    </div>
+  </div>
+  <div class="card">
+    <table class="tbl"><thead><tr><th>Bestelling#</th><th>Leverancier</th><th>Datum</th><th>Verwachte levering</th><th>Bedrag</th><th>Status</th><th></th></tr></thead>
+    <tbody id="best-tbody"><tr><td colspan="7" style="text-align:center;color:#555;padding:20px"><div class="spin"></div></td></tr></tbody></table>
+  </div>
+</div>
+
+<!-- ══════ PERSONEEL ══════ -->
+<div id="personeel" class="module">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+    <div><div class="sec">Personeel</div><div style="font-size:11px;color:#666" id="pers-subtitle">laden…</div></div>
+    <div style="display:flex;gap:8px"><button class="btn-p" onclick="openNewMedewerker()">+ Medewerker</button></div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px" id="pers-grid">
+    <div style="text-align:center;color:#555;padding:40px;grid-column:span 3"><div class="spin" style="margin:0 auto"></div></div>
+  </div>
+</div>
+
+<!-- ══════ VERVANGWAGENS ══════ -->
+<div id="vervangwagens" class="module">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+    <div><div class="sec">Vervangwagens</div><div style="font-size:11px;color:#666" id="vc-subtitle">laden…</div></div>
+    <button class="btn-p" onclick="openNewReservering()">+ Reservering</button>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px" id="vc-grid">
+    <div style="text-align:center;color:#555;padding:40px;grid-column:span 4"><div class="spin" style="margin:0 auto"></div></div>
+  </div>
+</div>
+
+<!-- ══════ CONTRACTEN ══════ -->
+<div id="contracten" class="module">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+    <div><div class="sec">Contracten</div><div style="font-size:11px;color:#666" id="con-subtitle">laden…</div></div>
+    <div style="display:flex;gap:8px"><button class="btn-p" onclick="openNewContract()">+ Contract</button></div>
+  </div>
+  <div class="card">
+    <table class="tbl"><thead><tr><th>Contract#</th><th>Klant</th><th>Type</th><th>Voertuig</th><th>Start</th><th>Einde</th><th>Waarde/jr</th><th>Status</th></tr></thead>
+    <tbody id="con-tbody"><tr><td colspan="8" style="text-align:center;color:#555;padding:20px"><div class="spin"></div></td></tr></tbody></table>
+  </div>
+</div>
+
+<!-- ══════ CAR HOTEL ══════ -->
+<div id="carhotel" class="module">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+    <div><div class="sec">Car Hotel</div><div style="font-size:11px;color:#666" id="ch-subtitle">Seizoensbanden opslag</div></div>
+    <div style="display:flex;gap:8px"><button class="btn-p" onclick="openNewCarHotel()">+ Inname</button></div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px" id="ch-grid">
+    <div style="text-align:center;color:#555;padding:40px;grid-column:span 4"><div class="spin" style="margin:0 auto"></div></div>
+  </div>
+</div>
+
+<!-- ══════ VLOOTBEHEER ══════ -->
+<div id="vlootbeheer" class="module">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+    <div><div class="sec">Vlootbeheer</div><div style="font-size:11px;color:#666" id="fleet-subtitle">laden…</div></div>
+    <div style="display:flex;gap:8px"><button class="btn-p" onclick="openNewVlootvoertuig()">+ Vlootvoertuig</button></div>
+  </div>
+  <div class="card">
+    <table class="tbl"><thead><tr><th>Kenteken</th><th>Merk / Model</th><th>Klant</th><th>Km-stand</th><th>Volgende service</th><th>Status</th></tr></thead>
+    <tbody id="fleet-tbody"><tr><td colspan="6" style="text-align:center;color:#555;padding:20px"><div class="spin"></div></td></tr></tbody></table>
+  </div>
+</div>
+
+<!-- ══════ INSTELLINGEN ══════ -->
+<div id="instellingen" class="module">
+  <div style="margin-bottom:16px"><div class="sec">Instellingen</div><div style="font-size:11px;color:#666">Garage configuratie &amp; systeeminstellingen</div></div>
+  <div style="display:grid;grid-template-columns:220px 1fr;gap:14px">
+    <div class="card" style="padding:10px">
+      <div style="display:flex;flex-direction:column;gap:2px" id="inst-tabs">
+        <div class="nav-item" style="background:rgba(59,130,246,.15);color:#60a5fa;border-left:3px solid #D4AF37" onclick="showInstTab('profiel',this)">Garageprofiel</div>
+        <div class="nav-item" onclick="showInstTab('gebruikers',this)">Gebruikers &amp; rechten</div>
+        <div class="nav-item" onclick="showInstTab('facturatie',this)">Facturatie &amp; BTW</div>
+        <div class="nav-item" onclick="showInstTab('email',this)">E-mail &amp; notificaties</div>
+        <div class="nav-item" onclick="showInstTab('automatie',this)">Automatie &amp; taken</div>
+        <div class="nav-item" onclick="showInstTab('integraties',this)">Integraties</div>
+        <div class="nav-item" onclick="showInstTab('backup',this)">Backup &amp; data</div>
+        <div class="nav-item" onclick="showInstTab('systeem',this)">Systeem &amp; gezondheid</div>
+      </div>
+    </div>
+    <div class="card" style="padding:20px;min-height:300px" id="inst-content">
+      <div style="padding:20px;text-align:center;color:#555"><div class="spin" style="margin:0 auto 10px"></div>Laden…</div>
+    </div>
+  </div>
+</div>
+
+  </main>
+</div>
+</div>
+
+<!-- ══════ MODAAL: DIV INSTELLINGEN ══════ -->
+<div id="mo-div-settings" class="hidden" style="position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center">
+  <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:min(480px,94vw);padding:26px;box-shadow:0 20px 60px rgba(0,0,0,.5)">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+      <span style="font-size:15px;font-weight:700;color:#e8e0cc">🚗 DIV Instellingen</span>
+      <button class="modal-close" onclick="document.getElementById('mo-div-settings').classList.add('hidden')">✕</button>
+    </div>
+    <div style="font-size:12px;color:#777;margin-bottom:16px">WebDIV portaal — <a href="https://webdiv.mobilit.fgov.be" target="_blank" style="color:#D4AF37">webdiv.mobilit.fgov.be</a></div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div>
+        <label class="lbl">KBO-nummer (10 cijfers)</label>
+        <input class="inp" id="div-ent" placeholder="0123456789" maxlength="10">
+      </div>
+      <div>
+        <label class="lbl">WebDIV gebruikersnaam</label>
+        <input class="inp" id="div-user" placeholder="gebruikersnaam">
+      </div>
+      <div>
+        <label class="lbl">WebDIV wachtwoord</label>
+        <input class="inp" id="div-pwd" type="password" placeholder="Wachtwoord">
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <input type="checkbox" id="div-active" style="accent-color:#D4AF37">
+        <label for="div-active" style="font-size:13px;color:#ccc;cursor:pointer">Integratie actief</label>
+      </div>
+    </div>
+    <div id="div-err" style="color:#ef4444;font-size:12px;margin-top:10px"></div>
+    <div style="display:flex;gap:8px;margin-top:20px;justify-content:flex-end">
+      <button class="btn-g" onclick="document.getElementById('mo-div-settings').classList.add('hidden')">Annuleer</button>
+      <button class="btn-p" id="div-save-btn" onclick="saveDivSettings()">Opslaan</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ MODAAL: BESTELLING DETAIL ══════ -->
+<div id="mo-bestelling-detail" class="hidden" style="position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center">
+  <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:min(520px,94vw);max-height:88vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.5);padding:22px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+      <span style="font-size:15px;font-weight:700;color:#e8e0cc">Bestelling detail</span>
+      <button class="modal-close" onclick="document.getElementById('mo-bestelling-detail').classList.add('hidden')">✕</button>
+    </div>
+    <div id="mbd-content"></div>
+  </div>
+</div>
+
+<!-- ══════ MODAAL: SEPAY INSTELLINGEN ══════ -->
+<div id="mo-sepay-settings" class="hidden" style="position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center">
+  <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:min(520px,94vw);padding:26px;box-shadow:0 20px 60px rgba(0,0,0,.5)">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+      <span style="font-size:15px;font-weight:700;color:#e8e0cc">💳 Sepay instellingen</span>
+      <button class="modal-close" onclick="document.getElementById('mo-sepay-settings').classList.add('hidden')">✕</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div><label class="lbl">Login</label><input class="inp" id="sepay-login" placeholder="Sepay login"></div>
+      <div><label class="lbl">Terminal ID</label><input class="inp" id="sepay-terminal" placeholder="Terminal ID"></div>
+      <div><label class="lbl">API sleutel</label><input class="inp" id="sepay-apikey" placeholder="(optioneel wijzigen)"></div>
+      <div><label class="lbl">API secret</label><input class="inp" id="sepay-secret" type="password" placeholder="(optioneel wijzigen)"></div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#ccc;cursor:pointer"><input type="checkbox" id="sepay-active" style="accent-color:#D4AF37">Integratie actief</label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#ccc;cursor:pointer"><input type="checkbox" id="sepay-auto-paid" style="accent-color:#D4AF37">Auto markeer betaald</label>
+    </div>
+    <div id="sepay-err" style="color:#ef4444;font-size:12px;margin-top:10px"></div>
+    <div style="display:flex;gap:8px;margin-top:20px;justify-content:flex-end">
+      <button class="btn-g" onclick="document.getElementById('mo-sepay-settings').classList.add('hidden')">Annuleer</button>
+      <button class="btn-p" id="sepay-save-btn" onclick="saveSepaySettings()">Opslaan</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ MODAAL: CARPASS INSTELLINGEN ══════ -->
+<div id="mo-carpass-settings" class="hidden" style="position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center">
+  <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:min(520px,94vw);padding:26px;box-shadow:0 20px 60px rgba(0,0,0,.5)">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+      <span style="font-size:15px;font-weight:700;color:#e8e0cc">🏷️ CarPass instellingen</span>
+      <button class="modal-close" onclick="document.getElementById('mo-carpass-settings').classList.add('hidden')">✕</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div><label class="lbl">KBO / Enterprise nummer</label><input class="inp" id="carpass-ent" placeholder="0123456789"></div>
+      <div><label class="lbl">Gebruikersnaam</label><input class="inp" id="carpass-user" placeholder="CarPass username"></div>
+      <div style="grid-column:span 2"><label class="lbl">Wachtwoord</label><input class="inp" id="carpass-pass" type="password" placeholder="(optioneel wijzigen)"></div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#ccc;cursor:pointer"><input type="checkbox" id="carpass-active" style="accent-color:#D4AF37">Integratie actief</label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#ccc;cursor:pointer"><input type="checkbox" id="carpass-sandbox" style="accent-color:#D4AF37">Sandbox mode</label>
+    </div>
+    <div id="carpass-err" style="color:#ef4444;font-size:12px;margin-top:10px"></div>
+    <div style="display:flex;gap:8px;margin-top:20px;justify-content:flex-end">
+      <button class="btn-g" onclick="document.getElementById('mo-carpass-settings').classList.add('hidden')">Annuleer</button>
+      <button class="btn-p" id="carpass-save-btn" onclick="saveCarpassSettings()">Opslaan</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ MODAAL: PEPPOL INSTELLINGEN ══════ -->
+<div id="mo-peppol-settings" class="hidden" style="position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center">
+  <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:min(520px,94vw);padding:26px;box-shadow:0 20px 60px rgba(0,0,0,.5)">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+      <span style="font-size:15px;font-weight:700;color:#e8e0cc">📄 Peppol instellingen</span>
+      <button class="modal-close" onclick="document.getElementById('mo-peppol-settings').classList.add('hidden')">✕</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div><label class="lbl">Peppol ID</label><input class="inp" id="peppol-id" placeholder="Peppol ID"></div>
+      <div><label class="lbl">API endpoint</label><input class="inp" id="peppol-endpoint" placeholder="https://..."></div>
+      <div style="grid-column:span 2"><label class="lbl">API key</label><input class="inp" id="peppol-key" placeholder="(optioneel wijzigen)"></div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#ccc;cursor:pointer"><input type="checkbox" id="peppol-active" style="accent-color:#D4AF37">Integratie actief</label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#ccc;cursor:pointer"><input type="checkbox" id="peppol-sandbox" style="accent-color:#D4AF37">Sandbox mode</label>
+    </div>
+    <div id="peppol-err" style="color:#ef4444;font-size:12px;margin-top:10px"></div>
+    <div style="display:flex;gap:8px;margin-top:20px;justify-content:flex-end">
+      <button class="btn-g" onclick="document.getElementById('mo-peppol-settings').classList.add('hidden')">Annuleer</button>
+      <button class="btn-p" id="peppol-save-btn" onclick="savePeppolSettings()">Opslaan</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ MODAAL: CODA INSTELLINGEN ══════ -->
+<div id="mo-coda-settings" class="hidden" style="position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center">
+  <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:min(640px,94vw);padding:26px;box-shadow:0 20px 60px rgba(0,0,0,.5)">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+      <span style="font-size:15px;font-weight:700;color:#e8e0cc">🏦 CODA instellingen</span>
+      <button class="modal-close" onclick="document.getElementById('mo-coda-settings').classList.add('hidden')">✕</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#ccc;cursor:pointer"><input type="checkbox" id="coda-auto-match" style="accent-color:#D4AF37">Automatisch matchen</label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#ccc;cursor:pointer"><input type="checkbox" id="coda-duplicate" style="accent-color:#D4AF37">Dubbele import controle</label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#ccc;cursor:pointer"><input type="checkbox" id="coda-ogm" style="accent-color:#D4AF37">OGM matching</label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#ccc;cursor:pointer"><input type="checkbox" id="coda-ref" style="accent-color:#D4AF37">Referentie matching</label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#ccc;cursor:pointer"><input type="checkbox" id="coda-amount" style="accent-color:#D4AF37">Bedrag matching</label>
+      <div><label class="lbl">Auto-afstemming drempel (%)</label><input class="inp" id="coda-threshold" type="number" min="0" max="100" placeholder="100"></div>
+      <div><label class="lbl">Standaard IBAN</label><input class="inp" id="coda-default-account" placeholder="BE..." maxlength="34"></div>
+      <div><label class="lbl">Bedrag match venster (dagen)</label><input class="inp" id="coda-match-days" type="number" min="1" max="60" placeholder="5"></div>
+      <div><label class="lbl">Bewaartermijn (jaren)</label><input class="inp" id="coda-retention" type="number" min="7" max="20" placeholder="7"></div>
+    </div>
+    <div id="coda-err" style="color:#ef4444;font-size:12px;margin-top:10px"></div>
+    <div style="display:flex;gap:8px;margin-top:20px;justify-content:flex-end">
+      <button class="btn-g" onclick="document.getElementById('mo-coda-settings').classList.add('hidden')">Annuleer</button>
+      <button class="btn-p" id="coda-save-btn" onclick="saveCodaSettings()">Opslaan</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ MODAAL: NIEUW ARTIKEL (VOORRAAD) ══════ -->
+<div id="mo-new-artikel" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" onclick="if(event.target===this)closeModal('mo-new-artikel')">
+  <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:100%;max-width:680px;padding:28px;position:relative">
+    <button onclick="closeModal('mo-new-artikel')" style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
+    <div class="sec" style="font-size:16px;margin-bottom:20px">+ Nieuw Artikel</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+      <div style="grid-column:span 2"><label class="lbl">Omschrijving *</label><input class="inp" id="nar-naam" placeholder="Naam of omschrijving van het artikel"></div>
+      <div><label class="lbl">Artikelnummer</label><input class="inp" id="nar-code" placeholder="ART-0001"></div>
+      <div><label class="lbl">Categorie</label><input class="inp" id="nar-cat" placeholder="Bijv. remmen, olie, filters…"></div>
+      <div><label class="lbl">Beginvoorraad</label><input class="inp" type="number" step="1" min="0" id="nar-qty" placeholder="0"></div>
+      <div><label class="lbl">Minimumdrempel</label><input class="inp" type="number" step="1" min="0" id="nar-min" placeholder="5"></div>
+      <div><label class="lbl">Inkoopprijs (€)</label><input class="inp" type="number" step="0.01" min="0" id="nar-inkoop" placeholder="0.00"></div>
+      <div><label class="lbl">Verkoopprijs (€)</label><input class="inp" type="number" step="0.01" min="0" id="nar-verkoop" placeholder="0.00"></div>
+      <div><label class="lbl">BTW (%)</label><select class="inp" id="nar-btw" title="BTW %"><option value="21">21%</option><option value="6">6%</option><option value="0">0%</option></select></div>
+      <div><label class="lbl">Locatie</label><input class="inp" id="nar-loc" placeholder="Bijv. rek A, sectie 3"></div>
+      <div><label class="lbl">Leverancier</label><select class="inp" id="nar-lev" title="Leverancier"><option value="">— Optioneel —</option></select></div>
+    </div>
+    <div id="nar-err" style="color:#ef4444;font-size:13px;margin-bottom:10px;display:none"></div>
+    <div style="display:flex;justify-content:flex-end;gap:10px">
+      <button class="btn-g" onclick="closeModal('mo-new-artikel')">Annuleren</button>
+      <button class="btn-p" id="nar-btn" onclick="saveNewArtikel()">Artikel aanmaken</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ MODAAL: NIEUWE BESTELLING ══════ -->
+<div id="mo-new-bestelling" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" onclick="if(event.target===this)closeModal('mo-new-bestelling')">
+  <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:100%;max-width:620px;padding:28px;position:relative">
+    <button onclick="closeModal('mo-new-bestelling')" style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
+    <div class="sec" style="font-size:16px;margin-bottom:20px">+ Nieuwe Bestelling</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+      <div><label class="lbl">Leverancier *</label><select class="inp" id="nbes-lev" title="Leverancier"><option value="">— Selecteer —</option></select></div>
+      <div><label class="lbl">Gekoppeld werkorder</label><select class="inp" id="nbes-wo" title="Gekoppeld werkorder"><option value="">— Optioneel —</option></select></div>
+      <div><label class="lbl">Verwachte levering</label><input class="inp" type="date" id="nbes-datum" title="Verwachte levering"></div>
+      <div><label class="lbl">Status</label><select class="inp" id="nbes-status" title="Status"><option value="draft">Aangevraagd</option><option value="ordered">Besteld</option></select></div>
+      <div style="grid-column:span 2"><label class="lbl">Notities</label><textarea class="inp" id="nbes-note" rows="2" style="resize:vertical" placeholder="Interne notitie of instructies…"></textarea></div>
+    </div>
+    <div id="nbes-err" style="color:#ef4444;font-size:13px;margin-bottom:10px;display:none"></div>
+    <div style="display:flex;justify-content:flex-end;gap:10px">
+      <button class="btn-g" onclick="closeModal('mo-new-bestelling')">Annuleren</button>
+      <button class="btn-p" id="nbes-btn" onclick="saveNewBestelling()">Bestelling aanmaken</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ MODAAL: CAR HOTEL INNAME ══════ -->
+<div id="mo-new-carhotel" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" onclick="if(event.target===this)closeModal('mo-new-carhotel')">
+  <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:100%;max-width:600px;padding:28px;position:relative">
+    <button onclick="closeModal('mo-new-carhotel')" style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
+    <div class="sec" style="font-size:16px;margin-bottom:20px">+ Car Hotel Inname</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+      <div><label class="lbl">Klantnaam *</label><input class="inp" id="nch-klant" placeholder="Naam klant"></div>
+      <div><label class="lbl">Voertuig info</label><input class="inp" id="nch-vrtg" placeholder="Bijv. VW Golf — 1-ABC-234"></div>
+      <div><label class="lbl">Type opslag</label><select class="inp" id="nch-type" title="Type opslag"><option value="winter">Winterbanden</option><option value="summer">Zomerbanden</option><option value="other">Overig</option></select></div>
+      <div><label class="lbl">Status</label><select class="inp" id="nch-status" title="Status"><option value="available">Beschikbaar</option><option value="occupied">Bezet</option></select></div>
+      <div><label class="lbl">Plaatsnummer</label><input class="inp" id="nch-nr" title="Plaatsnummer" placeholder="Bijv. A-12"></div>
+      <div><label class="lbl">Prijs (€/seizoen)</label><input class="inp" type="number" step="0.01" min="0" id="nch-prijs" placeholder="0.00"></div>
+      <div><label class="lbl">Innamedatum</label><input class="inp" type="date" id="nch-datum"></div>
+    </div>
+    <div id="nch-err" style="color:#ef4444;font-size:13px;margin-bottom:10px;display:none"></div>
+    <div style="display:flex;justify-content:flex-end;gap:10px">
+      <button class="btn-g" onclick="closeModal('mo-new-carhotel')">Annuleren</button>
+      <button class="btn-p" id="nch-btn" onclick="saveNewCarHotel()">Inname registreren</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ MODAAL: FACTUUR DETAIL ══════ -->
+<div id="mo-fact-detail" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" onclick="if(event.target===this)closeModal('mo-fact-detail')">
+  <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:100%;max-width:820px;padding:28px;position:relative">
+    <button onclick="closeModal('mo-fact-detail')" style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
+    <div id="fd-content"><div style="text-align:center;padding:40px"><div class="spin" style="margin:0 auto"></div></div></div>
+  </div>
+</div>
+
+<!-- ══════ MODAAL: NIEUWE RESERVERING (VERVANGWAGEN) ══════ -->
+<div id="mo-new-reservering" class="modal-bg" onclick="if(event.target===this)closeModal('mo-new-reservering')">
+  <div class="modal-box" style="max-width:480px">
+    <div class="modal-hdr"><span>Vervangwagen uitlenen</span><button class="modal-close" onclick="closeModal('mo-new-reservering')">✕</button></div>
+    <div style="padding:20px;display:flex;flex-direction:column;gap:12px">
+      <div>
+        <label class="lbl">Voertuig *</label>
+        <select id="nrv-vehicle" class="inp">
+          <option value="">— Selecteer voertuig —</option>
+        </select>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div><label class="lbl">Huurder (naam) *</label><input id="nrv-renter" class="inp" placeholder="Naam huurder"></div>
+        <div><label class="lbl">Dagprijs (€)</label><input id="nrv-rate" class="inp" type="number" step="0.01" placeholder="0.00"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div><label class="lbl">Van</label><input id="nrv-start" class="inp" type="date"></div>
+        <div><label class="lbl">Tot</label><input id="nrv-end" class="inp" type="date"></div>
+      </div>
+      <div><label class="lbl">Kilometerstand bij uitgifte</label><input id="nrv-mileage" class="inp" type="number" placeholder="bijv. 45000"></div>
+      <div id="nrv-err" style="color:#f87171;font-size:12px;display:none"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn-g" onclick="closeModal('mo-new-reservering')">Annuleren</button>
+        <button class="btn-p" id="nrv-btn" onclick="saveNewReservering()">Uitleen registreren</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ MODAAL: NIEUW CONTRACT ══════ -->
+<div id="mo-new-contract" class="modal-bg" onclick="if(event.target===this)closeModal('mo-new-contract')">
+  <div class="modal-box" style="max-width:500px">
+    <div class="modal-hdr"><span>Nieuw contract</span><button class="modal-close" onclick="closeModal('mo-new-contract')">✕</button></div>
+    <div style="padding:20px;display:flex;flex-direction:column;gap:12px">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div>
+          <label class="lbl">Klant *</label>
+          <select id="ncon-klant" class="inp"><option value="">— Selecteer klant —</option></select>
+        </div>
+        <div>
+          <label class="lbl">Type</label>
+          <select id="ncon-type" class="inp">
+            <option value="onderhoud">Onderhoud</option>
+            <option value="keuring">Keuring</option>
+            <option value="garantie">Garantie</option>
+            <option value="overig">Overig</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div><label class="lbl">Startdatum *</label><input id="ncon-start" class="inp" type="date"></div>
+        <div><label class="lbl">Einddatum</label><input id="ncon-end" class="inp" type="date"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div><label class="lbl">Bedrag (€)</label><input id="ncon-amount" class="inp" type="number" step="0.01" placeholder="0.00"></div>
+        <div>
+          <label class="lbl">Frequentie</label>
+          <select id="ncon-freq" class="inp">
+            <option value="maandelijks">Maandelijks</option>
+            <option value="kwartaal">Per kwartaal</option>
+            <option value="jaarlijks">Jaarlijks</option>
+            <option value="eenmalig">Eenmalig</option>
+          </select>
+        </div>
+      </div>
+      <div><label class="lbl">Omschrijving</label><textarea id="ncon-desc" class="inp" rows="2" placeholder="Contractdetails…" style="resize:vertical"></textarea></div>
+      <div style="display:flex;gap:20px">
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:#ccc;cursor:pointer">
+          <input type="checkbox" id="ncon-autoinv"> Auto-facturatie
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:#ccc;cursor:pointer">
+          <input type="checkbox" id="ncon-autorenew"> Auto-verlenging
+        </label>
+      </div>
+      <div id="ncon-err" style="color:#f87171;font-size:12px;display:none"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn-g" onclick="closeModal('mo-new-contract')">Annuleren</button>
+        <button class="btn-p" id="ncon-btn" onclick="saveNewContract()">Contract aanmaken</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ MODAAL: NIEUWE LEVERANCIER ══════ -->
+<div id="mo-new-leverancier" class="modal-bg" onclick="if(event.target===this)closeModal('mo-new-leverancier')">
+  <div class="modal-box" style="max-width:560px">
+    <div class="modal-hdr"><span>Leverancier toevoegen</span><button class="modal-close" onclick="closeModal('mo-new-leverancier')">✕</button></div>
+    <div style="padding:20px;display:flex;flex-direction:column;gap:12px">
+      <div style="display:grid;grid-template-columns:2fr 1fr;gap:10px">
+        <div><label class="lbl">Naam *</label><input id="nlev-name" class="inp" placeholder="Bedrijfsnaam"></div>
+        <div>
+          <label class="lbl">Type</label>
+          <select id="nlev-type" class="inp">
+            <option value="leverancier">Leverancier</option>
+            <option value="fabrikant">Fabrikant</option>
+            <option value="beide">Beide</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div><label class="lbl">E-mail</label><input id="nlev-email" class="inp" type="email" placeholder="info@leverancier.be"></div>
+        <div><label class="lbl">Telefoon</label><input id="nlev-phone" class="inp" placeholder="+32…"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div><label class="lbl">Contactpersoon</label><input id="nlev-contact" class="inp" placeholder="Naam"></div>
+        <div><label class="lbl">BTW-nummer</label><input id="nlev-vat" class="inp" placeholder="BE0123.456.789"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:2fr 1fr;gap:10px">
+        <div><label class="lbl">Adres</label><input id="nlev-adres" class="inp" placeholder="Straat + nr"></div>
+        <div><label class="lbl">Gemeente</label><input id="nlev-stad" class="inp" placeholder="Stad"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div><label class="lbl">Postcode</label><input id="nlev-post" class="inp" placeholder="0000"></div>
+        <div><label class="lbl">Land</label><input id="nlev-land" class="inp" placeholder="België" value="België"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div><label class="lbl">Betaaltermijn (dagen)</label><input id="nlev-terms" class="inp" type="number" placeholder="30"></div>
+        <div></div>
+      </div>
+      <div><label class="lbl">Notities</label><textarea id="nlev-notes" class="inp" rows="2" style="resize:vertical" placeholder="Eventuele notities…"></textarea></div>
+      <div id="nlev-err" style="color:#f87171;font-size:12px;display:none"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn-g" onclick="closeModal('mo-new-leverancier')">Annuleren</button>
+        <button class="btn-p" id="nlev-btn" onclick="saveNewLeverancier()">Leverancier toevoegen</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ MODAAL: NIEUWE GEBRUIKER ══════ -->
+<div id="mo-new-gebruiker" class="modal-bg" onclick="if(event.target===this)closeModal('mo-new-gebruiker')">
+  <div class="modal-box" style="max-width:440px">
+    <div class="modal-hdr"><span>Gebruiker toevoegen</span><button class="modal-close" onclick="closeModal('mo-new-gebruiker')">✕</button></div>
+    <form onsubmit="saveNewGebruiker();return false" autocomplete="off" style="padding:20px;display:flex;flex-direction:column;gap:12px">
+      <div><label class="lbl">Naam *</label><input id="ngb-name" class="inp" placeholder="Volledige naam"></div>
+      <div><label class="lbl">E-mail *</label><input id="ngb-email" class="inp" type="email" placeholder="medewerker@garage.be"></div>
+      <div><label class="lbl">Tijdelijk wachtwoord *</label><input id="ngb-pass" class="inp" type="password" placeholder="Min. 8 tekens"></div>
+      <div>
+        <label class="lbl">Rol</label>
+        <select id="ngb-role" class="inp">
+          <option value="monteur">Monteur</option>
+          <option value="receptie">Receptie</option>
+          <option value="boekhouding">Boekhouding</option>
+          <option value="admin">Beheerder (admin)</option>
+        </select>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#ccc;cursor:pointer">
+        <input type="checkbox" id="ngb-active" checked> Account direct activeren
+      </label>
+      <div id="ngb-err" style="color:#f87171;font-size:12px;display:none"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button type="button" class="btn-g" onclick="closeModal('mo-new-gebruiker')">Annuleren</button>
+        <button class="btn-p" id="ngb-btn" onclick="saveNewGebruiker()">Gebruiker aanmaken</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ══════ MODAAL: NIEUW VOERTUIG ══════ -->
+<div id="mo-new-vt" class="modal-bg" onclick="if(event.target===this)closeModal('mo-new-vt')">
+  <div class="modal-box" style="max-width:560px">
+    <div class="modal-hdr"><span>Voertuig toevoegen</span><button class="modal-close" onclick="closeModal('mo-new-vt')">✕</button></div>
+    <div style="padding:20px;display:flex;flex-direction:column;gap:12px">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div style="grid-column:span 2"><label class="lbl">Klant *</label>
+          <select id="nvt-klant" class="inp" style="width:100%"><option value="">— Selecteer klant —</option></select></div>
+        <div><label class="lbl">Kenteken *</label><input id="nvt-kenteken" class="inp" placeholder="1-ABC-234" style="text-transform:uppercase" oninput="this.value=this.value.toUpperCase()"></div>
+        <div><label class="lbl">Brandstof</label>
+          <select id="nvt-brandstof" class="inp">
+            <option value="">Onbekend</option><option value="diesel">Diesel</option>
+            <option value="benzine">Benzine</option><option value="elektrisch">Elektrisch</option>
+            <option value="hybride">Hybride</option><option value="lpg">LPG</option>
+          </select></div>
+        <div><label class="lbl">Merk</label><input id="nvt-merk" class="inp" placeholder="BMW, Toyota…"></div>
+        <div><label class="lbl">Model</label><input id="nvt-model" class="inp" placeholder="316d, Corolla…"></div>
+        <div><label class="lbl">Bouwjaar</label><input id="nvt-jaar" class="inp" type="number" min="1950" max="2030" placeholder="2022"></div>
+        <div><label class="lbl">Km-stand</label><input id="nvt-km" class="inp" type="number" placeholder="0"></div>
+        <div><label class="lbl">VIN Nummer</label><input id="nvt-vin" class="inp" placeholder="WAUZZZ…"></div>
+        <div><label class="lbl">Kleur</label><input id="nvt-kleur" class="inp" placeholder="Zwart"></div>
+        <div><label class="lbl">Keuringsdatum</label><input id="nvt-keur" class="inp" type="date"></div>
+        <div style="grid-column:span 2"><label class="lbl">Notities</label>
+          <textarea id="nvt-note" class="inp" rows="2" style="resize:vertical"></textarea></div>
+      </div>
+      <div id="nvt-err" style="color:#f87171;font-size:12px;display:none"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn-g" onclick="closeModal('mo-new-vt')">Annuleren</button>
+        <button class="btn-p" id="nvt-btn" onclick="saveNewVoertuig()">Voertuig toevoegen</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ MODAAL: WERKORDER DETAIL ══════ -->
+<div id="mo-wo" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" onclick="if(event.target===this)closeModal('mo-wo')">
+  <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:100%;max-width:880px;padding:28px;position:relative">
+    <div id="mo-wo-content"><div style="text-align:center;padding:40px"><div class="spin" style="margin:0 auto"></div></div></div>
+  </div>
+</div>
+
+<!-- ══════ MODAAL: NIEUW WERKORDER ══════ -->
+<div id="mo-new-wo" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" onclick="if(event.target===this)closeModal('mo-new-wo')">
+  <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:100%;max-width:680px;padding:28px;position:relative">
+    <button onclick="closeModal('mo-new-wo')" style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
+    <div class="sec" style="font-size:16px;margin-bottom:20px">+ Nieuw Werkorder</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+      <div><label class="lbl">Klant *</label><select class="inp" id="nwo-klant" title="Klant" onchange="nwoLoadVoertuigen()"><option value="">— Selecteer klant —</option></select></div>
+      <div><label class="lbl">Voertuig</label><select class="inp" id="nwo-voertuig" title="Voertuig"><option value="">— Selecteer eerst klant —</option></select></div>
+      <div><label class="lbl">Prioriteit</label><select class="inp" id="nwo-prioriteit" title="Prioriteit"><option value="LOW">Laag</option><option value="MEDIUM" selected>Normaal</option><option value="HIGH">Hoog</option><option value="URGENT">Urgent</option></select></div>
+      <div><label class="lbl">Monteur</label><select class="inp" id="nwo-monteur" title="Monteur"><option value="">— Geen —</option></select></div>
+      <div><label class="lbl">Geplande datum</label><input class="inp" type="date" id="nwo-datum" title="Geplande datum"></div>
+      <div><label class="lbl">Verwachte afwerking</label><input class="inp" type="date" id="nwo-klaar" title="Verwachte afwerking"></div>
+      <div><label class="lbl">Km-stand inkomend</label><input class="inp" type="number" id="nwo-km" placeholder="0"></div>
+      <div><label class="lbl">Geschatte uren</label><input class="inp" type="number" step="0.5" id="nwo-uren" placeholder="0"></div>
+      <div style="grid-column:span 2"><label class="lbl">Omschrijving werk *</label><textarea class="inp" id="nwo-desc" rows="3" style="resize:vertical" placeholder="Beschrijf het uit te voeren werk…"></textarea></div>
+      <div style="grid-column:span 2"><label class="lbl">Interne notitie</label><textarea class="inp" id="nwo-note" rows="2" style="resize:vertical" placeholder="Intern — enkel zichtbaar voor personeel"></textarea></div>
+    </div>
+    <div id="nwo-err" style="color:#ef4444;font-size:13px;margin-bottom:10px;display:none"></div>
+    <div style="display:flex;justify-content:flex-end;gap:10px">
+      <button class="btn-g" onclick="closeModal('mo-new-wo')">Annuleren</button>
+      <button class="btn-p" id="nwo-save-btn" onclick="saveNewWO()">Werkorder aanmaken</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ MODAAL: KLANT AANMAKEN / BEWERKEN ══════ -->
+<div id="mo-new-klant" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" onclick="if(event.target===this)closeModal('mo-new-klant')">
+  <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:100%;max-width:680px;padding:28px;position:relative">
+    <button onclick="closeModal('mo-new-klant')" style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
+    <div class="sec" style="font-size:16px;margin-bottom:20px" id="nkl-title">Nieuwe Klant</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+      <div><label class="lbl">Type</label><select class="inp" id="nkl-type" title="Type klant" onchange="nklToggleType()"><option value="particulier">Particulier</option><option value="bedrijf">Bedrijf</option></select></div>
+      <div><label class="lbl">Naam *</label><input class="inp" id="nkl-naam" placeholder="Volledige naam of bedrijfsnaam"></div>
+      <div id="nkl-row-voornaam"><label class="lbl">Voornaam</label><input class="inp" id="nkl-voornaam" title="Voornaam" placeholder="Voornaam"></div>
+      <div id="nkl-row-bedrijf"><label class="lbl">Bedrijfsnaam</label><input class="inp" id="nkl-bedrijf" placeholder="Officiële bedrijfsnaam"></div>
+      <div><label class="lbl">Email</label><input class="inp" type="email" id="nkl-email" placeholder="naam@voorbeeld.be"></div>
+      <div><label class="lbl">Telefoon</label><input class="inp" id="nkl-phone" placeholder="+32 …"></div>
+      <div style="grid-column:span 2"><label class="lbl">Adres</label><input class="inp" id="nkl-adres" placeholder="Straat en huisnummer"></div>
+      <div><label class="lbl">Postcode</label><input class="inp" id="nkl-postcode" placeholder="1000"></div>
+      <div><label class="lbl">Gemeente</label><input class="inp" id="nkl-gemeente" placeholder="Brussel"></div>
+      <div><label class="lbl">Land</label><input class="inp" id="nkl-land" placeholder="België" value="België"></div>
+      <div id="nkl-row-vat"><label class="lbl">BTW-nummer</label><input class="inp" id="nkl-vat" placeholder="BE0xxx.xxx.xxx"></div>
+      <div style="grid-column:span 2"><label class="lbl">Notities</label><textarea class="inp" id="nkl-note" rows="2" style="resize:vertical" placeholder="Interne notities…"></textarea></div>
+      <div style="grid-column:span 2"><label style="display:flex;align-items:center;gap:8px;font-size:12px;color:#aaa;cursor:pointer"><input type="checkbox" id="nkl-gdpr"> GDPR-toestemming gegeven</label></div>
+    </div>
+    <div id="nkl-err" style="color:#ef4444;font-size:13px;margin-bottom:10px;display:none"></div>
+    <input type="hidden" id="nkl-id">
+    <div style="display:flex;justify-content:flex-end;gap:10px">
+      <button class="btn-g" onclick="closeModal('mo-new-klant')">Annuleren</button>
+      <button class="btn-p" id="nkl-save-btn" onclick="saveKlant()">Klant opslaan</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ MODAAL: NIEUWE FACTUUR ══════ -->
+<div id="mo-new-fact" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" onclick="if(event.target===this)closeModal('mo-new-fact')">
+  <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:100%;max-width:680px;padding:28px;position:relative">
+    <button onclick="closeModal('mo-new-fact')" style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
+    <div class="sec" style="font-size:16px;margin-bottom:20px">+ Nieuwe Factuur</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+      <div><label class="lbl">Klant *</label><select class="inp" id="nfact-klant" title="Klant"><option value="">— Selecteer klant —</option></select></div>
+      <div><label class="lbl">Type *</label><select class="inp" id="nfact-type" title="Type factuur"><option value="factuur">Factuur</option><option value="offerte">Offerte</option><option value="creditnota">Creditnota</option></select></div>
+      <div><label class="lbl">Gekoppeld werkorder</label><select class="inp" id="nfact-wo" title="Gekoppeld werkorder"><option value="">— Optioneel —</option></select></div>
+      <div><label class="lbl">Betalingsstatus</label><select class="inp" id="nfact-status" title="Betalingsstatus"><option value="concept">Concept</option><option value="verstuurd">Verstuurd</option><option value="betaald">Betaald</option><option value="vervallen">Vervallen</option></select></div>
+      <div><label class="lbl">Factuurdatum</label><input class="inp" type="date" id="nfact-datum" title="Factuurdatum"></div>
+      <div><label class="lbl">Vervaldag</label><input class="inp" type="date" id="nfact-verval" title="Vervaldag"></div>
+      <div><label class="lbl">Bedrag excl. BTW (€)</label><input class="inp" type="number" step="0.01" id="nfact-excl" title="Bedrag excl. BTW" placeholder="0.00" oninput="nfactCalcTotal()"></div>
+      <div><label class="lbl">BTW-bedrag (€)</label><input class="inp" type="number" step="0.01" id="nfact-btw" title="BTW-bedrag" placeholder="0.00" oninput="nfactCalcTotal()"></div>
+      <div><label class="lbl">Totaal incl. BTW (€)</label><input class="inp" type="number" step="0.01" id="nfact-total" title="Totaal incl. BTW" placeholder="0.00" readonly style="background:#161616"></div>
+      <div style="grid-column:span 2"><label class="lbl">Notities</label><textarea class="inp" id="nfact-note" rows="2" style="resize:vertical" placeholder="Interne of externe notitie…"></textarea></div>
+    </div>
+    <div id="nfact-err" style="color:#ef4444;font-size:13px;margin-bottom:10px;display:none"></div>
+    <div style="display:flex;justify-content:flex-end;gap:10px">
+      <button class="btn-g" onclick="closeModal('mo-new-fact')">Annuleren</button>
+      <button class="btn-p" id="nfact-save-btn" onclick="saveNewFactuur()">Factuur aanmaken</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ MODAAL: NIEUWE TIJDREGISTRATIE ══════ -->
+<div id="mo-new-tijd" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" onclick="if(event.target===this)closeModal('mo-new-tijd')">
+  <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:100%;max-width:560px;padding:28px;position:relative">
+    <button onclick="closeModal('mo-new-tijd')" style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
+    <div class="sec" style="font-size:16px;margin-bottom:20px">+ Tijdregistratie</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+      <div><label class="lbl">Medewerker *</label><select class="inp" id="ntijd-emp" title="Medewerker"><option value="">— Selecteer —</option></select></div>
+      <div><label class="lbl">Datum *</label><input class="inp" type="date" id="ntijd-datum"></div>
+      <div><label class="lbl">Starttijd *</label><input class="inp" type="time" id="ntijd-start" value="08:00"></div>
+      <div><label class="lbl">Eindtijd *</label><input class="inp" type="time" id="ntijd-eind" value="09:00"></div>
+      <div style="grid-column:span 2"><label class="lbl">Gekoppeld werkorder</label><select class="inp" id="ntijd-wo" title="Werkorder"><option value="">— Optioneel —</option></select></div>
+      <div style="grid-column:span 2"><label class="lbl">Activiteit / omschrijving</label><input class="inp" id="ntijd-desc" placeholder="Bijv. lak herstelling, montage…"></div>
+    </div>
+    <div id="ntijd-err" style="color:#ef4444;font-size:13px;margin-bottom:10px;display:none"></div>
+    <div style="display:flex;justify-content:flex-end;gap:10px">
+      <button class="btn-g" onclick="closeModal('mo-new-tijd')">Annuleren</button>
+      <button class="btn-p" id="ntijd-save-btn" onclick="saveNewTijdregistratie()">Opslaan</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ MODAAL: NIEUWE MEDEWERKER ══════ -->
+<div id="mo-new-medewerker" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" onclick="if(event.target===this)closeModal('mo-new-medewerker')">
+  <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:100%;max-width:520px;padding:28px;position:relative">
+    <button onclick="closeModal('mo-new-medewerker')" style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
+    <div class="sec" style="font-size:16px;margin-bottom:20px">+ Nieuwe Medewerker</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+      <div><label class="lbl">Voornaam *</label><input class="inp" id="nmed-voornaam" placeholder="Jan"></div>
+      <div><label class="lbl">Naam *</label><input class="inp" id="nmed-naam" placeholder="Janssen"></div>
+      <div><label class="lbl">E-mail</label><input class="inp" type="email" id="nmed-email" placeholder="jan@garage.be"></div>
+      <div><label class="lbl">Telefoon</label><input class="inp" id="nmed-telefoon" placeholder="+32…"></div>
+      <div><label class="lbl">Rol</label><select class="inp" id="nmed-rol"><option value="monteur">Monteur</option><option value="receptie">Receptie</option><option value="boekhouding">Boekhouding</option><option value="admin">Admin</option></select></div>
+      <div><label class="lbl">Uurtarief (€)</label><input class="inp" type="number" step="0.01" min="0" id="nmed-tarief" placeholder="0.00"></div>
+    </div>
+    <div id="nmed-err" style="color:#ef4444;font-size:13px;margin-bottom:10px;display:none"></div>
+    <div style="display:flex;justify-content:flex-end;gap:10px">
+      <button class="btn-g" onclick="closeModal('mo-new-medewerker')">Annuleren</button>
+      <button class="btn-p" id="nmed-btn" onclick="saveNewMedewerker()">Medewerker aanmaken</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ MODAAL: NIEUW VLOOTVOERTUIG ══════ -->
+<div id="mo-new-vlootvoertuig" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" onclick="if(event.target===this)closeModal('mo-new-vlootvoertuig')">
+  <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:100%;max-width:520px;padding:28px;position:relative">
+    <button onclick="closeModal('mo-new-vlootvoertuig')" style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
+    <div class="sec" style="font-size:16px;margin-bottom:20px">+ Vlootvoertuig toevoegen</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+      <div style="grid-column:span 2"><label class="lbl">Kenteken *</label><input class="inp" id="nvl-kenteken" placeholder="1-ABC-234" style="text-transform:uppercase"></div>
+      <div><label class="lbl">Merk</label><input class="inp" id="nvl-merk" placeholder="Volkswagen"></div>
+      <div><label class="lbl">Model</label><input class="inp" id="nvl-model" placeholder="Transporter"></div>
+      <div><label class="lbl">Jaar</label><input class="inp" type="number" id="nvl-jaar" placeholder="2020"></div>
+      <div><label class="lbl">Km-stand</label><input class="inp" type="number" id="nvl-km" placeholder="50000"></div>
+      <div style="grid-column:span 2"><label class="lbl">Vlootbeheerder / Klant</label><input class="inp" id="nvl-klant" placeholder="Bedrijfsnaam"></div>
+    </div>
+    <div id="nvl-err" style="color:#ef4444;font-size:13px;margin-bottom:10px;display:none"></div>
+    <div style="display:flex;justify-content:flex-end;gap:10px">
+      <button class="btn-g" onclick="closeModal('mo-new-vlootvoertuig')">Annuleren</button>
+      <button class="btn-p" id="nvl-btn" onclick="saveNewVlootvoertuig()">Toevoegen</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ MODAAL: NIEUWE AFSPRAAK (PLANNING) ══════ -->
+<div id="mo-plan-detail" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" onclick="if(event.target===this)closeModal('mo-plan-detail')">
+  <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:100%;max-width:620px;padding:28px;position:relative">
+    <button onclick="closeModal('mo-plan-detail')" style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
+    <div class="sec" style="font-size:16px;margin-bottom:20px">Afspraak bewerken</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+      <div style="grid-column:span 2"><label class="lbl">Titel *</label><input class="inp" id="eplan-title" placeholder="Bijv. APK keuring…"></div>
+      <div><label class="lbl">Medewerker</label><select class="inp" id="eplan-emp"><option value="">— Selecteer —</option></select></div>
+      <div><label class="lbl">Datum *</label><input class="inp" type="date" id="eplan-datum"></div>
+      <div><label class="lbl">Starttijd</label><input class="inp" type="time" id="eplan-start"></div>
+      <div><label class="lbl">Eindtijd</label><input class="inp" type="time" id="eplan-eind"></div>
+      <div><label class="lbl">Status</label><select class="inp" id="eplan-status"><option value="gepland">Gepland</option><option value="bevestigd">Bevestigd</option><option value="voltooid">Voltooid</option><option value="geannuleerd">Geannuleerd</option></select></div>
+      <div><label class="lbl">Kleur</label><input class="inp" type="color" id="eplan-color" style="height:36px;padding:2px 6px;cursor:pointer"></div>
+      <div style="grid-column:span 2"><label class="lbl">Omschrijving</label><textarea class="inp" id="eplan-desc" rows="2" style="resize:vertical"></textarea></div>
+    </div>
+    <div id="eplan-err" style="color:#ef4444;font-size:13px;margin-bottom:10px;display:none"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <button class="btn-g" id="eplan-del-btn" onclick="deletePlanItem()" style="color:#ef4444;border-color:#ef444433">🗑 Verwijderen</button>
+      <div style="display:flex;gap:10px">
+        <button class="btn-g" onclick="closeModal('mo-plan-detail')">Annuleren</button>
+        <button class="btn-p" id="eplan-save-btn" onclick="savePlanEdit()">Opslaan</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="mo-new-plan" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" onclick="if(event.target===this)closeModal('mo-new-plan')">
+  <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:100%;max-width:620px;padding:28px;position:relative">
+    <button onclick="closeModal('mo-new-plan')" style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
+    <div class="sec" style="font-size:16px;margin-bottom:20px">+ Nieuwe Afspraak</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+      <div style="grid-column:span 2"><label class="lbl">Titel *</label><input class="inp" id="nplan-title" placeholder="Bijv. APK keuring, bandenwisseling…"></div>
+      <div><label class="lbl">Medewerker *</label><select class="inp" id="nplan-emp" title="Medewerker"><option value="">— Selecteer —</option></select></div>
+      <div><label class="lbl">Datum *</label><input class="inp" type="date" id="nplan-datum" title="Datum"></div>
+      <div><label class="lbl">Starttijd</label><input class="inp" type="time" id="nplan-start" value="08:00"></div>
+      <div><label class="lbl">Eindtijd</label><input class="inp" type="time" id="nplan-eind" value="09:00"></div>
+      <div><label class="lbl">Gekoppeld werkorder</label><select class="inp" id="nplan-wo" title="Gekoppeld werkorder"><option value="">— Optioneel —</option></select></div>
+      <div><label class="lbl">Kleur</label><input class="inp" type="color" id="nplan-color" value="#3b82f6" style="height:36px;padding:2px 6px;cursor:pointer"></div>
+      <div style="grid-column:span 2"><label class="lbl">Omschrijving</label><textarea class="inp" id="nplan-desc" rows="2" style="resize:vertical" placeholder="Optionele details…"></textarea></div>
+    </div>
+    <div id="nplan-err" style="color:#ef4444;font-size:13px;margin-bottom:10px;display:none"></div>
+    <div style="display:flex;justify-content:flex-end;gap:10px">
+      <button class="btn-g" onclick="closeModal('mo-new-plan')">Annuleren</button>
+      <button class="btn-p" id="nplan-save-btn" onclick="saveNewAfspraak()">Afspraak aanmaken</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="js/app.js"></script>
+<!-- Legacy inline script removed — all JS is now in ES modules under js/ -->
+
+<!-- REMOVED: ~4900 lines of inline JavaScript now split into:
+  js/state.js, js/api.js, js/auth.js, js/utils.js, js/ui.js, js/app.js
+  js/modules/dashboard.js, werkorders.js, klanten.js, facturatie.js,
+  voertuigen.js, planning.js, werkbrug.js, tijdregistratie.js,
+  instellingen.js, overige.js
+-->
+
+<!-- Keep Chart.js CDN for dashboard charts (loaded before module) -->
+
+
+</body>
+</html>

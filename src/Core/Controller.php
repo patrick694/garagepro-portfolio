@@ -1,0 +1,231 @@
+<?php
+
+declare(strict_types=1);
+
+namespace GaragePro\Core;
+
+use GaragePro\Config\Config;
+use GaragePro\Config\Permissions;
+
+/**
+ * Base Controller - Abstract class for all controllers
+ */
+abstract class Controller
+{
+    protected Request $request;
+    protected Response $response;
+    protected Logger $logger;
+
+    public function __construct(?Request $request = null)
+    {
+        $this->request = $request ?? new Request();
+        $this->response = new Response();
+        $this->logger = new Logger();
+    }
+
+    /**
+     * Get request object
+     */
+    protected function getRequest(): Request
+    {
+        return $this->request;
+    }
+
+    /**
+     * Get response object
+     */
+    protected function getResponse(): Response
+    {
+        return $this->response;
+    }
+
+    /**
+     * Get logger object
+     */
+    protected function getLogger(): Logger
+    {
+        return $this->logger;
+    }
+
+    /**
+     * Send successful response
+     */
+    protected function success(mixed $data = null, int $statusCode = 200): Response
+    {
+        return $this->response->success($data, $statusCode);
+    }
+
+    /**
+     * Send not found response
+     */
+    protected function notFound(string $message = 'Resource not found'): Response
+    {
+        return $this->response->notFound($message);
+    }
+
+    /**
+     * Send unauthorized response
+     */
+    protected function unauthorized(string $message = 'Unauthorized'): Response
+    {
+        return $this->response->unauthorized($message);
+    }
+
+    /**
+     * Send forbidden response
+     */
+    protected function forbidden(string $message = 'Forbidden'): Response
+    {
+        return $this->response->forbidden($message);
+    }
+
+    /**
+     * Send error response
+     */
+    protected function error(string $message, string $code = 'ERROR', array $details = [], int $statusCode = 400): Response
+    {
+        return $this->response->error($message, $code, $details, $statusCode);
+    }
+
+    /**
+     * Send validation error
+     */
+    protected function validationError(array $errors): Response
+    {
+        return $this->response->validationError($errors);
+    }
+
+    /**
+     * Require authentication.
+     *
+     * Haalt de auth-context op die door AuthMiddleware is gezet.
+     * Fall-back: verificeer JWT opnieuw (voor legacy/edge-cases).
+     */
+    protected function requireAuth(): array
+    {
+        $ctx = $this->request->getAuthContext();
+        if (!empty($ctx)) {
+            return $ctx;
+        }
+
+        // Fall-back: middleware niet doorlopen (CLI/tests)
+        $auth = new Auth();
+        $token = $this->request->getAuthToken();
+
+        if (!$token) {
+            throw new \GaragePro\Exceptions\AuthenticationException('Missing authentication token');
+        }
+
+        $payload = $auth->verifyToken($token);
+        if (!$payload) {
+            throw new \GaragePro\Exceptions\AuthenticationException('Invalid or expired token');
+        }
+
+        return $payload;
+    }
+
+    /**
+     * Require specific role (legacy — prefer requirePermission())
+     */
+    protected function requireRole(string $role): array
+    {
+        $payload = $this->requireAuth();
+
+        if (($payload['role'] ?? null) !== $role) {
+            throw new \GaragePro\Exceptions\AuthorizationException('Insufficient permissions');
+        }
+
+        return $payload;
+    }
+
+    /**
+     * Require one of the given roles.
+     */
+    protected function requireRoles(array $roles): array
+    {
+        $payload = $this->requireAuth();
+        $userRole = $payload['role'] ?? null;
+
+        if (!in_array($userRole, $roles, true)) {
+            throw new \GaragePro\Exceptions\AuthorizationException(
+                'Insufficient permissions. Required: ' . implode(', ', $roles)
+            );
+        }
+
+        return $payload;
+    }
+
+    /**
+     * Require permission via the RBAC matrix.
+     *
+     * @param string $resource  bijv. 'invoice', 'supplier', 'sepay'
+     * @param string $action    bijv. 'index', 'store', 'destroy', 'credentials'
+     */
+    protected function requirePermission(string $resource, string $action): array
+    {
+        $payload = $this->requireAuth();
+        $userRole = $payload['role'] ?? '';
+
+        if (!Permissions::check($resource, $action, $userRole)) {
+            $this->logger->warning("RBAC denied: {$userRole} → {$resource}.{$action}", [
+                'user_id' => $payload['user_id'] ?? null,
+            ]);
+            throw new \GaragePro\Exceptions\AuthorizationException(
+                'Insufficient permissions for this action'
+            );
+        }
+
+        return $payload;
+    }
+
+    /**
+     * Get paginated parameters
+     */
+    protected function getPaginationParams(): array
+    {
+        $page = (int)($this->request->getQuery('page', 1));
+        $perPage = (int)($this->request->getQuery('per_page', 50));
+
+        $config = Config::getInstance();
+        $maxPerPage = $config->get('pagination.max_per_page', 100);
+
+        $page = max(1, $page);
+        $perPage = min(max(1, $perPage), $maxPerPage);
+
+        return [
+            'page' => $page,
+            'per_page' => $perPage,
+            'offset' => ($page - 1) * $perPage,
+        ];
+    }
+
+    /**
+     * Get search parameters
+     */
+    protected function getSearchParams(): array
+    {
+        return [
+            'q' => $this->request->getQuery('q'),
+            'sort' => $this->request->getQuery('sort'),
+            'order' => $this->request->getQuery('order', 'asc'),
+        ];
+    }
+
+    /**
+     * Handle unexpected/internal exceptions safely.
+     *
+     * Logs the real error details (message, class, file, line) and returns
+     * a generic error response so that no database internals, stack traces,
+     * or implementation details leak to API consumers.
+     */
+    protected function handleInternalError(string $context, \Throwable $e): Response
+    {
+        $this->logger->error($context, [
+            'error' => $e->getMessage(),
+            'class' => get_class($e),
+            'file'  => $e->getFile(),
+            'line'  => $e->getLine(),
+        ]);
+        return $this->error('Interne fout', 'INTERNAL_ERROR', [], 500);
+    }
+}

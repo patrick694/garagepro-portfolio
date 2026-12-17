@@ -1,0 +1,54 @@
+flowchart LR
+
+    A["GaragePro Week 1 Execution\nP1 Stabilisatie"]
+
+    subgraph DAY1["D1 — Baseline"]
+      W101["W1-01 Contract matrix FE/BE"]
+      W102["W1-02 Transition validatie"]
+      W103["W1-03 Frontend error handler"]
+    end
+
+    subgraph DAY2["D2 — Integratie hardening"]
+      W104["W1-04 RBAC guards frontend"]
+      W105["W1-05 E2E: WO -> Order -> Delivery"]
+    end
+
+    subgraph DAY3["D3 — Kritieke ketens"]
+      W106["W1-06 E2E: WO -> Invoice -> Payment"]
+      W107A["W1-07 Portal auth/signature (start)"]
+    end
+
+    subgraph DAY4["D4 — Operatie + security"]
+      W107B["W1-07 Portal auth/signature (finish)"]
+      W108["W1-08 Observability + request-id"]
+      W109["W1-09 Webhook/idempotency regressie"]
+    end
+
+    subgraph DAY5["D5 — Release readiness"]
+      W110["W1-10 GO/NO-GO dry run + rollback drill"]
+      GATE["Week 1 Exit Gate"]
+    end
+
+    subgraph AC["Acceptance modules 4/8/14/21"]
+      AC4["M4 Werkorders"]
+      AC8["M8 Facturatie"]
+      AC14["M14 Bestellingen"]
+      AC21["M21 Klantenportaal"]
+    end
+
+    A --> DAY1 --> DAY2 --> DAY3 --> DAY4 --> DAY5
+
+    W105 --> AC4
+    W105 --> AC14
+    W106 --> AC4
+    W106 --> AC8
+    W107B --> AC21
+
+    AC4 --> GATE
+    AC8 --> GATE
+    AC14 --> GATE
+    AC21 --> GATE
+
+    W108 --> GATE
+    W109 --> GATE
+    W110 --> GATE

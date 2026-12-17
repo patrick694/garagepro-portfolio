@@ -1,0 +1,35 @@
+flowchart TB
+
+    A["GaragePro Week 1 Daily Cockpit"]
+
+    subgraph GOALS["Dagdoelen"]
+      G1["Top 3 doelen"]
+      G2["P1 tasks focus"]
+    end
+
+    subgraph EXEC["Execution"]
+      E1["Voltooid vandaag\n(task IDs)"]
+      E2["In uitvoering\nETA"]
+      E3["Blockers + owner"]
+    end
+
+    subgraph QUALITY["Kwaliteit"]
+      Q1["E2E: WO -> Order -> Delivery"]
+      Q2["E2E: WO -> Invoice -> Payment"]
+      Q3["E2E: Portal auth/reset/signature"]
+      Q4["RBAC checks\nreceptie/boekhouding/admin"]
+    end
+
+    subgraph OPS["Operatie"]
+      O1["Error ratio kernflows"]
+      O2["Request-ID tracing actief"]
+      O3["Incidenten vandaag"]
+    end
+
+    subgraph DECISION["Einde dag beslissing"]
+      D1["Status: GREEN / AMBER / RED"]
+      D2["Go volgende dag: JA/NEE"]
+      D3["Plan morgen (3 punten)"]
+    end
+
+    A --> GOALS --> EXEC --> QUALITY --> OPS --> DECISION

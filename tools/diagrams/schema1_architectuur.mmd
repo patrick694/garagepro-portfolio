@@ -1,0 +1,55 @@
+flowchart TD
+    CLIENT["Client\n(Browser / Frontend)"]
+    NGINX["Nginx\ngaragepro.conf"]
+    ENTRY["public/index.php\n(Router bootstrap)"]
+    MW["Middleware Stack\n- AuthMiddleware\n- RateLimitMiddleware\n- CorsMiddleware"]
+    ROUTER["Core Router\n(routes/*)"]
+
+    CLIENT -->|HTTPS| NGINX
+    NGINX --> ENTRY
+    ENTRY --> MW
+    MW --> ROUTER
+
+    subgraph ROUTES["Routes (18 bestanden)"]
+        R1["auth.php"]
+        R2["workorders.php"]
+        R3["invoices.php"]
+        R4["customers.php"]
+        R5["vehicles.php"]
+        R6["employees.php"]
+        R7["fleet.php"]
+        R8["stock.php"]
+        R9["suppliers.php"]
+        R10["users.php"]
+        R11["portal.php"]
+        R12["automation.php"]
+        R13["reports.php NEW"]
+        R14["coda.php"]
+        R15["import.php"]
+        R16["integrations.php"]
+        R17["migrations.php"]
+        R18["status.php"]
+    end
+
+    ROUTER --> ROUTES
+
+    subgraph CORE["Core Framework"]
+        C1["Response\n+ csv() NEW"]
+        C2["Request"]
+        C3["Container (DI)"]
+        C4["EventDispatcher"]
+    end
+
+    subgraph RBAC["RBAC / Permissions"]
+        P1["Permissions.php\nrollen: admin, boekhouding\nreceptie, monteur, klant"]
+        P2["JWT Auth\n(firebase/jwt)"]
+    end
+
+    ROUTES --> CORE
+    CORE --> RBAC
+
+    DB[("MySQL 8\nGaragePro DB")]
+    CORE --> DB
+
+    style R13 fill:#d4edda,stroke:#28a745
+    style C1 fill:#d4edda,stroke:#28a745

@@ -1,0 +1,104 @@
+flowchart LR
+    subgraph MON["👨‍🔧  MONTEUR"]
+        direction TB
+        A1(["🚗 Auto binnengebracht"])
+        A2(["🔧 Start werken"])
+        A3(["⏸️ Pauzeren / Onderdelen"])
+        A4(["✅ Auto klaar"])
+        A5(["📦 Onderdeel uit kast gepakt"])
+    end
+
+    subgraph FE["🖥️  FRONTEND"]
+        direction TB
+        F1["Werkorder modal\nopenWO(id)"]
+        F2["🔴 Manual Override Dropdown\nupdateWOStatus(id, 'WERKEN_GESTART', true)\n⚠️ Waarschuwing bij onlogische stap"]
+        F3["Werkregel rij\n☑️ Uit eigen voorraad checkbox\nmarkUitEigenVoorraad(lineId)"]
+        F4["Factuuroverzicht\n✏️ Edit   🖨️ Print   📧 Mail\ninvoiceApp.print / .sendMail"]
+        F5["Status-dropdown\nbij laden: GET /api/v1/status-registry\n→ kleuren + labels uit DB"]
+    end
+
+    subgraph API["🔌  API ROUTES"]
+        direction TB
+        P1["PUT /workorders/{id}"]
+        P2["POST /workorders/{id}/status"]
+        P3["POST /workorder-lines/{id}/from-stock"]
+        P4["GET  /status-registry"]
+        P5["GET  /invoices/{id}/print"]
+        P6["POST /invoices/{id}/send
+⚠️ code OK · Docker mist SMTP"]
+    end
+
+    subgraph SVC["⚙️  SERVICES"]
+        direction TB
+        S1["WorkorderStatusService\n✅ change() — 5 stappen:\n1 validate  2 update DB\n3 log history  4 notify\n5 → orchestrator"]
+        S2["BridgeTimeOrchestrator 🆕\nhandleStatusChange(woId, status)\nWERKEN_GESTART → start timer\nWACHT / PAUZE / AFGELEVERD → stop"]
+        S3["TimeEntryService 🆕\nstart(woId) → INSERT time_entries\nstop(woId)  → UPDATE end_time\ngetActive(woId)"]
+        S4["WorkorderCostService\n✅ syncTimeEntries(woId)\n→ actual_hours, actual_cost"]
+        S5["StockService\n✅ decrementQuantity()"]
+        S6["InvoiceService\n✅ generatePdf(id)\n🆕 sendEmail(id)"]
+        S7["StatusCache\n✅ getByCode()\n✅ getAll() → registry"]
+    end
+
+    subgraph DB["🗄️  DATABASE"]
+        direction TB
+        D1[("workorders\nstatus · actual_hours\nactual_cost")]
+        D2[("time_entries\nworkorder_id\nstart_time · end_time\ntotal_hours")]
+        D3[("workorder_lines\ntype · from_stock 🆕")]
+        D4[("status_definitions\ncode · label · color\nallowed_transitions")]
+        D5[("invoices\nstatus · total_incl\nklant_id")]
+        D6[("stock_items\npart_code · quantity")]
+    end
+
+    A1 -->|"Werkorder aanmaken"| F1
+    A2 -->|"Status kiezen"| F2
+    A3 -->|"Status kiezen"| F2
+    A4 -->|"Status kiezen"| F2
+    A5 -->|"Checkbox aanvinken"| F3
+
+    F1 --> F2
+    F1 --> F3
+    F2 --> P1
+    F2 --> P2
+    F3 --> P3
+    F5 --> P4
+    F4 --> P5
+    F4 --> P6
+
+    P1 --> S1
+    P2 --> S1
+    P3 --> S5
+    P4 --> S7
+    P5 --> S6
+    P6 --> S6
+
+    S1 -->|"stap 5"| S2
+    S2 -->|"start / stop"| S3
+    S3 -->|"INSERT / UPDATE"| D2
+    S3 -->|"na stop"| S4
+    S4 -->|"aggregate uren"| D1
+    S4 --> D2
+    S5 -->|"OUT beweging"| D6
+    S5 --> D3
+    S6 --> D5
+    S7 --> D4
+    S1 --> D1
+    S1 --> D4
+
+    style S2 fill:#14532d,color:#bbf7d0,stroke:#22c55e,stroke-width:2px
+    style S3 fill:#14532d,color:#bbf7d0,stroke:#22c55e,stroke-width:2px
+    style P4 fill:#14532d,color:#bbf7d0,stroke:#22c55e,stroke-width:2px
+    style P5 fill:#164e63,color:#a5f3fc,stroke:#06b6d4,stroke-width:2px
+    style P6 fill:#78350f,color:#fde68a,stroke:#f59e0b,stroke-width:2px
+    style F4 fill:#164e63,color:#a5f3fc,stroke:#06b6d4,stroke-width:2px
+    style F5 fill:#14532d,color:#bbf7d0,stroke:#22c55e,stroke-width:2px
+    style S1 fill:#14532d,color:#bbf7d0,stroke:#22c55e,stroke-width:2px
+    style S4 fill:#14532d,color:#bbf7d0,stroke:#22c55e,stroke-width:2px
+    style S5 fill:#14532d,color:#bbf7d0,stroke:#22c55e,stroke-width:2px
+    style S6 fill:#164e63,color:#a5f3fc,stroke:#06b6d4,stroke-width:2px
+    style S7 fill:#14532d,color:#bbf7d0,stroke:#22c55e,stroke-width:2px
+    style D2 fill:#1e1b4b,color:#c4b5fd,stroke:#8b5cf6,stroke-width:2px
+    style MON fill:#1c1917,color:#d6d3d1,stroke:#78716c
+    style FE fill:#0f172a,color:#94a3b8,stroke:#334155
+    style API fill:#0f1f0f,color:#86efac,stroke:#166534
+    style SVC fill:#0c1a2e,color:#93c5fd,stroke:#1e40af
+    style DB fill:#1a0a2e,color:#c4b5fd,stroke:#7c3aed

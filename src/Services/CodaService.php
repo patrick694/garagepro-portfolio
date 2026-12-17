@@ -1,0 +1,620 @@
+<?php
+
+declare(strict_types=1);
+
+namespace GaragePro\Services;
+
+use GaragePro\Core\Database;
+use GaragePro\Utils\SecurityHelper;
+
+/**
+ * CodaService — Business logic voor CODA bankimport
+ *
+ * Verwerking van Belgische CODA bankafschriften:
+ * - Import en opslag van CODA bestanden
+ * - Automatische matching via OGM, referentie en bedrag
+ * - Reconciliatie met kasboek
+ * - Conform Belgische bewaarplicht (7 jaar)
+ */
+class CodaService
+{
+    private CodaParserService $parser;
+
+    public function __construct()
+    {
+        $this->parser = new CodaParserService();
+    }
+
+    // ═══ INSTELLINGEN ═══════════════════════════════════════════════════
+
+    public function getSettings(): array
+    {
+        $rows = Database::fetchAll('SELECT setting_key, setting_value, description FROM coda_settings ORDER BY id');
+        $settings = [];
+        foreach ($rows as $row) {
+            $settings[$row['setting_key']] = [
+                'value' => $row['setting_value'],
+                'description' => $row['description'],
+            ];
+        }
+        return $settings;
+    }
+
+    public function updateSettings(array $data): array
+    {
+        foreach ($data as $key => $value) {
+            Database::execute(
+                'UPDATE coda_settings SET setting_value = ? WHERE setting_key = ?',
+                [(string) $value, $key]
+            );
+        }
+        return $this->getSettings();
+    }
+
+    private function getSetting(string $key, string $default = ''): string
+    {
+        $row = Database::fetchOne('SELECT setting_value FROM coda_settings WHERE setting_key = ?', [$key]);
+        return $row ? ($row['setting_value'] ?? $default) : $default;
+    }
+
+    // ═══ IMPORT ═════════════════════════════════════════════════════════
+
+    public function importFile(string $content, string $filename, int $userId): array
+    {
+        // Dupplicaatcontrole
+        $hash = hash('sha256', $content);
+        if ($this->getSetting('duplicate_check', '1') === '1') {
+            $existing = Database::fetchOne('SELECT id, filename FROM coda_files WHERE file_hash = ?', [$hash]);
+            if ($existing) {
+                throw new \RuntimeException("Dit CODA bestand is al geïmporteerd als '{$existing['filename']}' (ID: {$existing['id']})");
+            }
+        }
+
+        // Valideer CODA formaat
+        if (!$this->parser->isValidCodaFile($content)) {
+            throw new \InvalidArgumentException('Ongeldig CODA bestandsformaat. Controleer of het een geldig Belgisch CODA v2 bestand is.');
+        }
+
+        // Parse het bestand
+        $parsed = $this->parser->parse($content);
+
+        if (empty($parsed['statements'])) {
+            throw new \InvalidArgumentException('Geen bankafschriften gevonden in het CODA bestand.');
+        }
+
+        Database::beginTransaction();
+
+        try {
+            // Sla bestand op
+            $header = $parsed['header'] ?? [];
+            Database::execute(
+                'INSERT INTO coda_files (filename, original_content, file_hash, file_size, bank_name, bank_bic, creation_date, uploaded_by, statement_count, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [
+                    $filename,
+                    $content,
+                    $hash,
+                    strlen($content),
+                    $header['addressee'] ?? null,
+                    $header['bic'] ?? null,
+                    $header['creation_date'] ?? null,
+                    $userId,
+                    count($parsed['statements']),
+                    'processing',
+                ]
+            );
+            $fileId = (int) Database::lastInsertId();
+
+            $totalTransactions = 0;
+            $totalMatched = 0;
+
+            foreach ($parsed['statements'] as $stmt) {
+                $txCount = count($stmt['transactions'] ?? []);
+
+                // Bereken totalen
+                $totalDebit = 0.0;
+                $totalCredit = 0.0;
+                foreach ($stmt['transactions'] ?? [] as $tx) {
+                    if ($tx['amount'] < 0) {
+                        $totalDebit += abs($tx['amount']);
+                    } else {
+                        $totalCredit += $tx['amount'];
+                    }
+                }
+
+                // Check balans
+                $calcClosing = ($stmt['opening_balance'] ?? 0) + $totalCredit - $totalDebit;
+                $isBalanced = abs($calcClosing - ($stmt['closing_balance'] ?? 0)) < 0.01 ? 1 : 0;
+
+                // Extract IBAN from account_number field
+                $accountNumber = $stmt['account_number'] ?? '';
+                // CODA sometimes prefixes with structure indicator
+                if (preg_match('/[A-Z]{2}\d{2}/', $accountNumber, $m, PREG_OFFSET_CAPTURE)) {
+                    $accountNumber = substr($accountNumber, (int) $m[0][1]);
+                }
+                $accountNumber = preg_replace('/\s+/', '', $accountNumber);
+
+                Database::execute(
+                    'INSERT INTO coda_statements (coda_file_id, account_number, account_bic, statement_number, sequence_number, opening_balance, closing_balance, opening_date, closing_date, transaction_count, total_debit, total_credit, is_balanced) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    [
+                        $fileId,
+                        $accountNumber,
+                        $header['bic'] ?? null,
+                        $stmt['statement_number'] ?? '0',
+                        $stmt['sequence_number'] ?? null,
+                        $stmt['opening_balance'] ?? 0,
+                        $stmt['closing_balance'] ?? 0,
+                        $stmt['opening_date'] ?? null,
+                        $stmt['closing_date'] ?? null,
+                        $txCount,
+                        $totalDebit,
+                        $totalCredit,
+                        $isBalanced,
+                    ]
+                );
+                $stmtId = (int) Database::lastInsertId();
+
+                // Verwerk transacties
+                foreach ($stmt['transactions'] ?? [] as $tx) {
+                    $txDate = $tx['transaction_date'] ?? $tx['value_date'] ?? $stmt['closing_date'] ?? date('Y-m-d');
+
+                    Database::execute(
+                        'INSERT INTO coda_transactions (statement_id, coda_file_id, sequence_number, detail_number, bank_reference, transaction_date, value_date, amount, transaction_type, transaction_family, transaction_code, transaction_category, type_description, counterparty_name, counterparty_account, counterparty_bic, communication, structured_communication, ogm_type, raw_data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                        [
+                            $stmtId,
+                            $fileId,
+                            $tx['sequence_number'] ?? '',
+                            $tx['detail_number'] ?? '0000',
+                            $tx['bank_reference'] ?? null,
+                            $txDate,
+                            $tx['value_date'] ?? null,
+                            $tx['amount'],
+                            $tx['transaction_type'] ?? null,
+                            $tx['transaction_family'] ?? null,
+                            $tx['transaction_code'] ?? null,
+                            $tx['transaction_category'] ?? null,
+                            $tx['type_description'] ?? null,
+                            $tx['counterparty_name'] ?? null,
+                            $tx['counterparty_account'] ?? null,
+                            $tx['counterparty_bic'] ?? null,
+                            trim($tx['communication'] ?? ''),
+                            $tx['structured_communication'] ?? null,
+                            $tx['ogm_type'] ?? null,
+                            json_encode($tx, JSON_UNESCAPED_UNICODE),
+                        ]
+                    );
+                    $txId = (int) Database::lastInsertId();
+                    $totalTransactions++;
+
+                    // Auto-matching
+                    if ($this->getSetting('auto_match_enabled', '1') === '1') {
+                        $matched = $this->autoMatch($txId, $tx, $userId);
+                        if ($matched) $totalMatched++;
+                    }
+                }
+            }
+
+            // Update bestandsstatus
+            Database::execute('UPDATE coda_files SET status = ? WHERE id = ?', ['completed', $fileId]);
+
+            Database::commit();
+
+            return [
+                'file_id' => $fileId,
+                'filename' => $filename,
+                'statements' => count($parsed['statements']),
+                'transactions' => $totalTransactions,
+                'matched' => $totalMatched,
+                'warnings' => $parsed['warnings'] ?? [],
+                'message' => "CODA bestand succesvol geïmporteerd: {$totalTransactions} transacties, {$totalMatched} automatisch gematcht.",
+            ];
+
+        } catch (\Throwable $e) {
+            Database::rollback();
+            // Update status met foutmelding
+            if (isset($fileId)) {
+                try {
+                    Database::execute('UPDATE coda_files SET status = ?, error_message = ? WHERE id = ?', ['error', $e->getMessage(), $fileId]);
+                } catch (\Throwable $ignore) {}
+            }
+            throw $e;
+        }
+    }
+
+    // ═══ AUTO-MATCHING ══════════════════════════════════════════════════
+
+    private function autoMatch(int $txId, array $tx, int $userId): bool
+    {
+        // 1. OGM matching (100% confidence)
+        if (!empty($tx['structured_communication']) && $this->getSetting('ogm_match_enabled', '1') === '1') {
+            $invoiceId = $this->matchByOGM($tx['structured_communication']);
+            if ($invoiceId) {
+                $this->setMatch($txId, $invoiceId, 'ogm', 100.0, $userId);
+                return true;
+            }
+        }
+
+        // 2. Referentie matching (95%)
+        if (!empty($tx['communication']) && $this->getSetting('reference_match_enabled', '1') === '1') {
+            $invoiceId = $this->matchByReference($tx['communication']);
+            if ($invoiceId) {
+                $this->setMatch($txId, $invoiceId, 'reference', 95.0, $userId);
+                return true;
+            }
+        }
+
+        // 3. Bedrag matching (85%)
+        if ($tx['amount'] > 0 && $this->getSetting('amount_match_enabled', '1') === '1') {
+            $days = (int) $this->getSetting('amount_match_days', '5');
+            $date = $tx['value_date'] ?? $tx['transaction_date'] ?? null;
+            if ($date) {
+                $invoiceId = $this->matchByAmount($tx['amount'], $date, $days);
+                if ($invoiceId) {
+                    $this->setMatch($txId, $invoiceId, 'amount', 85.0, $userId);
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private function matchByOGM(string $ogm): ?int
+    {
+        // Zoek in facturen op gestructureerde mededeling
+        $ogmClean = preg_replace('/[^0-9]/', '', $ogm);
+
+        // Zoek in invoices tabel
+        $invoice = Database::fetchOne(
+            "SELECT id FROM invoices WHERE REPLACE(REPLACE(REPLACE(structured_communication, '+', ''), '/', ''), ' ', '') = ? AND status IN ('sent', 'overdue') LIMIT 1",
+            [$ogmClean]
+        );
+        if ($invoice) return (int) $invoice['id'];
+
+        // Zoek ook op factuurnummer als OGM
+        $invoice = Database::fetchOne(
+            "SELECT id FROM invoices WHERE ogm_reference = ? AND status IN ('sent', 'overdue') LIMIT 1",
+            [$ogm]
+        );
+        if ($invoice) return (int) $invoice['id'];
+
+        return null;
+    }
+
+    private function matchByReference(string $communication): ?int
+    {
+        // Zoek factuurnummers in de mededeling (bijv. FAC-2024-0001, F2024001, etc.)
+        $patterns = [
+            '/\b(FAC[-\/]?\d{4}[-\/]?\d{3,6})\b/i',
+            '/\b(F\d{4,10})\b/i',
+            '/\b(INV[-\/]?\d{4}[-\/]?\d{3,6})\b/i',
+            '/\b(\d{4}[-\/]\d{3,6})\b/',
+        ];
+
+        foreach ($patterns as $pattern) {
+            if (preg_match($pattern, $communication, $matches)) {
+                $ref = $matches[1];
+                $invoice = Database::fetchOne(
+                    "SELECT id FROM invoices WHERE (invoice_number = ? OR invoice_number LIKE ?) AND status IN ('sent', 'overdue') LIMIT 1",
+                    [$ref, '%' . SecurityHelper::escapeSqlLike($ref) . '%']
+                );
+                if ($invoice) return (int) $invoice['id'];
+            }
+        }
+
+        return null;
+    }
+
+    private function matchByAmount(float $amount, string $date, int $dayRange): ?int
+    {
+        // Zoek facturen met exact hetzelfde bedrag binnen datumbereik
+        $invoice = Database::fetchOne(
+            "SELECT id FROM invoices WHERE total_incl_vat = ? AND status IN ('sent', 'overdue') AND invoice_date BETWEEN DATE_SUB(?, INTERVAL ? DAY) AND DATE_ADD(?, INTERVAL ? DAY) LIMIT 1",
+            [$amount, $date, $dayRange, $date, $dayRange]
+        );
+        return $invoice ? (int) $invoice['id'] : null;
+    }
+
+    private function setMatch(int $txId, int $invoiceId, string $type, float $confidence, int $userId): void
+    {
+        Database::execute(
+            'UPDATE coda_transactions SET matched_invoice_id = ?, match_type = ?, match_confidence = ?, matched_at = NOW(), matched_by = ? WHERE id = ?',
+            [$invoiceId, $type, $confidence, $userId, $txId]
+        );
+
+        // Auto-reconcile bij 100% match
+        $threshold = (float) $this->getSetting('auto_reconcile_threshold', '100');
+        if ($confidence >= $threshold) {
+            $this->reconcileTransaction($txId, $userId);
+        }
+    }
+
+    // ═══ HANDMATIGE MATCHING ════════════════════════════════════════════
+
+    public function manualMatch(int $txId, int $invoiceId, int $userId): array
+    {
+        $tx = Database::fetchOne('SELECT id, amount FROM coda_transactions WHERE id = ?', [$txId]);
+        if (!$tx) throw new \RuntimeException('Transactie niet gevonden');
+
+        $invoice = Database::fetchOne('SELECT id, invoice_number, total_incl_vat FROM invoices WHERE id = ?', [$invoiceId]);
+        if (!$invoice) throw new \RuntimeException('Factuur niet gevonden');
+
+        $this->setMatch($txId, $invoiceId, 'manual', 100.0, $userId);
+
+        return [
+            'transaction_id' => $txId,
+            'invoice_id' => $invoiceId,
+            'invoice_number' => $invoice['invoice_number'],
+            'match_type' => 'manual',
+            'confidence' => 100.0,
+        ];
+    }
+
+    public function unmatch(int $txId): void
+    {
+        Database::execute(
+            'UPDATE coda_transactions SET matched_invoice_id = NULL, match_type = ?, match_confidence = NULL, matched_at = NULL, matched_by = NULL WHERE id = ?',
+            ['none', $txId]
+        );
+    }
+
+    // ═══ RECONCILIATIE ══════════════════════════════════════════════════
+
+    public function reconcileTransaction(int $txId, int $userId): void
+    {
+        $tx = Database::fetchOne(
+            'SELECT ct.*, cs.account_number FROM coda_transactions ct JOIN coda_statements cs ON ct.statement_id = cs.id WHERE ct.id = ?',
+            [$txId]
+        );
+        if (!$tx) throw new \RuntimeException('Transactie niet gevonden');
+
+        // Maak kasboekboeking
+        $entryId = $this->createCashbookEntry($tx);
+
+        Database::execute(
+            'UPDATE coda_transactions SET is_reconciled = 1, reconciled_at = NOW(), reconciled_by = ?, cashbook_entry_id = ? WHERE id = ?',
+            [$userId, $entryId, $txId]
+        );
+
+        // Update factuurstatus indien gematcht
+        if (!empty($tx['matched_invoice_id'])) {
+            $this->updateInvoicePaymentStatus((int) $tx['matched_invoice_id'], (float) $tx['amount']);
+        }
+    }
+
+    public function unreconcileTransaction(int $txId): void
+    {
+        $tx = Database::fetchOne('SELECT cashbook_entry_id FROM coda_transactions WHERE id = ?', [$txId]);
+        if ($tx && !empty($tx['cashbook_entry_id'])) {
+            Database::execute('DELETE FROM cashbook_entries WHERE id = ?', [$tx['cashbook_entry_id']]);
+        }
+        Database::execute(
+            'UPDATE coda_transactions SET is_reconciled = 0, reconciled_at = NULL, reconciled_by = NULL, cashbook_entry_id = NULL WHERE id = ?',
+            [$txId]
+        );
+    }
+
+    private function createCashbookEntry(array $tx): ?int
+    {
+        $description = 'CODA: ';
+        if (!empty($tx['counterparty_name'])) {
+            $description .= $tx['counterparty_name'];
+        }
+        if (!empty($tx['communication'])) {
+            $description .= ' - ' . substr(trim($tx['communication']), 0, 100);
+        }
+
+        $type = $tx['amount'] >= 0 ? 'income' : 'expense';
+
+        Database::execute(
+            'INSERT INTO cashbook_entries (date, description, amount, type, category, payment_method, reference, notes, source, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())',
+            [
+                $tx['transaction_date'],
+                $description,
+                abs($tx['amount']),
+                $type,
+                'bank_import',
+                'bank',
+                $tx['bank_reference'] ?? null,
+                'Automatisch aangemaakt via CODA import',
+                'coda',
+            ]
+        );
+
+        return (int) Database::lastInsertId();
+    }
+
+    private function updateInvoicePaymentStatus(int $invoiceId, float $amount): void
+    {
+        $invoice = Database::fetchOne('SELECT id, total_incl_vat, status FROM invoices WHERE id = ?', [$invoiceId]);
+        if (!$invoice) return;
+
+        // Tel totaal ontvangen betalingen
+        $paid = Database::fetchOne(
+            'SELECT COALESCE(SUM(ABS(amount)), 0) as total_paid FROM coda_transactions WHERE matched_invoice_id = ? AND is_reconciled = 1 AND amount > 0',
+            [$invoiceId]
+        );
+        $totalPaid = (float) ($paid['total_paid'] ?? 0);
+
+        $invoiceTotal = (float) $invoice['total_incl_vat'];
+
+        if ($totalPaid >= $invoiceTotal - 0.01) {
+            Database::execute("UPDATE invoices SET status = 'paid', paid_at = NOW() WHERE id = ? AND status != 'paid'", [$invoiceId]);
+        } elseif ($totalPaid > 0) {
+            Database::execute("UPDATE invoices SET status = 'partial' WHERE id = ? AND status NOT IN ('paid', 'partial')", [$invoiceId]);
+        }
+    }
+
+    // ═══ BESTANDEN ══════════════════════════════════════════════════════
+
+    public function getFiles(int $page = 1, int $perPage = 20): array
+    {
+        $offset = ($page - 1) * $perPage;
+        $total = Database::fetchOne('SELECT COUNT(*) as cnt FROM coda_files');
+        $files = Database::fetchAll(
+            'SELECT id, filename, file_size, bank_name, bank_bic, creation_date, upload_date, statement_count, status, error_message, created_at FROM coda_files ORDER BY upload_date DESC LIMIT ? OFFSET ?',
+            [$perPage, $offset]
+        );
+
+        return [
+            'data' => $files,
+            'pagination' => [
+                'page' => $page,
+                'per_page' => $perPage,
+                'total' => (int) ($total['cnt'] ?? 0),
+                'total_pages' => (int) ceil(($total['cnt'] ?? 0) / $perPage),
+            ],
+        ];
+    }
+
+    public function getFileDetail(int $id): ?array
+    {
+        $file = Database::fetchOne('SELECT id, filename, file_size, bank_name, bank_bic, creation_date, upload_date, statement_count, status, error_message, created_at FROM coda_files WHERE id = ?', [$id]);
+        if (!$file) return null;
+
+        $file['statements'] = Database::fetchAll(
+            'SELECT * FROM coda_statements WHERE coda_file_id = ? ORDER BY id',
+            [$id]
+        );
+
+        foreach ($file['statements'] as &$stmt) {
+            $stmt['transactions'] = Database::fetchAll(
+                'SELECT * FROM coda_transactions WHERE statement_id = ? ORDER BY sequence_number',
+                [$stmt['id']]
+            );
+        }
+
+        return $file;
+    }
+
+    public function getOriginalFile(int $id): ?array
+    {
+        return Database::fetchOne('SELECT filename, original_content FROM coda_files WHERE id = ?', [$id]);
+    }
+
+    public function deleteFile(int $id): void
+    {
+        $file = Database::fetchOne('SELECT id FROM coda_files WHERE id = ?', [$id]);
+        if (!$file) throw new \RuntimeException('CODA bestand niet gevonden');
+
+        // Verwijder gerelateerde kasboekboekingen
+        $entries = Database::fetchAll(
+            'SELECT cashbook_entry_id FROM coda_transactions WHERE coda_file_id = ? AND cashbook_entry_id IS NOT NULL',
+            [$id]
+        );
+        foreach ($entries as $entry) {
+            Database::execute('DELETE FROM cashbook_entries WHERE id = ?', [$entry['cashbook_entry_id']]);
+        }
+
+        Database::execute('DELETE FROM coda_files WHERE id = ?', [$id]);
+    }
+
+    // ═══ TRANSACTIES ════════════════════════════════════════════════════
+
+    public function getTransactions(int $statementId, int $page = 1, int $perPage = 50): array
+    {
+        $offset = ($page - 1) * $perPage;
+        $total = Database::fetchOne('SELECT COUNT(*) as cnt FROM coda_transactions WHERE statement_id = ?', [$statementId]);
+
+        $txs = Database::fetchAll(
+            'SELECT ct.*, cs.account_number FROM coda_transactions ct JOIN coda_statements cs ON ct.statement_id = cs.id WHERE ct.statement_id = ? ORDER BY ct.sequence_number LIMIT ? OFFSET ?',
+            [$statementId, $perPage, $offset]
+        );
+
+        return [
+            'data' => $txs,
+            'pagination' => [
+                'page' => $page,
+                'per_page' => $perPage,
+                'total' => (int) ($total['cnt'] ?? 0),
+                'total_pages' => (int) ceil(($total['cnt'] ?? 0) / $perPage),
+            ],
+        ];
+    }
+
+    public function searchTransactions(array $filters, int $page = 1, int $perPage = 50): array
+    {
+        $where = [];
+        $params = [];
+
+        if (!empty($filters['date_from'])) {
+            $where[] = 'ct.transaction_date >= ?';
+            $params[] = $filters['date_from'];
+        }
+        if (!empty($filters['date_to'])) {
+            $where[] = 'ct.transaction_date <= ?';
+            $params[] = $filters['date_to'];
+        }
+        if (isset($filters['reconciled'])) {
+            $where[] = 'ct.is_reconciled = ?';
+            $params[] = (int) $filters['reconciled'];
+        }
+        if (!empty($filters['match_type'])) {
+            $where[] = 'ct.match_type = ?';
+            $params[] = $filters['match_type'];
+        }
+        if (!empty($filters['search'])) {
+            $where[] = '(ct.counterparty_name LIKE ? OR ct.communication LIKE ? OR ct.structured_communication LIKE ? OR ct.counterparty_account LIKE ?)';
+            $s = '%' . SecurityHelper::escapeSqlLike($filters['search']) . '%';
+            $params = array_merge($params, [$s, $s, $s, $s]);
+        }
+        if (!empty($filters['min_amount'])) {
+            $where[] = 'ABS(ct.amount) >= ?';
+            $params[] = (float) $filters['min_amount'];
+        }
+        if (!empty($filters['max_amount'])) {
+            $where[] = 'ABS(ct.amount) <= ?';
+            $params[] = (float) $filters['max_amount'];
+        }
+
+        $whereClause = $where ? 'WHERE ' . implode(' AND ', $where) : '';
+        $offset = ($page - 1) * $perPage;
+
+        $countParams = $params;
+        $total = Database::fetchOne(
+            "SELECT COUNT(*) as cnt FROM coda_transactions ct JOIN coda_statements cs ON ct.statement_id = cs.id {$whereClause}",
+            $countParams
+        );
+
+        $params[] = $perPage;
+        $params[] = $offset;
+        $txs = Database::fetchAll(
+            "SELECT ct.*, cs.account_number, cf.filename FROM coda_transactions ct JOIN coda_statements cs ON ct.statement_id = cs.id JOIN coda_files cf ON ct.coda_file_id = cf.id {$whereClause} ORDER BY ct.transaction_date DESC, ct.id DESC LIMIT ? OFFSET ?",
+            $params
+        );
+
+        return [
+            'data' => $txs,
+            'pagination' => [
+                'page' => $page,
+                'per_page' => $perPage,
+                'total' => (int) ($total['cnt'] ?? 0),
+                'total_pages' => (int) ceil(($total['cnt'] ?? 0) / $perPage),
+            ],
+        ];
+    }
+
+    public function getUnreconciled(): array
+    {
+        return Database::fetchAll('SELECT * FROM v_coda_unreconciled LIMIT 200');
+    }
+
+    // ═══ STATISTIEKEN ══════════════════════════════════════════════════
+
+    public function getStats(): array
+    {
+        $stats = [];
+
+        $stats['files'] = Database::fetchOne('SELECT COUNT(*) as total, COALESCE(SUM(statement_count), 0) as statements FROM coda_files WHERE status = ?', ['completed']);
+
+        $txStats = Database::fetchOne("SELECT COUNT(*) as total, SUM(CASE WHEN is_reconciled = 1 THEN 1 ELSE 0 END) as reconciled, SUM(CASE WHEN match_type != 'none' THEN 1 ELSE 0 END) as matched, SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END) as total_credit, SUM(CASE WHEN amount < 0 THEN ABS(amount) ELSE 0 END) as total_debit FROM coda_transactions");
+        $stats['transactions'] = $txStats;
+
+        $matchStats = Database::fetchAll("SELECT match_type, COUNT(*) as count FROM coda_transactions WHERE match_type != 'none' GROUP BY match_type");
+        $stats['match_breakdown'] = $matchStats;
+
+        $recent = Database::fetchAll('SELECT id, filename, upload_date, statement_count, status FROM coda_files ORDER BY upload_date DESC LIMIT 5');
+        $stats['recent_files'] = $recent;
+
+        return $stats;
+    }
+}

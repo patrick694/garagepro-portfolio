@@ -1,0 +1,105 @@
+/**
+ * GaragePro — API Communication Layer
+ * Handles all HTTP communication with the backend REST API.
+ *
+ * @module api
+ */
+
+import { API, token } from './state.js';
+import { doLogout } from './auth.js';
+
+// ── URL Helpers ──
+
+export function normalizeEndpoint(endpoint = '') {
+  let path = String(endpoint || '').trim();
+  if (!path) return '';
+  path = path.replace(/^https?:\/\/[^/]+/i, '');
+  path = path.replace(/^\/+/, '');
+  path = path.replace(/^garagepro\/+/, '');
+  path = path.replace(/^api\/v1\/+/, '');
+  return path;
+}
+
+export function buildApiUrl(endpoint = '', params = '') {
+  const path = normalizeEndpoint(endpoint);
+  const query = params || '';
+  return path ? `${API}/${path}${query}` : `${API}${query}`;
+}
+
+export async function parseJsonSafe(response) {
+  try { return await response.json(); } catch (_) { return null; }
+}
+
+export function apiErrorMessage(payload, fallback = 'Onbekende fout') {
+  if (!payload) return fallback;
+  if (typeof payload.error === 'string' && payload.error.trim()) return payload.error;
+  if (payload.error && typeof payload.error.message === 'string' && payload.error.message.trim()) return payload.error.message;
+  if (typeof payload.message === 'string' && payload.message.trim()) return payload.message;
+  return fallback;
+}
+
+// ── Core Fetch ──
+
+export async function apiFetch(endpoint, params = '', method = 'GET', body = null) {
+  try {
+    const upperMethod = (method || 'GET').toUpperCase();
+    const options = {
+      method: upperMethod,
+      headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
+    };
+    if (body !== null && upperMethod !== 'GET' && upperMethod !== 'HEAD') {
+      options.body = JSON.stringify(body);
+    }
+
+    const r = await fetch(buildApiUrl(endpoint, params), options);
+    const j = await parseJsonSafe(r);
+
+    if (r.status === 401) { doLogout(); return null; }
+    if (!r.ok) {
+      return {
+        success: false,
+        status: r.status,
+        error: j?.error || { message: j?.message || `HTTP ${r.status}` },
+        data: j?.data ?? null
+      };
+    }
+
+    if (upperMethod === 'GET') return j?.data ?? j ?? [];
+    return j ?? { success: true, data: null };
+  } catch (e) {
+    return method === 'GET' ? [] : { success: false, error: { message: e.message } };
+  }
+}
+
+export async function apiFetchMeta(endpoint, params = '') {
+  try {
+    const r = await fetch(buildApiUrl(endpoint, params), {
+      headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
+    });
+    if (r.status === 401) { doLogout(); return { data: [], meta: {} }; }
+    const j = await parseJsonSafe(r);
+    return j;
+  } catch (e) { return { data: [], meta: {} }; }
+}
+
+export async function fetchAllVehicles() {
+  const first = await apiFetchMeta('vehicles', '?per_page=100&page=1');
+  if (!first?.data) return [];
+  const total = first.data.total || 0;
+  const pages = Math.ceil(total / 100);
+  if (pages <= 1) return first.data.items || [];
+  const rest = await Promise.all(
+    Array.from({ length: pages - 1 }, (_, i) =>
+      apiFetchMeta('vehicles', `?per_page=100&page=${i + 2}`)
+    )
+  );
+  const all = [...(first.data.items || [])];
+  rest.forEach(r => { if (r?.data?.items) all.push(...r.data.items); });
+  return all;
+}
+
+// ── Register globals for inline onclick handlers ──
+window.apiFetch = apiFetch;
+window.apiFetchMeta = apiFetchMeta;
+window.apiErrorMessage = apiErrorMessage;
+window.buildApiUrl = buildApiUrl;

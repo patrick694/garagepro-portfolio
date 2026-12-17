@@ -1,0 +1,41 @@
+flowchart TB
+
+    A["GaragePro Sprintboard Morgen\n2026-02-28"]
+
+    subgraph KICKOFF["09:00-10:00"]
+      K1["Scope lock"]
+      K2["Contract matrix update"]
+    end
+
+    subgraph EXEC1["10:00-12:30"]
+      E1["BE: transitions + RBAC"]
+      E2["FE: settings conformance pass 1"]
+      E3["QA: E2E run #1"]
+    end
+
+    subgraph EXEC2["13:00-15:30"]
+      X1["BE+FE: fixronde op fails"]
+      X2["QA: E2E run #2"]
+    end
+
+    subgraph OPS["15:30-16:15"]
+      O1["Ops safety guard checks"]
+      O2["Request-ID trace bewijs"]
+    end
+
+    subgraph DECIDE["16:15-17:00"]
+      D1["GO/NO-GO precheck"]
+      D2["EOD besluit GREEN/AMBER/RED"]
+    end
+
+    subgraph GATES["P1 Gates"]
+      G1["Flows A/B/C 2x PASS"]
+      G2["Settings conformance 5/5"]
+      G3["Open P1 defects < 3"]
+    end
+
+    A --> KICKOFF --> EXEC1 --> EXEC2 --> OPS --> DECIDE
+    EXEC1 --> GATES
+    EXEC2 --> GATES
+    OPS --> GATES
+    GATES --> DECIDE

@@ -1,0 +1,642 @@
+openapi: 3.1.0
+info:
+  title: GaragePro REST API
+  version: "1.0"
+  description: |
+    REST API voor het GaragePro garage-managementsysteem.
+
+    Alle endpoints (behalve POST /auth/login en GET /health/ping) vereisen een
+    JWT Bearer token in de Authorization header.
+
+    Rollen: admin, monteur, receptie, boekhouding
+
+servers:
+  - url: https://garagepro.local/garagepro/api/v1
+    description: Productie-server
+
+security:
+  - BearerAuth: []
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    ApiSuccess:
+      type: object
+      properties:
+        success: {type: boolean}
+        data: {type: object}
+        timestamp: {type: string, format: date-time}
+
+    ApiError:
+      type: object
+      properties:
+        success: {type: boolean, example: false}
+        error:
+          type: object
+          properties:
+            code: {type: string}
+            message: {type: string}
+            details: {type: array, items: {type: string}}
+        timestamp: {type: string, format: date-time}
+
+    PaginatedList:
+      type: object
+      properties:
+        success: {type: boolean}
+        data:
+          type: object
+          properties:
+            items: {type: array, items: {}}
+            total: {type: integer}
+            page: {type: integer}
+            per_page: {type: integer}
+            total_pages: {type: integer}
+
+    Customer:
+      type: object
+      properties:
+        id: {type: integer, readOnly: true}
+        name: {type: string}
+        email: {type: string, format: email}
+        phone: {type: string}
+        vat_number: {type: string}
+        is_active: {type: boolean}
+
+    Vehicle:
+      type: object
+      properties:
+        id: {type: integer, readOnly: true}
+        customer_id: {type: integer}
+        license_plate: {type: string}
+        brand: {type: string}
+        model: {type: string}
+        vin: {type: string, minLength: 17, maxLength: 17}
+        fuel_type: {type: string, enum: [benzine, diesel, elektrisch, hybride, lpg]}
+        mileage: {type: integer}
+
+    Workorder:
+      type: object
+      properties:
+        id: {type: integer, readOnly: true}
+        order_number: {type: string, readOnly: true}
+        customer_id: {type: integer}
+        vehicle_id: {type: integer}
+        status: {type: string}
+        description: {type: string}
+        total_price: {type: number}
+
+    StockItem:
+      type: object
+      properties:
+        id: {type: integer, readOnly: true}
+        part_code: {type: string}
+        part_name: {type: string}
+        ean: {type: string}
+        sell_price: {type: number}
+        vat_percentage: {type: number, enum: [0, 6, 12, 21]}
+        quantity_in_stock: {type: integer}
+
+    Employee:
+      type: object
+      properties:
+        id: {type: integer, readOnly: true}
+        name: {type: string}
+        email: {type: string, format: email}
+        role: {type: string, enum: [admin, monteur, receptie, boekhouding]}
+        hourly_rate: {type: number}
+        is_active: {type: boolean}
+
+    TimeEntry:
+      type: object
+      properties:
+        id: {type: integer, readOnly: true}
+        employee_id: {type: integer}
+        date: {type: string, format: date}
+        start_time: {type: string, example: "08:00"}
+        end_time: {type: string, example: "17:00"}
+        break_minutes: {type: integer, minimum: 0, maximum: 480}
+        total_hours: {type: number}
+        status: {type: string, enum: [concept, ingediend, goedgekeurd, afgekeurd]}
+
+    HealthStatus:
+      type: object
+      properties:
+        status: {type: string, enum: [ok, warning, error]}
+        timestamp: {type: string, format: date-time}
+        response_ms: {type: number}
+        checks: {type: object}
+
+  responses:
+    Unauthorized:
+      description: Ontbrekend of ongeldig JWT-token
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/ApiError"}
+    Forbidden:
+      description: Onvoldoende rechten
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/ApiError"}
+    NotFound:
+      description: Resource niet gevonden
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/ApiError"}
+    ValidationError:
+      description: Ongeldige invoer (422)
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/ApiError"}
+
+  parameters:
+    IdPath:
+      name: id
+      in: path
+      required: true
+      schema: {type: integer}
+    PageQuery:
+      name: page
+      in: query
+      schema: {type: integer, default: 1}
+    PerPageQuery:
+      name: per_page
+      in: query
+      schema: {type: integer, default: 25, maximum: 100}
+    SearchQuery:
+      name: q
+      in: query
+      schema: {type: string}
+
+tags:
+  - {name: Authenticatie, description: Inloggen en token beheer}
+  - {name: Klanten, description: Klantenbeheer CRUD}
+  - {name: Voertuigen, description: Voertuigbeheer}
+  - {name: Werkorders, description: Werkorderbeheer en workflow}
+  - {name: Magazijn, description: Onderdelen en voorraad}
+  - {name: Medewerkers, description: Medewerkersbeheer}
+  - {name: Tijdregistratie, description: Uren registratie}
+  - {name: Import, description: Factuur-import PDF/XML/LEGACY}
+  - {name: Automatisering, description: Geplande taken en job queue}
+  - {name: Health, description: Systeemstatus en monitoring}
+
+paths:
+  /auth/login:
+    post:
+      tags: [Authenticatie]
+      summary: Inloggen
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: {type: string, format: email}
+                password: {type: string, minLength: 8}
+      responses:
+        "200":
+          description: Token uitgifte
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ApiSuccess"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "429":
+          description: Rate limiet bereikt
+          headers:
+            Retry-After: {schema: {type: integer}}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ApiError"}
+
+  /auth/refresh:
+    post:
+      tags: [Authenticatie]
+      summary: Token vernieuwen
+      responses:
+        "200": {description: Nieuw token, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+
+  /auth/logout:
+    post:
+      tags: [Authenticatie]
+      summary: Uitloggen
+      responses:
+        "200": {description: Uitgelogd, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+
+  /auth/me:
+    get:
+      tags: [Authenticatie]
+      summary: Huidig ingelogde gebruiker
+      responses:
+        "200": {description: Gebruikersdata, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+
+  /customers:
+    get:
+      tags: [Klanten]
+      summary: Klantenlijst
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+        - {$ref: "#/components/parameters/SearchQuery"}
+      responses:
+        "200": {description: Klantenlijst, content: {application/json: {schema: {$ref: "#/components/schemas/PaginatedList"}}}}
+    post:
+      tags: [Klanten]
+      summary: Klant aanmaken
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/Customer"}}}}
+      responses:
+        "201": {description: Aangemaakt, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /customers/{id}:
+    parameters: [{$ref: "#/components/parameters/IdPath"}]
+    get:
+      tags: [Klanten]
+      summary: Klant ophalen
+      responses:
+        "200": {description: Klant, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "404": {$ref: "#/components/responses/NotFound"}
+    patch:
+      tags: [Klanten]
+      summary: Klant bijwerken
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/Customer"}}}}
+      responses:
+        "200": {description: Bijgewerkt, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "422": {$ref: "#/components/responses/ValidationError"}
+    delete:
+      tags: [Klanten]
+      summary: Klant verwijderen
+      responses:
+        "200": {description: Verwijderd, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+
+  /vehicles:
+    get:
+      tags: [Voertuigen]
+      summary: Voertuigenlijst
+      parameters: [{$ref: "#/components/parameters/PageQuery"}, {$ref: "#/components/parameters/SearchQuery"}]
+      responses:
+        "200": {description: Voertuigenlijst, content: {application/json: {schema: {$ref: "#/components/schemas/PaginatedList"}}}}
+    post:
+      tags: [Voertuigen]
+      summary: Voertuig aanmaken
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/Vehicle"}}}}
+      responses:
+        "201": {description: Aangemaakt, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /vehicles/{id}:
+    parameters: [{$ref: "#/components/parameters/IdPath"}]
+    get:
+      tags: [Voertuigen]
+      summary: Voertuig ophalen
+      responses:
+        "200": {description: Voertuig, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "404": {$ref: "#/components/responses/NotFound"}
+    patch:
+      tags: [Voertuigen]
+      summary: Voertuig bijwerken
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/Vehicle"}}}}
+      responses:
+        "200": {description: Bijgewerkt, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+    delete:
+      tags: [Voertuigen]
+      summary: Voertuig verwijderen
+      responses:
+        "200": {description: Verwijderd, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+
+  /workorders:
+    get:
+      tags: [Werkorders]
+      summary: Werkorderlijst
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+        - {$ref: "#/components/parameters/SearchQuery"}
+        - {name: status, in: query, schema: {type: string}}
+        - {name: customer_id, in: query, schema: {type: integer}}
+      responses:
+        "200": {description: Werkorderlijst, content: {application/json: {schema: {$ref: "#/components/schemas/PaginatedList"}}}}
+    post:
+      tags: [Werkorders]
+      summary: Werkorder aanmaken
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/Workorder"}}}}
+      responses:
+        "201": {description: Aangemaakt, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /workorders/{id}:
+    parameters: [{$ref: "#/components/parameters/IdPath"}]
+    get:
+      tags: [Werkorders]
+      summary: Werkorder ophalen
+      responses:
+        "200": {description: Werkorder, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "404": {$ref: "#/components/responses/NotFound"}
+    patch:
+      tags: [Werkorders]
+      summary: Werkorder bijwerken
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/Workorder"}}}}
+      responses:
+        "200": {description: Bijgewerkt, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+    delete:
+      tags: [Werkorders]
+      summary: Werkorder verwijderen
+      responses:
+        "200": {description: Verwijderd, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+
+  /workorders/{id}/status:
+    parameters: [{$ref: "#/components/parameters/IdPath"}]
+    patch:
+      tags: [Werkorders]
+      summary: Werkorder-status wijzigen
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: {type: string}
+                comment: {type: string}
+      responses:
+        "200": {description: Status gewijzigd, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "400": {description: Ongeldige status-overgang}
+
+  /stock:
+    get:
+      tags: [Magazijn]
+      summary: Artikelenlijst
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/SearchQuery"}
+        - {name: category, in: query, schema: {type: string}}
+      responses:
+        "200": {description: Artikelenlijst, content: {application/json: {schema: {$ref: "#/components/schemas/PaginatedList"}}}}
+    post:
+      tags: [Magazijn]
+      summary: Artikel aanmaken
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/StockItem"}}}}
+      responses:
+        "201": {description: Aangemaakt, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /stock/{id}:
+    parameters: [{$ref: "#/components/parameters/IdPath"}]
+    get:
+      tags: [Magazijn]
+      summary: Artikel ophalen
+      responses:
+        "200": {description: Artikel, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "404": {$ref: "#/components/responses/NotFound"}
+    patch:
+      tags: [Magazijn]
+      summary: Artikel bijwerken
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/StockItem"}}}}
+      responses:
+        "200": {description: Bijgewerkt, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "422": {$ref: "#/components/responses/ValidationError"}
+    delete:
+      tags: [Magazijn]
+      summary: Artikel verwijderen
+      responses:
+        "200": {description: Verwijderd, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+
+  /employees:
+    get:
+      tags: [Medewerkers]
+      summary: Medewerkerslijst
+      parameters: [{$ref: "#/components/parameters/PageQuery"}, {$ref: "#/components/parameters/SearchQuery"}]
+      responses:
+        "200": {description: Medewerkerslijst, content: {application/json: {schema: {$ref: "#/components/schemas/PaginatedList"}}}}
+    post:
+      tags: [Medewerkers]
+      summary: Medewerker aanmaken
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/Employee"}}}}
+      responses:
+        "201": {description: Aangemaakt, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /employees/{id}:
+    parameters: [{$ref: "#/components/parameters/IdPath"}]
+    get:
+      tags: [Medewerkers]
+      summary: Medewerker ophalen
+      responses:
+        "200": {description: Medewerker, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "404": {$ref: "#/components/responses/NotFound"}
+    patch:
+      tags: [Medewerkers]
+      summary: Medewerker bijwerken
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/Employee"}}}}
+      responses:
+        "200": {description: Bijgewerkt, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /time-entries:
+    get:
+      tags: [Tijdregistratie]
+      summary: Tijdregistratielijst
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {name: employee_id, in: query, schema: {type: integer}}
+        - {name: status, in: query, schema: {type: string}}
+        - {name: date, in: query, schema: {type: string, format: date}}
+      responses:
+        "200": {description: Tijdregistratielijst, content: {application/json: {schema: {$ref: "#/components/schemas/PaginatedList"}}}}
+    post:
+      tags: [Tijdregistratie]
+      summary: Tijdregistratie aanmaken
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/TimeEntry"}}}}
+      responses:
+        "201": {description: Aangemaakt, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /time-entries/{id}:
+    parameters: [{$ref: "#/components/parameters/IdPath"}]
+    get:
+      tags: [Tijdregistratie]
+      summary: Tijdregistratie ophalen
+      responses:
+        "200": {description: Tijdregistratie, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "404": {$ref: "#/components/responses/NotFound"}
+    patch:
+      tags: [Tijdregistratie]
+      summary: Tijdregistratie bijwerken
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/TimeEntry"}}}}
+      responses:
+        "200": {description: Bijgewerkt, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "422": {$ref: "#/components/responses/ValidationError"}
+    delete:
+      tags: [Tijdregistratie]
+      summary: Tijdregistratie verwijderen
+      responses:
+        "200": {description: Verwijderd, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+
+  /import/upload:
+    post:
+      tags: [Import]
+      summary: Upload en parse factuurbestand (PDF/XML/HTML, max 20 MB)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+      responses:
+        "200": {description: Geparsede factuurdata met suggesties, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /import/parse-file:
+    post:
+      tags: [Import]
+      summary: Parse bestaand bestand uit incoming directory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [filename]
+              properties:
+                filename: {type: string}
+      responses:
+        "200": {description: Geparsede data, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /import/incoming:
+    get:
+      tags: [Import]
+      summary: Bestanden in incoming backup directory
+      parameters: [{name: type, in: query, schema: {type: string, enum: [pdf, xml, eml, all], default: all}}]
+      responses:
+        "200": {description: Bestandenlijst, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+
+  /import/batch-parse:
+    post:
+      tags: [Import]
+      summary: Batch-parse meerdere bestanden
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                filenames: {type: array, items: {type: string}}
+                type: {type: string, enum: [pdf, xml]}
+                limit: {type: integer, default: 10, maximum: 50}
+      responses:
+        "200": {description: Batch-resultaten, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+
+  /import/legacy-invoices:
+    post:
+      tags: [Import]
+      summary: LEGACY Excel facturen importeren (preview of uitvoeren)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                execute: {type: boolean, default: false, description: false=preview / true=uitvoeren}
+      responses:
+        "200": {description: Import-resultaat, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+
+  /import/legacy-incoming:
+    post:
+      tags: [Import]
+      summary: LEGACY Excel inkomende leveranciersfacturen importeren
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                execute: {type: boolean, default: false}
+      responses:
+        "200": {description: Import-resultaat, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+
+  /automation/status:
+    get:
+      tags: [Automatisering]
+      summary: Status geautomatiseerde taken
+      responses:
+        "200": {description: Status, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+
+  /automation/run:
+    post:
+      tags: [Automatisering]
+      summary: Alle taken handmatig starten
+      responses:
+        "200": {description: Taken gestart, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+
+  /jobs/stats:
+    get:
+      tags: [Automatisering]
+      summary: Job queue statistieken
+      responses:
+        "200": {description: Statistieken, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+
+  /jobs/failed:
+    get:
+      tags: [Automatisering]
+      summary: Mislukte jobs
+      responses:
+        "200": {description: Mislukte jobs, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+
+  /jobs/retry/{id}:
+    parameters: [{$ref: "#/components/parameters/IdPath"}]
+    post:
+      tags: [Automatisering]
+      summary: Mislukte job opnieuw inplannen
+      responses:
+        "200": {description: Opnieuw ingepland, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+
+  /jobs/purge:
+    delete:
+      tags: [Automatisering]
+      summary: Oude mislukte jobs opruimen
+      responses:
+        "200": {description: Opgeruimd, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+
+  /health:
+    get:
+      tags: [Health]
+      summary: Volledige systeemstatus (DB, schijf, uploads, PHP, job queue)
+      responses:
+        "200": {description: Gezond, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "503": {description: Fout, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+
+  /health/ping:
+    get:
+      tags: [Health]
+      summary: Liveness check (geen auth)
+      security: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: {type: boolean}
+                  data:
+                    type: object
+                    properties:
+                      status: {type: string, example: ok}
+                      timestamp: {type: string, format: date-time}

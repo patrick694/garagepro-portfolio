@@ -1,0 +1,698 @@
+/**
+ * GaragePro — Instellingen Module
+ * Settings tabs: profiel, gebruikers, facturatie, email, automatie, integraties, backup, systeem.
+ * Integration settings modals: DIV, Sepay, CarPass, Peppol, CODA.
+ *
+ * @module modules/instellingen
+ */
+
+import { API, token, DATA } from '../state.js';
+import { apiFetch, apiFetchMeta, apiErrorMessage } from '../api.js';
+import { esc, fmtDate, isValidEmailAddress } from '../utils.js';
+
+let instInitialized = false;
+let _editGebId = null;
+let LABOR_RATE = parseInt(localStorage.getItem('gp_labor_rate')||'60',10) || 60;
+
+export function initInstellingen() {
+  if (!instInitialized) {
+    instInitialized = true;
+    showInstTab('profiel', document.querySelector('#inst-tabs .nav-item'));
+  }
+}
+
+export function showInstTab(tab, el) {
+  document.querySelectorAll('#inst-tabs .nav-item').forEach(n => {
+    n.style.background = '';
+    n.style.color = '';
+    n.style.borderLeft = '';
+  });
+  if (el) {
+    el.style.background = 'rgba(59,130,246,.15)';
+    el.style.color = '#60a5fa';
+    el.style.borderLeft = '3px solid #D4AF37';
+  }
+  const c = document.getElementById('inst-content');
+  c.innerHTML = '<div style="padding:30px;text-align:center;color:#555"><div class="spin" style="margin:0 auto 10px"></div>Laden\u2026</div>';
+  if (tab === 'profiel')       renderInstProfiel();
+  else if (tab === 'gebruikers') renderInstGebruikers();
+  else if (tab === 'facturatie') renderInstFacturatie();
+  else if (tab === 'email')      renderInstEmail();
+  else if (tab === 'automatie')  renderInstAutomatie();
+  else if (tab === 'integraties') renderInstIntegraties();
+  else if (tab === 'backup')     renderInstBackup();
+  else if (tab === 'systeem')    renderInstSysteem();
+}
+
+// ──── Profiel ────
+async function renderInstProfiel() {
+  const el = document.getElementById('inst-content');
+  el.innerHTML = '<div style="text-align:center;padding:40px"><div class="spin" style="margin:0 auto 10px"></div>Laden\u2026</div>';
+  const r = await apiFetchMeta('settings');
+  const s = r.data || {};
+  el.innerHTML = `
+    <div class="sec" style="font-size:15px;margin-bottom:16px">Garageprofiel</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px">
+      <div><label class="lbl">Garagenaam *</label><input class="inp" id="isp-naam" value="${esc(s.company_name||'')}"></div>
+      <div><label class="lbl">Rechtsvorm</label><input class="inp" id="isp-vorm" value="${esc(s.legal_name||s.legal_form||'')}"></div>
+      <div><label class="lbl">BTW-nummer</label><input class="inp" id="isp-vat" value="${esc(s.vat_number||'')}"></div>
+      <div><label class="lbl">KBO-nummer</label><input class="inp" id="isp-kbo" value="${esc(s.kbo_number||'')}"></div>
+      <div><label class="lbl">Adres</label><input class="inp" id="isp-adres" value="${esc(s.address||'')}"></div>
+      <div><label class="lbl">Postcode</label><input class="inp" id="isp-postcode" value="${esc(s.postal_code||'')}"></div>
+      <div><label class="lbl">Stad</label><input class="inp" id="isp-stad" value="${esc(s.city||'')}"></div>
+      <div><label class="lbl">Telefoon</label><input class="inp" id="isp-phone" value="${esc(s.phone||'')}"></div>
+      <div><label class="lbl">E-mail</label><input class="inp" type="email" id="isp-email" value="${esc(s.email||'')}"></div>
+      <div><label class="lbl">Website</label><input class="inp" id="isp-website" value="${esc(s.website||'')}"></div>
+      <div><label class="lbl">IBAN</label><input class="inp" id="isp-iban" value="${esc(s.iban||'')}"></div>
+      <div><label class="lbl">Erkenningsnummer</label><input class="inp" id="isp-erkn" value="${esc(s.erkenning||'')}"></div>
+      <div style="grid-column:span 2"><label class="lbl">Factuurvoetstuk (onderaan elke factuur)</label>
+        <textarea class="inp" id="isp-footer" rows="2" style="resize:vertical">${esc(s.invoice_footer||'')}</textarea>
+      </div>
+    </div>
+    <div id="isp-msg" style="text-align:right;margin-bottom:8px;font-size:12px;display:none"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px">
+      <button class="btn-g" onclick="renderInstProfiel()">Annuleren</button>
+      <button class="btn-p" id="isp-btn" onclick="saveInstProfiel()">Opslaan</button>
+    </div>`;
+}
+
+export function saveWerkplaatsSettings() {
+  const n = parseInt(document.getElementById('isp-bruggen')?.value||'2',10);
+  const r = parseFloat(document.getElementById('isp-uurtarief')?.value||'60');
+  if (n >= 1 && n <= 20) localStorage.setItem('gp_nr_bruggen', n);
+  if (r >= 0) { localStorage.setItem('gp_labor_rate', r); LABOR_RATE = r; }
+}
+
+export async function saveInstProfiel() {
+  const btn = document.getElementById('isp-btn');
+  const msg = document.getElementById('isp-msg');
+  btn.disabled = true; btn.textContent = 'Opslaan\u2026';
+  msg.style.display = 'none';
+  const payload = {
+    company_name:   document.getElementById('isp-naam').value.trim(),
+    legal_name:     document.getElementById('isp-vorm').value.trim(),
+    vat_number:     document.getElementById('isp-vat').value.trim(),
+    kbo_number:     document.getElementById('isp-kbo').value.trim(),
+    address:        document.getElementById('isp-adres').value.trim(),
+    postal_code:    document.getElementById('isp-postcode').value.trim(),
+    city:           document.getElementById('isp-stad').value.trim(),
+    phone:          document.getElementById('isp-phone').value.trim(),
+    email:          document.getElementById('isp-email').value.trim(),
+    website:        document.getElementById('isp-website').value.trim(),
+    iban:           document.getElementById('isp-iban').value.trim(),
+    erkenning:      document.getElementById('isp-erkn').value.trim(),
+    invoice_footer: document.getElementById('isp-footer').value.trim(),
+  };
+  if (!payload.company_name) {
+    msg.style.display = 'block'; msg.style.color = '#ef4444';
+    msg.textContent = 'Garagenaam is verplicht';
+    btn.disabled = false; btn.textContent = 'Opslaan'; return;
+  }
+  if (payload.email && !isValidEmailAddress(payload.email)) {
+    msg.style.display = 'block'; msg.style.color = '#ef4444';
+    msg.textContent = 'Geef een geldig e-mailadres in';
+    btn.disabled = false; btn.textContent = 'Opslaan'; return;
+  }
+  saveWerkplaatsSettings();
+  try {
+    const r = await fetch(`${API}/settings`, {
+      method:'PUT', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
+      body: JSON.stringify(payload),
+    });
+    const j = await r.json();
+    msg.style.display = 'block';
+    if (j.success) { msg.style.color = '#16a34a'; msg.textContent = '\u2713 Wijzigingen opgeslagen'; }
+    else { msg.style.color = '#ef4444'; msg.textContent = apiErrorMessage(j, 'Fout bij opslaan'); }
+  } catch(e) {
+    msg.style.display = 'block'; msg.style.color = '#ef4444';
+    msg.textContent = 'Verbindingsfout: ' + e.message;
+  }
+  btn.disabled = false; btn.textContent = 'Opslaan';
+}
+
+// ──── Gebruikers ────
+async function renderInstGebruikers() {
+  const r = await apiFetchMeta('users');
+  const users = Array.isArray(r.data) ? r.data : (r.data?.items || []);
+  DATA._allUsers = users;
+  const roleMap = {admin:'#fef3c7,#92400e',boekhouding:'#dbeafe,#1e3a8a',receptie:'#dcfce7,#14532d',monteur:'#ede9fe,#4c1d95'};
+  document.getElementById('inst-content').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+      <div class="sec" style="font-size:15px">Gebruikers &amp; rechten</div>
+      <button class="btn-p" onclick="openNewGebruiker()">+ Gebruiker</button>
+    </div>
+    <table class="tbl">
+      <thead><tr><th>Naam</th><th>E-mail</th><th>Rol</th><th>Status</th><th>Laatste login</th><th></th></tr></thead>
+      <tbody>
+        ${users.map(u => {
+          const [bg,fg] = (roleMap[u.role]||'#f8fafc,#475569').split(',');
+          return `<tr>
+            <td style="font-weight:600">${esc(u.name)}</td>
+            <td style="color:#9a9a9a;font-size:12px">${esc(u.email)}</td>
+            <td><span class="badge" style="background:${bg};color:${fg}">${esc(u.role)}</span></td>
+            <td>${u.is_active ? '<span class="badge" style="background:#dcfce7;color:#14532d">Actief</span>' : '<span class="badge" style="background:#fef2f2;color:#991b1b">Inactief</span>'}</td>
+            <td style="font-size:12px;color:#777">${fmtDate(u.last_login)}</td>
+            <td><button class="btn-g" style="font-size:11px;padding:3px 8px" onclick="openEditGebruiker(${u.id})">Bewerken</button></td>
+          </tr>`;
+        }).join('')}
+      </tbody>
+    </table>`;
+}
+
+export function openNewGebruiker() {
+  ['ngb-name','ngb-email','ngb-pass'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('ngb-pass').placeholder = 'Min. 8 tekens';
+  document.getElementById('ngb-role').value = 'medewerker';
+  document.getElementById('ngb-active').checked = true;
+  document.getElementById('ngb-err').style.display = 'none';
+  const btn = document.getElementById('ngb-btn');
+  btn.disabled = false; btn.textContent = 'Gebruiker aanmaken'; btn.onclick = saveNewGebruiker;
+  document.querySelector('#mo-new-gebruiker .modal-hdr span').textContent = 'Gebruiker toevoegen';
+  window.openModal('mo-new-gebruiker');
+}
+
+export async function saveNewGebruiker() {
+  const errEl = document.getElementById('ngb-err');
+  const btn   = document.getElementById('ngb-btn');
+  errEl.style.display = 'none';
+  const name  = document.getElementById('ngb-name').value.trim();
+  const email = document.getElementById('ngb-email').value.trim();
+  const pass  = document.getElementById('ngb-pass').value;
+  if (!name)  { errEl.textContent = 'Naam is verplicht'; errEl.style.display = 'block'; return; }
+  if (!email) { errEl.textContent = 'E-mail is verplicht'; errEl.style.display = 'block'; return; }
+  if (!isValidEmailAddress(email)) { errEl.textContent = 'Geef een geldig e-mailadres in'; errEl.style.display = 'block'; return; }
+  if (!pass || pass.length < 8) { errEl.textContent = 'Wachtwoord min. 8 tekens'; errEl.style.display = 'block'; return; }
+  const payload = { name, email, password: pass, role: document.getElementById('ngb-role').value, is_active: document.getElementById('ngb-active').checked ? 1 : 0 };
+  btn.disabled = true; btn.textContent = 'Aanmaken\u2026';
+  try {
+    const r = await fetch(`${API}/users`, { method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+    const j = await r.json();
+    if (j.success || r.ok) { window.closeModal('mo-new-gebruiker'); renderInstGebruikers(); }
+    else { errEl.textContent = apiErrorMessage(j, 'Fout bij aanmaken'); errEl.style.display = 'block'; btn.disabled = false; btn.textContent = 'Gebruiker aanmaken'; }
+  } catch(e) { errEl.textContent = 'Verbindingsfout: ' + e.message; errEl.style.display = 'block'; btn.disabled = false; btn.textContent = 'Gebruiker aanmaken'; }
+}
+
+export function openEditGebruiker(id) {
+  _editGebId = id;
+  const u = (DATA._allUsers || []).find(x => x.id == id);
+  if (u) {
+    document.getElementById('ngb-name').value  = u.name  || '';
+    document.getElementById('ngb-email').value = u.email || '';
+    document.getElementById('ngb-pass').value  = '';
+    document.getElementById('ngb-pass').placeholder = 'Leeg = wachtwoord ongewijzigd';
+    document.getElementById('ngb-role').value  = u.role  || 'medewerker';
+    document.getElementById('ngb-active').checked = !!u.is_active;
+  }
+  document.querySelector('#mo-new-gebruiker .modal-hdr span').textContent = 'Gebruiker bewerken';
+  document.getElementById('ngb-err').style.display = 'none';
+  const btn = document.getElementById('ngb-btn');
+  btn.disabled = false; btn.textContent = 'Opslaan'; btn.onclick = saveEditGebruiker;
+  window.openModal('mo-new-gebruiker');
+}
+
+export async function saveEditGebruiker() {
+  const errEl = document.getElementById('ngb-err');
+  const btn   = document.getElementById('ngb-btn');
+  errEl.style.display = 'none';
+  const name  = document.getElementById('ngb-name').value.trim();
+  const email = document.getElementById('ngb-email').value.trim();
+  const pass  = document.getElementById('ngb-pass').value;
+  if (!name)  { errEl.textContent = 'Naam is verplicht'; errEl.style.display = 'block'; return; }
+  if (!email) { errEl.textContent = 'E-mail is verplicht'; errEl.style.display = 'block'; return; }
+  if (!isValidEmailAddress(email)) { errEl.textContent = 'Geef een geldig e-mailadres in'; errEl.style.display = 'block'; return; }
+  if (pass && pass.length < 8) { errEl.textContent = 'Wachtwoord min. 8 tekens'; errEl.style.display = 'block'; return; }
+  const payload = { name, email, role: document.getElementById('ngb-role').value, is_active: document.getElementById('ngb-active').checked ? 1 : 0 };
+  if (pass) payload.password = pass;
+  btn.disabled = true; btn.textContent = 'Opslaan\u2026';
+  try {
+    const r = await fetch(`${API}/users/${_editGebId}`, { method:'PUT', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+    const j = await r.json();
+    if (j.success || r.ok) {
+      window.closeModal('mo-new-gebruiker');
+      document.querySelector('#mo-new-gebruiker .modal-hdr span').textContent = 'Gebruiker toevoegen';
+      btn.textContent = 'Gebruiker aanmaken'; btn.onclick = saveNewGebruiker;
+      renderInstGebruikers();
+    } else { errEl.textContent = apiErrorMessage(j, 'Fout bij opslaan'); errEl.style.display = 'block'; btn.disabled = false; btn.textContent = 'Opslaan'; }
+  } catch(e) { errEl.textContent = 'Verbindingsfout: ' + e.message; errEl.style.display = 'block'; btn.disabled = false; btn.textContent = 'Opslaan'; }
+}
+
+// ──── Facturatie ────
+async function renderInstFacturatie() {
+  const el = document.getElementById('inst-content');
+  el.innerHTML = '<div style="text-align:center;padding:40px"><div class="spin" style="margin:0 auto 10px"></div>Laden\u2026</div>';
+  const r = await apiFetchMeta('settings');
+  const s = r.data || {};
+  const vatVal = parseInt(s.default_vat_rate) || 21;
+  el.innerHTML = `
+    <div class="sec" style="font-size:15px;margin-bottom:16px">Facturatie &amp; BTW</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px">
+      <div><label class="lbl">Standaard BTW-tarief</label>
+        <select class="inp" id="isf-vat">
+          <option value="21" ${vatVal===21?'selected':''}>21%</option>
+          <option value="6" ${vatVal===6?'selected':''}>6%</option>
+          <option value="0" ${vatVal===0?'selected':''}>0% (vrijgesteld)</option>
+        </select>
+      </div>
+      <div><label class="lbl">Betaaltermijn (dagen)</label><input class="inp" type="number" id="isf-days" value="${esc(String(s.payment_days||30))}"></div>
+      <div><label class="lbl">Factuurnummer prefix</label><input class="inp" id="isf-fprefix" value="${esc(s.invoice_prefix||'F-')}"></div>
+      <div><label class="lbl">Werkbonnummer prefix</label><input class="inp" id="isf-wprefix" value="${esc(s.workorder_prefix||'WO-')}"></div>
+      <div><label class="lbl">IBAN</label><input class="inp" id="isf-iban" value="${esc(s.iban||'')}"></div>
+      <div><label class="lbl">BIC</label><input class="inp" id="isf-bic" value="${esc(s.bic||'')}"></div>
+      <div style="grid-column:span 2"><label class="lbl">Betalingsinstructie op factuur</label>
+        <textarea class="inp" id="isf-note" rows="2" style="resize:vertical">${esc(s.payment_note||'')}</textarea>
+      </div>
+    </div>
+    <div id="isf-msg" style="text-align:right;margin-bottom:8px;font-size:12px;display:none"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px">
+      <button class="btn-g" onclick="renderInstFacturatie()">Annuleren</button>
+      <button class="btn-p" id="isf-btn" onclick="saveInstFacturatie()">Opslaan</button>
+    </div>`;
+}
+
+export async function saveInstFacturatie() {
+  const btn = document.getElementById('isf-btn');
+  const msg = document.getElementById('isf-msg');
+  btn.disabled = true; btn.textContent = 'Opslaan\u2026';
+  msg.style.display = 'none';
+  const paymentDays = parseInt(document.getElementById('isf-days').value, 10);
+  if (Number.isNaN(paymentDays) || paymentDays < 1 || paymentDays > 365) {
+    msg.style.display = 'block'; msg.style.color = '#ef4444';
+    msg.textContent = 'Betaaltermijn moet tussen 1 en 365 dagen liggen';
+    btn.disabled = false; btn.textContent = 'Opslaan'; return;
+  }
+  const payload = {
+    default_vat_rate: parseInt(document.getElementById('isf-vat').value),
+    payment_days:     paymentDays,
+    invoice_prefix:   document.getElementById('isf-fprefix').value.trim(),
+    workorder_prefix: document.getElementById('isf-wprefix').value.trim(),
+    iban:             document.getElementById('isf-iban').value.trim(),
+    bic:              document.getElementById('isf-bic').value.trim(),
+    payment_note:     document.getElementById('isf-note').value.trim(),
+  };
+  try {
+    const r = await fetch(`${API}/settings`, { method:'PUT', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+    const j = await r.json();
+    msg.style.display = 'block';
+    if (j.success) { msg.style.color = '#16a34a'; msg.textContent = '\u2713 Facturatie-instellingen opgeslagen'; }
+    else { msg.style.color = '#ef4444'; msg.textContent = apiErrorMessage(j, 'Fout bij opslaan'); }
+  } catch(e) { msg.style.display = 'block'; msg.style.color = '#ef4444'; msg.textContent = 'Verbindingsfout: ' + e.message; }
+  btn.disabled = false; btn.textContent = 'Opslaan';
+}
+
+// ──── Email ────
+async function renderInstEmail() {
+  const [eR, nR] = await Promise.all([apiFetchMeta('email/status'), apiFetchMeta('notifications/log?per_page=10')]);
+  const em = eR.data || {};
+  const notifs = (nR.data?.notifications) || [];
+  const ok = em.available;
+  document.getElementById('inst-content').innerHTML = `
+    <div class="sec" style="font-size:15px;margin-bottom:16px">E-mail &amp; notificaties</div>
+    <div style="background:#2a2a2a;border:1px solid #333;border-left:3px solid ${ok?'#16a34a':'#ef4444'};border-radius:10px;padding:14px;margin-bottom:16px;display:flex;align-items:center;gap:12px">
+      <span style="font-size:26px">${ok?'\u2705':'\u274c'}</span>
+      <div>
+        <div style="font-weight:700;font-size:14px;color:#e8e0cc">${esc(em.provider||'E-mail')}</div>
+        <div style="font-size:12px;color:#9a9a9a">${esc(em.message||'Status onbekend')}</div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px">
+      <div style="background:#2a2a2a;border:1px solid #333;border-radius:10px;padding:12px">
+        <div style="font-size:11px;color:#777;text-transform:uppercase;margin-bottom:8px">Notificaties</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn-g" style="font-size:11px" onclick="triggerAutomation('notifications/process-reminders',event)">\ud83d\udd14 Herinneringen uitvoeren</button>
+          <button class="btn-g" style="font-size:11px" onclick="renderInstEmail()">\u21bb Vernieuwen</button>
+        </div>
+      </div>
+      <div style="background:#2a2a2a;border:1px solid #333;border-radius:10px;padding:12px">
+        <div style="font-size:11px;color:#777;text-transform:uppercase;margin-bottom:8px">Test e-mail</div>
+        <div style="display:flex;gap:8px;align-items:flex-end">
+          <div style="flex:1"><label class="lbl">Ontvanger</label><input class="inp" id="ise-to" type="email" placeholder="test@garage.be"></div>
+          <button class="btn-p" id="ise-btn" style="font-size:11px" onclick="sendInstTestEmail()">Verstuur test</button>
+        </div>
+        <div id="ise-msg" style="font-size:12px;margin-top:8px;display:none"></div>
+      </div>
+    </div>
+    <div class="sec" style="font-size:13px;margin-bottom:8px">Recente notificaties</div>
+    <table class="tbl">
+      <thead><tr><th>Datum</th><th>Ontvanger</th><th>Onderwerp</th><th>Type</th><th>Status</th></tr></thead>
+      <tbody>
+        ${notifs.length ? notifs.map(n => `<tr>
+            <td style="font-size:11px;color:#777;white-space:nowrap">${fmtDate(n.sent_at||n.created_at)}</td>
+            <td style="font-size:12px">${esc(n.recipient_email||'\u2014')}</td>
+            <td style="font-size:12px">${esc((n.subject||'').substring(0,45))}</td>
+            <td style="font-size:11px;color:#777">${esc(n.event_type||'\u2014')}</td>
+            <td><span class="badge" style="background:${n.status==='SENT'?'#dcfce7':'#fef2f2'};color:${n.status==='SENT'?'#14532d':'#991b1b'}">${esc(n.status)}</span></td>
+          </tr>`).join('') : '<tr><td colspan="5" style="color:#555;padding:16px;text-align:center">Geen notificaties</td></tr>'}
+      </tbody>
+    </table>`;
+}
+
+export async function sendInstTestEmail() {
+  const to = document.getElementById('ise-to').value.trim();
+  const btn = document.getElementById('ise-btn');
+  const msg = document.getElementById('ise-msg');
+  msg.style.display = 'none';
+  if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+    msg.style.display = 'block'; msg.style.color = '#ef4444'; msg.textContent = 'Geef een geldig e-mailadres in'; return;
+  }
+  btn.disabled = true; btn.textContent = 'Verzenden\u2026';
+  const r = await apiFetch('email/send','','POST',{to, subject:'GaragePro test e-mail', body:'Dit is een testbericht vanuit Instellingen > E-mail & notificaties.'});
+  msg.style.display = 'block';
+  if (r?.success) { msg.style.color = '#16a34a'; msg.textContent = r.data?.message || '\u2713 Test e-mail verstuurd'; }
+  else { msg.style.color = '#ef4444'; msg.textContent = r?.error?.message || r?.message || 'Fout bij verzenden van test e-mail'; }
+  btn.disabled = false; btn.textContent = 'Verstuur test';
+}
+
+// ──── Automatie ────
+async function renderInstAutomatie() {
+  const r = await apiFetchMeta('automation/status');
+  const data = r.data || {};
+  const tasks = data.tasks || {};
+  const health = data.cron_health || {};
+  const summary = data.summary || {};
+  const taskDefs = [
+    ['keuring_reminder','\ud83d\udd14','Keuring Herinneringen','automation/overdue-invoices'],
+    ['invoice_overdue_reminder','\ud83d\udcb6','Vervallen Facturen','automation/overdue-invoices'],
+    ['contract_expiry_warning','\ud83d\udccb','Contract Verloop','automation/contract-expiry'],
+    ['low_stock_alert','\ud83d\udce6','Lage Voorraad Alert','automation/low-stock'],
+    ['backup','\ud83d\udcbe','Database Backup','automation/backup'],
+  ];
+  const hOk = health.status === 'ok';
+  let html = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+      <div class="sec" style="font-size:15px">Automatie &amp; taken</div>
+      <button class="btn-p" onclick="triggerAutomation('automation/run',event)">\u25b6 Alles uitvoeren</button>
+    </div>
+    <div style="background:#2a2a2a;border:1px solid #333;border-radius:10px;padding:12px 16px;margin-bottom:14px;display:flex;gap:24px;flex-wrap:wrap">
+      <div><div style="font-size:10px;color:#777;text-transform:uppercase">Cron</div>
+        <div style="font-weight:700;font-size:13px;color:${hOk?'#16a34a':'#ef4444'}">${hOk?'\u2705 Actief':'\u26a0\ufe0f Inactief'}</div></div>
+      <div><div style="font-size:10px;color:#777;text-transform:uppercase">Openst. facturen</div>
+        <div style="font-weight:700;font-size:13px">${summary.overdue_invoices||0}</div></div>
+      <div><div style="font-size:10px;color:#777;text-transform:uppercase">Lage voorraad</div>
+        <div style="font-weight:700;font-size:13px">${summary.low_stock_items||0} art.</div></div>
+      <div><div style="font-size:10px;color:#777;text-transform:uppercase">Verlopende contracten</div>
+        <div style="font-weight:700;font-size:13px">${summary.expiring_contracts||0}</div></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px">`;
+  taskDefs.forEach(([key, icon, label, endpoint]) => {
+    const t = tasks[key] || {};
+    const ok = t.last_status === 'SENT' || t.last_status === 'OK';
+    const never = t.last_status === 'NEVER' || !t.last_status;
+    const stBg = ok ? '#dcfce7' : (never ? '#f8fafc' : '#fef3c7');
+    const stFg = ok ? '#14532d' : (never ? '#475569' : '#78350f');
+    html += `<div style="background:#2a2a2a;border:1px solid #333;border-radius:10px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center">
+      <div style="display:flex;align-items:center;gap:12px"><span style="font-size:20px">${icon}</span>
+        <div><div style="font-weight:600;font-size:13px;color:#e8e0cc">${label}</div>
+          <div style="font-size:11px;color:#777">Laatste: ${t.last_run ? fmtDate(t.last_run) : 'Nooit uitgevoerd'}</div></div></div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span class="badge" style="background:${stBg};color:${stFg}">${t.last_status||'\u2014'}</span>
+        <button class="btn-g" style="font-size:11px;padding:3px 10px" onclick="triggerAutomation('${endpoint}',event)">\u25b6 Nu</button></div></div>`;
+  });
+  html += '</div>';
+  document.getElementById('inst-content').innerHTML = html;
+}
+
+export async function triggerAutomation(endpoint, ev) {
+  const btn = ev ? ev.target : event.target;
+  const orig = btn.textContent;
+  btn.disabled = true; btn.textContent = '\u2026';
+  try {
+    const r = await fetch(`${API}/${endpoint}`, {method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'}});
+    const j = await r.json();
+    btn.textContent = j.success ? '\u2713' : '\u2717';
+    setTimeout(() => { btn.textContent = orig; btn.disabled = false; }, 2500);
+  } catch(e) { btn.textContent = '\u2717'; btn.disabled = false; }
+}
+
+// ──── Integraties ────
+async function renderInstIntegraties() {
+  const [gR, eR, pR, cR, sR, dR, coR] = await Promise.all([
+    apiFetchMeta('google/status'), apiFetchMeta('email/status'), apiFetchMeta('peppol/settings'),
+    apiFetchMeta('carpass/settings'), apiFetchMeta('sepay/settings'), apiFetchMeta('div/settings'), apiFetchMeta('coda/settings'),
+  ]);
+  const g = gR.data||{}, em = eR.data||{}, p = pR.data||{}, cp = cR.data||{}, s = sR.data||{}, div = dR.data||{}, coda = coR.data||{};
+  const codaAuto = coda.auto_match_enabled?.value === '1';
+  const codaIban = coda.default_account_number?.value || '\u2014';
+  const carpassActive = cp.is_active == 1;
+  const sepayActive = s.is_active == 1;
+  const peppolActive = p.is_active == 1;
+  const divActive = div.is_active == 1;
+
+  const carpassActions = carpassActive
+    ? `<button class="btn-g" style="font-size:11px" onclick="openCarpassSettings()">Instellingen</button><button class="btn-g" style="font-size:11px" onclick="testIntegration('carpass/test',event)">Test</button>`
+    : `<button class="btn-p" style="font-size:11px" onclick="openCarpassSettings()">Verbinden</button>`;
+  const sepayActions = sepayActive
+    ? `<button class="btn-g" style="font-size:11px" onclick="openSepaySettings()">Instellingen</button><button class="btn-g" style="font-size:11px" onclick="testIntegration('sepay/test',event)">Test</button>`
+    : `<button class="btn-p" style="font-size:11px" onclick="openSepaySettings()">Verbinden</button>`;
+  const peppolActions = peppolActive
+    ? `<button class="btn-g" style="font-size:11px" onclick="openPeppolSettings()">Instellingen</button><button class="btn-g" style="font-size:11px" onclick="testIntegration('peppol/test',event)">Test</button>`
+    : `<button class="btn-p" style="font-size:11px" onclick="openPeppolSettings()">Verbinden</button>`;
+  const divActions = divActive
+    ? `<button class="btn-g" style="font-size:11px" onclick="openDivSettings()">Instellingen</button><button class="btn-g" style="font-size:11px" onclick="testIntegration('div/test',event)">Test</button>`
+    : `<button class="btn-p" style="font-size:11px" onclick="openDivSettings()">Verbinden</button>`;
+
+  function integCard(icon, name, connected, detail, actionHtml) {
+    const col = connected ? '#16a34a' : '#9a9a9a';
+    const badgeStyle = connected ? 'background:#dcfce7;color:#14532d' : 'background:#f1f5f9;color:#475569';
+    return `<div style="background:#2a2a2a;border:1px solid #333;border-left:3px solid ${col};border-radius:10px;padding:14px;display:flex;justify-content:space-between;align-items:center">
+      <div style="display:flex;align-items:center;gap:12px"><span style="font-size:26px">${icon}</span>
+        <div><div style="font-weight:700;font-size:14px;color:#e8e0cc">${name}</div>
+          <div style="font-size:11px;color:#9a9a9a;margin-top:2px">${esc(detail)}</div></div></div>
+      <div style="display:flex;align-items:center;gap:8px"><span class="badge" style="${badgeStyle}">${connected ? '\u2713 Verbonden' : 'Niet actief'}</span>${actionHtml || ''}</div></div>`;
+  }
+
+  const moduleScript = document.querySelector('script[type="module"][src]');
+  const moduleSrc = moduleScript?.getAttribute('src') || '';
+  const runtimeLabel = moduleSrc.includes('/js/app.js')
+    ? 'Modulaire frontend (frontend/js/app.js)'
+    : (moduleSrc.includes('/assets/index-') ? 'Gebundelde frontend assets' : 'Onbekende runtime');
+  const runtimeHint = moduleSrc || window.location.pathname;
+
+  document.getElementById('inst-content').innerHTML = `
+    <div class="sec" style="font-size:15px;margin-bottom:16px">Integraties</div>
+    <div style="background:#2a2a2a;border:1px solid #333;border-left:3px solid #D4AF37;border-radius:10px;padding:10px 12px;margin-bottom:12px">
+      <div style="font-size:11px;color:#9a9a9a;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">Runtime check</div>
+      <div style="font-size:12px;color:#e8e0cc;font-weight:600">${esc(runtimeLabel)}</div>
+      <div style="font-size:11px;color:#777;word-break:break-all">${esc(runtimeHint)}</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      ${integCard('\ud83d\udcc5','Google Calendar', g.connected===true,
+        g.connected ? `Verbonden als ${g.email||'\u2014'}` : 'Niet gekoppeld',
+        g.connected ? `<button class="btn-g" style="font-size:11px" onclick="triggerAutomation('google/sync',event)">Synchroniseer</button>` :
+        `<a href="${API}/google/auth" target="_blank" class="btn-p" style="font-size:11px;text-decoration:none;padding:5px 12px">Koppelen</a>`)}
+      ${integCard('\ud83d\udce7','Gmail (E-mail)', em.available===true, em.message||'Status onbekend', '')}
+      ${integCard('\ud83c\udff7\ufe0f','CarPass Belgi\u00eb', carpassActive,
+        `Gebruiker: ${cp.username||'\u2014'} \u00b7 Bedrijf: ${cp.enterprise_number||'\u2014'} \u00b7 Sandbox: ${cp.sandbox?'Ja':'Nee'}`,
+        carpassActions)}
+      ${integCard('\ud83d\udcb3','Sepay (Online betalen)', sepayActive,
+        `Login: ${s.login||'\u2014'} \u00b7 Terminal: ${s.terminal_id||'\u2014'} \u00b7 Auto-betaald: ${s.auto_mark_paid?'Ja':'Nee'}`,
+        sepayActions)}
+      ${integCard('\ud83d\udcc4','Peppol (E-facturatie)', peppolActive,
+        `Peppol ID: ${p.peppol_id||'\u2014'} \u00b7 API key: ${p.has_api_key?'\u2713 Ingesteld':'Niet ingesteld'} \u00b7 Sandbox: ${p.sandbox?'Ja':'Nee'}`,
+        peppolActions)}
+      ${integCard('\ud83c\udfe6','CODA (Bankimport)', true,
+        `Auto-match: ${codaAuto ? 'Ja' : 'Nee'} \u00b7 Standaard IBAN: ${codaIban}`,
+        `<button class="btn-g" style="font-size:11px" onclick="openCodaSettings()">Instellingen</button><button class="btn-g" style="font-size:11px" onclick="show('coda',null)">Open CODA</button>`)}
+      ${integCard('\ud83d\ude97','DIV (Voertuiginschrijving)', divActive,
+        div.webdiv_username ? `Gebruiker: ${div.webdiv_username} \u00b7 KBO: ${div.enterprise_number||'\u2014'} \u00b7 Paswoord: ${div.has_password?'\u2713 Ingesteld':'Niet ingesteld'}` : 'WebDIV portaal voor inschrijving van voertuigen',
+        divActions)}
+    </div>`;
+}
+
+export async function testIntegration(endpoint, ev) {
+  const btn = ev ? ev.target : event.target;
+  const orig = btn.textContent;
+  btn.disabled = true; btn.textContent = '\u2026';
+  try {
+    const r = await fetch(`${API}/${endpoint}`, {method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'}});
+    const j = await r.json();
+    btn.textContent = j.success ? '\u2713 OK' : '\u2717 Fout';
+    btn.style.color = j.success ? '#16a34a' : '#ef4444';
+    setTimeout(() => { btn.textContent = orig; btn.style.color = ''; btn.disabled = false; }, 3000);
+  } catch(e) { btn.textContent = '\u2717'; btn.disabled = false; }
+}
+
+// ──── Integratie modals ────
+export async function openDivSettings() {
+  const r = await apiFetchMeta('div/settings'); const d = r.data||{};
+  document.getElementById('div-ent').value  = d.enterprise_number||'';
+  document.getElementById('div-user').value = d.webdiv_username||'';
+  document.getElementById('div-pwd').value  = '';
+  document.getElementById('div-pwd').placeholder = d.has_password ? '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022  (ongewijzigd)' : 'Wachtwoord';
+  document.getElementById('div-active').checked = d.is_active==1;
+  document.getElementById('div-err').textContent = '';
+  document.getElementById('mo-div-settings').classList.remove('hidden');
+}
+export async function saveDivSettings() {
+  const errEl = document.getElementById('div-err'); errEl.textContent = '';
+  const body = { enterprise_number:document.getElementById('div-ent').value.trim(), webdiv_username:document.getElementById('div-user').value.trim(), is_active:document.getElementById('div-active').checked?1:0 };
+  const pwd = document.getElementById('div-pwd').value; if (pwd) body.webdiv_password = pwd;
+  const btn = document.getElementById('div-save-btn'); btn.disabled=true; btn.textContent='\u2026';
+  try { const r = await fetch(`${API}/div/settings`,{method:'PUT',headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(body)}); const j=await r.json();
+    if(j.success||r.ok){document.getElementById('mo-div-settings').classList.add('hidden');renderInstIntegraties();}else{errEl.textContent=apiErrorMessage(j,'Fout bij opslaan');}
+  }catch(e){errEl.textContent='Verbindingsfout: '+e.message;}
+  btn.disabled=false; btn.textContent='Opslaan';
+}
+
+export async function openSepaySettings() {
+  const r = await apiFetchMeta('sepay/settings'); const d = r.data||{};
+  document.getElementById('sepay-login').value=d.login||''; document.getElementById('sepay-terminal').value=d.terminal_id||'';
+  document.getElementById('sepay-apikey').value=''; document.getElementById('sepay-secret').value='';
+  document.getElementById('sepay-active').checked=d.is_active==1; document.getElementById('sepay-auto-paid').checked=!!d.auto_mark_paid;
+  document.getElementById('sepay-err').textContent=''; document.getElementById('mo-sepay-settings').classList.remove('hidden');
+}
+export async function saveSepaySettings() {
+  const errEl=document.getElementById('sepay-err'); errEl.textContent='';
+  const body={login:document.getElementById('sepay-login').value.trim(),terminal_id:document.getElementById('sepay-terminal').value.trim(),is_active:document.getElementById('sepay-active').checked?1:0,auto_mark_paid:document.getElementById('sepay-auto-paid').checked?1:0};
+  const apiKey=document.getElementById('sepay-apikey').value.trim(); const secret=document.getElementById('sepay-secret').value;
+  if(apiKey)body.api_key=apiKey; if(secret)body.api_secret=secret;
+  const btn=document.getElementById('sepay-save-btn'); btn.disabled=true; btn.textContent='\u2026';
+  try{const r=await fetch(`${API}/sepay/settings`,{method:'PUT',headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();
+    if(j.success||r.ok){document.getElementById('mo-sepay-settings').classList.add('hidden');renderInstIntegraties();}else{errEl.textContent=apiErrorMessage(j,'Fout bij opslaan');}
+  }catch(e){errEl.textContent='Verbindingsfout: '+e.message;}
+  btn.disabled=false; btn.textContent='Opslaan';
+}
+
+export async function openCarpassSettings() {
+  const r = await apiFetchMeta('carpass/settings'); const d = r.data||{};
+  document.getElementById('carpass-ent').value=d.enterprise_number||''; document.getElementById('carpass-user').value=d.username||'';
+  document.getElementById('carpass-pass').value=''; document.getElementById('carpass-active').checked=d.is_active==1;
+  document.getElementById('carpass-sandbox').checked=!!d.sandbox; document.getElementById('carpass-err').textContent='';
+  document.getElementById('mo-carpass-settings').classList.remove('hidden');
+}
+export async function saveCarpassSettings() {
+  const errEl=document.getElementById('carpass-err'); errEl.textContent='';
+  const body={enterprise_number:document.getElementById('carpass-ent').value.trim(),username:document.getElementById('carpass-user').value.trim(),is_active:document.getElementById('carpass-active').checked?1:0,sandbox:document.getElementById('carpass-sandbox').checked?1:0};
+  const password=document.getElementById('carpass-pass').value; if(password)body.password=password;
+  const btn=document.getElementById('carpass-save-btn'); btn.disabled=true; btn.textContent='\u2026';
+  try{const r=await fetch(`${API}/carpass/settings`,{method:'PUT',headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();
+    if(j.success||r.ok){document.getElementById('mo-carpass-settings').classList.add('hidden');renderInstIntegraties();}else{errEl.textContent=apiErrorMessage(j,'Fout bij opslaan');}
+  }catch(e){errEl.textContent='Verbindingsfout: '+e.message;}
+  btn.disabled=false; btn.textContent='Opslaan';
+}
+
+export async function openPeppolSettings() {
+  const r = await apiFetchMeta('peppol/settings'); const d = r.data||{};
+  document.getElementById('peppol-id').value=d.peppol_id||''; document.getElementById('peppol-endpoint').value=d.api_endpoint||d.endpoint||'';
+  document.getElementById('peppol-key').value=''; document.getElementById('peppol-active').checked=d.is_active==1;
+  document.getElementById('peppol-sandbox').checked=!!d.sandbox; document.getElementById('peppol-err').textContent='';
+  document.getElementById('mo-peppol-settings').classList.remove('hidden');
+}
+export async function savePeppolSettings() {
+  const errEl=document.getElementById('peppol-err'); errEl.textContent='';
+  const body={peppol_id:document.getElementById('peppol-id').value.trim(),api_endpoint:document.getElementById('peppol-endpoint').value.trim(),is_active:document.getElementById('peppol-active').checked?1:0,sandbox:document.getElementById('peppol-sandbox').checked?1:0};
+  const key=document.getElementById('peppol-key').value.trim(); if(key)body.api_key=key;
+  const btn=document.getElementById('peppol-save-btn'); btn.disabled=true; btn.textContent='\u2026';
+  try{const r=await fetch(`${API}/peppol/settings`,{method:'PUT',headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();
+    if(j.success||r.ok){document.getElementById('mo-peppol-settings').classList.add('hidden');renderInstIntegraties();}else{errEl.textContent=apiErrorMessage(j,'Fout bij opslaan');}
+  }catch(e){errEl.textContent='Verbindingsfout: '+e.message;}
+  btn.disabled=false; btn.textContent='Opslaan';
+}
+
+export async function openCodaSettings() {
+  const r = await apiFetchMeta('coda/settings'); const s = r.data||{};
+  const val = (key, def='') => s?.[key]?.value ?? def;
+  document.getElementById('coda-auto-match').checked = val('auto_match_enabled','1')==='1';
+  document.getElementById('coda-duplicate').checked = val('duplicate_check','1')==='1';
+  document.getElementById('coda-ogm').checked = val('ogm_match_enabled','1')==='1';
+  document.getElementById('coda-ref').checked = val('reference_match_enabled','1')==='1';
+  document.getElementById('coda-amount').checked = val('amount_match_enabled','1')==='1';
+  document.getElementById('coda-threshold').value = val('auto_reconcile_threshold','100');
+  document.getElementById('coda-default-account').value = val('default_account_number','');
+  document.getElementById('coda-match-days').value = val('amount_match_days','5');
+  document.getElementById('coda-retention').value = val('retention_years','7');
+  document.getElementById('coda-err').textContent=''; document.getElementById('mo-coda-settings').classList.remove('hidden');
+}
+export async function saveCodaSettings() {
+  const errEl=document.getElementById('coda-err'); const btn=document.getElementById('coda-save-btn'); errEl.textContent='';
+  const threshold=parseInt(document.getElementById('coda-threshold').value||'100',10);
+  const matchDays=parseInt(document.getElementById('coda-match-days').value||'5',10);
+  const retentionYears=parseInt(document.getElementById('coda-retention').value||'7',10);
+  if(Number.isNaN(threshold)||threshold<0||threshold>100){errEl.textContent='Auto-afstemming drempel moet tussen 0 en 100 liggen';return;}
+  if(Number.isNaN(matchDays)||matchDays<1||matchDays>60){errEl.textContent='Bedrag match venster moet tussen 1 en 60 dagen liggen';return;}
+  if(Number.isNaN(retentionYears)||retentionYears<7||retentionYears>20){errEl.textContent='Bewaartermijn moet tussen 7 en 20 jaar liggen';return;}
+  const payload={auto_match_enabled:document.getElementById('coda-auto-match').checked?'1':'0',duplicate_check:document.getElementById('coda-duplicate').checked?'1':'0',ogm_match_enabled:document.getElementById('coda-ogm').checked?'1':'0',reference_match_enabled:document.getElementById('coda-ref').checked?'1':'0',amount_match_enabled:document.getElementById('coda-amount').checked?'1':'0',auto_reconcile_threshold:String(threshold),default_account_number:document.getElementById('coda-default-account').value.trim(),amount_match_days:String(matchDays),retention_years:String(retentionYears)};
+  btn.disabled=true; btn.textContent='\u2026';
+  try{const r=await fetch(`${API}/coda/settings`,{method:'PUT',headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(payload)});const j=await r.json();
+    if(j.success||r.ok){document.getElementById('mo-coda-settings').classList.add('hidden');renderInstIntegraties();}else{errEl.textContent=apiErrorMessage(j,'Fout bij opslaan');}
+  }catch(e){errEl.textContent='Verbindingsfout: '+e.message;}
+  btn.disabled=false; btn.textContent='Opslaan';
+}
+
+// ──── Backup ────
+function renderInstBackup() {
+  document.getElementById('inst-content').innerHTML = `
+    <div class="sec" style="font-size:15px;margin-bottom:16px">Backup &amp; data</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px">
+      <div style="background:#2a2a2a;border:1px solid #333;border-radius:10px;padding:16px">
+        <div style="font-size:10px;font-weight:700;color:#777;text-transform:uppercase;margin-bottom:6px">\ud83d\udce6 Database Export</div>
+        <div style="font-size:12px;color:#9a9a9a;margin-bottom:12px">Volledige export van alle data (werkorders, klanten, facturen\u2026) als JSON.</div>
+        <a href="${API}/backup" target="_blank" class="btn-p" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px;font-size:12px">\ud83d\udcbe Download backup</a>
+      </div>
+      <div style="background:#2a2a2a;border:1px solid #333;border-radius:10px;padding:16px">
+        <div style="font-size:10px;font-weight:700;color:#777;text-transform:uppercase;margin-bottom:6px">\ud83d\udd12 GDPR &amp; Privacy</div>
+        <div style="font-size:12px;color:#9a9a9a;margin-bottom:12px">Klantgegevens exporteren of verwijderen via de klantenkaart.</div>
+        <button class="btn-g" style="font-size:12px" onclick="show('klanten',null)">\u2192 Naar klanten</button>
+      </div>
+    </div>
+    <div class="sec" style="font-size:13px;margin-bottom:8px">Backup via automatie</div>
+    <div style="background:#2a2a2a;border:1px solid #333;border-radius:10px;padding:14px;display:flex;justify-content:space-between;align-items:center">
+      <div><div style="font-weight:600;font-size:13px;color:#e8e0cc">\ud83d\udcbe Database Backup</div>
+        <div style="font-size:11px;color:#777">Handmatig een backup-taak uitvoeren</div></div>
+      <button class="btn-p" style="font-size:12px" onclick="triggerAutomation('automation/backup',event)">\u25b6 Backup starten</button>
+    </div>`;
+}
+
+// ──── Systeem ────
+async function renderInstSysteem() {
+  const r = await apiFetchMeta('health');
+  const h = r.data || {};
+  const checks = h.checks || {};
+  function checkRow(label, c) {
+    if (!c) return '';
+    const ok = c.status === 'ok';
+    const extra = [c.version?c.version:null, c.latency_ms?Math.round(c.latency_ms)+'ms':null, c.free_mb?`${Math.round(c.free_mb/1024)}GB vrij (${c.used_pct}% gebruik)`:null, c.memory_limit?`Memory: ${c.memory_limit}`:null, c.pending!==undefined?`Queue: ${c.pending} pending / ${c.failed} failed`:null, c.message||null].filter(Boolean).join(' \u00b7 ');
+    return `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #2e2e2e">
+      <div><div style="font-weight:600;font-size:13px;color:#e8e0cc">${label}</div>${extra?`<div style="font-size:11px;color:#777;margin-top:2px">${esc(extra)}</div>`:''}</div>
+      <span class="badge" style="background:${ok?'#dcfce7':'#fef2f2'};color:${ok?'#14532d':'#991b1b'}">${ok?'OK':'Probleem'}</span></div>`;
+  }
+  document.getElementById('inst-content').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+      <div class="sec" style="font-size:15px">Systeem &amp; gezondheid</div>
+      <span class="badge" style="background:${h.status==='ok'?'#dcfce7':'#fef2f2'};color:${h.status==='ok'?'#14532d':'#991b1b'};font-size:13px">\u25cf ${h.status==='ok'?'Alles OK':'Probleem'}</span>
+    </div>
+    <div style="margin-bottom:12px">
+      ${checkRow('Database (MariaDB)', checks.database)}
+      ${checkRow('PHP Runtime', checks.php)}
+      ${checkRow('Schijfruimte', checks.disk)}
+      ${checkRow('Upload map', checks.uploads?{...checks.uploads,status:checks.uploads.writable?'ok':'error'}:null)}
+      ${checkRow('Job Queue', checks.job_queue)}
+    </div>
+    <div style="font-size:11px;color:#555;text-align:right">Gemeten op ${fmtDate(h.timestamp)} \u00b7 responstijd: ${Math.round(h.response_ms||0)}ms</div>`;
+}
+
+// Register globals
+window.initInstellingen = initInstellingen;
+window.showInstTab = showInstTab;
+window.saveInstProfiel = saveInstProfiel;
+window.saveInstFacturatie = saveInstFacturatie;
+window.saveWerkplaatsSettings = saveWerkplaatsSettings;
+window.openNewGebruiker = openNewGebruiker;
+window.saveNewGebruiker = saveNewGebruiker;
+window.openEditGebruiker = openEditGebruiker;
+window.saveEditGebruiker = saveEditGebruiker;
+window.renderInstProfiel = renderInstProfiel;
+window.renderInstFacturatie = renderInstFacturatie;
+window.renderInstEmail = renderInstEmail;
+window.sendInstTestEmail = sendInstTestEmail;
+window.triggerAutomation = triggerAutomation;
+window.testIntegration = testIntegration;
+window.openDivSettings = openDivSettings;
+window.saveDivSettings = saveDivSettings;
+window.openSepaySettings = openSepaySettings;
+window.saveSepaySettings = saveSepaySettings;
+window.openCarpassSettings = openCarpassSettings;
+window.saveCarpassSettings = saveCarpassSettings;
+window.openPeppolSettings = openPeppolSettings;
+window.savePeppolSettings = savePeppolSettings;
+window.openCodaSettings = openCodaSettings;
+window.saveCodaSettings = saveCodaSettings;

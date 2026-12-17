@@ -1,0 +1,62 @@
+flowchart LR
+
+subgraph TRIGGERS["🔵 EVENT TRIGGERS"]
+    T1["WorkorderController\nworkorder.updated"]
+    T2["InvoiceService\ninvoice.created"]
+    T3["OrderService\norder.created · order.delivered"]
+    T4["CustomerController\ncustomer.created"]
+    T5["CodaController\npayment.received"]
+    T6["GdprController\ngdpr.erasure"]
+end
+
+subgraph DISPATCHER["⚡ EVENT BUS (src/Events/)"]
+    ED["EventDispatcher::dispatch()\nEventServiceProvider\nEventInterface"]
+end
+
+subgraph SYNC["🟢 SYNC HANDLERS (direct in listener)"]
+    S1["Audit Log\nLogger::info — elk event"]
+    S2["customers.last_visit = NOW()\nbij workorder.updated + COMPLETED"]
+    S3["notifications_log INSERT\nbij gdpr.erasure — compliance trail"]
+    S4["Logger::info payment\nbij payment.received — cashbook"]
+end
+
+subgraph QUEUE["🟡 ASYNC JOB QUEUE (src/Services/JobQueue.php)"]
+    JQ["JobQueue::dispatch(Job, delay?)\nINSERT INTO jobs (status=pending)"]
+    JT[("jobs table\nstatus: pending→processing→done\nqueue · attempts · payload")]
+    FT[("failed_jobs table\nerror · attempts\noriginal payload")]
+end
+
+subgraph WORKER["🔴 WORKER (src/Jobs/ + cron)"]
+    W["JobWorkerController\nJobQueue::processAll(queue, limit)\ncron-jobs.sh → elke minuut"]
+    J1["SendEmailJob\n→ EmailService\n→ SMTP / log"]
+    J2["SendPeppolJob\n→ Peppol e-invoicing API"]
+    J3["SubmitCarPassJob\n→ Carpass integratie"]
+end
+
+subgraph ADMIN["🔧 BEHEER (JobWorkerController)"]
+    A1["GET /jobs/stats"]
+    A2["GET /jobs/failed"]
+    A3["POST /jobs/{id}/retry"]
+    A4["DELETE /jobs/purge"]
+end
+
+T1 & T2 & T3 & T4 & T5 & T6 --> ED
+
+ED --> S1
+ED --> S2
+ED --> S3
+ED --> S4
+
+T2 --> JQ
+T3 --> JQ
+T1 --> JQ
+
+JQ --> JT
+JT --> W
+W --> J1 & J2 & J3
+W --> FT
+
+JT --> A1
+FT --> A2
+A3 --> JT
+FT --> A4

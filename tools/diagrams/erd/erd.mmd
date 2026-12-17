@@ -1,0 +1,193 @@
+---
+title: GaragePro — Entiteit-Relatie Diagram (ERD)
+---
+erDiagram
+
+%% ─── KERN: klant, voertuig, werkorder ───────────────────────────────────────
+
+customers {
+    int id PK
+    string name
+    string email
+    string phone
+    string btw_number
+    datetime created_at
+}
+
+vehicles {
+    int id PK
+    int customer_id FK
+    string license_plate
+    string brand
+    string model
+    int year
+    string vin
+    int mileage
+}
+
+workorders {
+    int id PK
+    int customer_id FK
+    int vehicle_id FK
+    int assigned_to FK
+    string status
+    text diagnosis
+    text internal_notes
+    datetime created_at
+    datetime updated_at
+}
+
+customers ||--o{ vehicles      : "customer_id (src/Models/Vehicle.php)"
+customers ||--o{ workorders    : "customer_id (src/Models/WorkOrder.php)"
+vehicles  ||--o{ workorders    : "vehicle_id"
+
+%% ─── WERKORDER-REGELS (arbeid, onderdelen, diagnose) ────────────────────────
+
+workorder_lines {
+    int id PK
+    int workorder_id FK
+    string type
+    string part_name
+    string part_code
+    decimal price_unit
+    int qty
+    decimal buy_price_unit
+    int from_stock
+    int is_ordered
+    int stock_item_id FK
+}
+
+workorders ||--o{ workorder_lines : "workorder_id (routes/workorders.php)"
+
+%% ─── TIJDREGISTRATIE (employees → werkorders) ───────────────────────────────
+
+employees {
+    int id PK
+    string name
+    string role
+    string email
+    string hourly_rate
+}
+
+time_entries {
+    int id PK
+    int employee_id FK
+    int workorder_id FK
+    datetime start_time
+    datetime end_time
+    decimal hours
+    string source
+}
+
+employees ||--o{ time_entries  : "employee_id (src/Services/TimeEntryService.php)"
+workorders ||--o{ time_entries : "workorder_id"
+
+%% ─── INKOOPORDERS (bestellen bij leveranciers) ───────────────────────────────
+
+suppliers {
+    int id PK
+    string name
+    string email
+    string btw_number
+    string api_type
+}
+
+orders {
+    int id PK
+    int supplier_id FK
+    int workorder_id FK
+    string status
+    datetime ordered_at
+    decimal total_excl_vat
+}
+
+order_items {
+    int id PK
+    int order_id FK
+    int stock_item_id FK
+    string part_name
+    string part_code
+    int qty
+    decimal buy_price_unit
+    int from_stock
+}
+
+suppliers  ||--o{ orders       : "supplier_id (src/Controllers/OrderController.php)"
+workorders ||--o{ orders       : "workorder_id"
+orders     ||--o{ order_items  : "order_id (src/Validators/OrderValidator.php)"
+
+%% ─── VOORRAAD ────────────────────────────────────────────────────────────────
+
+stock_items {
+    int id PK
+    int supplier_id FK
+    string name
+    string part_code
+    int qty_in_stock
+    decimal buy_price
+    decimal sell_price
+}
+
+stock_movements {
+    int id PK
+    int stock_id FK
+    string direction
+    int qty
+    int workorder_id FK
+    int order_item_id FK
+}
+
+suppliers             ||--o{ stock_items      : "supplier_id (src/Controllers/StockController.php)"
+stock_items           ||--o{ order_items      : "stock_item_id"
+stock_items           ||--o{ workorder_lines  : "stock_item_id"
+stock_items           ||--o{ stock_movements  : "stock_id"
+
+%% ─── FACTUREN & BETALING ────────────────────────────────────────────────────
+
+invoices {
+    int id PK
+    int customer_id FK
+    int workorder_id FK
+    string invoice_number
+    string status
+    decimal total_excl_vat
+    decimal total_incl_vat
+    datetime sent_at
+    datetime paid_at
+}
+
+invoice_lines {
+    int id PK
+    int invoice_id FK
+    string description
+    decimal price_unit
+    int qty
+    decimal vat_pct
+}
+
+cashbook_entries {
+    int id PK
+    int invoice_id FK
+    decimal amount
+    string direction
+    string source
+    datetime transaction_date
+}
+
+workorders ||--o{ invoices       : "workorder_id (src/Services/InvoiceService.php)"
+customers  ||--o{ invoices       : "customer_id"
+invoices   ||--o{ invoice_lines  : "invoice_id (routes/invoices.php)"
+invoices   ||--o{ cashbook_entries : "invoice_id (database/migration_v14_coda_bank_import.sql)"
+
+%% ─── NOTIFICATIES ───────────────────────────────────────────────────────────
+
+notifications {
+    int id PK
+    int user_id FK
+    string type
+    string message
+    int is_read
+    datetime created_at
+}
+
+workorders ||--o{ notifications : "entity_id (database/migration_v21 — notifications)"

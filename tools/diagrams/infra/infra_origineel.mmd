@@ -1,0 +1,47 @@
+graph TB
+    subgraph Frontend
+        WP[WordPress Frontend]
+        React[React App]
+    end
+    subgraph "API Gateway"
+        GW[API Gateway<br/>Auth + Routing]
+    end
+    subgraph "Microservices"
+        CS[Customer Service]
+        WS[Workorder Service]
+        DS[Diagnosis Service]
+        IS[Invoice Service]
+        SS[Stock Service]
+        ES[Employee Service]
+        AS[Analytics Service]
+    end
+    subgraph "Queues & Events"
+        MQ[RabbitMQ<br/>workorder.created<br/>invoice.paid]
+    end
+    subgraph "Databases"
+        PG[PostgreSQL<br/>tenant_sharded]
+        R[Redis Cache]
+        ES[Elasticsearch Search]
+    end
+    subgraph Infra
+        LB[Load Balancer]
+        K8s[Kubernetes Cluster]
+        CDN[CDN + Storage]
+    end
+
+    WP --> GW
+    React --> GW
+    GW --> CS
+    GW --> WS
+    GW --> DS
+    GW --> IS
+    WS --> MQ
+    MQ --> AS
+    MQ --> IS
+    CS --> PG
+    WS --> PG
+    R --> PG
+    LB --> K8s
+    K8s --> GW
+    K8s --> MQ
+    CDN --> K8s

@@ -1,0 +1,8 @@
+flowchart LR
+
+A[Workorder Created]
+--> B[Message Queue]
+
+B --> C[Invoice Service]
+B --> D[KPI Service]
+B --> E[Notification Service]

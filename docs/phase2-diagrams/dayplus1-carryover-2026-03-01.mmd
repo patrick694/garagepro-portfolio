@@ -1,0 +1,40 @@
+flowchart TB
+
+    A["GaragePro Dag+1 Carry-over\n2026-03-01"]
+
+    subgraph TRIAGE["09:00-09:20"]
+      T1["Carry-over triage"]
+      T2["Prioriteit C1/C2/C3 lock"]
+    end
+
+    subgraph C1["09:20-14:00"]
+      C1A["Open P1 defects classificeren"]
+      C1B["Fix + retest op failcases"]
+    end
+
+    subgraph C2["11:00-15:00"]
+      C2A["E2E run #1"]
+      C2B["E2E run #2"]
+    end
+
+    subgraph C3["15:00-16:00"]
+      C3A["Smoke/Restore guard checks"]
+      C3B["Request-ID bewijsset"]
+    end
+
+    subgraph DECIDE["16:00-17:00"]
+      D1["Besluitreview"]
+      D2["EOD communicatie"]
+    end
+
+    subgraph GATES["Dag+1 Gates"]
+      G1["P1 defects beheerst"]
+      G2["Flows A/B/C stabiel"]
+      G3["Ops checklist compleet"]
+    end
+
+    A --> TRIAGE --> C1 --> C2 --> C3 --> DECIDE
+    C1 --> GATES
+    C2 --> GATES
+    C3 --> GATES
+    GATES --> DECIDE

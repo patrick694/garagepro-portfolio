@@ -1,0 +1,55 @@
+graph TB
+
+    subgraph CLIENT["🌐 Clients"]
+        BR["Browser\nVite SPA\ngaragepro.local"]
+        PO["Browser\nKlantenportaal\n/portaal/"]
+        CR["cron-jobs.sh\nserver-side cron\nelke 1-15 min"]
+    end
+
+    subgraph HOST["🖥️ Host Server (Ubuntu)"]
+        NX["Nginx / Reverse Proxy\nSSL termination\nport 443 → :8099"]
+    end
+
+    subgraph APP_CONTAINER["🐳 Docker: garagepro-app (PHP 8.3 + Apache)"]
+        AP["Apache 2.4\nmod_rewrite → public/index.php\nport 80 (host:8099)"]
+        RT["Router (src/Core/Router.php)\nMiddleware: JWT · CORS · RateLimit"]
+        CO["Controllers (src/Controllers/)\nCustomer · Workorder · Invoice\nOrder · Stock · Portal · Coda"]
+        SV["Services (src/Services/)\nInvoiceService · OrderService\nBridgeTimeOrchestrator · JobQueue"]
+        EV["Events (src/Events/)\nEventDispatcher\nEventServiceProvider"]
+        JB["Jobs (src/Jobs/)\nSendEmailJob\nSendPeppolJob · SubmitCarPassJob"]
+    end
+
+    subgraph DB_CONTAINER["🐳 Docker: garagepro-db (MariaDB 10.11)"]
+        DB[("MariaDB 10.11\ngaragepro database\n22+ tabellen")]
+        JT[("jobs table\nstatus: pending→done\nfailed_jobs")]
+    end
+
+    subgraph EXTERNAL["☁️ Externe diensten"]
+        GC["Google Calendar API\nOAuth2"]
+        PP["Peppol Network\ne-invoicing"]
+        CP["Carpass API\nvoertuig historiek"]
+        SM["SMTP Server\ne-mail verzending"]
+        GH["GitHub\ngit push → deploy"]
+    end
+
+    BR --> NX
+    PO --> NX
+    NX --> AP
+    AP --> RT
+    RT --> CO
+    CO --> SV
+    SV --> EV
+    EV --> JB
+    JB --> JT
+    CO --> DB
+    SV --> DB
+    JT --> DB
+
+    CR -->|"POST /api/v1/automation/run\nX-Cron-Key header"| AP
+
+    SV --> GC
+    JB -->|SendPeppolJob| PP
+    JB -->|SubmitCarPassJob| CP
+    JB -->|SendEmailJob| SM
+
+    GH -->|"docker build + deploy.sh"| APP_CONTAINER

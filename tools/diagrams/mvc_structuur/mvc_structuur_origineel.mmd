@@ -1,0 +1,39 @@
+flowchart LR
+
+subgraph WP_CORE
+A[Custom Post Types]
+B[Taxonomies]
+C[Meta Fields]
+end
+
+subgraph LOGIC
+D[Controllers]
+E[Services]
+F[Validation]
+end
+
+subgraph API
+G[REST API]
+end
+
+subgraph UI
+H[Admin UI]
+I[Frontend Forms]
+end
+
+subgraph DB
+J[Custom Tables]
+end
+
+H --> D
+I --> G
+
+G --> D
+D --> E
+E --> F
+
+E --> J
+
+A --> D
+B --> D
+C --> D

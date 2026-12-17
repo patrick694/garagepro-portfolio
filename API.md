@@ -1,0 +1,805 @@
+# GARAGEPRO — REST API Documentatie
+
+> **Legacy API** — Custom PHP MVC endpoints (281 routes over 18 route-bestanden).
+> Deze API wordt gemigreerd naar WordPress REST API: `/wp-json/garage/v1/*`
+> Architectuur: zie `WHITEBOARD_MASTER.mmd` blok 6 · Database: zie `ERD.md` + `database/migration_v*.sql`
+
+---
+
+## Recent Docs Updates
+
+| Datum (UTC) | Commit | Samenvatting |
+|---|---|---|
+| 2026-02-27 | `61bef73` | Release note toegevoegd in `COPILOT_MEMO.md` voor docs-publicatie (`b245d64`). |
+| 2026-02-27 | `b245d64` | Documentatie-alignment: runbook, masterplans, references, UI schema, training/handleiding docs. |
+
+---
+
+## OVERZICHT ALLE ROUTE-BESTANDEN
+
+| Bestand | Module | # Routes (circa) |
+|---|---|---|
+| `routes/auth.php` | Authenticatie | 5 |
+| `routes/customers.php` | Klanten | 15 |
+| `routes/vehicles.php` | Voertuigen | 15 |
+| `routes/workorders.php` | Werkorders + Revisies | 30 |
+| `routes/invoices.php` | Facturatie | 20 |
+| `routes/suppliers.php` | Leveranciers | 15 |
+| `routes/stock.php` | Voorraad | 10 |
+| `routes/employees.php` | Personeel + Tijdregistratie | 15 |
+| `routes/fleet.php` | Fleet + Car Hotel | 10 |
+| `routes/integrations.php` | Google Calendar, Sepay, Peppol | 15 |
+| `routes/coda.php` | CODA bankimport | 10 |
+| `routes/automation.php` | Automatiseringsregels | 10 |
+| `routes/portal.php` | Klantenportaal | 10 |
+| `routes/import.php` | Data import | 5 |
+| `routes/users.php` | Gebruikersbeheer | 10 |
+| `routes/status.php` | Status definities | 5 |
+| `routes/migrations.php` | Schema migraties | 3 |
+
+### Migratie naar WordPress REST API
+
+```
+LEGACY                          →  WORDPRESS PLUGIN
+/api/v1/customers               →  /wp-json/garage/v1/customers
+/api/v1/workorders              →  /wp-json/garage/v1/workorders
+/api/v1/invoices                →  /wp-json/garage/v1/invoices
+...                                ...
+
+Auth: JWT custom                →  WordPress nonce + cookie / Application Passwords
+RBAC: Permissions.php           →  WordPress capabilities (add_cap)
+```
+
+---
+
+## Base URL (Legacy)
+```
+Productie: https://garagepro.local/api/v1
+Lokaal:    http://localhost/api/v1
+```
+
+## Authentication (Legacy)
+Alle endpoints (behalve login) vereisen JWT Bearer token:
+
+```
+Authorization: Bearer <jwt_token>
+```
+
+> **WP Plugin**: Authenticatie via WordPress nonces (admin) of Application Passwords (extern).
+> JWT wordt niet meer gebruikt na migratie.
+
+---
+
+## 1. Authentication Endpoints
+
+### 1.1 Login
+**POST** `/auth/login`
+
+Request:
+```json
+{
+  "email": "user@example.com",
+  "password": "password123"
+}
+```
+
+Response (200 OK):
+```json
+{
+  "success": true,
+  "data": {
+    "token": "<jwt-token>",
+    "user": {
+      "user_id": 1,
+      "email": "user@example.com",
+      "role": "user"
+    }
+  },
+  "timestamp": "2026-02-12T10:30:00Z"
+}
+```
+
+Error (401 Unauthorized):
+```json
+{
+  "success": false,
+  "error": {
+    "code": "AUTH_ERROR",
+    "message": "Authentication failed"
+  },
+  "timestamp": "2026-02-12T10:30:00Z"
+}
+```
+
+### 1.2 Refresh Token
+**POST** `/auth/refresh`
+
+Request Headers:
+```
+Authorization: Bearer <expired_token>
+```
+
+Response (200 OK):
+```json
+{
+  "success": true,
+  "data": {
+    "token": "<jwt-token>"
+  },
+  "timestamp": "2026-02-12T10:30:00Z"
+}
+```
+
+### 1.3 Logout
+**POST** `/auth/logout`
+
+Response (200 OK):
+```json
+{
+  "success": true,
+  "data": {
+    "message": "Logged out successfully"
+  },
+  "timestamp": "2026-02-12T10:30:00Z"
+}
+```
+
+---
+
+## 2. Suppliers Endpoints
+
+### 2.1 List Suppliers
+**GET** `/suppliers?page=1&per_page=50`
+
+Response (200 OK):
+```json
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "id": 1,
+        "name": "ACE Auto Parts",
+        "email": "contact@aceparts.com",
+        "phone": "+31612345678",
+        "type": "parts",
+        "contact_person": "John Smith",
+        "city": "Amsterdam",
+        "avg_delivery_days": 3.5,
+        "is_active": true,
+        "created_at": "2026-02-01T08:00:00Z"
+      }
+    ],
+    "total": 10,
+    "page": 1,
+    "per_page": 50,
+    "pages": 1
+  },
+  "timestamp": "2026-02-12T10:30:00Z"
+}
+```
+
+### 2.2 Get Supplier
+**GET** `/suppliers/{id}`
+
+Response (200 OK):
+```json
+{
+  "success": true,
+  "data": {
+    "id": 1,
+    "name": "ACE Auto Parts",
+    "email": "contact@aceparts.com",
+    "type": "parts",
+    "contact_person": "John Smith",
+    "address": "Industrieweg 42",
+    "city": "Amsterdam",
+    "postal_code": "1000 AA",
+    "country": "Netherlands",
+    "website": "https://aceparts.com",
+    "avg_delivery_days": 3.5,
+    "is_active": true,
+    "created_at": "2026-02-01T08:00:00Z",
+    "updated_at": "2026-02-01T08:00:00Z"
+  },
+  "timestamp": "2026-02-12T10:30:00Z"
+}
+```
+
+### 2.3 Create Supplier
+**POST** `/suppliers`
+
+Request:
+```json
+{
+  "name": "New Supplier",
+  "email": "contact@newsupplier.com",
+  "phone": "+31612345678",
+  "type": "parts",
+  "contact_person": "John Doe",
+  "address": "Street 123",
+  "city": "Amsterdam",
+  "postal_code": "1000 AA",
+  "country": "Netherlands",
+  "website": "https://newsupplier.com",
+  "avg_delivery_days": 3.5
+}
+```
+
+Response (201 Created):
+```json
+{
+  "success": true,
+  "data": {
+    "id": 5
+  },
+  "timestamp": "2026-02-12T10:30:00Z"
+}
+```
+
+### 2.4 Update Supplier
+**PUT** `/suppliers/{id}`
+
+Request:
+```json
+{
+  "name": "Updated Supplier Name",
+  "avg_delivery_days": 4.0,
+  "is_active": true
+}
+```
+
+Response (200 OK):
+```json
+{
+  "success": true,
+  "data": {
+    "id": 1,
+    "message": "Updated successfully"
+  },
+  "timestamp": "2026-02-12T10:30:00Z"
+}
+```
+
+### 2.5 Delete Supplier
+**DELETE** `/suppliers/{id}`
+
+Response (200 OK):
+```json
+{
+  "success": true,
+  "data": {
+    "message": "Deleted successfully"
+  },
+  "timestamp": "2026-02-12T10:30:00Z"
+}
+```
+
+### 2.6 Get Supplier Credentials
+**GET** `/suppliers/{id}/credentials`
+
+Response (200 OK):
+```json
+{
+  "success": true,
+  "data": {
+    "id": 1,
+    "supplier_id": 1,
+    "api_endpoint": "https://api.aceparts.com",
+    "username": "garage_user",
+    "token_expires_at": "2026-03-12T10:30:00Z"
+  },
+  "timestamp": "2026-02-12T10:30:00Z"
+}
+```
+
+### 2.7 Save Supplier Credentials
+**PUT** `/suppliers/{id}/credentials`
+
+Request:
+```json
+{
+  "api_key": "secret-key-123",
+  "api_endpoint": "https://api.aceparts.com",
+  "username": "garage_user",
+  "password": "hashed_password"
+}
+```
+
+Response (200 OK):
+```json
+{
+  "success": true,
+  "data": {
+    "message": "Credentials saved"
+  },
+  "timestamp": "2026-02-12T10:30:00Z"
+}
+```
+
+---
+
+## 3. Orders Endpoints
+
+### 3.1 List Orders
+**GET** `/orders?page=1&per_page=50&status=PENDING`
+
+Response (200 OK):
+```json
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "id": 1,
+        "supplier_id": 1,
+        "workorder_id": 5,
+        "supplier_reference": "ACE-20260212-001",
+        "status": "PENDING",
+        "total_price": 250.50,
+        "currency": "EUR",
+        "expected_delivery": "2026-02-15",
+        "created_at": "2026-02-12T08:00:00Z"
+      }
+    ],
+    "total": 15,
+    "page": 1,
+    "per_page": 50
+  },
+  "timestamp": "2026-02-12T10:30:00Z"
+}
+```
+
+### 3.2 Get Order
+**GET** `/orders/{id}`
+
+Response (200 OK):
+```json
+{
+  "success": true,
+  "data": {
+    "id": 1,
+    "supplier_id": 1,
+    "workorder_id": 5,
+    "supplier_reference": "ACE-20260212-001",
+    "status": "ORDERED",
+    "total_price": 250.50,
+    "currency": "EUR",
+    "expected_delivery": "2026-02-15",
+    "tracking_number": "TRACK123456",
+    "created_at": "2026-02-12T08:00:00Z",
+    "updated_at": "2026-02-12T09:30:00Z",
+    "items": [
+      {
+        "id": 1,
+        "order_id": 1,
+        "part_code": "OIL-001",
+        "part_name": "Engine Oil 5L",
+        "quantity": 2,
+        "unit_price": 25.00,
+        "total_price": 50.00
+      }
+    ]
+  },
+  "timestamp": "2026-02-12T10:30:00Z"
+}
+```
+
+### 3.3 Create Order
+**POST** `/orders`
+
+Request:
+```json
+{
+  "supplier_id": 1,
+  "workorder_id": 5,
+  "items": [
+    {
+      "part_code": "OIL-001",
+      "part_name": "Engine Oil 5L",
+      "quantity": 2,
+      "unit_price": 25.00
+    },
+    {
+      "part_code": "BATT-001",
+      "part_name": "Car Battery",
+      "quantity": 1,
+      "unit_price": 120.00
+    }
+  ]
+}
+```
+
+Response (201 Created):
+```json
+{
+  "success": true,
+  "data": {
+    "id": 2,
+    "message": "Order created successfully"
+  },
+  "timestamp": "2026-02-12T10:30:00Z"
+}
+```
+
+**POST** trigger geeft OrderCreatedEvent:
+- NotificationService verstuurt email naar klant
+- StockService tracking markeren
+- IntegrationService contact met leverancier
+
+### 3.4 Update Order
+**PUT** `/orders/{id}`
+
+Request:
+```json
+{
+  "notes": "Priority delivery requested"
+}
+```
+
+Response (200 OK):
+```json
+{
+  "success": true,
+  "data": {
+    "id": 1,
+    "message": "Updated"
+  },
+  "timestamp": "2026-02-12T10:30:00Z"
+}
+```
+
+### 3.5 Update Order Status
+**PATCH** `/orders/{id}/status`
+
+Request:
+```json
+{
+  "status": "DELIVERED"
+}
+```
+
+Response (200 OK):
+```json
+{
+  "success": true,
+  "data": {
+    "id": 1,
+    "status": "DELIVERED"
+  },
+  "timestamp": "2026-02-12T10:30:00Z"
+}
+```
+
+Status values: `PENDING`, `ORDERED`, `CONFIRMED`, `SHIPPED`, `DELIVERED`, `CANCELLED`
+
+### 3.6 Delete Order
+**DELETE** `/orders/{id}`
+
+Response (200 OK):
+```json
+{
+  "success": true,
+  "data": {
+    "message": "Deleted"
+  },
+  "timestamp": "2026-02-12T10:30:00Z"
+}
+```
+
+### 3.7 Get Order Items
+**GET** `/orders/{id}/items`
+
+Response (200 OK):
+```json
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "id": 1,
+        "order_id": 1,
+        "part_code": "OIL-001",
+        "part_name": "Engine Oil",
+        "quantity": 2,
+        "unit_price": 25.00,
+        "total_price": 50.00
+      }
+    ]
+  },
+  "timestamp": "2026-02-12T10:30:00Z"
+}
+```
+
+### 3.8 Add Order Item
+**POST** `/orders/{id}/items`
+
+Request:
+```json
+{
+  "part_code": "FILT-001",
+  "part_name": "Air Filter",
+  "quantity": 3,
+  "unit_price": 12.50
+}
+```
+
+Response (201 Created):
+```json
+{
+  "success": true,
+  "data": {
+    "id": 5
+  },
+  "timestamp": "2026-02-12T10:30:00Z"
+}
+```
+
+### 3.9 Remove Order Item
+**DELETE** `/orders/{orderId}/items/{itemId}`
+
+Response (200 OK):
+```json
+{
+  "success": true,
+  "data": {
+    "message": "Item removed"
+  },
+  "timestamp": "2026-02-12T10:30:00Z"
+}
+```
+
+### 3.10 Mark Workorder Delivered (vehicle collected)
+**POST** `/workorders/{id}/mark-delivered`
+
+Handmatige trigger voor receptie zodra voertuig is opgehaald.
+Deze endpoint zoekt een betaalde factuur op de werkorder en triggert de event-flow:
+
+`payment.received` → werkorder status naar `AFGELEVERD`
+
+Request:
+```json
+{}
+```
+
+Response (200 OK):
+```json
+{
+  "success": true,
+  "data": {
+    "workorder_id": 123,
+    "invoice_id": 456,
+    "message": "Vehicle collection trigger verwerkt"
+  },
+  "timestamp": "2026-02-27T14:30:00Z"
+}
+```
+
+Error (422 Unprocessable Entity):
+```json
+{
+  "success": false,
+  "error": {
+    "code": "INVOICE_NOT_PAID",
+    "message": "Geen betaalde factuur gevonden voor deze werkorder"
+  },
+  "timestamp": "2026-02-27T14:30:00Z"
+}
+```
+
+---
+
+## 4. Webhooks
+
+### 4.1 Supplier Webhook
+**POST** `/webhooks/supplier/{supplierId}`
+
+Supplier-initiated webhook voor status updates.
+
+Request (from supplier):
+```json
+{
+  "event_type": "order_delivered",
+  "order_reference": "ACE-20260212-001",
+  "timestamp": "2026-02-15T14:30:00Z",
+  "signature": "sha256_hmac_signature"
+}
+```
+
+Response (200 OK):
+```json
+{
+  "success": true,
+  "data": {
+    "message": "Order marked as delivered"
+  },
+  "timestamp": "2026-02-12T10:30:00Z"
+}
+```
+
+Webhook Event Types:
+- `order_status_changed`: Status update
+- `order_delivered`: Package arrived
+- `order_cancelled`: Cancelled by supplier
+- `order_delayed`: Delivery delay
+
+---
+
+## 5. Error Responses
+
+### Validation Error (400 Bad Request)
+```json
+{
+  "success": false,
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Validation failed",
+    "details": {
+      "email": ["Invalid email format"],
+      "name": ["Must be at least 2 characters"]
+    }
+  },
+  "timestamp": "2026-02-12T10:30:00Z"
+}
+```
+
+### Unauthorized (401)
+```json
+{
+  "success": false,
+  "error": {
+    "code": "UNAUTHORIZED",
+    "message": "Missing authentication token"
+  },
+  "timestamp": "2026-02-12T10:30:00Z"
+}
+```
+
+### Forbidden (403)
+```json
+{
+  "success": false,
+  "error": {
+    "code": "FORBIDDEN",
+    "message": "Insufficient permissions"
+  },
+  "timestamp": "2026-02-12T10:30:00Z"
+}
+```
+
+### Not Found (404)
+```json
+{
+  "success": false,
+  "error": {
+    "code": "NOT_FOUND",
+    "message": "Supplier not found"
+  },
+  "timestamp": "2026-02-12T10:30:00Z"
+}
+```
+
+### Internal Error (500)
+```json
+{
+  "success": false,
+  "error": {
+    "code": "INTERNAL_ERROR",
+    "message": "An error occurred"
+  },
+  "timestamp": "2026-02-12T10:30:00Z"
+}
+```
+
+---
+
+## 6. HTTP Status Codes
+
+| Code | Meaning |
+|------|---------|
+| 200 | OK - Successful request |
+| 201 | Created - Resource created |
+| 400 | Bad Request - Invalid input |
+| 401 | Unauthorized - Auth required |
+| 403 | Forbidden - No permission |
+| 404 | Not Found - Resource missing |
+| 500 | Internal Error - Server error |
+
+---
+
+## 7. React/TypeScript Integration Examples
+
+### 7.1 Login
+```typescript
+interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+interface LoginResponse {
+  token: string;
+  user: {
+    user_id: number;
+    email: string;
+    role: string;
+  };
+}
+
+const login = async (credentials: LoginRequest): Promise<LoginResponse> => {
+  const response = await fetch('/api/v1/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(credentials),
+  });
+
+  const data = await response.json();
+  if (data.success) {
+    localStorage.setItem('token', data.data.token);
+    return data.data;
+  }
+  throw new Error(data.error.message);
+};
+```
+
+### 7.2 Get Suppliers
+```typescript
+interface Supplier {
+  id: number;
+  name: string;
+  email: string;
+  type: string;
+  is_active: boolean;
+}
+
+const getSuppliers = async (page = 1): Promise<Supplier[]> => {
+  const token = localStorage.getItem('token');
+  const response = await fetch(`/api/v1/suppliers?page=${page}`, {
+    headers: {
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+  });
+
+  const data = await response.json();
+  if (data.success) {
+    return data.data.items;
+  }
+  throw new Error(data.error.message);
+};
+```
+
+### 7.3 Create Order
+```typescript
+interface OrderRequest {
+  supplier_id: number;
+  workorder_id: number;
+  items: Array<{
+    part_code: string;
+    part_name: string;
+    quantity: number;
+    unit_price: number;
+  }>;
+}
+
+const createOrder = async (order: OrderRequest): Promise<void> => {
+  const token = localStorage.getItem('token');
+  const response = await fetch('/api/v1/orders', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(order),
+  });
+
+  const data = await response.json();
+  if (!data.success) {
+    throw new Error(data.error.message);
+  }
+};
+```
+
+---
+
+**API Documentatie — Februari 2026 · Legacy endpoints worden gemigreerd naar /wp-json/garage/v1/**
+**Referentie: WHITEBOARD_MASTER.mmd blok 6 + ERD.md + migrations**

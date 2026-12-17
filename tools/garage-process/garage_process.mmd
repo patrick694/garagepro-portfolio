@@ -1,0 +1,140 @@
+flowchart LR
+
+%% =========================
+%% STYLE
+%% =========================
+classDef main    fill:#1565C0,color:#E3F2FD,stroke:#0D47A1,stroke-width:3px;
+classDef process fill:#6A1B9A,color:#F3E5F5,stroke:#4A148C,stroke-width:2px;
+classDef support fill:#EF6C00,color:#FFF3E0,stroke:#E65100,stroke-width:2px;
+classDef kpi     fill:#2E7D32,color:#E8F5E9,stroke:#1B5E20,stroke-width:2px;
+classDef code    fill:#1a2035,color:#90caf9,stroke:#42a5f5,stroke-width:1px,font-size:11px;
+
+%% =========================
+%% STRATEGIE
+%% =========================
+subgraph S1["🎯 STRATEGIE"]
+    ST1["Positionering\nAutoreparatie · Carrosserie\nKeuringsvoorbereiding"]
+    ST2["Doelgroep\nParticulier · Vloot · Lease"]
+    ST3["Investeringen\nDiagnosetools · Heftafels"]
+    ST4["Tools & Diagnose\nOBD · Car-Pass API"]
+end
+
+%% =========================
+%% KLANTINSTROOM
+%% =========================
+subgraph S2["📥 KLANTINSTROOM"]
+    KI1["Online / Telefoon\nWebsite · WhatsApp"]
+    KI2["Intake\nCustomerController::create()\nVehicleController::create()"]
+    KI3["Werkorder aanmaken\nWorkorderController::store()\nWerkordernummer · Status OPEN"]
+    KI4["Planning\nPlanningController::store()\nGoogle Calendar sync"]
+end
+
+%% =========================
+%% DIAGNOSE
+%% =========================
+subgraph S3["🔍 DIAGNOSE"]
+    D1["OBD Scan\nCar-Pass API\nGET /api/v1/vehicles/{id}/carpass"]
+    D2["Mechanische controle\nWerkorderregels toevoegen\nWorkorderLineController"]
+    D3["Testen\nStatus → WACHT_GOEDKEURING\nWorkorderStatusService::change()"]
+    D4["Diagnoserapport\nPDF · WorkorderRevision\nBidirectionele workflow"]
+end
+
+%% =========================
+%% OFFERTE
+%% =========================
+subgraph S4["📋 OFFERTE & GOEDKEURING"]
+    O1["Kostprijs berekening\nWorkorderCostController\narbeidskosten · onderdelen · BTW"]
+    O2["Klant goedkeuring\nKlantenportaal ondertekening\nDigitale handtekening"]
+end
+
+%% =========================
+%% UITVOERING
+%% =========================
+subgraph S5["🔧 UITVOERING"]
+    U1["Herstelling & Montage\nStatus → WERKEN_GESTART\nBridgeTimeOrchestrator::start()"]
+    U2["Onderdelen\nStockService · from-stock\nBestellingen via OrderController"]
+    U3["Tijdregistratie\nTimeEntryService::start()/stop()\nactual_hours · actual_cost"]
+    U4["Kwaliteitscontrole\nStatus → KLAAR / AFGEWERKT\nBridgeTimeOrchestrator::stop()"]
+end
+
+%% =========================
+%% FACTURATIE & NAZORG
+%% =========================
+subgraph S6["💶 FACTURATIE & NAZORG"]
+    F1["Factuur aanmaken\nInvoiceController::createFromWorkOrder()\nBTW · creditnota · PDF"]
+    F2["Betaling\nSepay WECR betaalterminal\nCoda bankimport"]
+    F3["Nazorg\nKeuringsherinneringen cron\nAutomationController"]
+    F4["Review\nInAppNotificationController\nGmail · SMS kanalen"]
+end
+
+%% =========================
+%% KPI DASHBOARD
+%% =========================
+subgraph S7["📊 KPI DASHBOARD"]
+    K1["Omzet\nInvoice totalen · Kasboek\nGarageRegisterController"]
+    K2["Bezettingsgraad\ntime_entries · actual_hours\nWorkorderCostService"]
+    K3["Gem. werkorder waarde\nWorkorder cost summary\nGET /workorder-costs/{id}"]
+    K4["Klanttevredenheid\nPortaal reviews · Notificaties\nCustomerPortalController"]
+end
+
+%% =========================
+%% SUPPORT
+%% =========================
+subgraph S8["⚙️ SUPPORT"]
+    SP1["Magazijnbeheer\nStockController\nstock_items · bewegingen"]
+    SP2["Stockcontrole\nStockService::decrementQuantity()\nMinimumdrempel alerts"]
+    SP3["Leveranciers\nSupplierController\nBestellingen · credentials"]
+    SP4["HR & Planning\nEmployeeController\nPlanningController"]
+end
+
+%% =========================
+%% FLOW
+%% =========================
+ST1 --> KI1
+ST2 --> KI1
+ST3 --> KI1
+ST4 --> KI1
+
+KI1 --> KI2
+KI2 --> KI3
+KI3 --> KI4
+
+KI4 --> D1
+D1 --> D2
+D2 --> D3
+D3 --> D4
+
+D4 --> O1
+O1 --> O2
+
+O2 --> U1
+U1 --> U2
+U2 --> U3
+U3 --> U4
+
+U4 --> F1
+F1 --> F2
+F2 --> F3
+F3 --> F4
+
+F1 --> K1
+U3 --> K2
+KI3 --> K3
+F4 --> K4
+
+SP1 --> U2
+SP2 --> U2
+SP3 --> SP1
+SP4 --> U1
+
+%% =========================
+%% CLASS TOEWIJZINGEN
+%% =========================
+class ST1,ST2,ST3,ST4 main
+class KI1,KI2,KI3,KI4 process
+class D1,D2,D3,D4 process
+class O1,O2 process
+class U1,U2,U3,U4 process
+class F1,F2,F3,F4 process
+class SP1,SP2,SP3,SP4 support
+class K1,K2,K3,K4 kpi

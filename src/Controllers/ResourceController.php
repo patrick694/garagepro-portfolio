@@ -1,0 +1,236 @@
+<?php
+
+declare(strict_types=1);
+
+namespace GaragePro\Controllers;
+
+use GaragePro\Core\Controller;
+use GaragePro\Core\GenericRepository;
+use GaragePro\Core\Response;
+
+/**
+ * ResourceController — Abstract base for standard CRUD endpoints.
+ *
+ * Subclasses only need to set:
+ *   $table, $allowedColumns, $searchColumns, $entityName
+ *
+ * Provides: index, show, store, update, destroy, search
+ */
+abstract class ResourceController extends Controller
+{
+    protected string $table;
+    protected array $allowedColumns = [];
+    protected array $searchColumns = [];
+    protected string $entityName = 'item';
+    protected string $resourceName = '';  // RBAC resource key, bijv. 'customer', 'invoice'
+    protected array $filterableColumns = [];
+    protected ?string $validatorClass = null;
+
+    /**
+     * Get RBAC resource name. Falls back to lowercase entityName.
+     */
+    protected function getResourceName(): string
+    {
+        return $this->resourceName ?: strtolower($this->entityName);
+    }
+
+    private ?GenericRepository $repo = null;
+
+    protected function getRepo(): GenericRepository
+    {
+        if ($this->repo === null) {
+            $this->repo = new GenericRepository($this->table, $this->allowedColumns, $this->searchColumns);
+        }
+        return $this->repo;
+    }
+
+    /**
+     * GET /api/v1/{resource}
+     */
+    public function index(): Response
+    {
+        try {
+            $this->requirePermission($this->getResourceName(), 'index');
+            $pagination = $this->getPaginationParams();
+
+            $filters = [];
+            foreach ($this->filterableColumns as $col) {
+                $val = $this->getRequest()->getQuery($col);
+                if ($val !== null && $val !== '') {
+                    $filters[$col] = $val;
+                }
+            }
+            if ($search = $this->getRequest()->getQuery('search')) {
+                $filters['search'] = $search;
+            }
+
+            // Check if ?all=1 → return non-paginated list (admin only)
+            if ($this->getRequest()->getQuery('all') === '1') {
+                $this->requirePermission($this->getResourceName(), 'index');
+                $items = $this->getRepo()->findAll();
+                return $this->success(['items' => $items, 'total' => count($items)]);
+            }
+
+            $data = $this->getRepo()->paginateFiltered($pagination['page'], $pagination['per_page'], $filters);
+            return $this->success($data);
+        } catch (\GaragePro\Exceptions\AuthenticationException $e) {
+            return $this->error($e->getMessage(), 'AUTH_ERROR', [], 401);
+        } catch (\GaragePro\Exceptions\AuthorizationException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            $this->logger->error("{$this->entityName} index error", ['error' => $e->getMessage()]);
+            return $this->error('Interne fout', 'INTERNAL_ERROR', [], 500);
+        }
+    }
+
+    /**
+     * GET /api/v1/{resource}/{id}
+     */
+    public function show(): Response
+    {
+        try {
+            $this->requirePermission($this->getResourceName(), 'show');
+            $id = (int)$this->getRequest()->getParam('id');
+            $item = $this->getRepo()->findById($id);
+
+            if (!$item) {
+                return $this->notFound("{$this->entityName} niet gevonden");
+            }
+
+            return $this->success($item);
+        } catch (\GaragePro\Exceptions\AuthenticationException $e) {
+            return $this->error($e->getMessage(), 'AUTH_ERROR', [], 401);
+        } catch (\GaragePro\Exceptions\AuthorizationException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            return $this->error('Interne fout', 'INTERNAL_ERROR', [], 500);
+        }
+    }
+
+    /**
+     * POST /api/v1/{resource}
+     */
+    public function store(): Response
+    {
+        try {
+            $this->requirePermission($this->getResourceName(), 'store');
+            $data = $this->getRequest()->getJson();
+
+            if ($validationError = $this->validatePayload($data, true)) {
+                return $validationError;
+            }
+
+            $id = $this->getRepo()->create($data);
+
+            return $this->success(['id' => $id], 201);
+        } catch (\GaragePro\Exceptions\AuthenticationException $e) {
+            return $this->error($e->getMessage(), 'AUTH_ERROR', [], 401);
+        } catch (\GaragePro\Exceptions\AuthorizationException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            return $this->handleInternalError("{$this->entityName} store error", $e);
+        }
+    }
+
+    /**
+     * PUT /api/v1/{resource}/{id}
+     */
+    public function update(): Response
+    {
+        try {
+            $this->requirePermission($this->getResourceName(), 'update');
+            $id = (int)$this->getRequest()->getParam('id');
+            $data = $this->getRequest()->getJson();
+
+            if ($validationError = $this->validatePayload($data, false)) {
+                return $validationError;
+            }
+
+            $existing = $this->getRepo()->findById($id);
+            if (!$existing) {
+                return $this->notFound("{$this->entityName} niet gevonden");
+            }
+
+            $this->getRepo()->updateRecord($id, $data);
+
+            return $this->success(['id' => $id, 'message' => "{$this->entityName} bijgewerkt"]);
+        } catch (\GaragePro\Exceptions\AuthenticationException $e) {
+            return $this->error($e->getMessage(), 'AUTH_ERROR', [], 401);
+        } catch (\GaragePro\Exceptions\AuthorizationException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            return $this->handleInternalError("{$this->entityName} update error", $e);
+        }
+    }
+
+    /**
+     * DELETE /api/v1/{resource}/{id}
+     */
+    public function destroy(): Response
+    {
+        try {
+            $this->requirePermission($this->getResourceName(), 'destroy');
+            $id = (int)$this->getRequest()->getParam('id');
+
+            $existing = $this->getRepo()->findById($id);
+            if (!$existing) {
+                return $this->notFound("{$this->entityName} niet gevonden");
+            }
+
+            $this->getRepo()->deleteRecord($id);
+
+            return $this->success(['message' => "{$this->entityName} verwijderd"]);
+        } catch (\GaragePro\Exceptions\AuthenticationException $e) {
+            return $this->error($e->getMessage(), 'AUTH_ERROR', [], 401);
+        } catch (\GaragePro\Exceptions\AuthorizationException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            return $this->error('Interne fout', 'INTERNAL_ERROR', [], 500);
+        }
+    }
+
+    /**
+     * GET /api/v1/{resource}/search?q=
+     */
+    public function search(): Response
+    {
+        try {
+            $this->requirePermission($this->getResourceName(), 'search');
+            $query = $this->getRequest()->getQuery('q', '');
+
+            if (mb_strlen($query) < 2) {
+                return $this->error('Zoektekst moet minimaal 2 tekens zijn', 'VALIDATION_ERROR', [], 422);
+            }
+
+            $results = $this->getRepo()->search($query);
+            return $this->success($results);
+        } catch (\GaragePro\Exceptions\AuthenticationException $e) {
+            return $this->error($e->getMessage(), 'AUTH_ERROR', [], 401);
+        } catch (\GaragePro\Exceptions\AuthorizationException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            return $this->error('Interne fout', 'INTERNAL_ERROR', [], 500);
+        }
+    }
+
+    protected function validatePayload(array $data, bool $isNew): ?Response
+    {
+        if (empty($this->validatorClass) || !class_exists($this->validatorClass)) {
+            return null;
+        }
+
+        $validator = new ($this->validatorClass)();
+
+        $isValid = $isNew
+            ? $validator->validate($data)
+            : (method_exists($validator, 'validateUpdate')
+                ? $validator->validateUpdate($data)
+                : $validator->validate($data));
+
+        if ($isValid) {
+            return null;
+        }
+
+        return $this->error('Validatie mislukt', 'VALIDATION_ERROR', $validator->getErrors(), 422);
+    }
+}

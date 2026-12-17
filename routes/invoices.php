@@ -1,0 +1,14 @@
+<?php
+/** routes/invoices.php */
+$router->get('/api/v1/invoices',                             'InvoiceController@index');
+$router->get('/api/v1/invoices/search',                      'InvoiceController@search');
+$router->post('/api/v1/invoices/from-workorder/{wo_id}',     'InvoiceController@createFromWorkOrder');
+$router->post('/api/v1/invoices',                            'InvoiceController@store');
+$router->get('/api/v1/invoices/{id}',     'InvoiceController@show');
+$router->put('/api/v1/invoices/{id}',     'InvoiceController@update');
+$router->delete('/api/v1/invoices/{id}',  'InvoiceController@destroy');
+$router->post('/api/v1/invoices/{id}/send',  'InvoiceController@sendEmail');;
+$router->get('/api/v1/invoice-lines',         'InvoiceLineController@index');
+$router->post('/api/v1/invoice-lines',        'InvoiceLineController@store');
+$router->put('/api/v1/invoice-lines/{id}',    'InvoiceLineController@update');
+$router->delete('/api/v1/invoice-lines/{id}', 'InvoiceLineController@destroy');

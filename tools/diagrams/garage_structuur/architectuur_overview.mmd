@@ -1,0 +1,48 @@
+flowchart LR
+
+    subgraph FRONT["🖥️ FRONTEND / INSTROOM"]
+        A["Website / Intake\nCustomerController\nPOST /api/v1/customers\nPOST /api/v1/vehicles"]
+        B["Klantenportaal\nCustomerPortalController\n/portaal — login · dashboard\nDigitale handtekening"]
+    end
+
+    subgraph CORE["⚙️ CORE SYSTEEM"]
+        C["CRM\nCustomerController\nVehicleController\nFleetController\nGDPR export + wissen"]
+        D["Werkorders\nWorkorderController\nWorkorderStatusService (26 statussen)\nBridgeTimeOrchestrator\nDB: workorders + workorder_lines"]
+        E["Planning\nPlanningController\nPOST /api/v1/planning\nGoogle Calendar OAuth2 sync"]
+        F["Diagnose\nWorkorderController::addLine()\ntype=arbeid — diagnoserapport\nWorkorderRevisionController"]
+        G["Offertes\nWorkorderCostController::getCosts()\nCustomerPortalController::signQuote()\nstatus → GOEDGEKEURD"]
+        H["Facturatie\nInvoiceController\nInvoiceService::generatePdf()\nInvoiceService::sendEmail()\nPeppol e-facturatie\nCodaController (bankimport)"]
+    end
+
+    subgraph OPERATIONS["📦 OPERATIONS"]
+        I["Magazijn\nStockController\nOrderController\norders/from-workorder\nfrom_stock markering"]
+        J["Leveranciers\nSupplierController\nImportController::upload()\nCrossReferenceController"]
+        K["HR / Techniekers\nEmployeeController\nTimeEntryService start/stop\ntime_entries per user_id\nVervangende wagens · Car Hotel"]
+    end
+
+    subgraph MANAGEMENT["📈 MANAGEMENT"]
+        L["KPI Dashboard\nWorkorderCostController\nGarageRegisterController\nstatus-registry (26 statussen)\nDB: invoices · time_entries"]
+        M["Rapportage\nReportingService\nGET /api/v1/workorder-costs/{id}\nGET /api/v1/cross-reference/*"]
+    end
+
+    A --> C
+    B --> C
+    C --> D
+    D --> E
+    D --> F
+    F --> G
+    G --> H
+
+    D --> I
+    I --> J
+
+    D --> K
+
+    H --> L
+    D --> L
+    L --> M
+
+    style FRONT fill:#0f172a,color:#94a3b8,stroke:#334155
+    style CORE  fill:#0c1a2e,color:#93c5fd,stroke:#1e40af
+    style OPERATIONS fill:#1c1917,color:#d6d3d1,stroke:#78716c
+    style MANAGEMENT fill:#1e1b4b,color:#c4b5fd,stroke:#7c3aed

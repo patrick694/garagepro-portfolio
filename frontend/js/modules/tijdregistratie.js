@@ -1,0 +1,359 @@
+/**
+ * GaragePro — Tijdregistratie Module
+ * Time entries list, stopwatch/timer, manual entry, CSV export.
+ *
+ * @module modules/tijdregistratie
+ */
+
+import { API, token, allWO, DATA } from '../state.js';
+import { apiErrorMessage } from '../api.js';
+import { esc, fmtDate } from '../utils.js';
+import { addLaborLine } from './werkbrug.js';
+
+// ──── Stopwatch state ────
+let swRunning   = false;
+let swPaused    = false;
+let swStartTime = null;
+let swElapsed   = 0;
+let swPauseStart= null;
+let swPauseSecs = 0;
+let swInterval  = null;
+let swDayStart  = null;
+let swPauseLog  = [];
+
+export function renderTijdregistratie() {
+  const tijd = DATA.tijd || [];
+  const totalHours = tijd.reduce((s,t) => s + parseFloat(t.duration||t.hours||0), 0);
+  document.getElementById('tijd-subtitle').textContent = `${tijd.length} registraties \xb7 ${totalHours.toFixed(1)}u totaal`;
+
+  document.getElementById('tijd-tbody').innerHTML = tijd.length ? tijd.slice(0,50).map(t => `
+    <tr>
+      <td style="font-size:12px;color:#777">${fmtDate(t.date||t.start_time||t.created_at)}</td>
+      <td style="font-weight:600">${esc(t.employee_name||t.employee_id||'\u2014')}</td>
+      <td style="color:#c18e1f;font-weight:700">${esc(t.workorder_number||t.workorder_id||'\u2014')}</td>
+      <td>${esc(t.description||t.activity||'\u2014')}</td>
+      <td style="font-size:12px">${t.start_time ? new Date(t.start_time).toLocaleTimeString('nl-BE',{hour:'2-digit',minute:'2-digit'}) : '\u2014'}</td>
+      <td style="font-size:12px">${t.end_time ? new Date(t.end_time).toLocaleTimeString('nl-BE',{hour:'2-digit',minute:'2-digit'}) : '\u2014'}</td>
+      <td style="font-weight:700">${parseFloat(t.duration||t.hours||0).toFixed(1)}u</td>
+    </tr>`).join('') : '<tr><td colspan="7" style="text-align:center;color:#555;padding:20px">Geen tijdregistraties</td></tr>';
+
+  if (!swRunning) swInitDropdowns();
+}
+
+export function swInitDropdowns() {
+  const empSel = document.getElementById('sw-emp');
+  if (!empSel) return;
+  const curEmp = empSel.value;
+  empSel.innerHTML = '<option value="">\u2014 Selecteer \u2014</option>' +
+    (DATA.personeel||[]).map(p => {
+      const nm = p.name || [p.first_name,p.last_name].filter(Boolean).join(' ') || '#'+p.id;
+      return `<option value="${p.id}" ${p.id==curEmp?'selected':''}>${esc(nm)}</option>`;
+    }).join('');
+
+  const woSel = document.getElementById('sw-wo');
+  const curWO = woSel.value;
+  woSel.innerHTML = '<option value="">\u2014 Geen \u2014</option>' +
+    allWO.filter(w => !['GEFACTUREERD','GEANNULEERD','INVOICED','CANCELLED','COMPLETED','BETAALD'].includes(w.status))
+      .slice(0,100).map(w => {
+        const lbl = (w.workorder_number||'#'+w.id) + (w.customer_name?' \u2014 '+w.customer_name:'');
+        return `<option value="${w.id}" ${w.id==curWO?'selected':''}>${esc(lbl)}</option>`;
+      }).join('');
+}
+
+export function swFmtTime(totalSecs) {
+  const h = Math.floor(totalSecs / 3600);
+  const m = Math.floor((totalSecs % 3600) / 60);
+  const s = totalSecs % 60;
+  return [h,m,s].map(v => String(v).padStart(2,'0')).join(':');
+}
+
+function swTick() {
+  if (!swRunning || swPaused) return;
+  const now = Date.now();
+  const liveSecs = Math.floor((now - swStartTime) / 1000);
+  const total = swElapsed + liveSecs;
+  document.getElementById('sw-display').textContent = swFmtTime(total);
+}
+
+export function swStart() {
+  const errEl = document.getElementById('sw-err');
+  errEl.style.display = 'none';
+  const empId = document.getElementById('sw-emp').value;
+  if (!empId) {
+    errEl.textContent = 'Selecteer eerst een medewerker.';
+    errEl.style.display = 'block'; return;
+  }
+
+  if (swPaused) {
+    const pauseEnd = new Date();
+    if (swPauseStart) {
+      const pauseDur = Math.round((pauseEnd - swPauseStart) / 1000);
+      swPauseSecs += pauseDur;
+      swPauseLog.push({
+        from: swPauseStart.toLocaleTimeString('nl-BE',{hour:'2-digit',minute:'2-digit'}),
+        to:   pauseEnd.toLocaleTimeString('nl-BE',{hour:'2-digit',minute:'2-digit'}),
+        mins: Math.round(pauseDur/60),
+      });
+    }
+    swPaused = false;
+    swStartTime = Date.now();
+    document.getElementById('sw-status').textContent = 'Actief \u25cf';
+    document.getElementById('sw-status').style.color = '#16a34a';
+    document.getElementById('sw-btn-start').style.display = 'none';
+    document.getElementById('sw-btn-pause').style.display = 'flex';
+    document.getElementById('sw-btn-stop').style.display = 'flex';
+    swUpdatePauseLog();
+    return;
+  }
+
+  if (swRunning) return;
+  swRunning   = true;
+  swPaused    = false;
+  swStartTime = Date.now();
+  swElapsed   = 0;
+  swPauseSecs = 0;
+  swPauseLog  = [];
+  swDayStart  = new Date().toISOString();
+  swInterval = setInterval(swTick, 500);
+
+  document.getElementById('sw-display').style.color = '#e8e0cc';
+  document.getElementById('sw-status').textContent  = 'Actief \u25cf';
+  document.getElementById('sw-status').style.color  = '#16a34a';
+  document.getElementById('sw-btn-start').style.display = 'none';
+  document.getElementById('sw-btn-pause').style.display = 'flex';
+  document.getElementById('sw-btn-stop').style.display  = 'flex';
+  document.getElementById('sw-pause-log').style.display = 'none';
+  document.getElementById('sw-emp').disabled = true;
+}
+
+export function swPause() {
+  if (!swRunning || swPaused) return;
+  swElapsed   += Math.floor((Date.now() - swStartTime) / 1000);
+  swPaused     = true;
+  swPauseStart = new Date();
+  document.getElementById('sw-status').textContent = '\u23f8 Pauze (lunch)';
+  document.getElementById('sw-status').style.color = '#f59e0b';
+  document.getElementById('sw-display').style.color = '#f59e0b';
+  document.getElementById('sw-btn-start').textContent = '\u25b6 Hervatten';
+  document.getElementById('sw-btn-start').style.background = '#1d4ed8';
+  document.getElementById('sw-btn-start').style.display = 'flex';
+  document.getElementById('sw-btn-pause').style.display = 'none';
+}
+
+export function swUpdatePauseLog() {
+  const logEl = document.getElementById('sw-pause-log');
+  if (!swPauseLog.length) { logEl.style.display = 'none'; return; }
+  logEl.style.display = 'block';
+  logEl.innerHTML = '\u23f8 Pauzes: ' +
+    swPauseLog.map(p => `${p.from}\u2013${p.to} (${p.mins} min)`).join(', ');
+}
+
+export async function swStop() {
+  if (!swRunning) return;
+  const errEl = document.getElementById('sw-err');
+  errEl.style.display = 'none';
+
+  if (!swPaused) swElapsed += Math.floor((Date.now() - swStartTime) / 1000);
+  clearInterval(swInterval);
+
+  const totalActiveSecs = swElapsed;
+  if (totalActiveSecs < 60) {
+    errEl.textContent = 'Te kort \u2014 minimaal 1 minuut actief werken vereist.';
+    errEl.style.display = 'block'; return;
+  }
+
+  const startDt  = new Date(swDayStart);
+  const endDt    = new Date(startDt.getTime() + (totalActiveSecs + swPauseSecs) * 1000);
+  const dateStr  = startDt.toISOString().slice(0,10);
+  const startStr = startDt.toTimeString().slice(0,5);
+  const endStr   = endDt.toTimeString().slice(0,5);
+  const durationH = parseFloat((totalActiveSecs / 3600).toFixed(2));
+
+  const empId = document.getElementById('sw-emp').value;
+  const woId  = document.getElementById('sw-wo')?.value ?? '';
+  const desc  = document.getElementById('sw-desc').value.trim() || 'Werkzaamheden';
+  const emp   = (DATA.personeel||[]).find(e => e.id == empId);
+  const empName = emp ? (emp.name || [emp.first_name, emp.last_name].filter(Boolean).join(' ')) : '';
+
+  const payload = {
+    employee_id:  parseInt(empId),
+    date:         dateStr,
+    start_time:   startStr,
+    end_time:     endStr,
+    duration:     durationH,
+    description:  desc,
+  };
+  if (woId) payload.workorder_id = parseInt(woId);
+
+  const stopBtn = document.getElementById('sw-btn-stop');
+  const origTxt = stopBtn.textContent;
+  stopBtn.disabled = true; stopBtn.textContent = 'Opslaan\u2026';
+
+  try {
+    const r = await fetch(`${API}/time-entries`, {
+      method: 'POST',
+      headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
+      body: JSON.stringify(payload),
+    });
+    const j = await r.json();
+    if (j.success || r.ok) {
+      const saved = j.data || {};
+      if (!DATA.tijd) DATA.tijd = [];
+      DATA.tijd.unshift({ id: saved.id || Date.now(), employee_name: empName, ...payload, ...saved });
+      if (woId) addLaborLine(parseInt(woId), durationH, empName);
+      renderTijdregistratie();
+      swReset();
+    } else {
+      errEl.textContent = apiErrorMessage(j, 'Fout bij opslaan');
+      errEl.style.display = 'block';
+      stopBtn.disabled = false; stopBtn.textContent = origTxt;
+    }
+  } catch(e) {
+    errEl.textContent = 'Verbindingsfout: ' + e.message;
+    errEl.style.display = 'block';
+    stopBtn.disabled = false; stopBtn.textContent = origTxt;
+  }
+}
+
+export function swReset() {
+  clearInterval(swInterval);
+  swRunning    = false;
+  swPaused     = false;
+  swStartTime  = null;
+  swElapsed    = 0;
+  swPauseSecs  = 0;
+  swPauseLog   = [];
+  swDayStart   = null;
+
+  document.getElementById('sw-display').textContent = '00:00:00';
+  document.getElementById('sw-display').style.color  = '#e8e0cc';
+  document.getElementById('sw-status').textContent   = 'Gestopt';
+  document.getElementById('sw-status').style.color   = '#555';
+  document.getElementById('sw-pause-log').style.display = 'none';
+  document.getElementById('sw-btn-start').textContent   = '\u25b6 Start';
+  document.getElementById('sw-btn-start').style.background = '#16a34a';
+  document.getElementById('sw-btn-start').style.display    = 'flex';
+  document.getElementById('sw-btn-pause').style.display    = 'none';
+  document.getElementById('sw-btn-stop').style.display     = 'none';
+  document.getElementById('sw-btn-stop').disabled          = false;
+  document.getElementById('sw-emp').disabled               = false;
+  document.getElementById('sw-desc').value                 = '';
+  document.getElementById('sw-err').style.display          = 'none';
+  swInitDropdowns();
+}
+
+export async function openNewTijdregistratie() {
+  document.getElementById('ntijd-datum').value = new Date().toISOString().slice(0,10);
+  document.getElementById('ntijd-start').value = '08:00';
+  document.getElementById('ntijd-eind').value = '17:00';
+  document.getElementById('ntijd-desc').value = '';
+  document.getElementById('ntijd-err').style.display = 'none';
+  document.getElementById('ntijd-save-btn').disabled = false;
+  document.getElementById('ntijd-save-btn').textContent = 'Registratie toevoegen';
+
+  const empSel = document.getElementById('ntijd-emp');
+  empSel.innerHTML = '<option value="">\u2014 Selecteer \u2014</option>' +
+    (DATA.personeel||[]).map(p => {
+      const nm = p.name || [p.first_name,p.last_name].filter(Boolean).join(' ') || '#'+p.id;
+      return `<option value="${p.id}">${esc(nm)}</option>`;
+    }).join('');
+
+  const woSel = document.getElementById('ntijd-wo');
+  woSel.innerHTML = '<option value="">\u2014 Optioneel \u2014</option>' +
+    allWO.slice(0,100).map(w => `<option value="${w.id}">#${w.id} ${esc((w.description||'').substring(0,30))}</option>`).join('');
+
+  document.getElementById('mo-new-tijd').classList.remove('hidden');
+}
+
+export async function saveNewTijdregistratie() {
+  const errEl = document.getElementById('ntijd-err');
+  const btn = document.getElementById('ntijd-save-btn');
+  errEl.style.display = 'none';
+
+  const empId = document.getElementById('ntijd-emp').value;
+  const datum = document.getElementById('ntijd-datum').value;
+  const start = document.getElementById('ntijd-start').value;
+  const eind  = document.getElementById('ntijd-eind').value;
+  if (!empId) { errEl.textContent = 'Medewerker is verplicht'; errEl.style.display = 'block'; return; }
+  if (!datum) { errEl.textContent = 'Datum is verplicht'; errEl.style.display = 'block'; return; }
+  if (start && eind && eind <= start) { errEl.textContent = 'Eindtijd moet na starttijd liggen'; errEl.style.display = 'block'; return; }
+
+  const startMin = start ? parseInt(start.split(':')[0])*60+parseInt(start.split(':')[1]) : 0;
+  const endMin   = eind  ? parseInt(eind.split(':')[0])*60+parseInt(eind.split(':')[1])   : 0;
+  const duration = (endMin - startMin) / 60;
+  if (duration <= 0) { errEl.textContent = 'Duur moet positief zijn'; errEl.style.display = 'block'; return; }
+
+  const woId = document.getElementById('ntijd-wo').value;
+  const emp = (DATA.personeel||[]).find(e => e.id == empId);
+  const empName = emp ? (emp.name || [emp.first_name, emp.last_name].filter(Boolean).join(' ')) : '';
+
+  const payload = {
+    employee_id: parseInt(empId),
+    date: datum,
+    start_time: start,
+    end_time: eind,
+    duration: parseFloat(duration.toFixed(2)),
+    description: document.getElementById('ntijd-desc').value.trim() || 'Werkzaamheden',
+  };
+  if (woId) payload.workorder_id = parseInt(woId);
+
+  btn.disabled = true; btn.textContent = 'Opslaan\u2026';
+  try {
+    const r = await fetch(`${API}/time-entries`, {
+      method: 'POST',
+      headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
+      body: JSON.stringify(payload),
+    });
+    const j = await r.json();
+    if (j.success || r.ok) {
+      const saved = j.data || {};
+      if (!DATA.tijd) DATA.tijd = [];
+      DATA.tijd.unshift({ id: saved.id || Date.now(), employee_name: empName, ...payload, ...saved });
+      if (woId) addLaborLine(parseInt(woId), payload.duration, empName);
+      renderTijdregistratie();
+      window.closeModal('mo-new-tijd');
+    } else {
+      errEl.textContent = apiErrorMessage(j, 'Fout bij opslaan');
+      errEl.style.display = 'block';
+      btn.disabled = false; btn.textContent = 'Registratie toevoegen';
+    }
+  } catch(e) {
+    errEl.textContent = 'Verbindingsfout: ' + e.message;
+    errEl.style.display = 'block';
+    btn.disabled = false; btn.textContent = 'Registratie toevoegen';
+  }
+}
+
+export function exportTijdCSV() {
+  const tijd = DATA.tijd || [];
+  if (!tijd.length) { alert('Geen tijdregistraties om te exporteren.'); return; }
+  const headers = ['Datum','Medewerker','WO#','Omschrijving','Start','Eind','Uren'];
+  const rows = tijd.map(t => [
+    t.date||'',
+    t.employee_name||t.employee_id||'',
+    t.workorder_number||t.workorder_id||'',
+    (t.description||'').replace(/"/g,'""'),
+    t.start_time||'',
+    t.end_time||'',
+    parseFloat(t.duration||t.hours||0).toFixed(2),
+  ]);
+  const csv = [headers.join(';'), ...rows.map(r => r.map(c => `"${c}"`).join(';'))].join('\n');
+  const blob = new Blob(['\ufeff'+csv], {type:'text/csv;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `tijdregistratie-${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+}
+
+// Register globals
+window.renderTijdregistratie = renderTijdregistratie;
+window.swInitDropdowns = swInitDropdowns;
+window.swFmtTime = swFmtTime;
+window.swStart = swStart;
+window.swPause = swPause;
+window.swStop = swStop;
+window.swReset = swReset;
+window.openNewTijdregistratie = openNewTijdregistratie;
+window.saveNewTijdregistratie = saveNewTijdregistratie;
+window.exportTijdCSV = exportTijdCSV;

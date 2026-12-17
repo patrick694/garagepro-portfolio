@@ -1,0 +1,36 @@
+flowchart TB
+
+    A["GaragePro Week 3 Skeleton\n2026-03-09 → 2026-03-13"]
+
+    subgraph D1["D1"]
+      D1A["Intake + UX baseline"]
+    end
+
+    subgraph D2["D2"]
+      D2A["High-impact quick wins"]
+    end
+
+    subgraph D3["D3"]
+      D3A["Workflow consistency"]
+      D3B["Edge-cases"]
+    end
+
+    subgraph D4["D4"]
+      D4A["Regressierondes"]
+      D4B["Support-proofing"]
+    end
+
+    subgraph D5["D5"]
+      D5A["Gate review"]
+      D5B["Weekafsluiting"]
+    end
+
+    subgraph GATES["Week 3 Hard Gates"]
+      G1["Open P1 defects = 0"]
+      G2["E2E A/B/C 2x PASS"]
+      G3["Settings/integraties consistent"]
+      G4["Portal auth feedback robuust"]
+      G5["Runtime/deploypad gevalideerd"]
+    end
+
+    A --> D1 --> D2 --> D3 --> D4 --> D5 --> GATES

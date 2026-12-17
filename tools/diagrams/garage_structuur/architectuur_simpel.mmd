@@ -1,0 +1,40 @@
+flowchart LR
+
+subgraph FRONT["🌐 FRONT-END"]
+  A["Website / Intake\n─────────────\nroutes/workorders.php\nroutes/customers.php\nPortalController"]
+  B["Klantenportaal\n─────────────\nroutes/portal.php\nPortalController\nfrontend/portaal/"]
+end
+
+subgraph CORE["⚙️ CORE"]
+  C["CRM\n─────────────\nCustomerController\nVehicleController"]
+  D["Werkorders\n─────────────\nWorkorderController\nWorkorderStatusService"]
+  E["Planning\n─────────────\nBridgeTimeOrchestrator\nTimeEntryService"]
+  F["Diagnose\n─────────────\nWorkorderController@diagnose\nFleetController"]
+  G["Offertes\n─────────────\nOrderController\nOrderService"]
+  H["Facturatie\n─────────────\nInvoiceController\nInvoiceService"]
+end
+
+subgraph OPERATIONS["🔧 OPERATIONS"]
+  I["Magazijn\n─────────────\nStockController\nOrderService"]
+  J["Leveranciers\n─────────────\nSupplierController\nroutes/suppliers.php"]
+  K["HR / Techniekers\n─────────────\nEmployeeController\nTimeEntryService"]
+end
+
+subgraph MANAGEMENT["📊 MANAGEMENT"]
+  L["KPI Dashboard\n─────────────\nroutes/status.php\ninvoices + workorders"]
+  M["Rapportage\n─────────────\nCodaController\ntools/write_docs.py"]
+end
+
+A --> C
+B --> C
+C --> D
+D --> E
+D --> F
+F --> G
+G --> H
+D --> I
+I --> J
+D --> K
+H --> L
+D --> L
+L --> M

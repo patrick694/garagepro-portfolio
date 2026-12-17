@@ -1,0 +1,47 @@
+flowchart LR
+
+    A["GaragePro 21 Modules Evaluatie\n2026-02-27"]
+
+    subgraph P0["P0 — Kernketens borgen"]
+      M4["Werkorders\n4.5"]
+      M8["Facturatie\n4.4"]
+      M14["Bestellingen\n4.4"]
+    end
+
+    subgraph P1["P1 — Integratie verbeteren"]
+      M1["Dashboard\n3.8"]
+      M5["Planning\n3.9"]
+      M6["Tijdregistratie\n4.1"]
+      M7["Werkbrug\n3.6"]
+      M9["Kasboek\n3.8"]
+      M10["Statistieken\n3.7"]
+      M11["Garageregister\n3.9"]
+      M12["Voorraad\n4.0"]
+      M13["Leveranciers\n3.9"]
+      M20["Instellingen\n3.8"]
+      M21["Klantenportaal\n3.9"]
+    end
+
+    subgraph P2["P2 — UX/operatie optimaliseren"]
+      M2["Klanten\n4.1"]
+      M3["Voertuigen\n4.0"]
+      M15["Personeel\n3.7"]
+      M16["Vervangwagens\n3.7"]
+      M17["Contracten\n3.6"]
+      M18["Car Hotel\n3.6"]
+      M19["Vlootbeheer\n3.7"]
+    end
+
+    subgraph TRACK["Begeleidingsspoor"]
+      T1["Stap 1\nContract checklist FE/BE"]
+      T2["Stap 2\nE2E kernflows + RBAC tests"]
+      T3["Stap 3\nFixes, regressie, GO/NO-GO"]
+    end
+
+    A --> P0
+    A --> P1
+    A --> P2
+
+    P0 --> T1 --> T2 --> T3
+    P1 --> T1
+    P2 --> T2

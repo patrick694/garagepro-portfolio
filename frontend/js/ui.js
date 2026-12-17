@@ -1,0 +1,125 @@
+/**
+ * GaragePro — UI Module
+ * Navigation, modals, global search, tab switching.
+ *
+ * @module ui
+ */
+
+import { API, token } from './state.js';
+import { esc } from './utils.js';
+
+// ── Navigation ──
+
+export function show(mod, el) {
+  document.querySelectorAll('.module').forEach(m => m.classList.remove('active'));
+  const target = document.getElementById(mod);
+  if (target) target.classList.add('active');
+  document.querySelectorAll('#nav .nav-item').forEach(n => n.classList.remove('active'));
+  if (el) {
+    el.classList.add('active');
+  } else {
+    document.querySelectorAll('#nav .nav-item').forEach(n => {
+      if (n.getAttribute('onclick') && n.getAttribute('onclick').includes("'" + mod + "'")) n.classList.add('active');
+    });
+  }
+  // Trigger module-specific init
+  if (mod === 'statistieken') import('./modules/statistieken.js').then(m => m.updateStats());
+  if (mod === 'instellingen') import('./modules/instellingen.js').then(m => m.initInstellingen());
+  if (mod === 'tijdregistratie') import('./modules/tijdregistratie.js').then(m => m.swInitDropdowns());
+  if (mod === 'werkbrug') import('./modules/werkbrug.js').then(m => m.brugInit());
+}
+
+// ── Modals ──
+
+export function openModal(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.remove('hidden');
+  el.classList.add('open');
+}
+
+export function closeModal(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.add('hidden');
+  el.classList.remove('open');
+}
+
+// ── Global Search ──
+
+let _gsTimer = null;
+
+export function globalSearch(q) {
+  const drop = document.getElementById('gs-drop');
+  q = q.trim();
+  if (q.length < 2) { drop.style.display = 'none'; return; }
+  clearTimeout(_gsTimer);
+  _gsTimer = setTimeout(async () => {
+    drop.style.display = 'block';
+    drop.innerHTML = '<div style="padding:12px 16px;color:#777;font-size:12px">Zoeken…</div>';
+    try {
+      const r = await fetch(`${API}/search/quick?q=${encodeURIComponent(q)}`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const j = await r.json();
+      const res = j.data || j.results || [];
+      if (!res.length && (!j.data || !Object.keys(j.data).length)) {
+        drop.innerHTML = '<div style="padding:12px 16px;color:#555;font-size:12px">Geen resultaten</div>';
+        return;
+      }
+      const items = Array.isArray(res) ? res : Object.entries(j.data || {}).flatMap(([type, arr]) =>
+        (Array.isArray(arr) ? arr : []).map(x => ({ ...x, _type: type }))
+      );
+      const iconMap = { customer: '👤', customers: '👤', vehicle: '🚗', vehicles: '🚗', workorder: '🔧', workorders: '🔧', invoice: '🧾', invoices: '🧾' };
+      drop.innerHTML = items.slice(0, 12).map(it => {
+        const type = it._type || it.type || '';
+        const icon = iconMap[type] || '🔍';
+        const label = it.name || it.description || it.invoice_number || it.license_plate || it.plate || `#${it.id}`;
+        const sub = it.email || it.customer_name || it.status || '';
+        const nav = type.startsWith('customer') ? `showKlant(${it.id});show('klanten',null)` :
+          type.startsWith('vehicle') ? `vtOpenDetail(${it.id})` :
+            type.startsWith('workorder') ? `openWO(${it.id})` :
+              type.startsWith('invoice') ? `show('facturatie',null)` : '';
+        return `<div style="padding:10px 16px;cursor:pointer;border-bottom:1px solid #2e2e2e;display:flex;align-items:center;gap:10px" onmousedown="document.getElementById('gs-drop').style.display='none';${nav}" onmouseover="this.style.background='#2a2a2a'" onmouseout="this.style.background=''">
+          <span style="font-size:16px">${icon}</span>
+          <div><div style="font-size:13px;font-weight:600;color:#e8e0cc">${esc(String(label).substring(0, 45))}</div>${sub ? `<div style="font-size:11px;color:#777">${esc(String(sub).substring(0, 40))}</div>` : ''}</div>
+        </div>`;
+      }).join('') || '<div style="padding:12px 16px;color:#555;font-size:12px">Geen resultaten</div>';
+    } catch (e) {
+      drop.innerHTML = '<div style="padding:12px 16px;color:#ef4444;font-size:12px">Zoekfout: ' + esc(e.message) + '</div>';
+    }
+  }, 280);
+}
+
+// ── Event Listeners ──
+
+// ESC to close modals
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  const modals = [...document.querySelectorAll('.modal-bg:not(.hidden), [id^="mo-"]:not(.hidden)')
+    .values()].filter(el => !el.classList.contains('hidden') && el.id !== 'login-overlay');
+  if (modals.length) closeModal(modals[modals.length - 1].id);
+});
+
+// Tab switching
+document.addEventListener('click', function (e) {
+  if (e.target.classList.contains('tab')) {
+    const tabs = e.target.parentElement.querySelectorAll('.tab');
+    tabs.forEach(t => t.classList.remove('active'));
+    e.target.classList.add('active');
+  }
+});
+
+// Global search blur
+document.addEventListener('click', e => {
+  const drop = document.getElementById('gs-drop');
+  if (drop && !e.target.closest('#gs-drop') && !e.target.closest('#gs-input')) {
+    drop.style.display = 'none';
+  }
+});
+
+// ── Register globals ──
+window.show = show;
+window.openModal = openModal;
+window.closeModal = closeModal;
+window.globalSearch = globalSearch;

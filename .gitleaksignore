@@ -1,0 +1,6 @@
+tests/docker_api_test.sh:curl-auth-header:312
+tests/docker_api_test.sh:curl-auth-header:314
+tests/docker_api_test.sh:jwt:316
+tests/security_negative_smoke.sh:curl-auth-header:72
+tests/security_negative_smoke.sh:curl-auth-header:82
+tests/security_negative_smoke.sh:curl-auth-header:85

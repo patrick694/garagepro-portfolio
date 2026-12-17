@@ -1,0 +1,243 @@
+<?php
+
+declare(strict_types=1);
+
+namespace GaragePro\Controllers;
+
+use GaragePro\Core\Controller;
+use GaragePro\Core\Response;
+use GaragePro\Core\Auth;
+use GaragePro\Core\Database;
+
+/**
+ * Auth Controller - Echte database authenticatie
+ */
+class AuthController extends Controller
+{
+    private Auth $auth;
+
+    public function __construct()
+    {
+        parent::__construct();
+        $this->auth = new Auth();
+    }
+
+    /**
+     * Login met email en wachtwoord tegen de database
+     */
+    public function login(): Response
+    {
+        try {
+            // Rate limiting — max 5 pogingen per IP per 5 minuten (atomisch, DB-backed)
+            $ip = \GaragePro\Utils\SecurityHelper::getClientIp();
+            [$allowed, , $retryAfter] = \GaragePro\Utils\RateLimiter::check("login:{$ip}", 5, 300);
+            if (!$allowed) {
+                $this->getLogger()->warning('Rate limit bereikt voor login', ['ip' => $ip]);
+                return $this->error(
+                    'Te veel inlogpogingen. Probeer over ' . ceil($retryAfter / 60) . ' minuten opnieuw.',
+                    'RATE_LIMITED',
+                    ['retry_after' => $retryAfter],
+                    429
+                )->setHeader('Retry-After', (string) $retryAfter);
+            }
+
+            $data = $this->getRequest()->getJson();
+            $email = $data['email'] ?? null;
+            $password = $data['password'] ?? null;
+
+            if (!$email || !$password) {
+                return $this->error('Email en wachtwoord zijn verplicht', 'VALIDATION_ERROR', [], 400);
+            }
+
+            // Zoek gebruiker in database
+            $db = Database::getInstance();
+            $stmt = $db->prepare('SELECT id, email, password_hash, name, role, is_active FROM users WHERE email = :email LIMIT 1');
+            $stmt->execute([':email' => $email]);
+            $user = $stmt->fetch(\PDO::FETCH_ASSOC);
+
+            if (!$user) {
+                $this->getLogger()->warning('Login poging voor onbekend email', ['email' => $email]);
+                return $this->error('Ongeldige inloggegevens', 'AUTH_ERROR', [], 401);
+            }
+
+            // Check of account actief is
+            if (!$user['is_active']) {
+                return $this->error('Account is gedeactiveerd. Neem contact op met de beheerder.', 'ACCOUNT_DISABLED', [], 403);
+            }
+
+            // Verifieer wachtwoord
+            if (!$this->auth->verifyPassword($password, $user['password_hash'])) {
+                $this->getLogger()->warning('Ongeldig wachtwoord', ['email' => $email]);
+                return $this->error('Ongeldige inloggegevens', 'AUTH_ERROR', [], 401);
+            }
+
+            // Update last_login + reset rate limit teller na succesvolle login
+            $updateStmt = $db->prepare('UPDATE users SET last_login = NOW() WHERE id = :id');
+            $updateStmt->execute([':id' => $user['id']]);
+            \GaragePro\Utils\RateLimiter::reset("login:{$ip}");
+
+            // Genereer JWT token
+            $payload = [
+                'user_id' => (int)$user['id'],
+                'email' => $user['email'],
+                'role' => $user['role'],
+            ];
+
+            $token = $this->auth->generateToken($payload);
+
+            $this->getLogger()->info('Gebruiker ingelogd', ['user_id' => $user['id'], 'email' => $user['email']]);
+
+            return $this->success([
+                'token' => $token,
+                'user' => [
+                    'user_id' => (int)$user['id'],
+                    'email' => $user['email'],
+                    'name' => $user['name'],
+                    'role' => $user['role'],
+                ],
+            ], 200);
+        } catch (\Exception $e) {
+            $this->getLogger()->error('Login fout', ['error' => $e->getMessage()]);
+            return $this->error('Authenticatie mislukt', 'AUTH_ERROR', [], 500);
+        }
+    }
+
+    /**
+     * Registreer een nieuwe gebruiker (alleen admin)
+     */
+    public function register(): Response
+    {
+        try {
+            // Alleen admin kan nieuwe gebruikers aanmaken
+            $this->requireRole('admin');
+
+            $data = $this->getRequest()->getJson();
+            $email = $data['email'] ?? null;
+            $password = $data['password'] ?? null;
+            $name = $data['name'] ?? null;
+            $role = $data['role'] ?? 'monteur';
+
+            // Validatie
+            $errors = [];
+            if (!$email) {
+                $errors[] = 'Email is verplicht';
+            }
+            if (!$password) {
+                $errors[] = 'Wachtwoord is verplicht';
+            }
+            if (!$name) {
+                $errors[] = 'Naam is verplicht';
+            }
+            if ($password && strlen($password) < 8) {
+                $errors[] = 'Wachtwoord moet minstens 8 tekens bevatten';
+            }
+            if ($password && !preg_match('/[A-Z]/', $password)) {
+                $errors[] = 'Wachtwoord moet minstens 1 hoofdletter bevatten';
+            }
+            if ($password && !preg_match('/[0-9]/', $password)) {
+                $errors[] = 'Wachtwoord moet minstens 1 cijfer bevatten';
+            }
+            if ($email && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                $errors[] = 'Ongeldig email adres';
+            }
+
+            $allowedRoles = ['admin', 'monteur', 'receptie', 'boekhouding'];
+            if (!in_array($role, $allowedRoles)) {
+                $errors[] = 'Ongeldige rol. Kies uit: ' . implode(', ', $allowedRoles);
+            }
+
+            if (!empty($errors)) {
+                return $this->validationError($errors);
+            }
+
+            $db = Database::getInstance();
+
+            // Check of email al bestaat
+            $checkStmt = $db->prepare('SELECT id FROM users WHERE email = :email LIMIT 1');
+            $checkStmt->execute([':email' => $email]);
+            if ($checkStmt->fetch()) {
+                return $this->error('Dit email adres is al geregistreerd', 'DUPLICATE_EMAIL', [], 409);
+            }
+
+            // Hash wachtwoord en sla op
+            $passwordHash = $this->auth->hashPassword($password);
+
+            $insertStmt = $db->prepare(
+                'INSERT INTO users (email, password_hash, name, role, is_active, created_at) 
+                 VALUES (:email, :password_hash, :name, :role, 1, NOW())'
+            );
+            $insertStmt->execute([
+                ':email' => $email,
+                ':password_hash' => $passwordHash,
+                ':name' => $name,
+                ':role' => $role,
+            ]);
+
+            $userId = (int)$db->lastInsertId();
+
+            // Genereer token zodat gebruiker meteen ingelogd is
+            $payload = [
+                'user_id' => $userId,
+                'email' => $email,
+                'role' => $role,
+            ];
+
+            $token = $this->auth->generateToken($payload);
+
+            $this->getLogger()->info('Nieuwe gebruiker geregistreerd', ['user_id' => $userId, 'email' => $email]);
+
+            return $this->success([
+                'token' => $token,
+                'user' => [
+                    'user_id' => $userId,
+                    'email' => $email,
+                    'name' => $name,
+                    'role' => $role,
+                ],
+            ], 201);
+        } catch (\Exception $e) {
+            $this->getLogger()->error('Registratie fout', ['error' => $e->getMessage()]);
+            return $this->error('Registratie mislukt', 'REGISTER_ERROR', [], 500);
+        }
+    }
+
+    /**
+     * Vernieuw JWT token
+     */
+    public function refresh(): Response
+    {
+        try {
+            // Rate limiting — max 20 verzoeken per IP per minuut
+            $ip = \GaragePro\Utils\SecurityHelper::getClientIp();
+            [$allowed, , $retryAfter] = \GaragePro\Utils\RateLimiter::check("refresh:{$ip}", 20, 60);
+            if (!$allowed) {
+                return $this->error('Te veel verzoeken.', 'RATE_LIMITED', ['retry_after' => $retryAfter], 429)
+                    ->setHeader('Retry-After', (string) $retryAfter);
+            }
+
+            $token = $this->getRequest()->getAuthToken();
+
+            if (!$token) {
+                return $this->unauthorized('Token is verplicht');
+            }
+
+            $newToken = $this->auth->refreshToken($token);
+
+            if (!$newToken) {
+                return $this->unauthorized('Ongeldig of verlopen token');
+            }
+
+            return $this->success(['token' => $newToken]);
+        } catch (\Exception $e) {
+            return $this->error('Token vernieuwing mislukt', 'AUTH_ERROR', [], 401);
+        }
+    }
+
+    /**
+     * Uitloggen
+     */
+    public function logout(): Response
+    {
+        return $this->success(['message' => 'Succesvol uitgelogd']);
+    }
+}

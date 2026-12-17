@@ -1,0 +1,120 @@
+flowchart TD
+
+    subgraph KERN["KERN SYSTEEM"]
+        A1["OK Authenticatie - JWT Login/Logout/Refresh"]
+        A2["OK Router + Middleware - CORS Security headers Request ID"]
+        A3["OK Database - 22+ migraties (v20 from_stock, v21 notifications+orderlines)"]
+        A4["OK Logging - Monolog logs/app.log"]
+    end
+
+    subgraph ROLLEN["RBAC ROLLEN"]
+        R1["OK admin - ALLE rechten"]
+        R2["OK monteur - Werkorders Voertuigen Planning Tijdregistratie"]
+        R3["OK receptie - Klanten Facturen Leveranciers Werkorders"]
+        R4["OK boekhouding - Facturen Kasboek Tijdregistratie"]
+    end
+
+    subgraph KLANTEN["KLANTEN EN VOERTUIGEN"]
+        B1["OK Klant Form - name email phone address btw - GDPR export+wissen"]
+        B2["OK Voertuig Form - license_plate vin make model year keurings_datum mileage"]
+        B3["OK Vlootbeheer"]
+        B4["OK Contracten"]
+    end
+
+    subgraph WERKORDER["WERKORDERS"]
+        C1["OK Werkorder CRUD"]
+        C2["LIVE Werkorderregels CRUD + from-stock markering"]
+        C3["LIVE WorkorderCostController - cost sync-time summary sync-all"]
+        C4["OK WorkorderRevisionController - bidirectionele workflow"]
+
+        subgraph WF["STATUS WORKFLOW (26 statussen)"]
+            direction LR
+            WS1(["OPEN"])-->WS2(["WERKEN_GESTART"])
+            WS1-->WS7(["GEANNULEERD"])
+            WS2-->WS3(["WACHT_ONDERDELEN"])
+            WS2-->WS4(["WACHT_GOEDKEURING"])
+            WS2-->WS5(["AFGEWERKT"])
+            WS3-->WS2
+            WS4-->|goedgekeurd|WS2
+            WS4-->|afgewezen|WS7
+            WS5-->WS6(["GEFACTUREERD"])
+        end
+
+        subgraph TIMER["BridgeTimeOrchestrator — LIVE GETEST"]
+            T1["LIVE WERKEN_GESTART → TimeEntryService::start()"]
+            T2["LIVE AFGELEVERD / KLAAR → TimeEntryService::stop()"]
+            T3["LIVE stop() → WorkorderCostService::syncTimeEntries()"]
+        end
+    end
+
+    subgraph FACTUUR["FACTURATIE EN FINANCIEN"]
+        D1["OK Factuur CRUD - factuur creditnota"]
+        D2["OK Factuurregels CRUD"]
+        D3["OK Kasboek"]
+        D4["OK Garage Register - audit trail + lock"]
+        D5["OK CodaController - bankimport - routes/coda.php"]
+        D6["AANDACHT InvoiceController::sendEmail - code OK maar Docker mist SMTP relay"]
+        D7["OK createFromWorkOrder - pre-fill vanuit werkorder"]
+        subgraph FS["Factuur Statussen"]
+            direction LR
+            FS1(["concept"])-->FS2(["verstuurd"])-->FS3(["betaald"])
+            FS2-->FS4(["vervallen"])
+        end
+    end
+
+    subgraph VOORRAAD["VOORRAAD EN INKOOP"]
+        E1["OK Voorraad CRUD"]
+        E2["LIVE Bestelling CRUD + orders/from-workorder - ORDERED CONFIRMED SHIPPED DELIVERED CANCELLED"]
+        E3["OK Leverancier Form"]
+        E4["OK ImportController - upload parseFile - routes/import.php"]
+        E5["LIVE CrossReferenceController - 7 endpoints - routes/integrations.php"]
+    end
+
+    subgraph PERSONEEL["PERSONEEL EN PLANNING"]
+        F1["OK Medewerkers CRUD"]
+        F2["OK Planning CRUD"]
+        F3["OK Tijdregistratie - TimeEntryService start/stop/getActive"]
+        F4["OK Vervangende wagens"]
+        F5["OK Car Hotel"]
+    end
+
+    subgraph INTEGRATIES["INTEGRATIES"]
+        G1["OK Google Calendar - OAuth2 sync import"]
+        G2["OK Gmail - e-mail verzenden"]
+        G3["OK Peppol / Storecove - e-facturatie"]
+        G4["OK Car-Pass API - kilometerstand"]
+        G5["OK Sepay WECR - betaalterminal SOAP"]
+        G6["OK Keuringsherinneringen - cron 30 dagen voor vervaldatum"]
+        G7["OK GET /api/v1/status-registry - 26 statussen + timer-trigger vlaggen"]
+    end
+
+    subgraph NOTIFICATIES["NOTIFICATIES"]
+        N1["OK EMAIL SMS IN_APP kanalen - PENDING SENT DELIVERED FAILED"]
+        N2["LIVE InAppNotificationController - index + unread-count getest"]
+        N3["OK AutomationController - keuring factuur contract stock"]
+    end
+
+    subgraph PORTAAL["KLANTENPORTAAL"]
+        H1["OK Portaal Login - activatie wachtwoord reset"]
+        H2["OK Portaal Dashboard - facturen offertes"]
+        H3["OK Digitale handtekening - offerte ondertekenen"]
+        H4["OK Portaal Admin - uitnodigen zichtbaarheid log"]
+    end
+
+    subgraph TESTS["TESTS"]
+        Q1["LIVE 151/151 PHPUnit unit tests groen"]
+        Q2["OK TD6 Integratietest 24/24 - Status Timer Factuur flow"]
+        Q3["OK docker_api_test.sh - Level-6 Security Suite"]
+        Q4["LIVE tests/workflow_live_test.sh - 12/13 groen (1 = SMTP infra, geen codebug)"]
+    end
+
+    subgraph WENSELIJK["WENSELIJK - niet blokkerend"]
+        W1["WO kanban drag-and-drop"]
+        W2["PDF factuur per type arbeid vs onderdelen"]
+        W3["Dashboard werkbrug live-status"]
+        W4["Personeel uuroverzicht modal"]
+        W5["Car hotel beweging autos workflow"]
+        W6["AANDACHT Postfix/SMTP relay toevoegen aan Docker voor echte e-mailaflevering"]
+    end
+
+    KERN --> ROLLEN & KLANTEN & WERKORDER & FACTUUR & VOORRAAD & PERSONEEL & INTEGRATIES & NOTIFICATIES & PORTAAL & TESTS

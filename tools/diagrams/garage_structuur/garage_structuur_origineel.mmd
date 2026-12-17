@@ -1,0 +1,94 @@
+flowchart TD
+
+%% ======================
+%% STRATEGISCHE LAAG
+%% ======================
+
+A[STRATEGIE] --> A1[Positionering<br/>Multi-merk / Specialisatie]
+A --> A2[Doelgroep<br/>Particulier / KMO]
+A --> A3[Uurtarief & Kostprijsberekening]
+A --> A4[Investeringen<br/>Bruggen / Diagnose / Tools]
+
+%% ======================
+%% KLANTINSTROOM
+%% ======================
+
+B[KLANTINSTROOM] --> B1[Online / Telefoon]
+B1 --> B2[Intake & Klachtenanalyse]
+B2 --> B3[Werkorder aanmaken]
+B3 --> B4[Planning werkplaats]
+
+%% ======================
+%% OPERATIONELE FLOW
+%% ======================
+
+B4 --> C[DIAGNOSE]
+C --> C1[OBD Scan]
+C --> C2[Mechanische controle]
+C --> C3[Testrit]
+C --> C4[Diagnoserapport]
+
+C4 --> D[OFFERTES & GOEDKEURING]
+D --> D1[Kostprijsberekening]
+D --> D2[Klantgoedkeuring]
+
+D2 --> E[UITVOERING]
+E --> E1[Herstelling]
+E --> E2[Onderhoud]
+E --> E3[Onderdelen montage]
+
+E --> F[KWALITEITSCONTROLE]
+F --> F1[Checklist]
+F --> F2[Testrit]
+F --> F3[2e controle indien nodig]
+
+F --> G[FACTURATIE]
+G --> G1[Werkorder afsluiten]
+G --> G2[Factuur genereren]
+G --> G3[Betaling]
+
+G3 --> H[NAZORG]
+H --> H1[Review vragen]
+H --> H2[Herinnering volgende service]
+
+%% ======================
+%% ONDERSTEUNENDE PROCESSEN
+%% ======================
+
+I[MAGAZIJNBEHEER]
+I --> I1[Bestellingen]
+I --> I2[Stockcontrole]
+I --> I3[Leveranciersbeheer]
+
+E --> I
+C --> I
+
+J[FINANCIEEL BEHEER]
+J --> J1[Cashflow monitoring]
+J --> J2[Kostprijs per uur]
+J --> J3[Marge per werkorder]
+J --> J4[BTW & Boekhouding]
+
+G --> J
+
+K[HR & COMPETENTIE]
+K --> K1[Opleidingen]
+K --> K2[Veiligheid]
+K --> K3[Productiviteit per technieker]
+
+E --> K
+
+%% ======================
+%% CONTROLE & KPI
+%% ======================
+
+L[KPI DASHBOARD]
+L --> L1[Bezettingsgraad]
+L --> L2[Omzet per technieker]
+L --> L3[Gemiddelde werkorderwaarde]
+L --> L4[Voorraadrotatie]
+L --> L5[Klantentevredenheid]
+
+J --> L
+F --> L
+B --> L

@@ -1,0 +1,72 @@
+flowchart TB
+
+    %% =============================================
+    %% GARAGEPRO - HUIDIGE TOESTAND (2026-02-27)
+    %% =============================================
+
+    A["GaragePro Huidige Toestand\n2026-02-27"]
+
+    subgraph RUNTIME["Runtime & Infra"]
+        R1["Docker stack actief\napp + db"]
+        R2["API bereikbaar\nlocalhost:8099"]
+        R3["Auth/JWT flows werken\n(spotcheck 200)"]
+        R4["DB backup strategy bevestigd\nmysqldump --single-transaction --skip-lock-tables"]
+    end
+
+    subgraph CORE["Kern Architectuur (Legacy PHP MVC)"]
+        C1["public/index.php\nroute bootstrap"]
+        C2["routes/*.php\nmodule endpoints"]
+        C3["src/Controllers\nHTTP orchestration"]
+        C4["src/Services\nbusiness rules + workflows"]
+        C5["src/Events\nevent dispatch/listeners"]
+        C6["MySQL schema + migraties\n56 tabellen + 7 views"]
+    end
+
+    subgraph WORKFLOW["Workflow Integratie Status"]
+        W1["Service-driven status updates\nafdwongen"]
+        W2["Event-contracts actief\nworkorder.updated\norder.delivered\ninvoice.created\npayment.received"]
+        W3["Idempotency guards\nop kritieke handlers"]
+        W4["Payment -> Invoice -> Workorder\nketen geautomatiseerd"]
+        W5["Guard errors\nINVALID_TRANSITION (409)"]
+    end
+
+    subgraph MODULES["Operationele Modules"]
+        M1["Werkorders + revisies\nbidirectionele flow"]
+        M2["Orders + leveranciers\nleveringsstatus -> workflow"]
+        M3["Facturatie\nstatusflow concept/verstuurd/betaald"]
+        M4["Betalingen\nCODA + Sepay"]
+        M5["RBAC\nadmin/receptie/boekhouding/monteur"]
+    end
+
+    subgraph RELEASE["Release & Security Gates"]
+        G1["GO/NO-GO runbook\n5 checks PASS"]
+        G2["Webhook fail-closed\nINVALID_SIGNATURE zonder HMAC"]
+        G3["Orphan integrity checks\n0 gevonden"]
+        G4["Post-deploy smoke\nPASS (kritieke flow)"]
+    end
+
+    subgraph DOCS["Documentatie & Overname"]
+        D1["README / WORKFLOW / API / SETUP\nconsistent 'Recent Docs Updates'"]
+        D2["COPILOT_MEMO\nrelease note + summary commitreeks"]
+        D3["Masterplans\nPROJECT_MASTERPLAN(1/2/3)"]
+    end
+
+    subgraph NEXT["Directe Overname Focus"]
+        N1["1. Open COPILOT_MEMO voor laatste beslissingen"]
+        N2["2. Volg WORKFLOW statuspaden voor nieuwe changes"]
+        N3["3. Gebruik README als navigatie-index"]
+        N4["4. Valideer elke wijziging met smoke + integrity checks"]
+    end
+
+    A --> RUNTIME
+    A --> CORE
+    A --> WORKFLOW
+    A --> MODULES
+    A --> RELEASE
+    A --> DOCS
+    A --> NEXT
+
+    CORE --> WORKFLOW
+    MODULES --> WORKFLOW
+    WORKFLOW --> RELEASE
+    DOCS --> NEXT

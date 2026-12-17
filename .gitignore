@@ -1,0 +1,51 @@
+# ── Secrets & Environment ────────────────────────────────────────
+.env
+.env.*
+!.env.example
+.jwt_secret
+
+# ── Dependencies ─────────────────────────────────────────────────
+/vendor/
+
+# ── Logs & Temp ──────────────────────────────────────────────────
+/logs/*.log
+/src/logs/*.log
+*.log
+
+# ── IDE & Editor ─────────────────────────────────────────────────
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.project
+.settings/
+
+# ── OS ───────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── PHP ──────────────────────────────────────────────────────────
+composer.lock
+*.phar
+
+# ── Backups ──────────────────────────────────────────────────────
+*.sql.bak
+*.bak
+
+# ── Build Artifacts ──────────────────────────────────────────────
+/build/coverage/
+.phpunit.result.cache
+
+# Portfolio-repo: nooit geheimen of echte data
+backups/
+logs/
+*.sql.gz
+*.bak
+*.bak.*
+.env
+.env.*
+!.env.example
+config/run-env/*.env
+COPILOT_MEMO.md

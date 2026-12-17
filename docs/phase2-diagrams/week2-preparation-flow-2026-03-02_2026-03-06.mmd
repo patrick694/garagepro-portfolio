@@ -1,0 +1,42 @@
+flowchart TB
+
+    A["GaragePro Week 2 Preparation Flow\n2026-03-02 → 2026-03-06"]
+
+    subgraph D1["D1 — Runtime & Conformance Start"]
+      D1A["W2-01 Runtimepad valideren"]
+      D1B["W2-02 Settings conformance start"]
+      D1C["W2-04 Backend routes/contracts opschonen"]
+    end
+
+    subgraph D2["D2 — Integratie Gedrag"]
+      D2A["W2-02 afronden"]
+      D2B["W2-03 Verbinden/Instellingen/Test valideren"]
+    end
+
+    subgraph D3["D3 — Eerste Volledige Matrix"]
+      D3A["W2-05 E2E + integratie run #1"]
+      D3B["W2-06 Defect burn start"]
+    end
+
+    subgraph D4["D4 — Stabilisatie + Ops Evidence"]
+      D4A["W2-06 Defect burn afronden"]
+      D4B["W2-07 E2E + integratie run #2"]
+      D4C["W2-08 Smoke/restore + request-id bewijs"]
+    end
+
+    subgraph D5["D5 — Gate & Vooruitblik"]
+      D5A["W2-09 Portal edge-cases"]
+      D5B["W2-10 GO/NO-GO + next-week prep"]
+    end
+
+    subgraph GATES["Week 2 Hard Gates"]
+      G1["E2E A/B/C 2x PASS"]
+      G2["Integratie settings flow PASS"]
+      G3["Open P1 defects = 0"]
+      G4["Runtime/deploypad bevestigd"]
+    end
+
+    A --> D1 --> D2 --> D3 --> D4 --> D5
+    D3 --> GATES
+    D4 --> GATES
+    D5 --> GATES

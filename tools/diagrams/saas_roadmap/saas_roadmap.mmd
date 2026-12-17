@@ -1,0 +1,103 @@
+---
+title: GaragePro — Garage → ERP → SaaS Architectuurposter
+---
+flowchart TD
+
+%% ═══════════════════════════════════════════════════════════════
+%% FASE 1: HUIDIG — PHP Monoliet (✅ LIVE)
+%% ═══════════════════════════════════════════════════════════════
+
+subgraph F1["🏗️ FASE 1 — HUIDIG: PHP Monoliet (✅ LIVE op Docker)"]
+  direction LR
+
+  subgraph F1_CRM["📋 CRM / Frontoffice"]
+    C1["CustomerController\nVehicleController\nFleetController\nCarHotelController\nContractController\nReplacementVehicleController"]
+  end
+
+  subgraph F1_OPS["🔧 Werkplaats / Operations"]
+    C2["WorkorderController + Lines + Cost\nPlanningController · WorkorderStatusService\nBridgeTimeOrchestrator · TimeEntryService\nCarPassController · GarageRegisterController\nWorkorderCostService · WorkorderPlanningService"]
+  end
+
+  subgraph F1_FIN["💶 Finance / Facturatie"]
+    C3["InvoiceController + Lines\nCashbookController · CodaController\nPeppolController · SepayController\nReportController · ReportingService\nCodaParserService · CodaService"]
+  end
+
+  subgraph F1_STOCK["📦 Inkoop / Stock"]
+    C4["OrderController · OrderService\nStockController · StockService\nSupplierController · SupplierService\nImportController · ImportLegacyController\nImportParserService"]
+  end
+
+  subgraph F1_PORTAL["🌐 Portaal / Klanten"]
+    C5["CustomerPortalController\nCustomerPortalAuthController\nQuotePortalService\nCustomerPortalAdminController"]
+  end
+
+  subgraph F1_INT["🔌 Integraties"]
+    C6["GoogleCalendarController/Service\nEmailController · EmailService · GmailService\nNotificationController · NotificationService\nAutomationController · AutomationService\nWebhookController · InAppNotificationService"]
+  end
+
+  subgraph F1_PLAT["⚙️ Platform"]
+    C7["AuthController · UserController\nSettingsController · MigrationController\nBackupController · HealthController\nJobWorkerController · JobQueue\nEventDispatcher · EventServiceProvider"]
+  end
+
+  subgraph F1_DB["🗄️ Één MySQL database"]
+    D1["customers · vehicles · workorders\nworkorder_lines · time_entries\norders · order_items · stock_items\ninvoices · invoice_lines · cashbook_entries\njobs · failed_jobs · notifications\ncustomer_portal_accounts · contracts\ncoda_* · carpass_* · planning_items"]
+  end
+
+  C1 & C2 & C3 & C4 & C5 & C6 & C7 --> D1
+end
+
+%% ═══════════════════════════════════════════════════════════════
+%% FASE 2: BOUNDED CONTEXTS (🔜 Volgende stap)
+%% ═══════════════════════════════════════════════════════════════
+
+subgraph F2["🔜 FASE 2 — Bounded Contexts (logische scheiding, nog monoliet)"]
+  direction LR
+
+  BC1["🟦 CRM Context\ncustomers + vehicles\ncontacts + history"]
+  BC2["🟩 Werkplaats Context\nworkorders + jobs\ntimetracking + planning\ndiagnosis + carpass"]
+  BC3["🟨 Finance Context\ninvoices + payments\ncashbook + peppol\ncoda import"]
+  BC4["🟧 Inkoop Context\norders + stock\nsuppliers + movements"]
+  BC5["🟪 Portaal Context\nJWT auth\nquote approval\ncustomer portal"]
+  BC6["🔴 Integraties Context\ngoogle calendar\nemail · notifications\nautomation · webhooks"]
+end
+
+%% ═══════════════════════════════════════════════════════════════
+%% FASE 3: SaaS MICROSERVICES (🚀 Toekomst)
+%% ═══════════════════════════════════════════════════════════════
+
+subgraph F3["🚀 FASE 3 — SaaS Microservices (multi-tenant, API-first)"]
+  direction TB
+
+  subgraph F3_GW["🔒 Toegangslaag"]
+    GW["API Gateway\nauth · rate limiting · logging\nrouting · versioning"]
+    TENANT["tenant_id per tabel\nper-garage isolatie"]
+  end
+
+  subgraph F3_CORE["Core Services (eigen DB per service)"]
+    S1["Customer Service\nDB: customers_db"]
+    S2["Workorder Service\nDB: workorders_db"]
+    S3["Invoice Service\nDB: finance_db"]
+    S4["Stock Service\nDB: stock_db"]
+  end
+
+  subgraph F3_SUP["Support Services"]
+    S5["Notification Service\nemail · push · sms"]
+    S6["Analytics / KPI\nomzet · bezetting\ngem. WO-bedrag"]
+    S7["Auth / Identity\nJWT · OAuth · tenants"]
+    S8["File Service\ndocumenten · foto's\nPDF facturen"]
+  end
+
+  subgraph F3_BUS["Event Bus"]
+    EB["Message Queue\nworkorder.completed\ninvoice.created\norder.delivered"]
+  end
+
+  GW --> S1 & S2 & S3 & S4
+  S2 --> EB
+  S3 --> EB
+  S4 --> EB
+  EB --> S5 & S6
+  S7 --> GW
+end
+
+%% ─── PIJLEN TUSSEN FASES ─────────────────────────────────────
+F1 -->|"Refactor: scheiding per module"| F2
+F2 -->|"Extract services + eigen DB per context"| F3

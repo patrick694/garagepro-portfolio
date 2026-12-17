@@ -1,0 +1,134 @@
+# GaragePro — Garage Management ERP
+
+GaragePro is a full garage management system (ERP) built for an independent
+car workshop: customers, vehicles, work orders, planning, quotes and
+invoices, payments, stock and parts ordering, POS, suppliers, bank import
+(CODA), customer portal, and Belgian compliance integrations such as
+Car-Pass, DIV and Peppol e-invoicing.
+
+It ran in production for a real workshop. When that company went bankrupt,
+the production server — including the WordPress/React frontend — was lost.
+This repository is the recovered and cleaned-up core: the standalone
+PHP backend, the vanilla-JS frontend, the full database schema with
+migrations, and a Docker setup that boots the whole system from an empty
+database with demo data.
+
+> Portfolio edition: all customer data, credentials and company references
+> have been removed. The history starts fresh; nothing here ever touched
+> production data.
+
+## Quick start (Docker)
+
+Requirements: Docker with Compose.
+
+```bash
+git clone https://github.com/patrick694/garagepro-portfolio.git
+cd garagepro-portfolio
+cp .env.example .env   # demo values are fine for local use
+docker compose up -d --build
+```
+
+Then:
+
+- API: `http://127.0.0.1:8099/api/v1/`
+- Demo login: `admin@garagepro.local` / `demo1234`
+
+```bash
+# Log in
+curl -s -X POST http://127.0.0.1:8099/api/v1/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"admin@garagepro.local","password":"demo1234"}'
+
+# Use the returned token
+curl -s http://127.0.0.1:8099/api/v1/statuses \
+  -H 'Authorization: Bearer <token>'
+```
+
+The database is created from scratch on first start: schema plus all
+migrations, seeded with work-order statuses and the demo admin account.
+No production dump is involved anywhere.
+
+## What it does
+
+- **Customers & vehicles** — customer records, vehicle history, license
+  plate and chassis lookups, GDPR columns and erasure flow.
+- **Work orders** — status workflow with configurable transitions
+  (`status_definitions`), approval flow, work-order lines, revisions,
+  time registration and bridge planning.
+- **Planning** — workshop planning per employee/bridge, Google Calendar
+  sync, inspection (keuring/APK) reminders.
+- **Quotes & invoices** — quotes with customer-portal signing, invoicing,
+  credit notes, PDF generation, email delivery, Peppol e-invoicing via
+  Storecove, overdue processing.
+- **Payments** — cashbook, CODA bank statement import with matching,
+  Sepay terminal payments, POS flow.
+- **Stock & purchasing** — parts stock, movements, supplier orders,
+  work-order-driven purchasing (inkoop), cross references.
+- **Fleet & extras** — fleet vehicles, replacement vehicles, car hotel,
+  contracts, garage register.
+- **Customer portal** — portal accounts, quote viewing/signing, activity log.
+- **Automation** — job queue, cron reminders, notifications, webhooks,
+  legacy-system import.
+
+## Architecture
+
+```
+frontend/          Vanilla-JS frontend (modules per domain) + customer portal
+public/index.php   Front controller, JWT auth, routing
+routes/            Route definitions per domain
+src/
+  Controllers/     HTTP layer
+  Services/        Business logic (invoicing, planning, CODA, Peppol, ...)
+  Repositories/    Data access for orders, stock, suppliers, work orders
+  Core/            Router, Database (PDO), Auth, Logger, MigrationRunner
+  Events/ Jobs/    Domain events and background jobs
+  Validators/      Input validation per resource
+database/          Schema + migrations v3–v22, demo seed
+docker/            Apache vhost; MariaDB 10.11 + PHP 8.3 in Compose
+tests/             PHPUnit unit tests + shell smoke/security tests
+docs/              Design docs, audits, diagrams, training material
+```
+
+- **Backend:** PHP 8.3, PDO/MySQL (MariaDB 10.11), JWT auth
+  (firebase/php-jwt), PHPMailer, Monolog, Guzzle, Google API client.
+- **API:** REST under `/api/v1/`, documented in `API.md` and `openapi.yaml`.
+- **Database:** 57 tables after all migrations; foreign keys, indexes and
+  data-integrity constraints are part of the migration chain.
+- **Security:** role-based access (admin, monteur, receptie, boekhouding),
+  rate limiting, token handling, negative security smoke tests, and a
+  gitleaks-clean tree (`.gitleaksignore` only covers intentional bad
+  tokens in tests).
+
+## The recovery story
+
+This codebase was rescued after the workshop's bankruptcy. Making it
+boot again from a clean database meant reconstructing the parts that only
+existed on the lost server:
+
+- Migrations v5–v9 were missing; the tables and columns they created
+  (`peppol_log`, `sepay_transactions`, `status_definitions`,
+  `quote_portal_emails`, `token_blacklist`, …) were rebuilt from the code
+  that uses them — see `database/migration_v9_missing_tables.sql`.
+- The Docker image never actually installed Composer dependencies or a
+  working Apache vhost; both are fixed in the `Dockerfile`.
+- Dependencies were bumped past known security advisories.
+
+The result: `docker compose up` on an empty machine gives you a working
+GaragePro with a demo login.
+
+## Status & roadmap
+
+Working today: clean Docker boot, authentication, status workflow,
+customers/vehicles/work orders/invoices APIs, demo seed.
+
+Next steps:
+
+- [ ] Richer demo dataset (customers, vehicles, work orders, invoices)
+- [ ] Serve the vanilla-JS frontend from the same container
+- [ ] CI running the PHPUnit and smoke tests on every push
+- [ ] Screenshots and a short demo walkthrough
+
+## License
+
+MIT — see [LICENSE](LICENSE). Build on it, fork it, learn from it.
+Attribution appreciated.

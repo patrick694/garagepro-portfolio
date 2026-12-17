@@ -1,0 +1,95 @@
+flowchart TD
+
+%% ====================== KLANTINSTROOM ======================
+
+B["📥 KLANTINSTROOM"] --> B1["Online / Telefoon / Portaal<br/><small>CustomerPortalController::login()</small>"]
+B1 --> B2["Intake & Klachtenanalyse<br/><small>CustomerController + VehicleController<br/>POST /api/v1/customers<br/>POST /api/v1/vehicles</small>"]
+B2 --> B3["Werkorder aanmaken<br/><small>WorkorderController::store()<br/>POST /api/v1/workorders<br/>DB: workorders (status=OPEN)</small>"]
+B3 --> B4["Planning werkplaats<br/><small>PlanningController::store()<br/>POST /api/v1/planning<br/>Google Calendar sync</small>"]
+
+%% ====================== OPERATIONELE FLOW ======================
+
+B4 --> C["🔍 DIAGNOSE"]
+C --> C1["OBD Scan / Mechanische controle<br/><small>WorkorderController::addLine()<br/>POST /api/v1/workorders/{id}/lines<br/>type=arbeid, description=diagnose</small>"]
+C1 --> C2["Diagnoserapport<br/><small>WorkorderRevisionController<br/>Bidirectionele workflow<br/>status → WACHT_GOEDKEURING</small>"]
+
+C2 --> D["📋 OFFERTES & GOEDKEURING"]
+D --> D1["Kostprijsberekening<br/><small>WorkorderCostController::getCosts()<br/>GET /api/v1/workorder-costs/{id}</small>"]
+D --> D2["Klantgoedkeuring<br/><small>CustomerPortalController::signQuote()<br/>Digitale handtekening<br/>status → GOEDGEKEURD</small>"]
+
+D2 --> E["🔧 UITVOERING"]
+E --> E1["Status WERKEN_GESTART<br/><small>WorkorderStatusService::change()<br/>POST /workorders/{id}/change-status<br/>→ BridgeTimeOrchestrator::start()</small>"]
+E1 --> E2["Tijdregistratie actief<br/><small>TimeEntryService::start()<br/>INSERT time_entries (status=actief)</small>"]
+E2 --> E3["Werkorderregels uitvoeren<br/><small>workorder_lines<br/>type=arbeid / onderdeel<br/>from_stock=1 bij eigen voorraad</small>"]
+
+E3 --> F["✅ KWALITEITSCONTROLE"]
+F --> F1["Checklist / testrit<br/><small>status → AFGEWERKT<br/>TimeEntryService::stop()<br/>WorkorderCostService::syncTimeEntries()</small>"]
+F1 --> F2["Kosten syncen<br/><small>WorkorderCostController::syncTime()<br/>actual_hours + actual_cost bijgewerkt</small>"]
+
+F2 --> G["💶 FACTURATIE"]
+G --> G1["Werkorder afsluiten<br/><small>status → GEFACTUREERD<br/>InvoiceController::createFromWorkOrder()<br/>POST /api/v1/invoices/from-workorder</small>"]
+G1 --> G2["Factuur genereren & versturen<br/><small>InvoiceService::generatePdf()<br/>InvoiceService::sendEmail()<br/>POST /api/v1/invoices/{id}/send</small>"]
+G2 --> G3["Betaling & Kasboek<br/><small>GarageRegisterController<br/>CodaController (bankimport)<br/>Sepay WECR betaalterminal</small>"]
+
+G3 --> H["🔔 NAZORG"]
+H --> H1["Keuringsherinneringen<br/><small>AutomationController (cron)<br/>30 dagen voor vervaldatum</small>"]
+H --> H2["Review & volgende service<br/><small>InAppNotificationController<br/>CustomerPortalController::dashboard()</small>"]
+
+%% ====================== VOORRAAD & INKOOP ======================
+
+I["📦 MAGAZIJNBEHEER"]
+I --> I1["Bestellingen<br/><small>OrderController::createFromWorkorder()<br/>POST /api/v1/orders/from-workorder/{id}</small>"]
+I --> I2["Stockcontrole<br/><small>StockController<br/>GET /api/v1/stock<br/>stock_items tabel</small>"]
+I --> I3["Leveranciersbeheer<br/><small>SupplierController<br/>CrossReferenceController</small>"]
+I --> I4["Import leveranciersdata<br/><small>ImportController::upload()<br/>POST /api/v1/import/upload</small>"]
+
+E3 --> I
+C --> I
+
+%% ====================== FINANCIEEL ======================
+
+J["📊 FINANCIEEL BEHEER"]
+J --> J1["Cashflow monitoring<br/><small>GarageRegisterController<br/>GET /api/v1/garage-register</small>"]
+J --> J2["Kostprijs per uur<br/><small>WorkorderCostController::summary()<br/>actual_hours / actual_cost</small>"]
+J --> J3["Marge per werkorder<br/><small>WorkorderCostController::getCosts()</small>"]
+J --> J4["BTW & Bankimport<br/><small>CodaController<br/>POST /api/v1/coda/import<br/>Peppol e-facturatie</small>"]
+
+G --> J
+
+%% ====================== HR ======================
+
+K["👷 HR & PLANNING"]
+K --> K1["Medewerkersbeheer<br/><small>EmployeeController<br/>POST /api/v1/employees</small>"]
+K --> K2["Planning & agenda<br/><small>PlanningController<br/>Google Calendar OAuth2</small>"]
+K --> K3["Productiviteit per technieker<br/><small>TimeEntryService::getByEmployee()<br/>time_entries per user_id</small>"]
+K --> K4["Vervangende wagens / Car Hotel<br/><small>FleetController</small>"]
+
+E1 --> K
+
+%% ====================== KPI ======================
+
+L["📈 KPI DASHBOARD"]
+L --> L1["Bezettingsgraad<br/><small>time_entries aggregatie</small>"]
+L --> L2["Omzet per technieker<br/><small>WorkorderCostController per user</small>"]
+L --> L3["Werkorderwaarde<br/><small>invoices.total_incl</small>"]
+L --> L4["Voorraadrotatie<br/><small>stock_movements tabel</small>"]
+L --> L5["Klanttevredenheid<br/><small>CustomerPortalController reviews</small>"]
+L --> L6["Status-registry live<br/><small>GET /api/v1/status-registry<br/>26 statussen + timer-flags</small>"]
+
+J --> L
+F --> L
+B --> L
+
+%% ====================== STIJLEN ======================
+
+style B fill:#1e3a5f,color:#93c5fd,stroke:#3b82f6,stroke-width:2px
+style C fill:#1e3a5f,color:#93c5fd,stroke:#3b82f6,stroke-width:2px
+style D fill:#1e3a5f,color:#93c5fd,stroke:#3b82f6,stroke-width:2px
+style E fill:#14532d,color:#bbf7d0,stroke:#22c55e,stroke-width:2px
+style F fill:#14532d,color:#bbf7d0,stroke:#22c55e,stroke-width:2px
+style G fill:#713f12,color:#fde68a,stroke:#f59e0b,stroke-width:2px
+style H fill:#581c87,color:#e9d5ff,stroke:#a855f7,stroke-width:2px
+style I fill:#1c1917,color:#d6d3d1,stroke:#78716c,stroke-width:2px
+style J fill:#713f12,color:#fde68a,stroke:#f59e0b,stroke-width:2px
+style K fill:#1c1917,color:#d6d3d1,stroke:#78716c,stroke-width:2px
+style L fill:#1e1b4b,color:#c4b5fd,stroke:#8b5cf6,stroke-width:2px

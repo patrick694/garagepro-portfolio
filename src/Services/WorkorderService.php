@@ -1,0 +1,233 @@
+<?php
+
+declare(strict_types=1);
+
+namespace GaragePro\Services;
+
+use GaragePro\Core\Database;
+use GaragePro\Core\GenericRepository;
+use GaragePro\Core\Service;
+use GaragePro\Exceptions\ResourceNotFoundException;
+use GaragePro\Exceptions\ValidationException;
+use GaragePro\Validators\WorkorderValidator;
+
+class WorkorderService extends Service
+{
+    private GenericRepository $repository;
+    private WorkorderStatusService $statusService;
+
+    public function __construct(
+        ?GenericRepository $repository = null,
+        ?WorkorderStatusService $statusService = null
+    ) {
+        parent::__construct();
+
+        $this->repository = $repository ?? new GenericRepository('workorders', [
+            'workorder_number', 'customer_id', 'customer_name', 'vehicle_id', 'vehicle_info',
+            'description', 'status', 'priority', 'assigned_to', 'monteur_name',
+            'estimated_hours', 'actual_hours', 'estimated_cost', 'actual_cost',
+            'start_date', 'planned_date', 'estimated_completion_date', 'actual_completion_date',
+            'completed_date', 'notes', 'km_in', 'km_out',
+        ], [
+            'id', 'workorder_number', 'customer_id', 'description', 'customer_name', 'vehicle_info',
+        ]);
+
+        $this->statusService = $statusService ?? new WorkorderStatusService();
+    }
+
+    public function create(array $data): int
+    {
+        $validator = new WorkorderValidator(true);
+        if (!$validator->validate($data)) {
+            throw new ValidationException('Validatie mislukt');
+        }
+
+        $id = $this->repository->create($data);
+        if (!$id) {
+            throw new \RuntimeException('Werkorder kon niet worden aangemaakt');
+        }
+
+        return $id;
+    }
+
+    public function getByStatus(string $status): array
+    {
+        return $this->repository->scopeStatus($status);
+    }
+
+    public function getByCustomer(int $customerId): array
+    {
+        return $this->repository->scopeCustomer($customerId);
+    }
+
+    public function getPlannedBetween(?string $fromDate, ?string $toDate, int $limit = 200): array
+    {
+        return $this->repository->scopeDateRange('planned_date', $fromDate, $toDate, $limit, 'planned_date', 'ASC');
+    }
+
+    public function listWithRelations(int $page, int $perPage, array $filters = [], bool $all = false): array
+    {
+        [$whereSql, $params] = $this->buildWhere($filters);
+
+        $countSql = "SELECT COUNT(*) AS total
+                     FROM workorders w
+                     LEFT JOIN customers c ON c.id = w.customer_id
+                     LEFT JOIN vehicles v ON v.id = w.vehicle_id
+                     {$whereSql}";
+        $count = Database::fetchOne($countSql, $params);
+        $total = (int) ($count['total'] ?? 0);
+
+        $limitSql = '';
+        if (!$all) {
+            $offset = ($page - 1) * $perPage;
+            $limitSql = " LIMIT {$perPage} OFFSET {$offset}";
+        }
+
+        $sql = "SELECT
+                    w.*,
+                    c.name AS customer_name_join,
+                    c.email AS customer_email,
+                    c.phone AS customer_phone,
+                    v.license_plate,
+                    v.make AS vehicle_make,
+                    v.model AS vehicle_model
+                FROM workorders w
+                LEFT JOIN customers c ON c.id = w.customer_id
+                LEFT JOIN vehicles v ON v.id = w.vehicle_id
+                {$whereSql}
+                ORDER BY w.id DESC{$limitSql}";
+
+        $items = Database::fetchAll($sql, $params);
+        $items = array_map(fn(array $row): array => $this->hydrateRelations($row), $items);
+
+        return [
+            'items' => $items,
+            'total' => $total,
+            'page' => $page,
+            'per_page' => $all ? max($total, 1) : $perPage,
+            'pages' => $all ? 1 : ($total > 0 ? (int) ceil($total / $perPage) : 0),
+        ];
+    }
+
+    public function findByIdWithRelations(int $id): ?array
+    {
+        $sql = "SELECT
+                    w.*,
+                    c.name AS customer_name_join,
+                    c.email AS customer_email,
+                    c.phone AS customer_phone,
+                    v.license_plate,
+                    v.make AS vehicle_make,
+                    v.model AS vehicle_model
+                FROM workorders w
+                LEFT JOIN customers c ON c.id = w.customer_id
+                LEFT JOIN vehicles v ON v.id = w.vehicle_id
+                WHERE w.id = ?
+                LIMIT 1";
+
+        $item = Database::fetchOne($sql, [$id]);
+        if (!$item) {
+            return null;
+        }
+
+        return $this->hydrateRelations($item);
+    }
+
+    private function buildWhere(array $filters): array
+    {
+        $allowedFilters = ['status', 'priority', 'customer_id', 'vehicle_id', 'assigned_to'];
+        $where = [];
+        $params = [];
+
+        foreach ($filters as $col => $value) {
+            if ($col === 'search') {
+                $needle = '%' . $value . '%';
+                $where[] = '(w.workorder_number LIKE ? OR w.description LIKE ? OR w.customer_name LIKE ? OR w.vehicle_info LIKE ? OR c.name LIKE ? OR v.license_plate LIKE ?)';
+                $params[] = $needle;
+                $params[] = $needle;
+                $params[] = $needle;
+                $params[] = $needle;
+                $params[] = $needle;
+                $params[] = $needle;
+                continue;
+            }
+
+            if (!in_array($col, $allowedFilters, true)) {
+                continue;
+            }
+
+            $where[] = "w.{$col} = ?";
+            $params[] = $value;
+        }
+
+        $whereSql = empty($where) ? '' : ' WHERE ' . implode(' AND ', $where);
+        return [$whereSql, $params];
+    }
+
+    private function hydrateRelations(array $row): array
+    {
+        $name = trim((string) ($row['customer_name'] ?? ''));
+        if ($name === '') {
+            $row['customer_name'] = (string) ($row['customer_name_join'] ?? '');
+        }
+
+        $vehicleInfo = trim((string) ($row['vehicle_info'] ?? ''));
+        if ($vehicleInfo === '') {
+            $parts = array_filter([
+                trim((string) ($row['vehicle_make'] ?? '')),
+                trim((string) ($row['vehicle_model'] ?? '')),
+                trim((string) ($row['license_plate'] ?? '')),
+            ], fn(string $part): bool => $part !== '');
+            $row['vehicle_info'] = implode(' ', $parts);
+        }
+
+        return $row;
+    }
+
+    /**
+     * @return array{id: int, message: string, notification?: array<string, mixed>|null}
+     */
+    public function update(int $id, array $data, array $user): array
+    {
+        $validator = new WorkorderValidator(false);
+        if (!$validator->validate($data)) {
+            throw new ValidationException('Validatie mislukt');
+        }
+
+        $existing = $this->repository->findById($id);
+        if (!$existing) {
+            throw new ResourceNotFoundException('Werkorder niet gevonden');
+        }
+
+        $oldStatus = $existing['status'] ?? null;
+        $newStatus = $data['status'] ?? null;
+        $statusChanged = $newStatus && $oldStatus && $newStatus !== $oldStatus;
+
+        $reason = null;
+        if ($statusChanged) {
+            $reason = $data['status_change_reason'] ?? null;
+            unset($data['status'], $data['status_change_reason']);
+        }
+
+        if (!empty($data)) {
+            $this->repository->updateRecord($id, $data);
+        }
+
+        $notificationResult = null;
+        if ($statusChanged) {
+            $result = $this->statusService->change($id, (string) $newStatus, $user, $reason);
+            $notificationResult = $result['notification'] ?? null;
+        }
+
+        $response = [
+            'id' => $id,
+            'message' => 'Werkorder bijgewerkt',
+        ];
+
+        if ($notificationResult !== null) {
+            $response['notification'] = $notificationResult;
+        }
+
+        return $response;
+    }
+}

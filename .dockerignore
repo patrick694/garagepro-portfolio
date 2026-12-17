@@ -1,0 +1,5 @@
+.env
+.env.*
+.git
+logs/*.log
+database/docker_init.sql
