@@ -30,6 +30,7 @@ docker compose up -d --build
 
 Then:
 
+- Frontend: `http://127.0.0.1:8099/app/`
 - API: `http://127.0.0.1:8099/api/v1/`
 - Demo login: `admin@garagepro.local` / `demo1234`
 
@@ -124,7 +125,6 @@ customers/vehicles/work orders/invoices APIs, demo seed.
 Next steps:
 
 - [ ] Richer demo dataset (customers, vehicles, work orders, invoices)
-- [ ] Serve the vanilla-JS frontend from the same container
 - [ ] CI running the PHPUnit and smoke tests on every push
 - [ ] Screenshots and a short demo walkthrough
 
