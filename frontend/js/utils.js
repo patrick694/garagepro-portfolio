@@ -76,7 +76,7 @@ export function woStatusBadge(s) {
     'WAITING_PARTS': '#fefce8,#a16207',
     'WAITING_APPROVAL': '#ffedd5,#c2410c',
     'COMPLETED': '#dcfce7,#15803d',
-    'INVOICED': ['st-invoiced', 'Gefactureerd'],
+    'INVOICED': '#d1fae5,#065f46',
     'CANCELLED': '#fee2e2,#b91c1c',
   };
   const labelMap = {
