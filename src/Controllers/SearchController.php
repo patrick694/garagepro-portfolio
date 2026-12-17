@@ -134,8 +134,8 @@ class SearchController extends Controller
             
             $results = [];
             
-            $sql = "SELECT id, COALESCE(company_name, name) as label, 'customer' as type FROM customers WHERE is_active = 1 AND (id = ? OR name LIKE ?) LIMIT ?";
-            $results = array_merge($results, Database::fetchAll($sql, [$queryInt, $like, $limit]));
+            $sql = "SELECT id, COALESCE(company_name, name) as label, 'customer' as type FROM customers WHERE is_active = 1 AND (id = ? OR name LIKE ? OR first_name LIKE ? OR company_name LIKE ? OR email LIKE ?) LIMIT ?";
+            $results = array_merge($results, Database::fetchAll($sql, [$queryInt, $like, $like, $like, $like, $limit]));
             
             $sql = "SELECT id, workorder_number as label, 'workorder' as type FROM workorders WHERE id = ? OR workorder_number LIKE ? LIMIT ?";
             $results = array_merge($results, Database::fetchAll($sql, [$queryInt, $like, $limit]));
@@ -143,6 +143,8 @@ class SearchController extends Controller
             $sql = "SELECT id, invoice_number as label, 'invoice' as type FROM invoices WHERE id = ? OR invoice_number LIKE ? LIMIT ?";
             $results = array_merge($results, Database::fetchAll($sql, [$queryInt, $like, $limit]));
             
+            $sql = "SELECT id, CONCAT(license_plate, ' — ', make, ' ', model) as label, 'vehicle' as type FROM vehicles WHERE id = ? OR license_plate LIKE ? OR make LIKE ? OR model LIKE ? OR vin LIKE ? LIMIT ?";
+            $results = array_merge($results, Database::fetchAll($sql, [$queryInt, $like, $like, $like, $like, $limit]));
             return $this->success(['query' => $query, 'results' => array_slice($results, 0, 20)]);
         } catch (\Exception $e) {
             return $this->error('Zoekfout', 'SEARCH_ERROR', [], 500);

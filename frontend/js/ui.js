@@ -62,7 +62,7 @@ export function globalSearch(q) {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       const j = await r.json();
-      const res = j.data || j.results || [];
+      const res = j.data?.results || j.results || [];
       if (!res.length && (!j.data || !Object.keys(j.data).length)) {
         drop.innerHTML = '<div style="padding:12px 16px;color:#555;font-size:12px">Geen resultaten</div>';
         return;
@@ -74,7 +74,7 @@ export function globalSearch(q) {
       drop.innerHTML = items.slice(0, 12).map(it => {
         const type = it._type || it.type || '';
         const icon = iconMap[type] || '🔍';
-        const label = it.name || it.description || it.invoice_number || it.license_plate || it.plate || `#${it.id}`;
+        const label = it.label || it.name || it.description || it.invoice_number || it.license_plate || it.plate || `#${it.id}`;
         const sub = it.email || it.customer_name || it.status || '';
         const nav = type.startsWith('customer') ? `showKlant(${it.id});show('klanten',null)` :
           type.startsWith('vehicle') ? `vtOpenDetail(${it.id})` :
