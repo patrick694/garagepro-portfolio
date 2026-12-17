@@ -17,6 +17,14 @@ database with demo data.
 > have been removed. The history starts fresh; nothing here ever touched
 > production data.
 
+## Screenshots
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+![Customers](docs/screenshots/klanten.png)
+
+![Vehicles](docs/screenshots/voertuigen.png)
+
 ## Quick start (Docker)
 
 Requirements: Docker with Compose.
@@ -126,7 +134,8 @@ Next steps:
 
 - [ ] Richer demo dataset (customers, vehicles, work orders, invoices)
 - [ ] CI running the PHPUnit and smoke tests on every push
-- [ ] Screenshots and a short demo walkthrough
+- [x] Screenshots
+- [ ] Short demo walkthrough
 
 ## License
 
