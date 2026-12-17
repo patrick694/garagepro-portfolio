@@ -135,11 +135,11 @@ class ReportingService
                 DATE_FORMAT(i.issue_date, '%Y-%m-01')       AS maand,
                 DATE_FORMAT(i.issue_date, '%Y-%m')           AS maand_label,
                 COUNT(DISTINCT i.id)                          AS aantal_facturen,
-                COALESCE(SUM(il.quantity * il.unit_price), 0)
+                COALESCE(SUM(i.subtotal), 0)
                                                               AS omzet_ex_btw,
-                COALESCE(SUM(il.quantity * il.unit_price * il.vat_percentage / 100), 0)
+                COALESCE(SUM(i.vat_amount), 0)
                                                               AS btw_bedrag,
-                COALESCE(SUM(il.quantity * il.unit_price * (1 + il.vat_percentage / 100)), 0)
+                COALESCE(SUM(i.total), 0)
                                                               AS omzet_incl_btw,
                 AVG(
                     TIMESTAMPDIFF(
@@ -150,8 +150,7 @@ class ReportingService
                 )                                             AS avg_doorlooptijd_uren,
                 COALESCE(SUM(te_agg.totaal_uren), 0)          AS totaal_gewerkte_uren
             FROM invoices i
-            JOIN workorders w     ON w.id        = i.workorder_id
-            JOIN invoice_lines il ON il.invoice_id = i.id
+            LEFT JOIN workorders w ON w.id = i.workorder_id
             LEFT JOIN (
                 SELECT workorder_id, SUM(total_hours) AS totaal_uren
                 FROM time_entries
@@ -244,17 +243,17 @@ class ReportingService
                 w.id                                                          AS werkorder_id,
                 w.workorder_number,
                 w.status,
-                COALESCE(SUM(wl.price_unit * wl.quantity), 0)                AS verkoop_totaal,
+                COALESCE(SUM(wl.unit_price * wl.quantity), 0)                AS verkoop_totaal,
                 COALESCE(SUM(oi.unit_price * oi.received_quantity), 0)       AS inkoop_totaal,
-                COALESCE(SUM(wl.price_unit * wl.quantity), 0)
+                COALESCE(SUM(wl.unit_price * wl.quantity), 0)
                     - COALESCE(SUM(oi.unit_price * oi.received_quantity), 0) AS bruto_marge,
                 CASE
-                    WHEN COALESCE(SUM(wl.price_unit * wl.quantity), 0) = 0 THEN NULL
+                    WHEN COALESCE(SUM(wl.unit_price * wl.quantity), 0) = 0 THEN NULL
                     ELSE ROUND(
                         (
-                            COALESCE(SUM(wl.price_unit * wl.quantity), 0)
+                            COALESCE(SUM(wl.unit_price * wl.quantity), 0)
                             - COALESCE(SUM(oi.unit_price * oi.received_quantity), 0)
-                        ) / COALESCE(SUM(wl.price_unit * wl.quantity), 1) * 100
+                        ) / COALESCE(SUM(wl.unit_price * wl.quantity), 1) * 100
                     , 2)
                 END                                                           AS marge_percentage
             FROM workorders w
