@@ -77,7 +77,7 @@ class JobWorkerController extends Controller
         }
 
         $queue = $this->getRequest()->getParam('queue');
-        $limit = (int) ($this->getRequest()->getQuery('limit') ?? 50);
+        $limit = max(1, min((int) ($this->getRequest()->getQuery('limit') ?? 50), 200));
 
         $started = microtime(true);
         $stats   = JobQueue::processAll($queue, $limit);
@@ -109,7 +109,7 @@ class JobWorkerController extends Controller
             return $this->authError();
         }
 
-        $limit = (int) ($this->getRequest()->getQuery('limit') ?? 50);
+        $limit = max(1, min((int) ($this->getRequest()->getQuery('limit') ?? 50), 200));
         return $this->success([
             'failed_jobs' => JobQueue::listFailed($limit),
         ]);
@@ -132,6 +132,8 @@ class JobWorkerController extends Controller
                 'message'  => "Job #{$id} opnieuw ingepland als #{$newId}.",
                 'new_job_id' => $newId,
             ]);
+        } catch (\RuntimeException $e) {
+            return $this->notFound($e->getMessage());
         } catch (\Exception $e) {
             return $this->handleInternalError('Job retry error', $e);
         }
@@ -147,7 +149,12 @@ class JobWorkerController extends Controller
             return $this->authError();
         }
 
-        $days    = (int) ($this->getRequest()->getQuery('days') ?? 30);
+        $daysRaw = $this->getRequest()->getQuery('days') ?? 30;
+        if (!is_numeric($daysRaw) || (int) $daysRaw < 1 || (int) $daysRaw > 3650) {
+            // days<=0 zou ALLE afgeronde jobs wissen (ook die van vandaag).
+            return $this->error('days moet tussen 1 en 3650 liggen', 'VALIDATION_ERROR', [], 422);
+        }
+        $days    = (int) $daysRaw;
         $deleted = JobQueue::purge($days);
 
         return $this->success([

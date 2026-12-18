@@ -99,7 +99,7 @@ class PeppolController extends Controller
             return $this->success($result);
         }
 
-        return $this->error($result['error'] ?? 'Verbinding mislukt', 'CONNECTION_ERROR');
+        return $this->error($result['error'] ?? 'Verbinding mislukt', 'CONNECTION_ERROR', [], 502);
     }
 
     /**
@@ -121,7 +121,7 @@ class PeppolController extends Controller
             return $this->success($result);
         }
 
-        return $this->error($result['error'] ?? 'Verzending mislukt', 'PEPPOL_ERROR');
+        return $this->error($result['error'] ?? 'Verzending mislukt', 'PEPPOL_ERROR', [], 502);
     }
 
     /**
@@ -143,7 +143,7 @@ class PeppolController extends Controller
             return $this->success($result);
         }
 
-        return $this->error($result['error'] ?? 'Status ophalen mislukt', 'PEPPOL_ERROR');
+        return $this->error($result['error'] ?? 'Status ophalen mislukt', 'PEPPOL_ERROR', [], 502);
     }
 
     /**

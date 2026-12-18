@@ -52,9 +52,12 @@ class OrderController extends Controller
                 return $this->success(['items' => $items, 'total' => count($items)]);
             }
 
+            // Zelfde grenzen als Controller::getPaginationParams():
+            // per_page=0 gaf een deling door nul, negatief/huge een
+            // SQL-fout of ongelimiteerde dump.
             $pagination = [
-                'page' => (int)($this->getRequest()->getQuery('page') ?? 1),
-                'per_page' => (int)($this->getRequest()->getQuery('per_page') ?? 20),
+                'page' => min(max(1, (int)($this->getRequest()->getQuery('page') ?? 1)), 1000000),
+                'per_page' => min(max(1, (int)($this->getRequest()->getQuery('per_page') ?? 20)), 100),
             ];
             $data = $this->service->getAllOrders($pagination['page'], $pagination['per_page'], $filters);
             return $this->success($data);

@@ -66,6 +66,7 @@ class JobQueue
      */
     public static function processAll(?string $queue = null, int $limit = 50): array
     {
+        $limit = max(1, min($limit, 200));
         $stats = ['processed' => 0, 'failed' => 0, 'skipped' => 0, 'results' => []];
 
         for ($i = 0; $i < $limit; $i++) {
@@ -219,6 +220,7 @@ class JobQueue
      */
     public static function listFailed(int $limit = 50): array
     {
+        $limit = max(1, min($limit, 200));
         return Database::fetchAll(
             "SELECT * FROM failed_jobs ORDER BY failed_at DESC LIMIT {$limit}"
         );
@@ -229,6 +231,8 @@ class JobQueue
      */
     public static function purge(int $daysOld = 30): int
     {
+        // Nooit alles wissen: daysOld<=0 betekent cutoff in de toekomst.
+        $daysOld = max(1, min($daysOld, 3650));
         $db   = Database::getInstance();
         $stmt = $db->prepare("DELETE FROM jobs WHERE status = 'done' AND finished_at < DATE_SUB(NOW(), INTERVAL ? DAY)");
         $stmt->execute([$daysOld]);

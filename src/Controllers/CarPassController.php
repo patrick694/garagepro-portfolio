@@ -98,7 +98,7 @@ class CarPassController extends Controller
             return $this->success($result);
         }
 
-        return $this->error($result['error'] ?? 'Verbinding mislukt', 'CONNECTION_ERROR');
+        return $this->error($result['error'] ?? 'Verbinding mislukt', 'CONNECTION_ERROR', [], 502);
     }
 
     /**
@@ -119,7 +119,7 @@ class CarPassController extends Controller
             return $this->success($result);
         }
 
-        return $this->error($result['error'] ?? 'Verzending mislukt', 'SUBMIT_ERROR');
+        return $this->error($result['error'] ?? 'Verzending mislukt', 'SUBMIT_ERROR', [], 502);
     }
 
     /**
@@ -136,7 +136,7 @@ class CarPassController extends Controller
             return $this->success($result);
         }
 
-        return $this->error($result['error'] ?? 'Status ophalen mislukt', 'STATUS_ERROR');
+        return $this->error($result['error'] ?? 'Status ophalen mislukt', 'STATUS_ERROR', [], 502);
     }
 
     /**
@@ -168,7 +168,7 @@ class CarPassController extends Controller
             return $this->success($result);
         }
 
-        return $this->error($result['error'] ?? 'Beschrijving verzenden mislukt', 'DESCRIPTION_ERROR');
+        return $this->error($result['error'] ?? 'Beschrijving verzenden mislukt', 'DESCRIPTION_ERROR', [], 502);
     }
 
     /**
@@ -190,7 +190,7 @@ class CarPassController extends Controller
             return $this->success($result);
         }
 
-        return $this->error($result['error'] ?? 'Correctie mislukt', 'CORRECTION_ERROR');
+        return $this->error($result['error'] ?? 'Correctie mislukt', 'CORRECTION_ERROR', [], 502);
     }
 
     /**
@@ -207,7 +207,7 @@ class CarPassController extends Controller
             return $this->success($result);
         }
 
-        return $this->error($result['error'] ?? 'Bevestiging mislukt', 'CONFIRM_ERROR');
+        return $this->error($result['error'] ?? 'Bevestiging mislukt', 'CONFIRM_ERROR', [], 502);
     }
 
     /**
@@ -251,6 +251,6 @@ class CarPassController extends Controller
             return $this->success($result);
         }
 
-        return $this->error($result['error'] ?? 'VHR ophalen mislukt', 'VHR_ERROR');
+        return $this->error($result['error'] ?? 'VHR ophalen mislukt', 'VHR_ERROR', [], 502);
     }
 }

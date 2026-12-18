@@ -71,7 +71,7 @@ class ImportController extends Controller
                 return $this->error('Ongeldige upload', 'VALIDATION_ERROR', [], 422);
             }
             if ($file['error'] !== UPLOAD_ERR_OK) {
-                return $this->error('Upload fout: code ' . $file['error'], 'UPLOAD_ERROR', [], 400);
+                return $this->error('Upload fout: code ' . $file['error'], 'UPLOAD_ERROR', [], 422);
             }
             if ($file['size'] <= 0) {
                 return $this->error('Bestand is leeg', 'VALIDATION_ERROR', [], 422);

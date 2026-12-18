@@ -137,7 +137,7 @@ class CustomerPortalAuthController extends Controller
             );
 
             if (!$account) {
-                return $this->error('Ongeldige of verlopen uitnodiging', 'INVALID_TOKEN', [], 400);
+                return $this->error('Ongeldige of verlopen uitnodiging', 'INVALID_TOKEN', [], 422);
             }
 
             Database::execute(
@@ -277,7 +277,7 @@ class CustomerPortalAuthController extends Controller
             );
 
             if (!$account) {
-                return $this->error('Ongeldige of verlopen reset-link. Vraag een nieuwe aan.', 'INVALID_TOKEN', [], 400);
+                return $this->error('Ongeldige of verlopen reset-link. Vraag een nieuwe aan.', 'INVALID_TOKEN', [], 422);
             }
 
             Database::execute(

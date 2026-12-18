@@ -117,7 +117,7 @@ class CodaController extends Controller
                     return $this->error('Ongeldige upload', 'VALIDATION_ERROR', [], 422);
                 }
                 if ($file['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])) {
-                    return $this->error('Bestandsupload mislukt', 'UPLOAD_ERROR', [], 400);
+                    return $this->error('Bestandsupload mislukt', 'UPLOAD_ERROR', [], 422);
                 }
 
                 if ($file['size'] <= 0) {
@@ -177,7 +177,7 @@ class CodaController extends Controller
 
             return $this->success($result, 201);
         } catch (\InvalidArgumentException $e) {
-            return $this->error('Ongeldig CODA bestand', 'INVALID_CODA', [], 400);
+            return $this->error('Ongeldig CODA bestand', 'INVALID_CODA', [], 422);
         } catch (\RuntimeException $e) {
             $this->logger->error('CODA import runtime error', ['error' => $e->getMessage()]);
             return $this->error('Import conflict', 'IMPORT_ERROR', [], 409);
@@ -193,8 +193,8 @@ class CodaController extends Controller
     {
         $this->requirePermission('coda', 'index');
         try {
-            $page = (int) ($this->request->getQuery('page') ?? 1);
-            $perPage = (int) ($this->request->getQuery('per_page') ?? 20);
+            $page = min(max(1, (int) ($this->request->getQuery('page') ?? 1)), 1000000);
+            $perPage = min(max(1, (int) ($this->request->getQuery('per_page') ?? 20)), 100);
             return $this->success($this->service->getFiles($page, $perPage));
         } catch (\TypeError $e) {
             return $this->error('Ongeldige invoer: verkeerd type', 'VALIDATION_ERROR', [], 422);
@@ -288,8 +288,8 @@ class CodaController extends Controller
                 'max_amount' => $this->request->getQuery('max_amount'),
             ], fn($v) => $v !== null && $v !== '');
 
-            $page = (int) ($this->request->getQuery('page') ?? 1);
-            $perPage = (int) ($this->request->getQuery('per_page') ?? 50);
+            $page = min(max(1, (int) ($this->request->getQuery('page') ?? 1)), 1000000);
+            $perPage = min(max(1, (int) ($this->request->getQuery('per_page') ?? 50)), 100);
 
             return $this->success($this->service->searchTransactions($filters, $page, $perPage));
         } catch (\TypeError $e) {
@@ -305,8 +305,8 @@ class CodaController extends Controller
         $this->requirePermission('coda', 'index');
         try {
             $stmtId = (int) $this->request->getParam('id');
-            $page = (int) ($this->request->getQuery('page') ?? 1);
-            $perPage = (int) ($this->request->getQuery('per_page') ?? 50);
+            $page = min(max(1, (int) ($this->request->getQuery('page') ?? 1)), 1000000);
+            $perPage = min(max(1, (int) ($this->request->getQuery('per_page') ?? 50)), 100);
             return $this->success($this->service->getTransactions($stmtId, $page, $perPage));
         } catch (\TypeError $e) {
             return $this->error('Ongeldige invoer: verkeerd type', 'VALIDATION_ERROR', [], 422);

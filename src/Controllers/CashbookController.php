@@ -101,7 +101,7 @@ class CashbookController extends ResourceController
             }
 
             if (!empty($existing['deleted_at'])) {
-                return $this->error('Kasboekregel is al verwijderd', 'ALREADY_DELETED', [], 400);
+                return $this->error('Kasboekregel is al verwijderd', 'ALREADY_DELETED', [], 409);
             }
 
             // Soft-delete: zet deleted_at timestamp

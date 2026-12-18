@@ -937,7 +937,8 @@ INSERT IGNORE INTO `schema_migrations` (`filename`) VALUES
   ('migration_v34_batch6.sql'),
   ('migration_v35_data_integrity.sql'),
   ('migration_v36_coda_cashbook_unique.sql'),
-  ('migration_v37_notifications_deleted_at.sql');
+  ('migration_v37_notifications_deleted_at.sql'),
+  ('migration_v38_status_definitions_collation.sql');
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `sepay_transactions`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -1901,3 +1902,9 @@ ALTER TABLE coda_transactions
 -- staat hij al, dit dekt DB's die uit een oudere dump komen).
 ALTER TABLE notifications
   ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP NULL DEFAULT NULL AFTER read_at;
+
+-- v38: status_definitions collatie gelijk met workorder_status_history
+-- (zie migration_v38_status_definitions_collation.sql; zonder dit gaf
+-- de status-history JOIN SQLSTATE 1267 en het endpoint altijd 500).
+ALTER TABLE status_definitions
+  CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;

@@ -772,6 +772,8 @@ class CodaService
 
     public function getFiles(int $page = 1, int $perPage = 20): array
     {
+        $page = min(max(1, $page), 1000000);
+        $perPage = min(max(1, $perPage), 100);
         $offset = ($page - 1) * $perPage;
         $total = Database::fetchOne('SELECT COUNT(*) as cnt FROM coda_files');
         $files = Database::fetchAll(
@@ -854,6 +856,8 @@ class CodaService
 
     public function getTransactions(int $statementId, int $page = 1, int $perPage = 50): array
     {
+        $page = min(max(1, $page), 1000000);
+        $perPage = min(max(1, $perPage), 100);
         $offset = ($page - 1) * $perPage;
         $total = Database::fetchOne('SELECT COUNT(*) as cnt FROM coda_transactions WHERE statement_id = ?', [$statementId]);
 
@@ -909,6 +913,8 @@ class CodaService
         }
 
         $whereClause = $where ? 'WHERE ' . implode(' AND ', $where) : '';
+        $page = min(max(1, $page), 1000000);
+        $perPage = min(max(1, $perPage), 100);
         $offset = ($page - 1) * $perPage;
 
         $countParams = $params;

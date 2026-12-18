@@ -290,6 +290,8 @@ class MySQLOrderRepository extends Repository implements OrderRepositoryInterfac
         $countResult = Database::fetchOne($countSql, $params);
         $total = (int)($countResult['total'] ?? 0);
 
+        $page = min(max(1, $page), 1000000);
+        $perPage = min(max(1, $perPage), 1000);
         $offset = ($page - 1) * $perPage;
         $dataSql = "SELECT o.*, s.name AS supplier_name, s.supplier_number, w.workorder_number
                     FROM {$this->table} o {$joins} {$whereClause}

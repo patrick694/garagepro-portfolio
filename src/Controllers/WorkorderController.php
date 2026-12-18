@@ -158,7 +158,7 @@ class WorkorderController extends ResourceController
         } catch (ResourceNotFoundException $e) {
             return $this->notFound($e->getMessage());
         } catch (\InvalidArgumentException $e) {
-            return $this->error($e->getMessage(), 'INVALID_TRANSITION', [], 400);
+            return $this->error($e->getMessage(), 'INVALID_TRANSITION', [], 422);
         } catch (\RuntimeException $e) {
             return $this->error($e->getMessage(), 'NOT_FOUND', [], 404);
         } catch (\Exception $e) {
@@ -215,8 +215,11 @@ class WorkorderController extends ResourceController
                 return $unknownError;
             }
 
-            if (empty($data['status'])) {
+            if (!is_string($data['status'] ?? null) || trim($data['status']) === '') {
                 return $this->error('Status is verplicht', 'VALIDATION_ERROR', [], 422);
+            }
+            if (isset($data['reason']) && !is_string($data['reason'])) {
+                return $this->error('reason moet tekst zijn', 'VALIDATION_ERROR', [], 422);
             }
 
             $newStatus = $data['status'];
@@ -233,7 +236,7 @@ class WorkorderController extends ResourceController
             ]);
         } catch (\InvalidArgumentException $e) {
             // Ongeldige transitie — geef terugkoppeling aan de UI
-            return $this->error($e->getMessage(), 'INVALID_TRANSITION', [], 400);
+            return $this->error($e->getMessage(), 'INVALID_TRANSITION', [], 422);
         } catch (\RuntimeException $e) {
             // Werkorder niet gevonden
             return $this->error($e->getMessage(), 'NOT_FOUND', [], 404);

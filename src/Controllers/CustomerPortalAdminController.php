@@ -143,7 +143,7 @@ class CustomerPortalAdminController extends Controller
                 return $this->notFound('Offerte niet gevonden');
             }
             if ($invoice['signature_received_at']) {
-                return $this->error('Deze offerte is al ondertekend', 'ALREADY_SIGNED', [], 400);
+                return $this->error('Deze offerte is al ondertekend', 'ALREADY_SIGNED', [], 409);
             }
 
             $portalAccount = Database::fetchOne(
@@ -151,7 +151,7 @@ class CustomerPortalAdminController extends Controller
                 [$invoice['customer_id']]
             );
             if (!$portalAccount || !$portalAccount['is_active']) {
-                return $this->error('Deze klant heeft geen actief portaal account. Stuur eerst een uitnodiging.', 'NO_PORTAL_ACCOUNT', [], 400);
+                return $this->error('Deze klant heeft geen actief portaal account. Stuur eerst een uitnodiging.', 'NO_PORTAL_ACCOUNT', [], 422);
             }
 
             $now = date('Y-m-d H:i:s');

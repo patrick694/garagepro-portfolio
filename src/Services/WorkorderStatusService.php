@@ -254,8 +254,10 @@ class WorkorderStatusService
                 from_sd.display_name  AS from_status_name,
                 to_sd.display_name    AS to_status_name
             FROM workorder_status_history wsh
-            LEFT JOIN status_definitions from_sd ON wsh.from_status = from_sd.status_code
-            LEFT JOIN status_definitions to_sd   ON wsh.to_status   = to_sd.status_code
+            LEFT JOIN status_definitions from_sd
+                ON wsh.from_status = from_sd.status_code COLLATE utf8mb4_unicode_ci
+            LEFT JOIN status_definitions to_sd
+                ON wsh.to_status = to_sd.status_code COLLATE utf8mb4_unicode_ci
             WHERE wsh.workorder_id = ?
             ORDER BY wsh.created_at DESC
         ");
