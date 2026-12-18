@@ -474,7 +474,11 @@ class CodaService
                 }
                 return;
             }
-            $entryId = $this->createCashbookEntry($tx);
+            // Dubbelboeking voorkomen: stond de betaling al handmatig in
+            // het kasboek (factuur handmatig op betaald gezet), dan wordt
+            // die boeking aan deze transactie gekoppeld i.p.v. een tweede
+            // bank_import-boeking voor hetzelfde geld te maken.
+            $entryId = $this->findManualCashbookEntry($tx) ?? $this->createCashbookEntry($tx);
             Database::execute(
                 'UPDATE coda_transactions SET cashbook_entry_id = ? WHERE id = ?',
                 [$entryId, $txId]
@@ -503,7 +507,19 @@ class CodaService
         if (!$tx || (int)($tx['is_reconciled'] ?? 0) !== 1) {
             return;
         }
-        // Kasboek is immutable (trigger): tegenboeking i.p.v. DELETE
+        // Kasboek is immutable (trigger): tegenboeking i.p.v. DELETE.
+        // Uitzondering: was de gekoppelde boeking de handmatige
+        // factuurbetaling (zie findManualCashbookEntry), dan blijft die
+        // staan — alleen de koppeling verdwijnt. De handmatige betaling
+        // is immers nog steeds ontvangen; een tegenboeking zou hem
+        // ten onrechte wegstrepen.
+        $linked = !empty($tx['cashbook_entry_id'])
+            ? Database::fetchOne(
+                'SELECT category FROM cashbook_entries WHERE id = ?',
+                [(int) $tx['cashbook_entry_id']]
+            )
+            : null;
+        $manualLinked = ($linked['category'] ?? null) === 'factuur_betaling';
         $reverse = $tx;
         $reverse['amount'] = -1 * (float)$tx['amount'];
         $reverse['communication'] = 'Tegenboeking reconciliatie #' . $txId;
@@ -512,7 +528,9 @@ class CodaService
             Database::beginTransaction();
         }
         try {
-            $this->createCashbookEntry($reverse);
+            if (!$manualLinked) {
+                $this->createCashbookEntry($reverse);
+            }
             Database::execute(
                 'UPDATE coda_transactions SET is_reconciled = 0, reconciled_at = NULL, reconciled_by = NULL, cashbook_entry_id = NULL WHERE id = ?',
                 [$txId]
@@ -531,6 +549,92 @@ class CodaService
             }
             throw $e;
         }
+    }
+
+    /**
+     * Kies de handmatige kasboekboeking die deze CODA-betaling al
+     * vertegenwoordigt, of null als die er niet (eenduidig) is.
+     *
+     * Alleen een exacte bedragmatch telt: een handmatige boeking van het
+     * volledige factuurbedrag en een CODA-deelbetaling zijn niet
+     * aantoonbaar hetzelfde geld, dus die wordt gewoon apart geboekt.
+     * Een boeking die al aan een andere CODA-transactie hangt, of die
+     * netto is tegengeboekt (in - uit < bedrag), telt niet mee — zo kan
+     * één handmatige boeking nooit twee banktransacties afdekken.
+     *
+     * @param array<int, array<string, mixed>> $entries boekingen van deze factuur
+     * @param int[] $linkedEntryIds kasboek-ids die al aan een CODA-tx hangen
+     */
+    public static function selectManualCashbookEntry(array $entries, float $txAmount, array $linkedEntryIds): ?int
+    {
+        if ($txAmount <= 0) {
+            return null;
+        }
+        $net = 0.0;
+        foreach ($entries as $entry) {
+            if (!empty($entry['deleted_at']) || ($entry['category'] ?? null) !== 'factuur_betaling') {
+                continue;
+            }
+            $net += (($entry['type'] ?? '') === 'uit' ? -1 : 1) * (float) ($entry['amount'] ?? 0);
+        }
+        if ($net < $txAmount - 0.01) {
+            return null;
+        }
+        foreach ($entries as $entry) {
+            if (
+                ($entry['type'] ?? '') === 'in'
+                && ($entry['category'] ?? null) === 'factuur_betaling'
+                && empty($entry['deleted_at'])
+                && abs((float) ($entry['amount'] ?? 0) - $txAmount) < 0.01
+                && !in_array((int) $entry['id'], $linkedEntryIds, true)
+            ) {
+                return (int) $entry['id'];
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Restbedrag dat nog geboekt moet worden om een factuur volledig
+     * betaald te boeken, gegeven wat al geboekt is (handmatig + CODA).
+     * Nooit negatief: overbetaling boekt niets extra.
+     */
+    public static function remainingBookingAmount(float $invoiceTotal, float $alreadyBooked): float
+    {
+        return max(0.0, round($invoiceTotal - $alreadyBooked, 2));
+    }
+
+    /** @param array<string, mixed> $tx */
+    private function findManualCashbookEntry(array $tx): ?int
+    {
+        if (empty($tx['matched_invoice_id']) || (float) $tx['amount'] <= 0) {
+            return null;
+        }
+        $invoice = Database::fetchOne(
+            'SELECT invoice_number FROM invoices WHERE id = ?',
+            [(int) $tx['matched_invoice_id']]
+        );
+        if (!$invoice || empty($invoice['invoice_number'])) {
+            return null;
+        }
+        $entries = Database::fetchAll(
+            "SELECT id, type, amount, category, deleted_at FROM cashbook_entries
+             WHERE reference = ? AND category = 'factuur_betaling' AND deleted_at IS NULL
+             ORDER BY id",
+            [(string) $invoice['invoice_number']]
+        );
+        if ($entries === []) {
+            return null;
+        }
+        $ids = array_map(static fn(array $e): int => (int) $e['id'], $entries);
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $linked = Database::fetchAll(
+            "SELECT cashbook_entry_id FROM coda_transactions
+             WHERE cashbook_entry_id IN ({$placeholders}) AND id <> ?",
+            [...$ids, (int) $tx['id']]
+        );
+        $linkedIds = array_map(static fn(array $r): int => (int) $r['cashbook_entry_id'], $linked);
+        return self::selectManualCashbookEntry($entries, (float) $tx['amount'], $linkedIds);
     }
 
     private function createCashbookEntry(array $tx): int
@@ -596,15 +700,22 @@ class CodaService
     }
 
     /**
-     * Herbereken factuurstatus + paid_date uit de som van geboekte
-     * CODA-betalingen. Draait mee in de transactie van de caller
-     * (reconcile/unreconcile), zodat boeking en status atomair zijn.
-     * paid_date = laatste betaaldatum bij volledig betaald, anders NULL.
+     * Herbereken factuurstatus + paid_date uit de som van ontvangen
+     * betalingen: geboekte CODA-transacties plus handmatige
+     * kasboekboekingen voor deze factuur die niet aan een CODA-tx
+     * hangen (een gekoppelde handmatige boeking telt al via de CODA-som;
+     * dubbel tellen zou een deelbetaling als volledig laten lijken).
+     * Zo draait het ontkoppelen van een CODA-match een handmatig
+     * betaalde factuur niet terug naar open. Draait mee in de
+     * transactie van de caller (reconcile/unreconcile), zodat boeking
+     * en status atomair zijn. paid_date = laatste CODA-betaaldatum bij
+     * volledig betaald (anders de bestaande), anders NULL.
      */
     private function recalculateInvoicePaymentStatus(int $invoiceId): void
     {
         $invoice = Database::fetchOne(
-            'SELECT id, total, payment_status, sent_date, due_date FROM invoices WHERE id = ?',
+            'SELECT id, invoice_number, total, payment_status, sent_date, due_date, paid_date
+             FROM invoices WHERE id = ?',
             [$invoiceId]
         );
         if (!$invoice || ($invoice['payment_status'] ?? '') === 'geannuleerd') {
@@ -618,6 +729,19 @@ class CodaService
             [$invoiceId]
         );
         $totalPaid = (float) ($paid['total_paid'] ?? 0);
+        if (!empty($invoice['invoice_number'])) {
+            $manual = Database::fetchOne(
+                "SELECT COALESCE(SUM(CASE WHEN type = 'uit' THEN -amount ELSE amount END), 0) AS net
+                 FROM cashbook_entries
+                 WHERE reference = ? AND category = 'factuur_betaling' AND deleted_at IS NULL
+                   AND id NOT IN (
+                       SELECT cashbook_entry_id FROM coda_transactions
+                       WHERE cashbook_entry_id IS NOT NULL AND is_reconciled = 1
+                   )",
+                [(string) $invoice['invoice_number']]
+            );
+            $totalPaid += max(0.0, (float) ($manual['net'] ?? 0));
+        }
 
         $status = self::computePaymentStatus(
             (float) $invoice['total'],
@@ -627,7 +751,7 @@ class CodaService
             $invoice['due_date'] ?? null
         );
         $paidDate = $status === 'betaald'
-            ? (($paid['last_paid_date'] ?? null) ?: date('Y-m-d'))
+            ? (($paid['last_paid_date'] ?? null) ?: ($invoice['paid_date'] ?? null) ?: date('Y-m-d'))
             : null;
 
         Database::execute(

@@ -231,6 +231,7 @@ CREATE TABLE `coda_transactions` (
   KEY `idx_counterparty` (`counterparty_account`),
   KEY `idx_amount` (`amount`),
   KEY `idx_matched_invoice` (`matched_invoice_id`),
+  UNIQUE KEY `uq_coda_cashbook_entry` (`cashbook_entry_id`),
   CONSTRAINT `coda_transactions_ibfk_1` FOREIGN KEY (`statement_id`) REFERENCES `coda_statements` (`id`) ON DELETE CASCADE,
   CONSTRAINT `coda_transactions_ibfk_2` FOREIGN KEY (`coda_file_id`) REFERENCES `coda_files` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_coda_matched_invoice` FOREIGN KEY (`matched_invoice_id`) REFERENCES `invoices` (`id`) ON DELETE SET NULL
@@ -933,7 +934,8 @@ INSERT IGNORE INTO `schema_migrations` (`filename`) VALUES
   ('migration_v32_refresh_tokens.sql'),
   ('migration_v33_revision_transitions.sql'),
   ('migration_v34_batch6.sql'),
-  ('migration_v35_data_integrity.sql');
+  ('migration_v35_data_integrity.sql'),
+  ('migration_v36_coda_cashbook_unique.sql');
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `sepay_transactions`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -1886,3 +1888,8 @@ ALTER TABLE time_entries
 ALTER TABLE vehicles
   ADD CONSTRAINT IF NOT EXISTS chk_vehicle_mileage CHECK (mileage >= 0);
 
+-- v36: één kasboekboeking kan aan hooguit één CODA-transactie hangen
+-- (zie migration_v36_coda_cashbook_unique.sql; in de CREATE hierboven
+-- staat hij al, dit dekt DB's die uit een oudere dump komen).
+ALTER TABLE coda_transactions
+  ADD UNIQUE INDEX IF NOT EXISTS uq_coda_cashbook_entry (cashbook_entry_id);

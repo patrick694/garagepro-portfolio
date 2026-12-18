@@ -63,6 +63,7 @@ class MigrationRunner
         'migration_v33_revision_transitions.sql' => ['column_contains', 'status_definitions', 'can_transition_to', 'WAITING_APPROVAL'],
         'migration_v34_batch6.sql' => ['column', 'company_settings', 'labor_rate'],
         'migration_v35_data_integrity.sql' => ['constraint', 'workorder_lines', 'chk_wol_quantity'],
+        'migration_v36_coda_cashbook_unique.sql' => ['index', 'coda_transactions', 'uq_coda_cashbook_entry'],
     ];
 
     public function __construct(?Logger $logger = null, ?string $migrationsDir = null)

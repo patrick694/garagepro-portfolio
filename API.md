@@ -3,9 +3,27 @@
 > Standalone PHP API (geen WordPress): 281 routes over 18 route-bestanden
 > in `routes/`, allemaal onder `/api/v1/`. Auth: JWT Bearer (1u access +
 > roterende refresh tokens), RBAC via `src/Config/Permissions.php`.
-> Database: MariaDB, schema + migraties v3–v34 in `database/`.
+> Database: MariaDB, schema + migraties v3–v36 in `database/`.
 > Machineleesbare subset: `openapi.yaml` (kern-endpoints; de route-
 > bestanden zijn de volledige waarheid).
+
+---
+
+## Kasboek / CODA: geen dubbelboeking
+
+Handmatig een factuur op `betaald` zetten boekt de ontvangst in het
+kasboek (categorie `factuur_betaling`, referentie = factuurnummer), maar
+alleen het restbedrag dat nog niet via CODA of een eerdere boeking
+binnenkwam. Komt dezelfde betaling later via een CODA-import binnen en
+wordt ze aan die factuur gematcht, dan koppelt de reconciliatie de
+banktransactie aan de bestaande handmatige boeking (exacte bedragmatch,
+nog niet aan een andere transactie gekoppeld) in plaats van een tweede
+`bank_import`-boeking te maken. Ontkoppelen (unreconcile/unmatch) van zo'n
+transactie laat de handmatige boeking en de status `betaald` staan; bij
+een gewone CODA-boeking volgt een tegenboeking en wordt de factuurstatus
+herberekend uit CODA + handmatige boekingen samen. Eén kasboekboeking
+kan structureel aan hooguit één CODA-transactie hangen
+(`uq_coda_cashbook_entry`, migratie v36).
 
 ---
 
