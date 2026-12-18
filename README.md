@@ -49,6 +49,14 @@ The database is created from scratch on first start: schema plus all
 migrations, seeded with work-order statuses and the demo admin account.
 No production dump is involved anywhere.
 
+## Screenshots
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+![Work orders kanban](docs/screenshots/werkorders.png)
+
+![Statistics](docs/screenshots/statistieken.png)
+
 ## What it does
 
 - **Customers & vehicles** — customer records, vehicle history, license
@@ -126,7 +134,8 @@ Next steps:
 
 - [ ] Richer demo dataset (customers, vehicles, work orders, invoices)
 - [ ] CI running the PHPUnit and smoke tests on every push
-- [ ] Screenshots and a short demo walkthrough
+- [x] Screenshots
+- [ ] Short demo walkthrough
 
 ## License
 
