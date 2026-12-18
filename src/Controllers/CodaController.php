@@ -67,6 +67,14 @@ class CodaController extends Controller
         $this->requirePermission('coda', 'updateSettings');
         try {
             $data = $this->request->getJson();
+            if (
+                $unknownError = $this->unknownFieldsError(
+                    $data,
+                    \GaragePro\Services\CodaService::SETTINGS_FIELDS
+                )
+            ) {
+                return $unknownError;
+            }
             return $this->success($this->service->updateSettings($data));
         } catch (\TypeError $e) {
             return $this->error('Ongeldige invoer: verkeerd type', 'VALIDATION_ERROR', [], 422);

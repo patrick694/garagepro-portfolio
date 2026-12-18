@@ -121,6 +121,12 @@ class OrderService extends Service
         // Items toevoegen — ontvangstvelden zijn server-side
         foreach ($items as $item) {
             unset($item['id'], $item['order_id'], $item['received_quantity'], $item['is_received'], $item['total_price']);
+            // 'description' is de validator-alias voor part_name; map hem
+            // i.p.v. hem stil te droppen in de repository-whitelist.
+            if (empty($item['part_name']) && !empty($item['description'])) {
+                $item['part_name'] = $item['description'];
+            }
+            unset($item['description']);
             $this->repository->addItem($orderId, $item);
         }
 

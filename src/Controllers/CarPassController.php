@@ -64,6 +64,14 @@ class CarPassController extends Controller
         $this->requirePermission('carpass', 'updateSettings');
 
         $body = $this->request->getJson();
+        if (
+            $unknownError = $this->unknownFieldsError(
+                $body,
+                \GaragePro\Services\CarPassService::SETTINGS_FIELDS
+            )
+        ) {
+            return $unknownError;
+        }
         if (empty($body)) {
             return $this->error('Geen data ontvangen', 'VALIDATION_ERROR');
         }

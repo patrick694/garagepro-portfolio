@@ -74,8 +74,17 @@ class MySQLSupplierRepository extends Repository implements SupplierRepositoryIn
 
     public function update(int $id, array $data): bool
     {
-        // Verwijder niet-update velden
-        unset($data['id'], $data['created_at']);
+        // Alleen bekende kolommen interpoleren: client-keys mogen nooit
+        // als kolomnaam in de SQL terechtkomen.
+        $allowed = [
+            'supplier_number', 'name', 'contact_person', 'email', 'email_invoicing',
+            'email_orders', 'phone', 'phone2', 'mobile', 'website', 'address',
+            'postal_code', 'city', 'country', 'language', 'vat_number',
+            'vat_percentage', 'customer_number', 'iban', 'category',
+            'result_account', 'hide_prices_on_order', 'avg_delivery_days', 'type',
+            'payment_terms', 'minimum_order_amount', 'status', 'is_active', 'notes',
+        ];
+        $data = array_intersect_key($data, array_flip($allowed));
         $data['updated_at'] = date('Y-m-d H:i:s');
         return parent::update($id, $data);
     }
@@ -139,6 +148,8 @@ class MySQLSupplierRepository extends Repository implements SupplierRepositoryIn
 
     public function addContact(int $supplierId, array $contact): ?int
     {
+        $allowed = ['name', 'function_title', 'email', 'phone', 'mobile', 'is_primary', 'notes'];
+        $contact = array_intersect_key($contact, array_flip($allowed));
         $contact['supplier_id'] = $supplierId;
         $columns = implode(', ', array_keys($contact));
         $placeholders = implode(', ', array_fill(0, count($contact), '?'));

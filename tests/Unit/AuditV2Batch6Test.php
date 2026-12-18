@@ -218,9 +218,10 @@ class AuditV2Batch6Test extends TestCase
             'rejectUnknownFields',
             $this->src('src/Controllers/ResourceController.php')
         );
+        // Strict unknown-fields staat nu standaard aan in ResourceController.
         self::assertStringContainsString(
-            'strictFields = true',
-            $this->src('src/Controllers/FleetController.php')
+            'protected bool $strictFields = true;',
+            $this->src('src/Controllers/ResourceController.php')
         );
         $webhook = $this->src('src/Controllers/WebhookController.php');
         self::assertStringContainsString('NOT_IMPLEMENTED', $webhook);

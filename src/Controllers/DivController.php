@@ -57,6 +57,9 @@ class DivController extends Controller
         $this->requirePermission('div', 'updateSettings');
 
         $body = $this->request->getJson();
+        if ($unknownError = $this->unknownFieldsError($body, \GaragePro\Services\DivService::SETTINGS_FIELDS)) {
+            return $unknownError;
+        }
         if (empty($body)) {
             return $this->error('Geen data ontvangen', 'VALIDATION_ERROR');
         }

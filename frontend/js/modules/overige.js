@@ -430,7 +430,6 @@ export function openNewBestelling() {
   document.getElementById('nbes-wo').innerHTML = '<option value="">\u2014 Optioneel \u2014</option>' +
     allWO.slice(0,100).map(w => `<option value="${w.id}">#${w.id} ${esc((w.description||'').substring(0,30))}</option>`).join('');
   document.getElementById('nbes-datum').value  = '';
-  document.getElementById('nbes-status').value = 'CONCEPT';
   document.getElementById('nbes-note').value   = '';
   document.getElementById('nbes-err').style.display = 'none';
   document.getElementById('nbes-btn').disabled = false;
@@ -449,7 +448,6 @@ export async function saveNewBestelling() {
   const woId = document.getElementById('nbes-wo').value || undefined;
   const payload = {
     supplier_id:       parseInt(levId),
-    status:            document.getElementById('nbes-status').value,
     expected_delivery: document.getElementById('nbes-datum').value || undefined,
     notes:             document.getElementById('nbes-note').value.trim() || undefined,
   };

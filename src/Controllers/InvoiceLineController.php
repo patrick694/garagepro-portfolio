@@ -19,7 +19,6 @@ class InvoiceLineController extends ResourceController
     protected array $allowedColumns = [
         'invoice_id', 'description', 'quantity', 'unit_price', 'vat_percentage',
     ];
-    protected bool $strictFields = true;
 
     private function guardConcept(int $invoiceId): ?Response
     {

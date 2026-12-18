@@ -96,6 +96,28 @@ class OrderController extends Controller
         try {
             $this->requirePermission('order', 'store');
             $data = $this->getRequest()->getJson();
+            // Status/nummer/totalen zijn server-side bij aanmaak.
+            if (
+                $unknownError = $this->unknownFieldsError(
+                    $data,
+                    [...OrderService::ORDER_UPDATE_ALLOWED, 'items']
+                )
+            ) {
+                return $unknownError;
+            }
+            foreach (is_array($data['items'] ?? null) ? $data['items'] : [] as $item) {
+                if (!is_array($item)) {
+                    return $this->error('items moet een array van objecten zijn', 'VALIDATION_ERROR', [], 422);
+                }
+                if (
+                    $unknownError = $this->unknownFieldsError(
+                        $item,
+                        [...OrderService::ORDER_ITEM_ALLOWED, 'description']
+                    )
+                ) {
+                    return $unknownError;
+                }
+            }
 
             $orderId = $this->service->createOrder($data);
 
@@ -143,6 +165,9 @@ class OrderController extends Controller
             $this->requirePermission('order', 'update');
             $id = (int)$this->getRequest()->getParam('id');
             $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->unknownFieldsError($data, ['status', 'changed_by', 'notes'])) {
+                return $unknownError;
+            }
             $status = $data['status'] ?? null;
 
             if (!$status) {
@@ -312,6 +337,9 @@ class OrderController extends Controller
             $this->requirePermission('order', 'update');
             $orderId = (int)$this->getRequest()->getParam('id');
             $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->unknownFieldsError($data, ['items', 'changed_by'])) {
+                return $unknownError;
+            }
             $changedBy = $data['changed_by'] ?? null;
 
             if (!isset($data['items']) || !is_array($data['items'])) {
@@ -320,6 +348,17 @@ class OrderController extends Controller
 
             $items = [];
             foreach ($data['items'] as $item) {
+                if (!is_array($item)) {
+                    return $this->error('items moet een array van objecten zijn', 'VALIDATION_ERROR', [], 422);
+                }
+                if (
+                    $unknownError = $this->unknownFieldsError(
+                        $item,
+                        ['item_id', 'received_quantity', 'quantity']
+                    )
+                ) {
+                    return $unknownError;
+                }
                 $qty = $item['received_quantity'] ?? $item['quantity'] ?? null;
                 if (empty($item['item_id']) || $qty === null) {
                     return $this->error('item_id en received_quantity zijn verplicht per item', 'VALIDATION_ERROR', [], 422);

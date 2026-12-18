@@ -18,6 +18,14 @@ use GaragePro\Utils\SecurityHelper;
  */
 class CodaService
 {
+    /** @var string[] bekende coda_settings-sleutels (seed in docker_init) */
+    public const SETTINGS_FIELDS = [
+        'auto_match_enabled', 'auto_reconcile_threshold',
+        'default_account_number', 'retention_years', 'duplicate_check',
+        'ogm_match_enabled', 'reference_match_enabled',
+        'amount_match_enabled', 'amount_match_days',
+    ];
+
     private CodaParserService $parser;
 
     public function __construct()

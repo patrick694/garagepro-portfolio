@@ -59,16 +59,19 @@ class DivService
     /**
      * Update DIV settings
      */
+    /** @var string[] */
+    public const SETTINGS_FIELDS = [
+        'enterprise_number',
+        'webdiv_username',
+        'webdiv_password',
+        'contact_email',
+        'is_active',
+        'auto_check',
+    ];
+
     public function updateSettings(array $data): bool
     {
-        $allowed = [
-            'enterprise_number',
-            'webdiv_username',
-            'webdiv_password',
-            'contact_email',
-            'is_active',
-            'auto_check',
-        ];
+        $allowed = self::SETTINGS_FIELDS;
 
         $sets = [];
         $params = [];

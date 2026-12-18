@@ -19,7 +19,6 @@ class PlanningController extends ResourceController
         'employee_id', 'employee_name', 'workorder_id', 'title', 'description',
         'date', 'start_time', 'end_time', 'color', 'status',
     ];
-    protected bool $strictFields = true;
 
     private function overlap(array $data, ?int $excludeId): bool
     {

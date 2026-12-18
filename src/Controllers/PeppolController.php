@@ -64,6 +64,14 @@ class PeppolController extends Controller
         $this->requirePermission('peppol', 'updateSettings');
 
         $body = $this->request->getJson();
+        if (
+            $unknownError = $this->unknownFieldsError(
+                $body,
+                \GaragePro\Services\PeppolService::SETTINGS_FIELDS
+            )
+        ) {
+            return $unknownError;
+        }
         if (empty($body)) {
             return $this->error('Geen data ontvangen', 'VALIDATION_ERROR');
         }

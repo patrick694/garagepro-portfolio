@@ -21,6 +21,12 @@ use GaragePro\Utils\Crypto;
  */
 class SepayService
 {
+    /** @var string[] */
+    public const SETTINGS_FIELDS = [
+        'login', 'terminal_id', 'is_active', 'sandbox', 'auto_mark_paid',
+        'private_key', 'public_cert',
+    ];
+
     // WECR endpoint
     private const WECR_URL = 'https://wecr.sepay.nl/wecr.asmx';
     private const WECR_NAMESPACE = 'https://wecr.sepay.nl/WECR';
@@ -80,7 +86,8 @@ CiomXPrKbr6nkxHM1EMuP47kCBf/LsQP
         $fields = [];
         $params = [];
 
-        $allowed = ['login', 'terminal_id', 'is_active', 'sandbox', 'auto_mark_paid'];
+        // private_key/public_cert lopen via de versleutelde tak hieronder.
+        $allowed = array_diff(self::SETTINGS_FIELDS, ['private_key', 'public_cert']);
         foreach ($allowed as $field) {
             if (array_key_exists($field, $data)) {
                 $fields[] = "{$field} = ?";

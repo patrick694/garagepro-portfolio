@@ -64,12 +64,15 @@ class CarPassService extends Service
     /**
      * Update Car-Pass settings
      */
+    /** @var string[] */
+    public const SETTINGS_FIELDS = [
+        'username', 'password', 'enterprise_number',
+        'entered_organisation', 'sandbox', 'is_active', 'auto_submit',
+    ];
+
     public function updateSettings(array $data): bool
     {
-        $allowed = [
-            'username', 'password', 'enterprise_number',
-            'entered_organisation', 'sandbox', 'is_active', 'auto_submit',
-        ];
+        $allowed = self::SETTINGS_FIELDS;
 
         $sets = [];
         $params = [];

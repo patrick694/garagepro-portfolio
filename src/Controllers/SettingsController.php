@@ -94,6 +94,9 @@ class SettingsController extends Controller
         try {
             $this->requireRole('admin');
             $body = $this->request->getJson();
+            if ($unknownError = $this->unknownFieldsError($body, self::ALLOWED)) {
+                return $unknownError;
+            }
             if (empty($body)) {
                 return $this->error('Lege payload', 'EMPTY_PAYLOAD', [], 400);
             }

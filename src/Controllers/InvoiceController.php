@@ -148,6 +148,9 @@ class InvoiceController extends ResourceController
     {
         $this->requirePermission('invoice', 'store');
         $data = $this->getRequest()->getJson();
+        if ($unknownError = $this->rejectUnknownFields($data, ['lines', 'total_amount'])) {
+            return $unknownError;
+        }
 
         $lines = null;
         if (isset($data['lines'])) {
@@ -285,6 +288,9 @@ class InvoiceController extends ResourceController
         $this->requirePermission('invoice', 'update');
         $id = (int)$this->getRequest()->getParam('id');
         $data = $this->getRequest()->getJson();
+        if ($unknownError = $this->rejectUnknownFields($data, ['total_amount'])) {
+            return $unknownError;
+        }
         $existing = $this->getRepo()->findById($id);
         if (!$existing) {
             return $this->notFound('Factuur niet gevonden');

@@ -39,6 +39,14 @@ class SepayController extends Controller
         $this->requirePermission('sepay', 'updateSettings');
         try {
             $data = $this->request->getJson();
+            if (
+                $unknownError = $this->unknownFieldsError(
+                    $data,
+                    \GaragePro\Services\SepayService::SETTINGS_FIELDS
+                )
+            ) {
+                return $unknownError;
+            }
             $settings = $this->service->updateSettings($data);
             return $this->success($settings);
         } catch (\Throwable $e) {

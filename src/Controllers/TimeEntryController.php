@@ -26,6 +26,9 @@ class TimeEntryController extends ResourceController
         try {
             $this->requirePermission($this->resourceName, 'store');
             $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->rejectUnknownFields($data, ['duration'])) {
+                return $unknownError;
+            }
 
             // Stopwatch stuurt 'duration' — hernoem naar DB-kolom 'total_hours'
             if (isset($data['duration']) && !isset($data['total_hours'])) {
@@ -80,6 +83,9 @@ class TimeEntryController extends ResourceController
             $this->requirePermission($this->resourceName, 'update');
             $id = (int)$this->getRequest()->getParam('id');
             $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->rejectUnknownFields($data)) {
+                return $unknownError;
+            }
 
             $validator = new TimeEntryValidator(false);
             if (!$validator->validate($data)) {

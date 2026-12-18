@@ -20,7 +20,6 @@ class WorkorderLineController extends ResourceController
         'workorder_id', 'type', 'description', 'quantity',
         'unit_price', 'vat_percentage', 'stock_item_id',
     ];
-    protected bool $strictFields = true;
 
     private const TERMINAL_WO_STATUSES = ['INVOICED', 'CANCELLED'];
 

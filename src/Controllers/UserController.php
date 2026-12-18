@@ -100,6 +100,14 @@ class UserController extends Controller
             $this->requireRole('admin');
 
             $data = $this->getRequest()->getJson();
+            if (
+                $unknownError = $this->unknownFieldsError(
+                    $data,
+                    ['name', 'email', 'password', 'role', 'is_active']
+                )
+            ) {
+                return $unknownError;
+            }
             // Validatie via UserValidator
             $validator = new UserValidator(true);
             if (!$validator->validate($data)) {
@@ -123,15 +131,17 @@ class UserController extends Controller
             // Hash wachtwoord met bcrypt en sla op in database
             $passwordHash = $this->auth->hashPassword($password);
 
+            $isActive = !isset($data['is_active']) || $data['is_active'] ? 1 : 0;
             $insertStmt = $db->prepare(
-                'INSERT INTO users (email, password_hash, name, role, is_active, created_at) 
-                 VALUES (:email, :password_hash, :name, :role, 1, NOW())'
+                'INSERT INTO users (email, password_hash, name, role, is_active, created_at)
+                 VALUES (:email, :password_hash, :name, :role, :is_active, NOW())'
             );
             $insertStmt->execute([
                 ':email' => $email,
                 ':password_hash' => $passwordHash,
                 ':name' => $name,
                 ':role' => $role,
+                ':is_active' => $isActive,
             ]);
 
             $userId = (int)$db->lastInsertId();
@@ -147,7 +157,7 @@ class UserController extends Controller
                 'email' => $email,
                 'name' => $name,
                 'role' => $role,
-                'is_active' => true,
+                'is_active' => (bool) $isActive,
             ], 201);
         } catch (\GaragePro\Exceptions\AuthenticationException $e) {
             return $this->unauthorized($e->getMessage());
@@ -170,6 +180,14 @@ class UserController extends Controller
 
             $db = Database::getInstance();
             $data = $this->getRequest()->getJson();
+            if (
+                $unknownError = $this->unknownFieldsError(
+                    $data,
+                    ['name', 'email', 'password', 'role', 'is_active']
+                )
+            ) {
+                return $unknownError;
+            }
 
             // Vroege invoervalidatie via UserValidator (update = alle velden optioneel)
             $validator = new UserValidator(false);

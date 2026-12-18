@@ -25,6 +25,9 @@ class EmployeeController extends ResourceController
         try {
             $this->requirePermission($this->resourceName, 'store');
             $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->rejectUnknownFields($data)) {
+                return $unknownError;
+            }
 
             $validator = new EmployeeValidator(true);
             if (!$validator->validate($data)) {
@@ -48,6 +51,9 @@ class EmployeeController extends ResourceController
             $this->requirePermission($this->resourceName, 'update');
             $id = (int)$this->getRequest()->getParam('id');
             $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->rejectUnknownFields($data)) {
+                return $unknownError;
+            }
 
             $validator = new EmployeeValidator(false);
             if (!$validator->validate($data)) {

@@ -48,13 +48,16 @@ class PeppolService extends Service
     /**
      * Update Peppol settings
      */
+    /** @var string[] */
+    public const SETTINGS_FIELDS = [
+        'api_key', 'sender_id', 'company_name', 'vat_number', 'kbo_number',
+        'street', 'postal_code', 'city', 'country_code', 'iban', 'bic',
+        'bank_name', 'email', 'phone', 'peppol_id', 'sandbox', 'is_active',
+    ];
+
     public function updateSettings(array $data): bool
     {
-        $allowed = [
-            'api_key', 'sender_id', 'company_name', 'vat_number', 'kbo_number',
-            'street', 'postal_code', 'city', 'country_code', 'iban', 'bic',
-            'bank_name', 'email', 'phone', 'peppol_id', 'sandbox', 'is_active',
-        ];
+        $allowed = self::SETTINGS_FIELDS;
 
         $sets = [];
         $params = [];

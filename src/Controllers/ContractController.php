@@ -26,6 +26,9 @@ class ContractController extends ResourceController
     {
         $this->requirePermission('contract', 'store');
         $data = $this->getRequest()->getJson();
+        if ($unknownError = $this->rejectUnknownFields($data)) {
+            return $unknownError;
+        }
         // Contractnummer server-side uit het id (geen MAX(id)-race).
         $data['contract_number'] = 'TMP-' . bin2hex(random_bytes(8));
         $data['amount'] = $data['amount'] ?? 0;

@@ -96,6 +96,41 @@ abstract class Controller
     }
 
     /**
+     * Velden in $data die niet in $allowedFields staan.
+     *
+     * @param array<string, mixed> $data
+     * @param string[] $allowedFields
+     * @return string[]
+     */
+    public static function unknownFields(array $data, array $allowedFields): array
+    {
+        return array_values(array_diff(array_keys($data), $allowedFields));
+    }
+
+    /**
+     * Strikte payload-controle: onbekende velden geven 422 i.p.v. stil
+     * gedropt te worden. Zo valt een typefout in een veldnaam (of een
+     * frontend-veld dat de backend niet kent) meteen op, in plaats van
+     * data die schijnbaar opgeslagen wordt maar verdwijnt.
+     *
+     * @param array<string, mixed> $data
+     * @param string[] $allowedFields
+     */
+    protected function unknownFieldsError(array $data, array $allowedFields): ?Response
+    {
+        $unknown = self::unknownFields($data, $allowedFields);
+        if ($unknown === []) {
+            return null;
+        }
+        return $this->error(
+            'Onbekende velden: ' . implode(', ', $unknown),
+            'VALIDATION_ERROR',
+            [],
+            422
+        );
+    }
+
+    /**
      * Require authentication.
      *
      * Haalt de auth-context op die door AuthMiddleware is gezet.

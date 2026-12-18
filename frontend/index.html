@@ -727,8 +727,6 @@
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
       <div><label class="lbl">Login</label><input class="inp" id="sepay-login" placeholder="Sepay login"></div>
       <div><label class="lbl">Terminal ID</label><input class="inp" id="sepay-terminal" placeholder="Terminal ID"></div>
-      <div><label class="lbl">API sleutel</label><input class="inp" id="sepay-apikey" placeholder="(optioneel wijzigen)"></div>
-      <div><label class="lbl">API secret</label><input class="inp" id="sepay-secret" type="password" placeholder="(optioneel wijzigen)"></div>
       <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#ccc;cursor:pointer"><input type="checkbox" id="sepay-active" style="accent-color:#D4AF37">Integratie actief</label>
       <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#ccc;cursor:pointer"><input type="checkbox" id="sepay-auto-paid" style="accent-color:#D4AF37">Auto markeer betaald</label>
     </div>
@@ -771,7 +769,6 @@
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
       <div><label class="lbl">Peppol ID</label><input class="inp" id="peppol-id" placeholder="Peppol ID"></div>
-      <div><label class="lbl">API endpoint</label><input class="inp" id="peppol-endpoint" placeholder="https://..."></div>
       <div style="grid-column:span 2"><label class="lbl">API key</label><input class="inp" id="peppol-key" placeholder="(optioneel wijzigen)"></div>
       <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#ccc;cursor:pointer"><input type="checkbox" id="peppol-active" style="accent-color:#D4AF37">Integratie actief</label>
       <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#ccc;cursor:pointer"><input type="checkbox" id="peppol-sandbox" style="accent-color:#D4AF37">Sandbox mode</label>
@@ -844,7 +841,6 @@
       <div><label class="lbl">Leverancier *</label><select class="inp" id="nbes-lev" title="Leverancier"><option value="">— Selecteer —</option></select></div>
       <div><label class="lbl">Gekoppeld werkorder</label><select class="inp" id="nbes-wo" title="Gekoppeld werkorder"><option value="">— Optioneel —</option></select></div>
       <div><label class="lbl">Verwachte levering</label><input class="inp" type="date" id="nbes-datum" title="Verwachte levering"></div>
-      <div><label class="lbl">Status</label><select class="inp" id="nbes-status" title="Status"><option value="CONCEPT">Aangevraagd</option><option value="ORDERED">Besteld</option></select></div>
       <div style="grid-column:span 2"><label class="lbl">Notities</label><textarea class="inp" id="nbes-note" rows="2" style="resize:vertical" placeholder="Interne notitie of instructies…"></textarea></div>
     </div>
     <div id="nbes-err" style="color:#ef4444;font-size:13px;margin-bottom:10px;display:none"></div>

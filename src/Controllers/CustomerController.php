@@ -60,6 +60,9 @@ class CustomerController extends ResourceController
         try {
             $this->requirePermission($this->getResourceName(), 'store');
             $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->rejectUnknownFields($data)) {
+                return $unknownError;
+            }
 
             if ($validationError = $this->validatePayload($data, true)) {
                 return $validationError;

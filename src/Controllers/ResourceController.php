@@ -25,8 +25,11 @@ abstract class ResourceController extends Controller
     protected string $resourceName = '';  // RBAC resource key, bijv. 'customer', 'invoice'
     protected array $filterableColumns = [];
     protected ?string $validatorClass = null;
-    /** Onbekende payload-velden afwijzen met 422 (opt-in per resource). */
-    protected bool $strictFields = false;
+    /**
+     * Onbekende payload-velden afwijzen met 422. Standaard aan voor
+     * alle resources; alleen uitzetten met een gedocumenteerde reden.
+     */
+    protected bool $strictFields = true;
 
     /**
      * @param array<string, mixed> $data
@@ -37,16 +40,7 @@ abstract class ResourceController extends Controller
         if (!$this->strictFields) {
             return null;
         }
-        $unknown = array_diff(array_keys($data), $this->allowedColumns, $extraAllowed);
-        if ($unknown === []) {
-            return null;
-        }
-        return $this->error(
-            'Onbekende velden: ' . implode(', ', $unknown),
-            'VALIDATION_ERROR',
-            [],
-            422
-        );
+        return $this->unknownFieldsError($data, [...$this->allowedColumns, ...$extraAllowed]);
     }
 
     /**

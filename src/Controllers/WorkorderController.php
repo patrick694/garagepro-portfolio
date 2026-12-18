@@ -111,6 +111,9 @@ class WorkorderController extends ResourceController
         try {
             $this->requirePermission('workorder', 'store');
             $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->rejectUnknownFields($data)) {
+                return $unknownError;
+            }
 
             $id = $this->getWorkorderService()->create($data);
             $row = $this->getWorkorderService()->findByIdWithRelations((int) $id);
@@ -139,6 +142,9 @@ class WorkorderController extends ResourceController
             $user = $this->requirePermission('workorder', 'update');
             $id   = (int) $this->getRequest()->getParam('id');
             $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->rejectUnknownFields($data, ['status_change_reason'])) {
+                return $unknownError;
+            }
 
             $result = $this->getWorkorderService()->update($id, $data, $user);
 
@@ -205,6 +211,9 @@ class WorkorderController extends ResourceController
             $user = $this->requirePermission('workorder', 'update');
             $id   = (int) $this->getRequest()->getParam('id');
             $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->unknownFieldsError($data, ['status', 'reason'])) {
+                return $unknownError;
+            }
 
             if (empty($data['status'])) {
                 return $this->error('Status is verplicht', 'VALIDATION_ERROR', [], 400);

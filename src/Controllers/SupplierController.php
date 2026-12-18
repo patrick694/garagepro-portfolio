@@ -15,6 +15,16 @@ use GaragePro\Exceptions\ResourceNotFoundException;
  */
 class SupplierController extends Controller
 {
+    /** Client-zetbare leveranciersvelden (nummer/timestamps zijn server-side). */
+    private const FIELDS = [
+            'name', 'contact_person', 'email', 'email_invoicing', 'email_orders',
+            'phone', 'phone2', 'mobile', 'website', 'address', 'postal_code',
+            'city', 'country', 'language', 'vat_number', 'vat_percentage',
+            'customer_number', 'iban', 'category', 'result_account',
+            'hide_prices_on_order', 'avg_delivery_days', 'type', 'payment_terms',
+            'minimum_order_amount', 'status', 'is_active', 'notes',
+        ];
+
     private SupplierService $service;
 
     public function __construct(?\GaragePro\Core\Request $request = null)
@@ -89,6 +99,9 @@ class SupplierController extends Controller
         try {
             $this->requirePermission('supplier', 'store');
             $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->unknownFieldsError($data, self::FIELDS)) {
+                return $unknownError;
+            }
 
             $supplierId = $this->service->createSupplier($data);
 
@@ -111,6 +124,9 @@ class SupplierController extends Controller
             $this->requirePermission('supplier', 'update');
             $id = (int)$this->getRequest()->getParam('id');
             $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->unknownFieldsError($data, self::FIELDS)) {
+                return $unknownError;
+            }
 
             $this->service->updateSupplier($id, $data);
 
@@ -229,6 +245,14 @@ class SupplierController extends Controller
             $this->requirePermission('supplier', 'credentials');
             $id = (int)$this->getRequest()->getParam('id');
             $data = $this->getRequest()->getJson();
+            if (
+                $unknownError = $this->unknownFieldsError($data, [
+                    'api_key', 'api_endpoint', 'portal_url', 'username',
+                    'password', 'auth_token', 'token_expires_at', 'is_active',
+                ])
+            ) {
+                return $unknownError;
+            }
 
             $this->service->saveSupplierCredentials($id, $data);
 
@@ -269,6 +293,14 @@ class SupplierController extends Controller
             $this->requirePermission('supplier', 'contacts');
             $id = (int)$this->getRequest()->getParam('id');
             $data = $this->getRequest()->getJson();
+            if (
+                $unknownError = $this->unknownFieldsError($data, [
+                    'name', 'function_title', 'email', 'phone', 'mobile',
+                    'is_primary', 'notes',
+                ])
+            ) {
+                return $unknownError;
+            }
 
             $contactId = $this->service->addContact($id, $data);
 

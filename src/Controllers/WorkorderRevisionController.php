@@ -104,6 +104,14 @@ class WorkorderRevisionController extends Controller
         try {
             $user = $this->requirePermission('workorder', 'update');
             $data = $this->getRequest()->getJson();
+            if (
+                $unknownError = $this->unknownFieldsError($data, [
+                    'workorder_id', 'reason', 'description', 'internal_notes',
+                    'additional_cost_estimate', 'additional_hours_estimate',
+                ])
+            ) {
+                return $unknownError;
+            }
 
             foreach (['workorder_id', 'reason', 'description'] as $field) {
                 if (empty($data[$field])) {
@@ -240,6 +248,14 @@ class WorkorderRevisionController extends Controller
         try {
             $this->requirePermission('workorder', 'update');
             $data = $this->getRequest()->getJson();
+            if (
+                $unknownError = $this->unknownFieldsError($data, [
+                    'reason', 'description', 'internal_notes',
+                    'additional_cost_estimate', 'additional_hours_estimate',
+                ])
+            ) {
+                return $unknownError;
+            }
 
             $stmt = $this->db()->prepare('SELECT id, status FROM ' . self::TABLE . ' WHERE id = ?');
             $stmt->execute([$id]);

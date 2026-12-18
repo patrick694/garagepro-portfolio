@@ -570,15 +570,12 @@ export async function saveDivSettings() {
 export async function openSepaySettings() {
   const r = await apiFetchMeta('sepay/settings'); const d = r.data||{};
   document.getElementById('sepay-login').value=d.login||''; document.getElementById('sepay-terminal').value=d.terminal_id||'';
-  document.getElementById('sepay-apikey').value=''; document.getElementById('sepay-secret').value='';
   document.getElementById('sepay-active').checked=d.is_active==1; document.getElementById('sepay-auto-paid').checked=!!d.auto_mark_paid;
   document.getElementById('sepay-err').textContent=''; document.getElementById('mo-sepay-settings').classList.remove('hidden');
 }
 export async function saveSepaySettings() {
   const errEl=document.getElementById('sepay-err'); errEl.textContent='';
   const body={login:document.getElementById('sepay-login').value.trim(),terminal_id:document.getElementById('sepay-terminal').value.trim(),is_active:document.getElementById('sepay-active').checked?1:0,auto_mark_paid:document.getElementById('sepay-auto-paid').checked?1:0};
-  const apiKey=document.getElementById('sepay-apikey').value.trim(); const secret=document.getElementById('sepay-secret').value;
-  if(apiKey)body.api_key=apiKey; if(secret)body.api_secret=secret;
   const btn=document.getElementById('sepay-save-btn'); btn.disabled=true; btn.textContent='\u2026';
   try{const r=await apiFetchRaw(`${API}/sepay/settings`,{method:'PUT',headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();
     if(j.success||r.ok){document.getElementById('mo-sepay-settings').classList.add('hidden');renderInstIntegraties();}else{errEl.textContent=apiErrorMessage(j,'Fout bij opslaan');}
@@ -606,14 +603,14 @@ export async function saveCarpassSettings() {
 
 export async function openPeppolSettings() {
   const r = await apiFetchMeta('peppol/settings'); const d = r.data||{};
-  document.getElementById('peppol-id').value=d.peppol_id||''; document.getElementById('peppol-endpoint').value=d.api_endpoint||d.endpoint||'';
+  document.getElementById('peppol-id').value=d.peppol_id||'';
   document.getElementById('peppol-key').value=''; document.getElementById('peppol-active').checked=d.is_active==1;
   document.getElementById('peppol-sandbox').checked=!!d.sandbox; document.getElementById('peppol-err').textContent='';
   document.getElementById('mo-peppol-settings').classList.remove('hidden');
 }
 export async function savePeppolSettings() {
   const errEl=document.getElementById('peppol-err'); errEl.textContent='';
-  const body={peppol_id:document.getElementById('peppol-id').value.trim(),api_endpoint:document.getElementById('peppol-endpoint').value.trim(),is_active:document.getElementById('peppol-active').checked?1:0,sandbox:document.getElementById('peppol-sandbox').checked?1:0};
+  const body={peppol_id:document.getElementById('peppol-id').value.trim(),is_active:document.getElementById('peppol-active').checked?1:0,sandbox:document.getElementById('peppol-sandbox').checked?1:0};
   const key=document.getElementById('peppol-key').value.trim(); if(key)body.api_key=key;
   const btn=document.getElementById('peppol-save-btn'); btn.disabled=true; btn.textContent='\u2026';
   try{const r=await apiFetchRaw(`${API}/peppol/settings`,{method:'PUT',headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();

@@ -96,6 +96,9 @@ class GarageRegisterController extends Controller
         try {
             $user = $this->requirePermission('garage_register', 'store');
             $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->unknownFieldsError($data, $this->allowedColumns)) {
+                return $unknownError;
+            }
 
             // Auto-assign next sequence number if not provided
             if (empty($data['sequence_number'])) {
@@ -130,6 +133,9 @@ class GarageRegisterController extends Controller
             $user = $this->requirePermission('garage_register', 'update');
             $id = (int)$this->getRequest()->getParam('id');
             $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->unknownFieldsError($data, $this->allowedColumns)) {
+                return $unknownError;
+            }
 
             $existing = $this->repo->findById($id);
             if (!$existing) {

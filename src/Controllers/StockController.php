@@ -27,6 +27,9 @@ class StockController extends ResourceController
         try {
             $this->requirePermission($this->resourceName, 'store');
             $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->rejectUnknownFields($data)) {
+                return $unknownError;
+            }
 
             $validator = new StockValidator(true);
             if (!$validator->validate($data)) {
@@ -50,6 +53,9 @@ class StockController extends ResourceController
             $this->requirePermission($this->resourceName, 'update');
             $id = (int)$this->getRequest()->getParam('id');
             $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->rejectUnknownFields($data)) {
+                return $unknownError;
+            }
 
             $validator = new StockValidator(false);
             if (!$validator->validate($data)) {
