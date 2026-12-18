@@ -23,6 +23,8 @@ use ReflectionClass;
 class KeuringReminderServiceTest extends TestCase
 {
     private KeuringReminderService $service;
+
+    /** @var ReflectionClass<KeuringReminderService> */
     private ReflectionClass $reflection;
 
     /** @var MockObject&GmailService */
@@ -234,7 +236,9 @@ class KeuringReminderServiceTest extends TestCase
 
         // Injecteer stub bedrijfsgegevens
         $ref = new ReflectionClass($service);
-        $ref->getParentClass()->getProperty('bedrijf')->setValue($service, $this->stubBedrijf);
+        $parent = $ref->getParentClass();
+        self::assertNotFalse($parent);
+        $parent->getProperty('bedrijf')->setValue($service, $this->stubBedrijf);
 
         return $service;
     }
@@ -248,7 +252,7 @@ class KeuringReminderServiceTest extends TestCase
         $this->assertArrayHasKey('skipped', $result);
         $this->assertArrayHasKey('errors', $result);
         $this->assertArrayHasKey('details', $result);
-        $this->assertIsArray($result['details']);
+        $this->assertSame([], $result['details']);
     }
 
     public function testProcessRemindersReturnsZerosWhenNoVehicles(): void

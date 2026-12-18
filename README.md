@@ -178,7 +178,8 @@ verified end-to-end flow (customer -> vehicle -> work order -> invoice
 -> payment).
 
 Quality gates on every push (PHP 8.4 + 8.5): 228 PHPUnit 13 tests,
-PHPStan level 7 with zero errors (no baseline; iterable value types
+PHPStan level 7 with zero errors over src, routes, bin, cron, public
+and tests (no baseline; iterable value types
 exempted), PSR-12 code style, composer audit, a gitleaks secrets scan
 a Docker boot test from an empty database (health, login, settings) and Playwright UI tests (login, module navigation, customer/workorder/invoice/planning/settings flows in e2e/).
 

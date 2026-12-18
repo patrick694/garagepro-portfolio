@@ -31,7 +31,7 @@ require_once GARAGEPRO_ROOT . '/vendor/autoload.php';
 // Laad .env als die bestaat
 $envFile = GARAGEPRO_ROOT . '/.env';
 if (file_exists($envFile)) {
-    $lines = file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+    $lines = file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
     foreach ($lines as $line) {
         if (str_starts_with(trim($line), '#')) {
             continue;
@@ -66,7 +66,6 @@ try {
     // Gmail-gebruikers-ID 2 = het garageaccount (zie company_settings / users tabel)
     $service = new KeuringReminderService(gmailUserId: 2);
     $stats   = $service->processReminders();
-
 } catch (\Throwable $e) {
     $logLine('CRITICAL', 'Onverwachte fout in APK-reminder cron', [
         'error' => $e->getMessage(),

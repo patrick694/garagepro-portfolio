@@ -37,7 +37,10 @@ class RefreshTokenServiceTest extends TestCase
     public function testIssueStoresOnlyHash(): void
     {
         $issued = $this->service->issue(1);
-        $row = $this->db->query('SELECT * FROM refresh_tokens')->fetch(PDO::FETCH_ASSOC);
+        $stmt = $this->db->query('SELECT * FROM refresh_tokens');
+        self::assertNotFalse($stmt);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        self::assertIsArray($row);
         $this->assertSame(RefreshTokenService::hash($issued['token']), $row['token_hash']);
         $this->assertNotSame($issued['token'], $row['token_hash']);
         $this->assertNull($row['revoked_at']);
@@ -48,12 +51,12 @@ class RefreshTokenServiceTest extends TestCase
         $issued = $this->service->issue(1);
         $rotated = $this->service->rotate($issued['token']);
         $this->assertSame('ok', $rotated['status']);
-        $this->assertSame(1, $rotated['user_id']);
-        $this->assertNotSame($issued['token'], $rotated['token']);
-        $this->assertSame($issued['family_id'], $rotated['family_id']);
+        $this->assertSame(1, $rotated['user_id'] ?? null);
+        $this->assertNotSame($issued['token'], $rotated['token'] ?? null);
+        $this->assertSame($issued['family_id'], $rotated['family_id'] ?? null);
 
         // Nieuwe token roteert opnieuw
-        $again = $this->service->rotate($rotated['token']);
+        $again = $this->service->rotate($rotated['token'] ?? '');
         $this->assertSame('ok', $again['status']);
     }
 
@@ -68,12 +71,12 @@ class RefreshTokenServiceTest extends TestCase
         $this->assertSame('reuse', $reuse['status']);
 
         // Ook de nieuwste token uit de family is nu dood
-        $after = $this->service->rotate($rotated['token']);
+        $after = $this->service->rotate($rotated['token'] ?? '');
         $this->assertSame('reuse', $after['status']);
 
-        $active = (int) $this->db
-            ->query('SELECT COUNT(*) FROM refresh_tokens WHERE revoked_at IS NULL')
-            ->fetchColumn();
+        $stmt = $this->db->query('SELECT COUNT(*) FROM refresh_tokens WHERE revoked_at IS NULL');
+        self::assertNotFalse($stmt);
+        $active = (int) $stmt->fetchColumn();
         $this->assertSame(0, $active);
     }
 
@@ -95,8 +98,8 @@ class RefreshTokenServiceTest extends TestCase
     {
         $issued = $this->service->issue(1);
         $rotated = $this->service->rotate($issued['token']);
-        $this->assertTrue($this->service->revokeByToken($rotated['token']));
-        $this->assertSame('reuse', $this->service->rotate($rotated['token'])['status']);
+        $this->assertTrue($this->service->revokeByToken($rotated['token'] ?? ''));
+        $this->assertSame('reuse', $this->service->rotate($rotated['token'] ?? '')['status']);
         // Idempotent / onbekend
         $this->assertFalse($this->service->revokeByToken('onbekend'));
     }

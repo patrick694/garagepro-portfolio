@@ -21,7 +21,6 @@ class CarPassActivityMapperTest extends TestCase
     public function testMapReturnsArrayWithRequiredKeys(): void
     {
         $result = $this->mapper->map('remmen vervangen');
-        $this->assertIsArray($result);
         $this->assertNotEmpty($result);
         $this->assertArrayHasKey('code', $result[0]);
         $this->assertArrayHasKey('sub', $result[0]);

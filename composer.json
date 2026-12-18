@@ -27,7 +27,7 @@
   },
   "scripts": {
     "test": "phpunit",
-    "phpstan": "phpstan analyse src",
+    "phpstan": "phpstan analyse",
     "phpcs": "phpcs",
     "phpcbf": "phpcbf",
     "serve": "php -S localhost:8000 -t public"

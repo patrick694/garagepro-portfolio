@@ -80,7 +80,7 @@ class OrderServiceTest extends TestCase
      *
      * @param  array                   $lines       Teruggegeven door fetchWorkorderLines
      * @param  OrderRepositoryInterface $repo
-     * @param  StockService|MockObject  $stock
+     * @param  (StockService&MockObject)|null  $stock
      * @param  WorkorderStatusService|null $wos
      */
     private function makeServiceWithFixtureLines(
@@ -159,8 +159,7 @@ class OrderServiceTest extends TestCase
 
         $result = $service->createFromWorkOrder(99);
 
-        $this->assertIsArray($result);
-        $this->assertEmpty($result);
+        $this->assertSame([], $result);
     }
 
     public function testCreateFromWorkOrderGroupsBySupplierAndCreatesOneOrderPerSupplier(): void
@@ -381,7 +380,7 @@ class OrderServiceTest extends TestCase
         ]);
 
         // Assertions worden door expects() afgedwongen — voeg een expliciete toe
-        $this->assertTrue(true, 'StockService::incrementQuantity twee keer aangeroepen');
+        $this->addToAssertionCount(1); // StockService::incrementQuantity twee keer aangeroepen
     }
 
     public function testReceiveItemsTriggersWorkorderStatusChangeWhenAllReceived(): void

@@ -182,7 +182,7 @@ class AuditV2Batch5Test extends TestCase
         );
         $rotated = $svc->rotate($near['token']);
         self::assertSame('ok', $rotated['status']);
-        self::assertLessThan(time() + 2 * 86400, strtotime((string) $rotated['expires_at']));
+        self::assertLessThan(time() + 2 * 86400, strtotime((string) ($rotated['expires_at'] ?? '')));
     }
 
     public function testBackupSettingsAndUploadGuardsInSource(): void

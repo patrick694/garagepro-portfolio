@@ -50,7 +50,7 @@ class AuditV2Batch2Test extends TestCase
                 OrderService::sanitizeOrderUpdate([$field => 'x']);
                 self::fail("{$field} had geweigerd moeten worden");
             } catch (ValidationException) {
-                self::assertTrue(true);
+                self::addToAssertionCount(1);
             }
         }
         self::assertSame(
@@ -73,7 +73,7 @@ class AuditV2Batch2Test extends TestCase
                 OrderService::sanitizeOrderItem(['part_code' => 'X', $field => 1], true);
                 self::fail("{$field} had geweigerd moeten worden");
             } catch (ValidationException) {
-                self::assertTrue(true);
+                self::addToAssertionCount(1);
             }
         }
         self::assertSame(
@@ -88,7 +88,7 @@ class AuditV2Batch2Test extends TestCase
             OrderService::sanitizeOrderItem(['quantity' => 1], true);
             self::fail('part_code verplicht');
         } catch (ValidationException) {
-            self::assertTrue(true);
+            self::addToAssertionCount(1);
         }
         $this->expectException(ValidationException::class);
         OrderService::sanitizeOrderItem(['part_code' => 'X', 'quantity' => 0], true);

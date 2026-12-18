@@ -2,6 +2,11 @@ parameters:
     level: 7
     paths:
         - src
+        - routes
+        - bin
+        - cron
+        - public
+        - tests
     ignoreErrors:
         -
             identifier: missingType.iterableValue

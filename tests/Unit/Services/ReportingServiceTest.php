@@ -67,8 +67,7 @@ class ReportingServiceTest extends TestCase
         $service = $this->makeService([]);
         $result  = $service->getMonthlyFinancialSummary(1, 2026);
 
-        $this->assertIsArray($result);
-        $this->assertCount(0, $result);
+        $this->assertSame([], $result);
     }
 
     public function testReturnsOneRowWithStubData(): void

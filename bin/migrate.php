@@ -1,8 +1,6 @@
 #!/usr/bin/env php
 <?php
 
-declare(strict_types=1);
-
 /**
  * CLI Migration Runner
  *
@@ -12,10 +10,12 @@ declare(strict_types=1);
  *   php bin/migrate.php mark-applied — Mark all existing migrations as applied
  */
 
+declare(strict_types=1);
+
 // Load environment
 $envFile = dirname(__DIR__) . '/.env';
 if (file_exists($envFile)) {
-    $lines = file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+    $lines = file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
     foreach ($lines as $line) {
         if (strpos($line, '=') !== false && strpos($line, '#') !== 0) {
             [$key, $value] = explode('=', $line, 2);
@@ -29,10 +29,14 @@ require_once dirname(__DIR__) . '/vendor/autoload.php';
 
 spl_autoload_register(function ($class) {
     $prefix = 'GaragePro\\';
-    if (strpos($class, $prefix) !== 0) return;
+    if (strpos($class, $prefix) !== 0) {
+        return;
+    }
     $relativeClass = substr($class, strlen($prefix));
     $file = dirname(__DIR__) . '/src/' . str_replace('\\', '/', $relativeClass) . '.php';
-    if (file_exists($file)) require $file;
+    if (file_exists($file)) {
+        require $file;
+    }
 });
 
 // ── Run ──
@@ -57,12 +61,12 @@ switch ($command) {
     case 'mark-applied':
         echo "Marking all existing migration files as applied...\n";
         $dir = dirname(__DIR__) . '/database';
-        $files = glob($dir . '/migration_*.sql');
-        sort($files);
+        $files = glob($dir . '/migration_*.sql') ?: [];
+        $files = \GaragePro\Core\MigrationRunner::sortMigrationFiles($files);
         $count = 0;
         foreach ($files as $file) {
             $filename = basename($file);
-            $runner->markApplied($filename, $file);
+            $runner->markApplied($filename);
             echo "  ✅ {$filename}\n";
             $count++;
         }
@@ -73,16 +77,23 @@ switch ($command) {
     default:
         echo "Running pending migrations...\n";
         $results = $runner->runPending();
-        if (empty($results)) {
+        foreach ($results['applied'] as $filename) {
+            echo "  ✅ {$filename}\n";
+        }
+        foreach ($results['errors'] as $error) {
+            echo "  ❌ {$error['file']} — {$error['error']}\n";
+        }
+        if ($results['applied'] === [] && $results['errors'] === []) {
             echo "No pending migrations.\n";
-        } else {
-            foreach ($results as $r) {
-                $icon = $r['success'] ? '✅' : '❌';
-                echo "  {$icon} {$r['filename']}";
-                if (isset($r['time_ms'])) echo " ({$r['time_ms']}ms)";
-                if (!$r['success']) echo " — {$r['error']}";
-                echo "\n";
-            }
+        }
+        printf(
+            "Applied: %d | Skipped: %d | Errors: %d\n",
+            count($results['applied']),
+            count($results['skipped']),
+            count($results['errors'])
+        );
+        if ($results['errors'] !== []) {
+            exit(1);
         }
         break;
 }

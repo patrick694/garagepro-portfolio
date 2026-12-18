@@ -172,10 +172,16 @@ class WorkorderLineController extends ResourceController
                         'SELECT part_code FROM stock_items WHERE id = ?',
                         [(int) $line['stock_item_id']]
                     );
-                    if ($stock) {
-                        $qty = max(1, (int) round((float) $line['quantity']));
-                        (new \GaragePro\Services\StockService())
-                            ->incrementQuantity((string) $stock['part_code'], $qty);
+                    if (!$stock) {
+                        throw new \RuntimeException('Gekoppeld voorraaditem niet gevonden');
+                    }
+                    $qty = max(1, (int) round((float) $line['quantity']));
+                    $ok = (new \GaragePro\Services\StockService())
+                        ->incrementQuantity((string) $stock['part_code'], $qty);
+                    if (!$ok) {
+                        // Lijn niet verwijderen als de voorraad niet
+                        // teruggeboekt kon worden (transactie rolt terug).
+                        throw new \RuntimeException('Voorraad terugboeken mislukt');
                     }
                 }
                 $this->getRepo()->deleteRecord($id);
