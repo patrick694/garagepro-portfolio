@@ -107,16 +107,21 @@ class SecurityHelper
      */
     public static function getClientIp(): string
     {
-        if (!empty($_SERVER['HTTP_CF_CONNECTING_IP'])) {
-            return $_SERVER['HTTP_CF_CONNECTING_IP'];
-        } elseif (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-            $ips = explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']);
-            return trim($ips[0]);
-        } elseif (!empty($_SERVER['REMOTE_ADDR'])) {
-            return $_SERVER['REMOTE_ADDR'];
+        $remote = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+        $trusted = array_filter(array_map('trim', explode(',', $_ENV['TRUSTED_PROXIES'] ?? '')));
+        if (in_array($remote, $trusted, true)) {
+            if (!empty($_SERVER['HTTP_CF_CONNECTING_IP']) && self::isValidIp($_SERVER['HTTP_CF_CONNECTING_IP'])) {
+                return $_SERVER['HTTP_CF_CONNECTING_IP'];
+            }
+            if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+                $ips = explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']);
+                $first = trim($ips[0]);
+                if (self::isValidIp($first)) {
+                    return $first;
+                }
+            }
         }
-
-        return '0.0.0.0';
+        return $remote;
     }
 
     /**
