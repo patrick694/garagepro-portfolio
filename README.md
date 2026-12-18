@@ -143,15 +143,20 @@ GaragePro with a demo login.
 
 ## Status & roadmap
 
-Working today: clean Docker boot, authentication, status workflow,
-customers/vehicles/work orders/invoices APIs, demo seed.
+Working today: clean Docker boot from a fresh clone, authentication,
+status workflow, all 20 modules seeded with fictional demo data, and a
+verified end-to-end flow (customer -> vehicle -> work order -> invoice
+-> payment).
 
-Next steps:
+Quality gates on every push (PHP 8.2 + 8.3): 151 PHPUnit tests,
+PHPStan level 5 with zero errors (no baseline), PSR-12 code style.
 
-- [ ] Richer demo dataset (customers, vehicles, work orders, invoices)
-- [ ] CI running the PHPUnit and smoke tests on every push
+- [x] Richer demo dataset (all modules)
+- [x] CI running tests, PHPStan and PHPCS on every push
 - [x] Screenshots
 - [x] Short demo walkthrough
+- [ ] PHPStan level 6 (typed array docblocks)
+- [ ] Live demo deployment
 
 ## License
 
