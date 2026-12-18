@@ -245,25 +245,25 @@
 <div id="werkorders" class="module">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
     <div><div class="sec">Werkorders</div><div style="font-size:11px;color:#666" id="wo-subtitle">laden…</div></div>
-    <div style="display:flex;gap:8px"><button class="btn-g">Lijst</button><button class="btn-p" onclick="openNewWO()">+ Nieuwe Werkorder</button></div>
+    <div style="display:flex;gap:8px"><button class="btn-g" id="wo-view-btn" onclick="toggleWOView()">Lijst</button><button class="btn-p" onclick="openNewWO()">+ Nieuwe Werkorder</button></div>
   </div>
   <div style="display:flex;gap:8px;margin-bottom:14px">
     <input class="inp" style="max-width:220px;font-size:12px" placeholder="Zoek werkorder…" oninput="filterWO(this.value)">
     <select class="inp" style="width:auto;font-size:12px" onchange="filterWOStatus(this.value)">
       <option value="">Alle statussen</option>
-      <option value="NIEUW">Nieuw</option>
-      <option value="INGEPLANT">Ingepland</option>
-      <option value="WERKEN_GESTART">Werken Gestart</option>
-      <option value="WACHT_ONDERDELEN">Wacht Onderdelen</option>
-      <option value="WACHT_GOEDKEURING">Wacht Goedkeuring</option>
-      <option value="AFGEWERKT">Afgewerkt</option>
-      <option value="GEFACTUREERD">Gefactureerd</option>
-      <option value="GEANNULEERD">Geannuleerd</option>
+      <option value="OPEN">Nieuw</option>
+      <option value="WAITING_APPROVAL">Wacht goedkeuring</option>
+      <option value="IN_PROGRESS">Werken Gestart</option>
+      <option value="WAITING_PARTS">Wacht Onderdelen</option>
+      <option value="COMPLETED">Afgewerkt</option>
+      <option value="INVOICED">Gefactureerd</option>
+      <option value="CANCELLED">Geannuleerd</option>
     </select>
   </div>
   <div style="display:flex;gap:12px;overflow-x:auto;padding-bottom:8px" id="wo-kanban">
     <div style="text-align:center;color:#555;padding:40px;width:100%"><div class="spin" style="margin:0 auto 10px"></div>Werkorders laden…</div>
   </div>
+  <div id="wo-list" style="display:none;overflow-x:auto"></div>
 </div>
 
 <!-- ══════ KLANTEN ══════ -->

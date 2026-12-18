@@ -10,6 +10,7 @@ import { apiFetch, apiFetchMeta, apiErrorMessage } from '../api.js';
 import { esc, fmtDate, fmtEur, plateHTML, woStatusBadge, invStatusBadge, WO_COLS, WO_STATUSES, WO_STATUS_SEQUENCE, woStatusLevel, WO_STATUS_COLORS } from '../utils.js';
 
 let woFilter = '', woStatusFilter = '';
+let woView = 'kanban';
 let LABOR_RATE = parseInt(localStorage.getItem('gp_labor_rate')||'60',10) || 60;
 const LABOR_VAT = 21;
 
@@ -48,7 +49,31 @@ export function renderWerkorders(list) {
     html += `</div>`;
   });
 
-  document.getElementById('wo-kanban').innerHTML = html || '<div style="color:#555;padding:20px">Geen werkorders</div>';
+  const kanban = document.getElementById('wo-kanban');
+  const listEl = document.getElementById('wo-list');
+  kanban.innerHTML = html || '<div style="color:#555;padding:20px">Geen werkorders</div>';
+  if (listEl) {
+    const rows = wos.map(w => `<tr onclick="openWO(${w.id})" style="cursor:pointer">
+      <td style="padding:8px;font-weight:700;color:#2563eb">${esc(w.workorder_number)}</td>
+      <td style="padding:8px">${esc(w.customer_name || w.customer_id || '—')}</td>
+      <td style="padding:8px">${esc(w.vehicle_info || w.license_plate || '—')}</td>
+      <td style="padding:8px">${woStatusBadge(w.status)}</td>
+      <td style="padding:8px">${fmtDate(w.planned_date || w.start_date || w.created_at)}</td>
+      <td style="padding:8px;color:#9a9a9a">${esc(w.description ? w.description.substring(0, 60) : '—')}</td>
+    </tr>`).join('');
+    listEl.innerHTML = wos.length
+      ? `<table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="text-align:left;color:#888"><th style="padding:8px">Nummer</th><th style="padding:8px">Klant</th><th style="padding:8px">Voertuig</th><th style="padding:8px">Status</th><th style="padding:8px">Datum</th><th style="padding:8px">Omschrijving</th></tr></thead><tbody>${rows}</tbody></table>`
+      : '<div style="color:#555;padding:20px">Geen werkorders</div>';
+  }
+  kanban.style.display = woView === 'kanban' ? 'flex' : 'none';
+  if (listEl) listEl.style.display = woView === 'list' ? 'block' : 'none';
+  const btn = document.getElementById('wo-view-btn');
+  if (btn) btn.textContent = woView === 'kanban' ? 'Lijst' : 'Kanban';
+}
+
+export function toggleWOView() {
+  woView = woView === 'kanban' ? 'list' : 'kanban';
+  applyWOFilter();
 }
 
 export function filterWO(q) { woFilter = q.toLowerCase(); applyWOFilter(); }
@@ -421,6 +446,7 @@ export { LABOR_RATE, LABOR_VAT };
 // Register globals
 window.renderWerkorders = renderWerkorders;
 window.filterWO = filterWO;
+window.toggleWOView = toggleWOView;
 window.filterWOStatus = filterWOStatus;
 window.openWO = openWO;
 window.openNewWO = openNewWO;
