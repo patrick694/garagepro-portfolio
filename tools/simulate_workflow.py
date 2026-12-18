@@ -184,7 +184,8 @@ def main() -> int:
     suffix = hashlib.sha256(marker.encode()).hexdigest()
     vat = be_vat_number(marker)
     plate = f"1-SIM-{int(suffix[:4], 16) % 1000:03d}"
-    vin = ("SIM" + re.sub(r"\D", "", suffix) + "0" * 14)[:17]
+    # Geldig ISO 3779-VIN (EU-stijl, geen I/O/Q): WVWZZZ1KZ + 8 cijfers.
+    vin = ("WVWZZZ1KZ" + re.sub(r"\D", "", suffix) + "0" * 8)[:17]
     print(f"=== GaragePro simulatie {marker} tegen {args.base_url} ===")
 
     baseline = {}
@@ -239,6 +240,54 @@ def main() -> int:
         sim.require("voertuig aanmaken", status in (200, 201) and vehicle_id > 0,
                     f"HTTP {status} id={vehicle_id} plaat={plate} VIN={vin} km={mileage}")
         sim.ids["vehicle_id"] = vehicle_id
+        sim.ids["vin"] = vin
+        sim.step("voertuig VIN genormaliseerd + controlecijferveld",
+                 (data or {}).get("vin") == vin
+                 and "vin_check_digit_valid" in (data or {})
+                 and "vin_warning" in (data or {}),
+                 f"vin={(data or {}).get('vin')} "
+                 f"check_digit={(data or {}).get('vin_check_digit_valid')}")
+
+        # Ongeldig VIN (I erin) en duplicaat onder actief voertuig.
+        status, data, payload, _ = api.data("POST", "/vehicles", {
+            "customer_id": customer_id, "license_plate": plate + "X",
+            "vin": "WVWZZZ1KIAW000101", "make": "Simulatie", "model": marker,
+        })
+        sim.step("ongeldig VIN geweigerd (422)", status == 422, f"HTTP {status}")
+        status, data, payload, _ = api.data("POST", "/vehicles", {
+            "customer_id": customer_id, "license_plate": plate + "Y",
+            "vin": vin.lower(), "make": "Simulatie", "model": marker,
+        })
+        sim.step("duplicaat VIN actief voertuig geweigerd (409)",
+                 status == 409, f"HTTP {status}")
+
+        # Globaal zoeken + voertuigen zoeken op VIN-deelstring.
+        status, data, payload, _ = api.data(
+            "GET", "/search?query=" + urllib.parse.quote(vin[9:]))
+        found_vehicles = ((data or {}).get("results") or {}).get("vehicles") or []
+        sim.step("globaal zoeken op VIN-deelstring",
+                 status == 200 and any(int(v.get("id") or 0) == vehicle_id
+                                        for v in found_vehicles),
+                 f"HTTP {status} voertuigen={len(found_vehicles)}")
+
+        # Aankoopregistratie (vloot) vereist VIN; met VIN lukt het.
+        status, data, payload, _ = api.data("POST", "/fleet", {
+            "make": "Simulatie", "model": marker, "license_plate": plate + "F",
+            "purchase_price": 10000,
+        })
+        sim.step("aankoop zonder VIN geweigerd (422)", status == 422, f"HTTP {status}")
+        fleet_vin = ("WF0XXXTTGX" + re.sub(r"\D", "", suffix) + "0" * 7)[:17]
+        status, data, payload, _ = api.data("POST", "/fleet", {
+            "make": "Simulatie", "model": marker, "license_plate": plate + "F",
+            "purchase_price": 10000, "vin": fleet_vin,
+        })
+        fleet_id = int((data or {}).get("id") or 0)
+        sim.step("aankoop met VIN aangemaakt",
+                 status in (200, 201) and fleet_id > 0
+                 and (data or {}).get("vin") == fleet_vin,
+                 f"HTTP {status} id={fleet_id} vin={fleet_vin}")
+        if fleet_id:
+            api.data("DELETE", f"/fleet/{fleet_id}")
 
         # 4. Leverancier + stockitem --------------------------------------
         status, data, payload, _ = api.data("POST", "/suppliers", {
@@ -499,6 +548,11 @@ def main() -> int:
                     and money(vat6.get("vat") or 0) == Decimal("6.00"),
                     f"21%: {vat21.get('taxable')}/{vat21.get('vat')} 6%: {vat6.get('taxable')}/{vat6.get('vat')}")
         sim.require("legal: OGM mod97", ogm_valid(ogm), ogm)
+        legal_vehicle = legal.get("vehicle") or {}
+        sim.step("legal: chassisnummer vermeld",
+                 legal.get("vin") == vin and legal_vehicle.get("vin") == vin
+                 and legal_vehicle.get("license_plate") == plate,
+                 f"vin={legal.get('vin')} plaat={legal_vehicle.get('license_plate')}")
         sim.ids["structured_reference"] = ogm
         epc = legal.get("epc_payload") or ""
         if epc:
@@ -527,8 +581,9 @@ def main() -> int:
                     status == 200 and "<Invoice" in ubl
                     and str(sim.ids["invoice_number"]) in ubl
                     and vat in ubl.replace(" ", "")
-                    and f"{total:.2f}" in ubl,
-                    f"HTTP {status} bytes={len(ubl)}")
+                    and f"{total:.2f}" in ubl
+                    and f"Chassisnummer (VIN): {vin}" in ubl,
+                    f"HTTP {status} bytes={len(ubl)} vin_note={'Chassisnummer' in ubl}")
 
         status, data, payload, _ = api.data("POST", f"/peppol/queue/{invoice_id}", {})
         if status in (200, 201, 202):
@@ -596,6 +651,30 @@ def main() -> int:
         sim.step("factuurstatus betaald", (data or {}).get("payment_status") == "betaald",
                  f"status={(data or {}).get('payment_status')} payment_type={(data or {}).get('payment_type')}")
 
+        # Verkoop onder margeregeling zonder VIN wordt geweigerd.
+        status, data, payload, _ = api.data("POST", "/invoices", {
+            "customer_id": customer_id, "vat_regime": "margeregeling",
+            "subtotal": 100, "vat_amount": 0,
+        })
+        sim.step("margeregeling-verkoop zonder VIN geweigerd (422)",
+                 status == 422, f"HTTP {status}")
+
+        # Onderdelen zoeken in VIN-context: remset is op dit voertuig
+        # gebruikt en moet bovenaan staan met used_for_vin.
+        status, data, payload, _ = api.data(
+            "GET", "/stock?vin=" + urllib.parse.quote(vin)
+            + "&search=" + urllib.parse.quote(marker))
+        vin_context = (data or {}).get("vin_context") or {}
+        stock_items = items_of(data)
+        sim.step("onderdelen zoeken op VIN (context + eerder gebruikt)",
+                 status == 200 and vin_context.get("found") is True
+                 and (vin_context.get("vehicle") or {}).get("vin") == vin
+                 and any(int(i.get("id") or 0) == stock_id
+                         and i.get("used_for_vin") in (True, 1)
+                         for i in stock_items),
+                 f"HTTP {status} source={vin_context.get('compatibility_source')} "
+                 f"items={len(stock_items)}")
+
         # 16. Car-Pass queue/status (mock/eerlijk) ----------------------------------
         status, data, payload, _ = api.data("GET", "/carpass/standard-terms")
         sim.step("carpass standard-terms", status == 200 and bool((data or {}).get("activities")),
@@ -605,7 +684,12 @@ def main() -> int:
             "work_description": f"{marker} Periodiek onderhoud uitgevoerd",
         })
         if status in (200, 201, 202):
-            sim.step("carpass queue", True, f"HTTP {status} status={(data or {}).get('status')}")
+            sim.step("carpass queue (VIN primair)",
+                     (data or {}).get("vin") == vin
+                     and (data or {}).get("identification") == "vin",
+                     f"HTTP {status} status={(data or {}).get('status')} "
+                     f"vin={(data or {}).get('vin')} "
+                     f"identification={(data or {}).get('identification')}")
             sim.ids["carpass_queue"] = (data or {}).get("status")
         else:
             err = ((payload or {}).get("error") or {}).get("message", "")
@@ -619,6 +703,12 @@ def main() -> int:
         sim.ids["carpass_status"] = (data or {}).get("status")
 
         # 17. Garageregister: genummerd + lock + export -------------------------------
+        status, data, payload, _ = api.data("POST", "/garage-register", {
+            "date_in": today.isoformat(), "license_plate": plate, "code": 1,
+            "description": f"{marker} zonder chassisnummer",
+        })
+        sim.step("register zonder chassisnummer geweigerd (422)",
+                 status == 422, f"HTTP {status}")
         status, data, payload, _ = api.data("POST", "/garage-register", {
             "date_in": today.isoformat(),
             "date_out": today.isoformat(),
@@ -647,8 +737,12 @@ def main() -> int:
         status, data, payload, _ = api.data("GET", "/garage-register/export?format=json")
         reg_items = items_of(data)
         numbering = (data or {}).get("numbering") or {}
-        sim.step("garageregister export bevat entry",
-                 status == 200 and any(int(i.get("id") or 0) == register_id for i in reg_items),
+        sim.step("garageregister export bevat entry + vin",
+                 status == 200 and any(
+                     int(i.get("id") or 0) == register_id
+                     and i.get("vin") == vin
+                     and i.get("chassis_number") == vin
+                     for i in reg_items),
                  f"HTTP {status} total={(data or {}).get('total')} numbering={numbering}")
 
         # 18. Audit-log ----------------------------------------------------------------
