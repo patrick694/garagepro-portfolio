@@ -113,12 +113,12 @@ src/
   Events/ Jobs/    Domain events and background jobs
   Validators/      Input validation per resource
 database/          Schema + migrations v3–v22, demo seed
-docker/            Apache vhost; MariaDB 10.11 + PHP 8.3 in Compose
+docker/            Apache vhost; MariaDB 10.11 + PHP 8.4 in Compose
 tests/             PHPUnit unit tests + shell smoke/security tests
 docs/              Design docs, audits, diagrams, training material
 ```
 
-- **Backend:** PHP 8.3, PDO/MySQL (MariaDB 10.11), JWT auth
+- **Backend:** PHP 8.4, PDO/MySQL (MariaDB 10.11), JWT auth
   (firebase/php-jwt), PHPMailer, Monolog, Guzzle, Google API client.
 - **API:** REST under `/api/v1/`, documented in `API.md` and `openapi.yaml`.
 - **Database:** 57 tables after all migrations; foreign keys, indexes and
@@ -152,7 +152,7 @@ status workflow, all 20 modules seeded with fictional demo data, and a
 verified end-to-end flow (customer -> vehicle -> work order -> invoice
 -> payment).
 
-Quality gates on every push (PHP 8.3 + 8.4): 163 PHPUnit 12 tests,
+Quality gates on every push (PHP 8.4 + 8.5): 163 PHPUnit 13 tests,
 PHPStan level 6 with zero errors (no baseline; iterable value types
 exempted), PSR-12 code style.
 
