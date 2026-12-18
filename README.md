@@ -59,6 +59,20 @@ No production dump is involved anywhere.
 
 ![Statistics](docs/screenshots/statistieken.png)
 
+## Demo walkthrough
+
+Five minutes through the seeded demo (login `admin@garagepro.local` / `demo1234`):
+
+1. **Dashboard** — KPIs, six-month revenue chart, workshop occupancy and margin, recent work orders and overdue invoices.
+2. **Werkorders (Work orders)** — kanban board across six statuses; toggle **Lijst** for the table view, filter by status, click a card for lines, costs and status transitions.
+3. **Planning** — week calendar with the mechanics' jobs; **Werkbrug** is the shop-floor clock-in screen per employee.
+4. **Facturatie (Invoicing)** — paid/open/overdue invoices; open one to see its lines. **Kasboek** shows the matching cashbook entries.
+5. **Voorraad & Bestellingen (Stock & orders)** — parts with minimum levels (one item is below minimum) and purchase orders linked to work orders.
+6. **Statistieken (Statistics)** — totals per status and the financial summary behind the dashboard numbers.
+7. **Instellingen (Settings)** — company settings, users and roles, and a system health check (database, disk, uploads, job queue).
+
+Try the global search at the top: `Peeters`, `Golf` or plate `1-ABC-101` jump straight to the customer or vehicle.
+
 ## What it does
 
 - **Customers & vehicles** — customer records, vehicle history, license
@@ -137,7 +151,7 @@ Next steps:
 - [ ] Richer demo dataset (customers, vehicles, work orders, invoices)
 - [ ] CI running the PHPUnit and smoke tests on every push
 - [x] Screenshots
-- [ ] Short demo walkthrough
+- [x] Short demo walkthrough
 
 ## License
 
