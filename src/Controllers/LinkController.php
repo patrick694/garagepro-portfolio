@@ -157,7 +157,6 @@ class LinkController extends Controller
                 'invoice'  => $this->suggestForInvoice($id),
                 'planning' => $this->suggestForPlanning($id),
                 'order'    => $this->suggestForOrder($id),
-                default    => [],
             };
 
             usort($suggestions, fn($a, $b) => ($b['match_score'] ?? 0) <=> ($a['match_score'] ?? 0));
