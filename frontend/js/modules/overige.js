@@ -495,8 +495,8 @@ export function openBestelling(id) {
       <span class="badge" style="${statusStyle[b.status]||'background:#f1f5f9;color:#475569'}">${statusMap[b.status]||b.status||'\u2014'}</span>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;font-size:13px">
-      <div><div class="lbl">Besteldatum</div>${esc(b.order_date||b.date||'\u2014')}</div>
-      <div><div class="lbl">Verwachte levering</div>${esc(b.expected_delivery||'\u2014')}</div>
+      <div><div class="lbl">Besteldatum</div>${fmtDate(b.ordered_at||b.order_date||b.date)}</div>
+      <div><div class="lbl">Verwachte levering</div>${fmtDate(b.expected_delivery)}</div>
       <div><div class="lbl">Totaal</div><strong>${fmtEur(b.total_price||b.total||b.total_amount)}</strong></div>
       <div><div class="lbl">Referentie</div>${esc(b.reference||'\u2014')}</div>
       ${b.notes ? `<div style="grid-column:span 2"><div class="lbl">Notities</div>${esc(b.notes)}</div>` : ''}
@@ -651,7 +651,7 @@ export function renderVervangwagens() {
     return;
   }
   gridEl.innerHTML = vcs.map(v => {
-    const avail = v.status === 'available' || v.is_available;
+    const avail = v.status === 'available' || v.status === 'beschikbaar' || v.is_available;
     const statusBadge = avail
       ? '<span class="badge" style="background:#f0fdf4;color:#14532d">Beschikbaar</span>'
       : '<span class="badge" style="background:#fef3c7;color:#92400e">In gebruik</span>';
@@ -665,7 +665,7 @@ export function renderVervangwagens() {
       <div style="margin-top:10px;display:flex;gap:6px">
         <button class="btn-p" style="font-size:11px;padding:4px 10px" onclick="openNewReservering(${v.id})">Reserveer</button>
         <button class="btn-g" style="font-size:11px;padding:4px 8px" onclick="toggleVCStatus(${v.id},event)">
-          ${(v.status==='available'||v.is_available) ? '\u2192 In gebruik' : '\u2192 Beschikbaar'}
+          ${(v.status==='available'||v.status==='beschikbaar'||v.is_available) ? '\u2192 In gebruik' : '\u2192 Beschikbaar'}
         </button>
       </div>
     </div>`;
@@ -676,8 +676,8 @@ export async function toggleVCStatus(id, ev) {
   if (ev) ev.stopPropagation();
   const vc = (DATA.vervangwagens||[]).find(x => x.id == id);
   if (!vc) return;
-  const isAvail = vc.status === 'available' || vc.is_available == 1 || vc.is_available === true;
-  const newStatus = isAvail ? 'inuse' : 'available';
+  const isAvail = vc.status === 'available' || vc.status === 'beschikbaar' || vc.is_available == 1 || vc.is_available === true;
+  const newStatus = isAvail ? 'verhuurd' : 'beschikbaar';
   const btn = ev && ev.currentTarget;
   if (btn) { btn.disabled = true; btn.textContent = '\u2026'; }
   try {
