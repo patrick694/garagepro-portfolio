@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace GaragePro\Services;
 
 use GaragePro\Core\Database;
@@ -657,7 +659,7 @@ CiomXPrKbr6nkxHM1EMuP47kCBf/LsQP
         $xml = preg_replace('/xmlns:\w+="[^"]*"/', '', $xml);
 
         $doc = new \DOMDocument();
-        $doc->loadXML($xml);
+        $doc->loadXML($xml, LIBXML_NONET);
 
         $result = [];
         foreach ($fields as $field) {

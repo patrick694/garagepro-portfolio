@@ -59,7 +59,7 @@ class ImportParserService
     private function parseUblXml(string $path): array
     {
         $doc = new \DOMDocument();
-        $doc->load($path);
+        $doc->load($path, LIBXML_NONET);
         $xpath = new \DOMXPath($doc);
         $xpath->registerNamespace('ubl', 'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2');
         $xpath->registerNamespace('cbc', 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');

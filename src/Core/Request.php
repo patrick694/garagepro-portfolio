@@ -65,7 +65,8 @@ class Request
         if ($this->body === null || empty($this->body)) {
             return [];
         }
-        return json_decode($this->body, true) ?? [];
+                $decoded = json_decode($this->body, true);
+        return is_array($decoded) ? $decoded : [];
     }
 
     public function getHeader(string $key): ?string

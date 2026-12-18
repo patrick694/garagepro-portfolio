@@ -9,6 +9,8 @@
  * getActive() → geeft de lopende entry (of null)
  */
 
+declare(strict_types=1);
+
 namespace GaragePro\Services;
 
 use GaragePro\Core\Database;

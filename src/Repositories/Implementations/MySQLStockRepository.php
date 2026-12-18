@@ -23,7 +23,7 @@ class MySQLStockRepository extends Repository implements StockRepositoryInterfac
 
     public function getLowStock(int $threshold): array
     {
-        $sql = "SELECT * FROM {$this->table} WHERE quantity <= ?";
+        $sql = "SELECT * FROM {$this->table} WHERE quantity <= GREATEST(COALESCE(minimum_stock, 0), ?)";
         return Database::fetchAll($sql, [$threshold]);
     }
 
