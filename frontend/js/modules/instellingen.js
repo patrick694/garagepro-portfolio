@@ -462,7 +462,7 @@ async function renderInstIntegraties() {
 
   const moduleScript = document.querySelector('script[type="module"][src]');
   const moduleSrc = moduleScript?.getAttribute('src') || '';
-  const runtimeLabel = moduleSrc.includes('/js/app.js')
+  const runtimeLabel = moduleSrc.includes('js/app.js')
     ? 'Modulaire frontend (frontend/js/app.js)'
     : (moduleSrc.includes('/assets/index-') ? 'Gebundelde frontend assets' : 'Onbekende runtime');
   const runtimeHint = moduleSrc || window.location.pathname;
