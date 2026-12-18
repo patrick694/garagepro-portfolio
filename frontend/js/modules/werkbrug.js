@@ -70,7 +70,7 @@ export function brugGoS0() {
   const n = getNrBruggen();
   const grid = document.getElementById('brug-nr-grid');
   grid.innerHTML = Array.from({length: n}, (_,i) => i+1).map(nr => `
-    <button onclick="brugSelectBrug(${nr})" style="background:#1a1a1e;border:2px solid #c18e1f44;border-radius:20px;padding:50px 60px;font-size:52px;font-weight:900;color:#D4AF37;cursor:pointer;transition:all .15s;min-width:180px" onmouseover="this.style.background='#25251a';this.style.borderColor='#D4AF37'" onmouseout="this.style.background='#1a1a1e';this.style.borderColor='#c18e1f44'">
+    <button data-action-click="brugSelectBrug" data-args-click='[${nr}]' style="background:#1a1a1e;border:2px solid #c18e1f44;border-radius:20px;padding:50px 60px;font-size:52px;font-weight:900;color:#D4AF37;cursor:pointer;transition:all .15s;min-width:180px" data-action-mouseover="__hoverStyle" data-args-mouseover='["#25251a","#D4AF37"]' data-action-mouseout="__hoverStyle" data-args-mouseout='["#1a1a1e","#c18e1f44"]'>
       &#128296; ${nr}
     </button>`).join('');
   document.getElementById('brug-s0').style.display = 'flex';
@@ -94,7 +94,7 @@ export function brugGoS1() {
   const emps = DATA.personeel || [];
   grid.innerHTML = emps.length ? emps.map(p => {
     const nm = p.name || [p.first_name, p.last_name].filter(Boolean).join(' ') || '#'+p.id;
-    return `<button onclick="brugSelectEmp(${p.id})" style="background:#1a1a1e;border:2px solid #3a3a3e;border-radius:14px;padding:30px 20px;font-size:22px;font-weight:800;color:#e8e0cc;cursor:pointer;transition:all .15s;width:100%" onmouseover="this.style.borderColor='#D4AF37';this.style.background='#25251a'" onmouseout="this.style.borderColor='#3a3a3e';this.style.background='#1a1a1e'">${esc(nm)}</button>`;
+    return `<button data-action-click="brugSelectEmp" data-args-click='[${p.id}]' style="background:#1a1a1e;border:2px solid #3a3a3e;border-radius:14px;padding:30px 20px;font-size:22px;font-weight:800;color:#e8e0cc;cursor:pointer;transition:all .15s;width:100%" data-action-mouseover="__hoverStyle" data-args-mouseover='["#25251a","#D4AF37"]' data-action-mouseout="__hoverStyle" data-args-mouseout='["#1a1a1e","#3a3a3e"]'>${esc(nm)}</button>`;
   }).join('') : '<div style="color:#555;font-size:16px;padding:40px;text-align:center">Geen medewerkers gevonden &mdash; herlaad de pagina</div>';
   document.getElementById('brug-s0').style.display = 'none';
   document.getElementById('brug-s1').style.display = 'flex';
@@ -135,7 +135,7 @@ export function brugRenderWOList(q) {
   const el = document.getElementById('brug-wo-list');
   el.innerHTML = filtered.length ? filtered.slice(0,40).map(w => {
     const ws = WO_STATUSES.find(s=>s.code===w.status)||{label:w.status||'\u2014',color:'#555'};
-    return `<button onclick="brugSelectWO(${w.id})" style="background:#1a1a1e;border:2px solid #2a2a2e;border-radius:12px;padding:18px 20px;text-align:left;cursor:pointer;width:100%;transition:border-color .15s" onmouseover="this.style.borderColor='#D4AF37'" onmouseout="this.style.borderColor='#2a2a2e'">
+    return `<button data-action-click="brugSelectWO" data-args-click='[${w.id}]' style="background:#1a1a1e;border:2px solid #2a2a2e;border-radius:12px;padding:18px 20px;text-align:left;cursor:pointer;width:100%;transition:border-color .15s" data-action-mouseover="__hoverStyle" data-args-mouseover='[null,"#D4AF37"]' data-action-mouseout="__hoverStyle" data-args-mouseout='[null,"#2a2a2e"]'>
       <div style="display:flex;align-items:center;gap:16px">
         <div style="background:#c18e1f;color:#111;font-weight:900;font-size:16px;padding:8px 14px;border-radius:8px;letter-spacing:1.5px;flex-shrink:0">${esc(w.license_plate||'\u2014')}</div>
         <div style="flex:1;min-width:0">
@@ -183,7 +183,7 @@ export function brugRefreshStatusGrid() {
   const grid = document.getElementById('brug-status-grid');
   grid.innerHTML = BRUG_STATUSES.map(s => {
     const isActive = brugWO.status === s.code;
-    return `<button class="brug-status-btn" data-code="${s.code}" onclick="brugChangeStatus('${s.code}')" style="background:${s.color}${isActive?'33':'1a'};border:2px solid ${s.color}${isActive?'':55};color:${s.color};border-radius:12px;padding:18px 12px;font-size:16px;font-weight:700;cursor:pointer;transition:all .15s;opacity:${isActive?'1':'0.75'}">${s.label}</button>`;
+    return `<button class="brug-status-btn" data-code="${s.code}" data-action-click="brugChangeStatus" data-args-click='["${s.code}"]' style="background:${s.color}${isActive?'33':'1a'};border:2px solid ${s.color}${isActive?'':55};color:${s.color};border-radius:12px;padding:18px 12px;font-size:16px;font-weight:700;cursor:pointer;transition:all .15s;opacity:${isActive?'1':'0.75'}">${s.label}</button>`;
   }).join('');
 }
 

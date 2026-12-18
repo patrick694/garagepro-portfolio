@@ -24,7 +24,8 @@ export function show(mod, el) {
     el.setAttribute('aria-current', 'page');
   } else {
     document.querySelectorAll('#nav .nav-item').forEach(n => {
-      if (n.getAttribute('onclick') && n.getAttribute('onclick').includes("'" + mod + "'")) {
+      const args = n.getAttribute('data-args-click') || '';
+      if (args.includes('"' + mod + '"')) {
         n.classList.add('active');
         n.setAttribute('aria-current', 'page');
       }
@@ -70,7 +71,18 @@ export function closeModal(id) {
   _lastFocused = null;
 }
 
+import { registerAction } from './actions.js';
+
 // ── Global Search ──
+
+// Klik op een zoekresultaat: dropdown dicht + naar het record.
+registerAction('__searchNav', (type, id) => {
+  document.getElementById('gs-drop').style.display = 'none';
+  if (type.startsWith('customer')) { window.showKlant(id); window.show('klanten', null); }
+  else if (type.startsWith('vehicle')) { window.vtOpenDetail(id); }
+  else if (type.startsWith('workorder')) { window.openWO(id); }
+  else if (type.startsWith('invoice')) { window.show('facturatie', null); }
+});
 
 let _gsTimer = null;
 
@@ -101,11 +113,7 @@ export function globalSearch(q) {
         const icon = iconMap[type] || '🔍';
         const label = it.label || it.name || it.description || it.invoice_number || it.license_plate || it.plate || `#${it.id}`;
         const sub = it.email || it.customer_name || it.status || '';
-        const nav = type.startsWith('customer') ? `showKlant(${it.id});show('klanten',null)` :
-          type.startsWith('vehicle') ? `vtOpenDetail(${it.id})` :
-            type.startsWith('workorder') ? `openWO(${it.id})` :
-              type.startsWith('invoice') ? `show('facturatie',null)` : '';
-        return `<div style="padding:10px 16px;cursor:pointer;border-bottom:1px solid #2e2e2e;display:flex;align-items:center;gap:10px" onmousedown="document.getElementById('gs-drop').style.display='none';${nav}" onmouseover="this.style.background='#2a2a2a'" onmouseout="this.style.background=''">
+        return `<div style="padding:10px 16px;cursor:pointer;border-bottom:1px solid #2e2e2e;display:flex;align-items:center;gap:10px" data-action-mousedown="__searchNav" data-args-mousedown='["${type}",${it.id}]' data-action-mouseover="__hoverStyle" data-args-mouseover='["#2a2a2a",null]' data-action-mouseout="__hoverStyle" data-args-mouseout='["",null]'>
           <span style="font-size:16px">${icon}</span>
           <div><div style="font-size:13px;font-weight:600;color:#e8e0cc">${esc(String(label).substring(0, 45))}</div>${sub ? `<div style="font-size:11px;color:#777">${esc(String(sub).substring(0, 40))}</div>` : ''}</div>
         </div>`;

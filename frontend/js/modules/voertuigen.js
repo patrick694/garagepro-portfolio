@@ -34,7 +34,7 @@ export function renderVoertuigen(list) {
     const klantCell = klant
       ? `<span style="font-weight:500">${esc(klant.name)}</span>`
       : (v.customer_id ? `<span style="color:#555">#${v.customer_id}</span>` : '\u2014');
-    return `<tr style="cursor:pointer" onclick="vtOpenDetail(${v.id})">
+    return `<tr style="cursor:pointer" data-action-click="vtOpenDetail" data-args-click='[${v.id}]'>
       <td>${plateHTML(v.license_plate)}</td>
       <td style="font-weight:600">${esc(v.make||'\u2014')} ${esc(v.model||'')}</td>
       <td style="color:#9a9a9a;font-size:12px">${v.year||'\u2014'}</td>
@@ -42,7 +42,7 @@ export function renderVoertuigen(list) {
       <td style="font-size:12px">${v.mileage ? parseInt(v.mileage).toLocaleString()+' km' : '\u2014'}</td>
       <td>${klantCell}</td>
       <td>${keurCell}</td>
-      <td onclick="event.stopPropagation()"><button class="btn-p" style="font-size:11px;padding:3px 8px" onclick="openNewWO(${v.id})">+ WO</button></td>
+      <td data-action-click="__stop" data-args-click='[{"$event":1}]'><button class="btn-p" style="font-size:11px;padding:3px 8px" data-action-click="openNewWO" data-args-click='[${v.id}]'>+ WO</button></td>
     </tr>`;
   }).join('');
 }
@@ -147,13 +147,13 @@ export function vtOpenDetail(vid) {
   const klant = allKlanten.find(k => k.id == v.customer_id);
   const woList = allWO.filter(w => w.vehicle_id == vid);
   document.getElementById('mo-wo-content').innerHTML = `
-    <button onclick="closeModal('mo-wo')" style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">\u2715</button>
+    <button data-action-click="closeModal" data-args-click='["mo-wo"]' style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">\u2715</button>
     <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px">
       <span style="font-size:40px">\ud83d\ude97</span>
       <div>
         <div style="margin-bottom:4px">${plateHTML(v.license_plate)}</div>
         <div style="font-size:17px;font-weight:700;color:#c18e1f">${esc(v.make||'')} ${esc(v.model||'')}${v.year?' ('+v.year+')':''}</div>
-        ${klant ? `<div style="font-size:12px;color:#9a9a9a;margin-top:3px">Klant: <a href="#" onclick="closeModal('mo-wo');showKlant(${klant.id});show('klanten',null)" style="color:#c18e1f">${esc(klant.name)}</a></div>` : ''}
+        ${klant ? `<div style="font-size:12px;color:#9a9a9a;margin-top:3px">Klant: <a href="#" data-action-click="__seq" data-args-click='[[["closeModal","mo-wo"],["showKlant",${klant.id}],["show","klanten",null]]]' style="color:#c18e1f">${esc(klant.name)}</a></div>` : ''}
       </div>
     </div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px">
@@ -165,7 +165,7 @@ export function vtOpenDetail(vid) {
     ${v.vin ? `<div style="font-size:11px;color:#555;margin-bottom:12px">VIN: ${esc(v.vin)}</div>` : ''}
     <div class="sec" style="font-size:13px;margin-bottom:8px">Werkorders voor dit voertuig</div>
     ${woList.length ? `<table class="tbl"><thead><tr><th>WO#</th><th>Status</th><th>Omschrijving</th><th>Datum</th><th>Kostprijs</th></tr></thead><tbody>
-      ${woList.map(w => `<tr style="cursor:pointer" onclick="closeModal('mo-wo');openWO(${w.id})">
+      ${woList.map(w => `<tr style="cursor:pointer" data-action-click="__seq" data-args-click='[[["closeModal","mo-wo"],["openWO",${w.id}]]]'>
         <td style="font-weight:700;color:#c18e1f">${esc(w.workorder_number||'#'+w.id)}</td>
         <td>${woStatusBadge(w.status)}</td>
         <td style="font-size:12px">${esc((w.description||'\u2014').substring(0,40))}</td>
@@ -174,8 +174,8 @@ export function vtOpenDetail(vid) {
       </tr>`).join('')}
     </tbody></table>` : '<div style="color:#555;font-size:13px;padding:10px 0">Geen werkorders voor dit voertuig.</div>'}
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
-      <button class="btn-g" onclick="closeModal('mo-wo')">Sluiten</button>
-      <button class="btn-p" onclick="closeModal('mo-wo');openNewWO(${v.id})">+ Nieuw werkorder</button>
+      <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-wo"]'>Sluiten</button>
+      <button class="btn-p" data-action-click="__seq" data-args-click='[[["closeModal","mo-wo"],["openNewWO",${v.id}]]]'>+ Nieuw werkorder</button>
     </div>`;
   document.getElementById('mo-wo').classList.remove('hidden');
 }

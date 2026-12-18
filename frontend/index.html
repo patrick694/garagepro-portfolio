@@ -21,7 +21,7 @@
       <div style="font-size:13px;color:#555;margin-top:4px">Aanmelden bij beheerderspaneel</div>
     </div>
     <div id="login-err" class="login-err"></div>
-    <form onsubmit="doLogin();return false" autocomplete="on">
+    <form data-action-submit="doLogin" data-prevent="1" autocomplete="on">
     <div style="margin-bottom:14px">
       <label class="lbl">E-mailadres</label>
       <input id="login-user" class="inp" type="email" placeholder="info@garagepro.local" autocomplete="email">
@@ -53,42 +53,42 @@
   <nav style="flex:1;overflow-y:auto;padding:10px 8px" class="scrollbar-hide" id="nav">
 <div style="margin-bottom:14px">
   <div style="font-size:10px;font-weight:700;color:#6b6b6b;text-transform:uppercase;letter-spacing:.07em;padding:0 6px;margin-bottom:5px">KERN</div>
-  <div class="nav-item active" onclick="show('dashboard',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>Dashboard</div>
-  <div class="nav-item" onclick="show('klanten',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>Klanten</div>
-  <div class="nav-item" onclick="show('voertuigen',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>Voertuigen</div>
+  <div class="nav-item active" data-action-click="show" data-args-click='["dashboard",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>Dashboard</div>
+  <div class="nav-item" data-action-click="show" data-args-click='["klanten",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>Klanten</div>
+  <div class="nav-item" data-action-click="show" data-args-click='["voertuigen",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>Voertuigen</div>
 </div>
 <div style="margin-bottom:14px">
   <div style="font-size:10px;font-weight:700;color:#6b6b6b;text-transform:uppercase;letter-spacing:.07em;padding:0 6px;margin-bottom:5px">WERKPLAATS</div>
-  <div class="nav-item" onclick="show('werkorders',this)" id="nav-werkorders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>Werkorders <span id="nav-wo-badge" style="margin-left:auto;background:#ef4444;color:white;font-size:10px;font-weight:700;border-radius:99px;padding:1px 6px;display:none">0</span></div>
-  <div class="nav-item" onclick="show('planning',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Planning</div>
-  <div class="nav-item" onclick="show('tijdregistratie',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Tijdregistratie</div>
-  <div class="nav-item" onclick="show('werkbrug',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="9" y1="18" x2="15" y2="18"/></svg>Werkbrug 🔧</div>
+  <div class="nav-item" data-action-click="show" data-args-click='["werkorders",{"$this":1}]' id="nav-werkorders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>Werkorders <span id="nav-wo-badge" style="margin-left:auto;background:#ef4444;color:white;font-size:10px;font-weight:700;border-radius:99px;padding:1px 6px;display:none">0</span></div>
+  <div class="nav-item" data-action-click="show" data-args-click='["planning",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Planning</div>
+  <div class="nav-item" data-action-click="show" data-args-click='["tijdregistratie",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Tijdregistratie</div>
+  <div class="nav-item" data-action-click="show" data-args-click='["werkbrug",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="9" y1="18" x2="15" y2="18"/></svg>Werkbrug 🔧</div>
 </div>
 <div style="margin-bottom:14px">
   <div style="font-size:10px;font-weight:700;color:#6b6b6b;text-transform:uppercase;letter-spacing:.07em;padding:0 6px;margin-bottom:5px">FINANCIEEL</div>
-  <div class="nav-item" onclick="show('facturatie',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>Facturatie</div>
-  <div class="nav-item" onclick="show('kasboek',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>Kasboek</div>
-  <div class="nav-item" onclick="show('statistieken',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>Statistieken</div>
-  <div class="nav-item" onclick="show('garageregister',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg>Garageregister</div>
+  <div class="nav-item" data-action-click="show" data-args-click='["facturatie",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>Facturatie</div>
+  <div class="nav-item" data-action-click="show" data-args-click='["kasboek",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>Kasboek</div>
+  <div class="nav-item" data-action-click="show" data-args-click='["statistieken",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>Statistieken</div>
+  <div class="nav-item" data-action-click="show" data-args-click='["garageregister",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg>Garageregister</div>
 </div>
 <div style="margin-bottom:14px">
   <div style="font-size:10px;font-weight:700;color:#6b6b6b;text-transform:uppercase;letter-spacing:.07em;padding:0 6px;margin-bottom:5px">BEHEER</div>
-  <div class="nav-item" onclick="show('voorraad',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 001 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/></svg>Voorraad</div>
-  <div class="nav-item" onclick="show('leveranciers',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/></svg>Leveranciers</div>
-  <div class="nav-item" onclick="show('bestellingen',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 002 1.61h9.72a2 2 0 001.96-1.61L23 6H6"/></svg>Bestellingen</div>
-  <div class="nav-item" onclick="show('personeel',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Personeel</div>
-  <div class="nav-item" onclick="show('vervangwagens',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>Vervangwagens</div>
-  <div class="nav-item" onclick="show('contracten',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>Contracten</div>
+  <div class="nav-item" data-action-click="show" data-args-click='["voorraad",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 001 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/></svg>Voorraad</div>
+  <div class="nav-item" data-action-click="show" data-args-click='["leveranciers",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/></svg>Leveranciers</div>
+  <div class="nav-item" data-action-click="show" data-args-click='["bestellingen",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 002 1.61h9.72a2 2 0 001.96-1.61L23 6H6"/></svg>Bestellingen</div>
+  <div class="nav-item" data-action-click="show" data-args-click='["personeel",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Personeel</div>
+  <div class="nav-item" data-action-click="show" data-args-click='["vervangwagens",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>Vervangwagens</div>
+  <div class="nav-item" data-action-click="show" data-args-click='["contracten",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>Contracten</div>
 </div>
 <div style="margin-bottom:14px">
   <div style="font-size:10px;font-weight:700;color:#6b6b6b;text-transform:uppercase;letter-spacing:.07em;padding:0 6px;margin-bottom:5px">OVERIG</div>
-  <div class="nav-item" onclick="show('carhotel',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>Car Hotel</div>
-  <div class="nav-item" onclick="show('vlootbeheer',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/></svg>Vlootbeheer</div>
-  <div class="nav-item" onclick="show('instellingen',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93l-1.41 1.41M4.93 4.93l1.41 1.41M2 12h2M20 12h2M12 2v2M12 20v2M4.93 19.07l1.41-1.41M19.07 19.07l-1.41-1.41"/></svg>Instellingen</div>
+  <div class="nav-item" data-action-click="show" data-args-click='["carhotel",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>Car Hotel</div>
+  <div class="nav-item" data-action-click="show" data-args-click='["vlootbeheer",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/></svg>Vlootbeheer</div>
+  <div class="nav-item" data-action-click="show" data-args-click='["instellingen",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93l-1.41 1.41M4.93 4.93l1.41 1.41M2 12h2M20 12h2M12 2v2M12 20v2M4.93 19.07l1.41-1.41M19.07 19.07l-1.41-1.41"/></svg>Instellingen</div>
 </div>
   </nav>
   <div style="padding:10px 8px;border-top:1px solid rgba(255,255,255,.06)">
-    <div style="display:flex;align-items:center;gap:10px;padding:8px;border-radius:8px;cursor:pointer" onclick="doLogout()" onmouseover="this.style.background='rgba(255,255,255,.07)'" onmouseout="this.style.background=''">
+    <div style="display:flex;align-items:center;gap:10px;padding:8px;border-radius:8px;cursor:pointer" data-action-click="doLogout" data-action-mouseover="__hoverStyle" data-args-mouseover='["rgba(255,255,255,.07)",null]' data-action-mouseout="__hoverStyle" data-args-mouseout='["",null]'>
       <div style="width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#D4AF37,#9a6f10);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:white;flex-shrink:0" id="user-avatar">JI</div>
       <div style="flex:1;min-width:0">
         <div style="font-size:12px;font-weight:600;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="user-name">Laden…</div>
@@ -105,7 +105,7 @@
   <header style="height:52px;background:#1e1e1e;border-bottom:1px solid #333;display:flex;align-items:center;padding:0 20px;gap:14px;flex-shrink:0">
     <div style="position:relative;flex:1;max-width:320px">
       <svg viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" width="14" height="14" style="position:absolute;left:9px;top:50%;transform:translateY(-50%)"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-      <input class="inp" id="gs-input" type="search" name="gs-q" autocomplete="off" autocapitalize="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')" style="padding-left:30px;background:#2a2a2a;font-size:12px;color:#e0d8c0;border-color:#3a3a3a" placeholder="Zoek klant, kenteken, werkorder…" oninput="globalSearch(this.value)" onblur="setTimeout(()=>document.getElementById('gs-drop').style.display='none',200)" autocomplete="off">
+      <input class="inp" id="gs-input" type="search" name="gs-q" autocomplete="off" autocapitalize="off" spellcheck="false" readonly data-action-focus="__removeReadonly" style="padding-left:30px;background:#2a2a2a;font-size:12px;color:#e0d8c0;border-color:#3a3a3a" placeholder="Zoek klant, kenteken, werkorder…" data-action-input="globalSearch" data-args-input='[{"$value":1}]' data-action-blur="__blurHide" data-args-blur='["gs-drop", 200]' autocomplete="off">
       <div id="gs-drop" style="display:none;position:absolute;top:38px;left:0;right:0;background:#1e1e1e;border:1px solid #333;border-radius:10px;z-index:9998;max-height:360px;overflow-y:auto;box-shadow:0 8px 24px rgba(0,0,0,.4)"></div>
     </div>
     <div id="keuring-alert" style="display:none;align-items:center;gap:6px;background:#fef3c7;border:1px solid #fcd34d;border-radius:8px;padding:4px 10px;font-size:11px;font-weight:600;color:#92400e;cursor:pointer">
@@ -122,7 +122,7 @@
 <div id="dashboard" class="module active">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
     <div><div class="sec">Dashboard</div><div style="font-size:11px;color:#666;margin-top:2px" id="dash-subtitle">Overzicht van vandaag</div></div>
-    <div style="display:flex;gap:8px"><button class="btn-g" onclick="show('planning',null)">Week</button><button class="btn-p" onclick="show('werkorders',null)">+ Werkorder</button></div>
+    <div style="display:flex;gap:8px"><button class="btn-g" data-action-click="show" data-args-click='["planning",null]'>Week</button><button class="btn-p" data-action-click="show" data-args-click='["werkorders",null]'>+ Werkorder</button></div>
   </div>
   <!-- KPI row -->
   <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
@@ -219,22 +219,22 @@
   <!-- /TD4 widgets -->
   <div style="display:grid;grid-template-columns:1fr 340px;gap:14px">
     <div class="card">
-      <div style="padding:14px 16px;border-bottom:1px solid #2e2e2e;display:flex;justify-content:space-between;align-items:center"><span class="sec" style="font-size:13px">Recente Werkorders</span><button class="btn-g" onclick="show('werkorders',null)" style="font-size:11px">Alles →</button></div>
+      <div style="padding:14px 16px;border-bottom:1px solid #2e2e2e;display:flex;justify-content:space-between;align-items:center"><span class="sec" style="font-size:13px">Recente Werkorders</span><button class="btn-g" data-action-click="show" data-args-click='["werkorders",null]' style="font-size:11px">Alles →</button></div>
       <table class="tbl"><thead><tr><th>WO#</th><th>Klant</th><th>Voertuig</th><th>Status</th><th>Monteur</th><th>Aangemaakt</th></tr></thead>
       <tbody id="dash-wo-tbody"><tr><td colspan="6" style="text-align:center;color:#555;padding:20px"><div class="spin"></div></td></tr></tbody></table>
     </div>
     <div style="display:flex;flex-direction:column;gap:12px">
       <div class="card" style="padding:14px">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><span class="sec" style="font-size:13px">Openstaande Facturen</span><button class="btn-g" onclick="show('facturatie',null)" style="font-size:11px">→</button></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><span class="sec" style="font-size:13px">Openstaande Facturen</span><button class="btn-g" data-action-click="show" data-args-click='["facturatie",null]' style="font-size:11px">→</button></div>
         <div id="dash-facturen-list"><div style="text-align:center;color:#555;padding:20px"><div class="spin" style="margin:0 auto"></div></div></div>
       </div>
       <div class="card" style="padding:14px">
         <div class="sec" style="font-size:13px;margin-bottom:10px">Snelle links</div>
         <div style="display:flex;flex-direction:column;gap:6px">
-          <button class="btn-g" onclick="show('klanten',null)" style="width:100%;justify-content:flex-start">👥 Klanten beheren</button>
-          <button class="btn-g" onclick="show('leveranciers',null)" style="width:100%;justify-content:flex-start">🏭 Leveranciers</button>
-          <button class="btn-g" onclick="show('voorraad',null)" style="width:100%;justify-content:flex-start">📦 Voorraad controleren</button>
-          <button class="btn-g" onclick="show('kasboek',null)" style="width:100%;justify-content:flex-start">💰 Kasboek</button>
+          <button class="btn-g" data-action-click="show" data-args-click='["klanten",null]' style="width:100%;justify-content:flex-start">👥 Klanten beheren</button>
+          <button class="btn-g" data-action-click="show" data-args-click='["leveranciers",null]' style="width:100%;justify-content:flex-start">🏭 Leveranciers</button>
+          <button class="btn-g" data-action-click="show" data-args-click='["voorraad",null]' style="width:100%;justify-content:flex-start">📦 Voorraad controleren</button>
+          <button class="btn-g" data-action-click="show" data-args-click='["kasboek",null]' style="width:100%;justify-content:flex-start">💰 Kasboek</button>
         </div>
       </div>
     </div>
@@ -245,11 +245,11 @@
 <div id="werkorders" class="module">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
     <div><div class="sec">Werkorders</div><div style="font-size:11px;color:#666" id="wo-subtitle">laden…</div></div>
-    <div style="display:flex;gap:8px"><button class="btn-g" id="wo-view-btn" onclick="toggleWOView()">Lijst</button><button class="btn-p" onclick="openNewWO()">+ Nieuwe Werkorder</button></div>
+    <div style="display:flex;gap:8px"><button class="btn-g" id="wo-view-btn" data-action-click="toggleWOView">Lijst</button><button class="btn-p" data-action-click="openNewWO">+ Nieuwe Werkorder</button></div>
   </div>
   <div style="display:flex;gap:8px;margin-bottom:14px">
-    <input class="inp" style="max-width:220px;font-size:12px" placeholder="Zoek werkorder…" oninput="filterWO(this.value)">
-    <select class="inp" style="width:auto;font-size:12px" onchange="filterWOStatus(this.value)">
+    <input class="inp" style="max-width:220px;font-size:12px" placeholder="Zoek werkorder…" data-action-input="filterWO" data-args-input='[{"$value":1}]'>
+    <select class="inp" style="width:auto;font-size:12px" data-action-change="filterWOStatus" data-args-change='[{"$value":1}]'>
       <option value="">Alle statussen</option>
       <option value="OPEN">Ontvangen</option>
       <option value="WAITING_APPROVAL">Wacht goedkeuring</option>
@@ -271,8 +271,8 @@
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
     <div><div class="sec">Klanten</div><div style="font-size:11px;color:#666" id="klanten-subtitle">laden…</div></div>
     <div style="display:flex;gap:8px">
-      <input class="inp" style="max-width:220px;font-size:12px" placeholder="Zoek naam, email…" oninput="filterKlanten(this.value)">
-      <button class="btn-p" onclick="openNewKlant()">+ Nieuwe Klant</button>
+      <input class="inp" style="max-width:220px;font-size:12px" placeholder="Zoek naam, email…" data-action-input="filterKlanten" data-args-input='[{"$value":1}]'>
+      <button class="btn-p" data-action-click="openNewKlant">+ Nieuwe Klant</button>
     </div>
   </div>
   <div style="display:grid;grid-template-columns:300px 1fr;gap:14px">
@@ -293,16 +293,16 @@
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
     <div><div class="sec">Voertuigen</div><div style="font-size:11px;color:#666" id="vt-subtitle">laden…</div></div>
     <div style="display:flex;gap:8px">
-      <input class="inp" style="max-width:200px;font-size:12px" placeholder="Zoek kenteken, merk, klant…" oninput="filterVoertuigen(this.value)">
-      <select class="inp" style="width:auto;font-size:12px" onchange="filterVoertuigenBrandstof(this.value)">
+      <input class="inp" style="max-width:200px;font-size:12px" placeholder="Zoek kenteken, merk, klant…" data-action-input="filterVoertuigen" data-args-input='[{"$value":1}]'>
+      <select class="inp" style="width:auto;font-size:12px" data-action-change="filterVoertuigenBrandstof" data-args-change='[{"$value":1}]'>
         <option value="">Alle brandstof</option>
         <option value="diesel">Diesel</option>
         <option value="benzine">Benzine</option>
         <option value="elektrisch">Elektrisch</option>
         <option value="hybride">Hybride</option>
       </select>
-      <button class="btn-g" onclick="openNewVoertuig()">+ Voertuig</button>
-      <button class="btn-p" onclick="openNewWO()">+ Werkorder</button>
+      <button class="btn-g" data-action-click="openNewVoertuig">+ Voertuig</button>
+      <button class="btn-p" data-action-click="openNewWO">+ Werkorder</button>
     </div>
   </div>
   <div class="card">
@@ -318,10 +318,10 @@
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
     <div><div class="sec">Planning</div><div style="font-size:11px;color:#666" id="planning-subtitle">laden…</div></div>
     <div style="display:flex;gap:8px">
-      <button class="btn-g" onclick="planWeekOffset(-1)">◀</button>
-      <button class="btn-g" onclick="planWeekOffset(0)">Vandaag</button>
-      <button class="btn-g" onclick="planWeekOffset(1)">▶</button>
-      <button class="btn-p" onclick="openNewAfspraak()">+ Afspraak</button>
+      <button class="btn-g" data-action-click="planWeekOffset" data-args-click='[-1]'>◀</button>
+      <button class="btn-g" data-action-click="planWeekOffset" data-args-click='[0]'>Vandaag</button>
+      <button class="btn-g" data-action-click="planWeekOffset" data-args-click='[1]'>▶</button>
+      <button class="btn-p" data-action-click="openNewAfspraak">+ Afspraak</button>
     </div>
   </div>
   <div class="card" style="overflow:auto">
@@ -335,7 +335,7 @@
 <div id="tijdregistratie" class="module">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
     <div><div class="sec">Tijdregistratie</div><div style="font-size:11px;color:#666" id="tijd-subtitle">laden…</div></div>
-    <div style="display:flex;gap:8px"><button class="btn-g" onclick="exportTijdCSV()">Export CSV</button><button class="btn-p" onclick="openNewTijdregistratie()">+ Manueel</button></div>
+    <div style="display:flex;gap:8px"><button class="btn-g" data-action-click="exportTijdCSV">Export CSV</button><button class="btn-p" data-action-click="openNewTijdregistratie">+ Manueel</button></div>
   </div>
 
   <!-- STOPWATCH WIDGET -->
@@ -366,9 +366,9 @@
       </div>
       <!-- Buttons -->
       <div style="display:flex;flex-direction:column;gap:8px;min-width:120px">
-        <button id="sw-btn-start" onclick="swStart()" style="padding:12px 20px;border-radius:10px;border:none;background:#16a34a;color:white;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px">▶ Start</button>
-        <button id="sw-btn-pause" onclick="swPause()" style="padding:10px 20px;border-radius:10px;border:none;background:#b45309;color:white;font-size:13px;font-weight:600;cursor:pointer;display:none;align-items:center;justify-content:center;gap:6px">⏸ Pauze</button>
-        <button id="sw-btn-stop" onclick="swStop()" style="padding:10px 20px;border-radius:10px;border:none;background:#dc2626;color:white;font-size:13px;font-weight:600;cursor:pointer;display:none;align-items:center;justify-content:center;gap:6px">⏹ Opslaan</button>
+        <button id="sw-btn-start" data-action-click="swStart" style="padding:12px 20px;border-radius:10px;border:none;background:#16a34a;color:white;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px">▶ Start</button>
+        <button id="sw-btn-pause" data-action-click="swPause" style="padding:10px 20px;border-radius:10px;border:none;background:#b45309;color:white;font-size:13px;font-weight:600;cursor:pointer;display:none;align-items:center;justify-content:center;gap:6px">⏸ Pauze</button>
+        <button id="sw-btn-stop" data-action-click="swStop" style="padding:10px 20px;border-radius:10px;border:none;background:#dc2626;color:white;font-size:13px;font-weight:600;cursor:pointer;display:none;align-items:center;justify-content:center;gap:6px">⏹ Opslaan</button>
       </div>
     </div>
     <div id="sw-err" style="color:#f87171;font-size:12px;margin-top:10px;display:none"></div>
@@ -398,19 +398,19 @@
     </div>
     <div style="font-size:18px;color:#777;margin-bottom:40px">Tik op uw naam om te beginnen</div>
     <div id="brug-emp-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;width:100%;max-width:900px"></div>
-    <button id="brug-back-to-s0" onclick="brugGoS0()" style="margin-top:32px;background:#2a2a2e;border:none;color:#777;font-size:14px;padding:10px 20px;border-radius:10px;cursor:pointer;display:none">&#8592; Andere brug</button>
+    <button id="brug-back-to-s0" data-action-click="brugGoS0" style="margin-top:32px;background:#2a2a2e;border:none;color:#777;font-size:14px;padding:10px 20px;border-radius:10px;cursor:pointer;display:none">&#8592; Andere brug</button>
   </div>
 
   <!-- STAP 2: Werkorder kiezen -->
   <div id="brug-s2" style="display:none;min-height:100vh;padding:24px">
     <div style="display:flex;align-items:center;gap:14px;margin-bottom:24px">
-      <button onclick="brugGoS1()" style="background:#2a2a2e;border:none;color:#e8e0cc;font-size:15px;font-weight:600;padding:10px 18px;border-radius:10px;cursor:pointer">&#8592; Terug</button>
+      <button data-action-click="brugGoS1" style="background:#2a2a2e;border:none;color:#e8e0cc;font-size:15px;font-weight:600;padding:10px 18px;border-radius:10px;cursor:pointer">&#8592; Terug</button>
       <div>
         <div style="font-size:22px;font-weight:800;color:#e8e0cc" id="brug-emp-label"></div>
         <div style="font-size:13px;color:#666">Kies de werkorder die u gaat verwerken</div>
       </div>
     </div>
-    <input id="brug-wo-search" oninput="brugFilterWO()" placeholder="&#128269; Zoek kenteken, klant, WO-nummer..." style="width:100%;padding:16px 18px;font-size:18px;border-radius:12px;border:2px solid #3a3a3e;background:#1a1a1e;color:#e8e0cc;margin-bottom:16px;box-sizing:border-box;outline:none">
+    <input id="brug-wo-search" data-action-input="brugFilterWO" placeholder="&#128269; Zoek kenteken, klant, WO-nummer..." style="width:100%;padding:16px 18px;font-size:18px;border-radius:12px;border:2px solid #3a3a3e;background:#1a1a1e;color:#e8e0cc;margin-bottom:16px;box-sizing:border-box;outline:none">
     <div id="brug-wo-list" style="display:flex;flex-direction:column;gap:10px;max-height:calc(100vh - 180px);overflow-y:auto"></div>
   </div>
 
@@ -418,7 +418,7 @@
   <div id="brug-s3" style="display:none;min-height:100vh;padding:24px">
     <!-- Header row -->
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap">
-      <button onclick="brugGoS2()" style="background:#2a2a2e;border:none;color:#e8e0cc;font-size:14px;font-weight:600;padding:10px 16px;border-radius:10px;cursor:pointer;flex-shrink:0">&#8592; Andere WO</button>
+      <button data-action-click="brugGoS2" style="background:#2a2a2e;border:none;color:#e8e0cc;font-size:14px;font-weight:600;padding:10px 16px;border-radius:10px;cursor:pointer;flex-shrink:0">&#8592; Andere WO</button>
       <div id="brug-s3-brugnr" style="background:#c18e1f;color:#111;font-size:14px;font-weight:900;padding:5px 14px;border-radius:8px;display:none"></div>
       <div style="font-size:14px;color:#666">Medewerker: <span id="brug-emp-info" style="color:#D4AF37;font-weight:700"></span></div>
     </div>
@@ -437,9 +437,9 @@
 
         <!-- Timer knoppen -->
         <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-bottom:16px">
-          <button id="brug-btn-start" onclick="brugStart()" style="background:#16a34a;border:none;color:white;font-size:20px;font-weight:800;padding:18px 32px;border-radius:14px;cursor:pointer;min-width:140px">&#9654; Start</button>
-          <button id="brug-btn-pause" onclick="brugPause()" style="background:#f59e0b;border:none;color:#111;font-size:20px;font-weight:800;padding:18px 32px;border-radius:14px;cursor:pointer;min-width:140px;display:none">&#9646;&#9646; Pauze</button>
-          <button id="brug-btn-stop" onclick="brugStop()" style="background:#dc2626;border:none;color:white;font-size:20px;font-weight:800;padding:18px 32px;border-radius:14px;cursor:pointer;min-width:140px;display:none">&#9209; Opslaan</button>
+          <button id="brug-btn-start" data-action-click="brugStart" style="background:#16a34a;border:none;color:white;font-size:20px;font-weight:800;padding:18px 32px;border-radius:14px;cursor:pointer;min-width:140px">&#9654; Start</button>
+          <button id="brug-btn-pause" data-action-click="brugPause" style="background:#f59e0b;border:none;color:#111;font-size:20px;font-weight:800;padding:18px 32px;border-radius:14px;cursor:pointer;min-width:140px;display:none">&#9646;&#9646; Pauze</button>
+          <button id="brug-btn-stop" data-action-click="brugStop" style="background:#dc2626;border:none;color:white;font-size:20px;font-weight:800;padding:18px 32px;border-radius:14px;cursor:pointer;min-width:140px;display:none">&#9209; Opslaan</button>
         </div>
         <div id="brug-err" style="color:#ef4444;font-size:14px;margin-top:8px;display:none"></div>
       </div>
@@ -458,7 +458,7 @@
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
     <div><div class="sec">Facturatie</div><div style="font-size:11px;color:#666" id="fact-subtitle">laden…</div></div>
     <div style="display:flex;gap:8px">
-      <select class="inp" style="width:auto;font-size:12px" onchange="filterFacturen(this.value)">
+      <select class="inp" style="width:auto;font-size:12px" data-action-change="filterFacturen" data-args-change='[{"$value":1}]'>
         <option value="">Alle statussen</option>
         <option value="concept">Concept (niet definitief)</option>
         <option value="open">Open (wacht op betaling)</option>
@@ -466,7 +466,7 @@
         <option value="betaald">Betaald (afgehandeld)</option>
         <option value="vervallen">Vervallen (te laat)</option>
       </select>
-      <button class="btn-p" onclick="openNewFactuur()">+ Nieuwe Factuur</button>
+      <button class="btn-p" data-action-click="openNewFactuur">+ Nieuwe Factuur</button>
     </div>
   </div>
   <div class="card">
@@ -479,7 +479,7 @@
 <div id="kasboek" class="module">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
     <div><div class="sec">Kasboek</div><div style="font-size:11px;color:#666" id="kas-subtitle">laden…</div></div>
-    <div style="display:flex;gap:8px"><button class="btn-g" onclick="exportKasboekCODA()">Export CODA</button><button class="btn-p" onclick="document.getElementById('kas-datum').focus();document.getElementById('kas-datum').scrollIntoView({behavior:'smooth'})">+ Boeking</button></div>
+    <div style="display:flex;gap:8px"><button class="btn-g" data-action-click="exportKasboekCODA">Export CODA</button><button class="btn-p" data-action-click="__focusScroll" data-args-click='["kas-datum"]'>+ Boeking</button></div>
   </div>
   <div style="display:grid;grid-template-columns:1fr 250px;gap:14px">
     <div class="card">
@@ -500,7 +500,7 @@
         <div style="margin-bottom:8px"><label class="lbl">Categorie</label><input class="inp" placeholder="Bijv. materiaal" id="kas-cat"></div>
         <div style="margin-bottom:8px"><label class="lbl">Referentie</label><input class="inp" placeholder="Factuur nr" id="kas-ref"></div>
         <div id="kas-err" style="color:#ef4444;font-size:12px;margin-bottom:8px;display:none"></div>
-        <button class="btn-p" style="width:100%" id="kas-btn" onclick="saveKasboekEntry()">Boeken</button>
+        <button class="btn-p" style="width:100%" id="kas-btn" data-action-click="saveKasboekEntry">Boeken</button>
       </div>
     </div>
   </div>
@@ -510,7 +510,7 @@
 <div id="statistieken" class="module">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
     <div><div class="sec">Statistieken</div><div style="font-size:11px;color:#666">KPI overzicht</div></div>
-    <div style="display:flex;gap:8px"><button class="btn-g" onclick="window.print()">Export PDF</button></div>
+    <div style="display:flex;gap:8px"><button class="btn-g" data-action-click="__print">Export PDF</button></div>
   </div>
   <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px">
     <div class="card" style="padding:14px"><div style="font-size:10px;font-weight:700;color:#777;text-transform:uppercase;letter-spacing:.05em">Werkorders Totaal</div><div style="font-size:22px;font-weight:800;color:#e8e0cc;margin:4px 0" id="stat-wo">–</div><div style="font-size:11px;color:#2563eb">in de database</div></div>
@@ -525,7 +525,7 @@
 <div id="garageregister" class="module">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
     <div><div class="sec">Garageregister</div><div style="font-size:11px;color:#666" id="gr-subtitle">Officieel register van ontvangen voertuigen</div></div>
-    <div style="display:flex;gap:8px"><button class="btn-g" onclick="exportRegisterCSV()">Export CSV</button><button class="btn-p" onclick="nieuweOntvangst()">+ Ontvangst</button></div>
+    <div style="display:flex;gap:8px"><button class="btn-g" data-action-click="exportRegisterCSV">Export CSV</button><button class="btn-p" data-action-click="nieuweOntvangst">+ Ontvangst</button></div>
   </div>
   <div class="card">
     <table class="tbl"><thead><tr><th>Datum ontvangst</th><th>Kenteken</th><th>Chassisnr.</th><th>Omschrijving</th><th>Factuur</th><th>Datum uit</th><th>Status</th></tr></thead>
@@ -538,8 +538,8 @@
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
     <div><div class="sec">Voorraad</div><div style="font-size:11px;color:#666" id="vr-subtitle">laden…</div></div>
     <div style="display:flex;gap:8px">
-      <input class="inp" style="max-width:200px;font-size:12px" placeholder="Zoek artikel…" oninput="filterVoorraad(this.value)">
-      <button class="btn-p" onclick="openNewArtikel()">+ Artikel</button>
+      <input class="inp" style="max-width:200px;font-size:12px" placeholder="Zoek artikel…" data-action-input="filterVoorraad" data-args-input='[{"$value":1}]'>
+      <button class="btn-p" data-action-click="openNewArtikel">+ Artikel</button>
     </div>
   </div>
   <div class="card">
@@ -552,7 +552,7 @@
 <div id="leveranciers" class="module">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
     <div><div class="sec">Leveranciers</div><div style="font-size:11px;color:#666" id="lev-subtitle">laden…</div></div>
-    <div style="display:flex;gap:8px"><input class="inp" style="max-width:200px;font-size:12px" placeholder="Zoek leverancier…" oninput="filterLeveranciers(this.value)"><button class="btn-p" onclick="openNewLeverancier()">+ Leverancier</button></div>
+    <div style="display:flex;gap:8px"><input class="inp" style="max-width:200px;font-size:12px" placeholder="Zoek leverancier…" data-action-input="filterLeveranciers" data-args-input='[{"$value":1}]'><button class="btn-p" data-action-click="openNewLeverancier">+ Leverancier</button></div>
   </div>
   <div style="display:grid;grid-template-columns:300px 1fr;gap:14px">
     <div class="card" style="overflow:hidden">
@@ -572,7 +572,7 @@
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
     <div><div class="sec">Bestellingen</div><div style="font-size:11px;color:#666" id="best-subtitle">laden…</div></div>
     <div style="display:flex;gap:8px">
-      <select class="inp" style="width:auto;font-size:12px" onchange="filterBestellingen(this.value)">
+      <select class="inp" style="width:auto;font-size:12px" data-action-change="filterBestellingen" data-args-change='[{"$value":1}]'>
         <option value="">Alle statussen</option>
         <option value="CONCEPT">Aangevraagd</option>
         <option value="ORDERED">Besteld</option>
@@ -580,7 +580,7 @@
         <option value="DELIVERED">Ontvangen</option>
         <option value="CANCELLED">Geannuleerd</option>
       </select>
-      <button class="btn-p" onclick="openNewBestelling()">+ Bestelling</button>
+      <button class="btn-p" data-action-click="openNewBestelling">+ Bestelling</button>
     </div>
   </div>
   <div class="card">
@@ -593,7 +593,7 @@
 <div id="personeel" class="module">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
     <div><div class="sec">Personeel</div><div style="font-size:11px;color:#666" id="pers-subtitle">laden…</div></div>
-    <div style="display:flex;gap:8px"><button class="btn-p" onclick="openNewMedewerker()">+ Medewerker</button></div>
+    <div style="display:flex;gap:8px"><button class="btn-p" data-action-click="openNewMedewerker">+ Medewerker</button></div>
   </div>
   <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px" id="pers-grid">
     <div style="text-align:center;color:#555;padding:40px;grid-column:span 3"><div class="spin" style="margin:0 auto"></div></div>
@@ -604,7 +604,7 @@
 <div id="vervangwagens" class="module">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
     <div><div class="sec">Vervangwagens</div><div style="font-size:11px;color:#666" id="vc-subtitle">laden…</div></div>
-    <button class="btn-p" onclick="openNewReservering()">+ Reservering</button>
+    <button class="btn-p" data-action-click="openNewReservering">+ Reservering</button>
   </div>
   <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px" id="vc-grid">
     <div style="text-align:center;color:#555;padding:40px;grid-column:span 4"><div class="spin" style="margin:0 auto"></div></div>
@@ -615,7 +615,7 @@
 <div id="contracten" class="module">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
     <div><div class="sec">Contracten</div><div style="font-size:11px;color:#666" id="con-subtitle">laden…</div></div>
-    <div style="display:flex;gap:8px"><button class="btn-p" onclick="openNewContract()">+ Contract</button></div>
+    <div style="display:flex;gap:8px"><button class="btn-p" data-action-click="openNewContract">+ Contract</button></div>
   </div>
   <div class="card">
     <table class="tbl"><thead><tr><th>Contract#</th><th>Klant</th><th>Type</th><th>Frequentie</th><th>Start</th><th>Einde</th><th>Bedrag</th><th>Status</th></tr></thead>
@@ -627,7 +627,7 @@
 <div id="carhotel" class="module">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
     <div><div class="sec">Car Hotel</div><div style="font-size:11px;color:#666" id="ch-subtitle">Seizoensbanden opslag</div></div>
-    <div style="display:flex;gap:8px"><button class="btn-p" onclick="openNewCarHotel()">+ Inname</button></div>
+    <div style="display:flex;gap:8px"><button class="btn-p" data-action-click="openNewCarHotel">+ Inname</button></div>
   </div>
   <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px" id="ch-grid">
     <div style="text-align:center;color:#555;padding:40px;grid-column:span 4"><div class="spin" style="margin:0 auto"></div></div>
@@ -638,7 +638,7 @@
 <div id="vlootbeheer" class="module">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
     <div><div class="sec">Vlootbeheer</div><div style="font-size:11px;color:#666" id="fleet-subtitle">laden…</div></div>
-    <div style="display:flex;gap:8px"><button class="btn-p" onclick="openNewVlootvoertuig()">+ Vlootvoertuig</button></div>
+    <div style="display:flex;gap:8px"><button class="btn-p" data-action-click="openNewVlootvoertuig">+ Vlootvoertuig</button></div>
   </div>
   <div class="card">
     <table class="tbl"><thead><tr><th>Kenteken</th><th>Merk / Model</th><th>Klant</th><th>Km-stand</th><th>Kosten / maand</th><th>Status</th></tr></thead>
@@ -652,14 +652,14 @@
   <div style="display:grid;grid-template-columns:220px 1fr;gap:14px">
     <div class="card" style="padding:10px">
       <div style="display:flex;flex-direction:column;gap:2px" id="inst-tabs">
-        <div class="nav-item" style="background:rgba(59,130,246,.15);color:#60a5fa;border-left:3px solid #D4AF37" onclick="showInstTab('profiel',this)">Garageprofiel</div>
-        <div class="nav-item" onclick="showInstTab('gebruikers',this)">Gebruikers &amp; rechten</div>
-        <div class="nav-item" onclick="showInstTab('facturatie',this)">Facturatie &amp; BTW</div>
-        <div class="nav-item" onclick="showInstTab('email',this)">E-mail &amp; notificaties</div>
-        <div class="nav-item" onclick="showInstTab('automatie',this)">Automatie &amp; taken</div>
-        <div class="nav-item" onclick="showInstTab('integraties',this)">Integraties</div>
-        <div class="nav-item" onclick="showInstTab('backup',this)">Backup &amp; data</div>
-        <div class="nav-item" onclick="showInstTab('systeem',this)">Systeem &amp; gezondheid</div>
+        <div class="nav-item" style="background:rgba(59,130,246,.15);color:#60a5fa;border-left:3px solid #D4AF37" data-action-click="showInstTab" data-args-click='["profiel",{"$this":1}]'>Garageprofiel</div>
+        <div class="nav-item" data-action-click="showInstTab" data-args-click='["gebruikers",{"$this":1}]'>Gebruikers &amp; rechten</div>
+        <div class="nav-item" data-action-click="showInstTab" data-args-click='["facturatie",{"$this":1}]'>Facturatie &amp; BTW</div>
+        <div class="nav-item" data-action-click="showInstTab" data-args-click='["email",{"$this":1}]'>E-mail &amp; notificaties</div>
+        <div class="nav-item" data-action-click="showInstTab" data-args-click='["automatie",{"$this":1}]'>Automatie &amp; taken</div>
+        <div class="nav-item" data-action-click="showInstTab" data-args-click='["integraties",{"$this":1}]'>Integraties</div>
+        <div class="nav-item" data-action-click="showInstTab" data-args-click='["backup",{"$this":1}]'>Backup &amp; data</div>
+        <div class="nav-item" data-action-click="showInstTab" data-args-click='["systeem",{"$this":1}]'>Systeem &amp; gezondheid</div>
       </div>
     </div>
     <div class="card" style="padding:20px;min-height:300px" id="inst-content">
@@ -677,7 +677,7 @@
   <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:min(480px,94vw);padding:26px;box-shadow:0 20px 60px rgba(0,0,0,.5)">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
       <span style="font-size:15px;font-weight:700;color:#e8e0cc">🚗 DIV Instellingen</span>
-      <button class="modal-close" onclick="document.getElementById('mo-div-settings').classList.add('hidden')">✕</button>
+      <button class="modal-close" data-action-click="closeModal" data-args-click='["mo-div-settings"]'>✕</button>
     </div>
     <div style="font-size:12px;color:#777;margin-bottom:16px">WebDIV portaal — <a href="https://webdiv.mobilit.fgov.be" target="_blank" style="color:#D4AF37">webdiv.mobilit.fgov.be</a></div>
     <div style="display:flex;flex-direction:column;gap:12px">
@@ -700,8 +700,8 @@
     </div>
     <div id="div-err" style="color:#ef4444;font-size:12px;margin-top:10px"></div>
     <div style="display:flex;gap:8px;margin-top:20px;justify-content:flex-end">
-      <button class="btn-g" onclick="document.getElementById('mo-div-settings').classList.add('hidden')">Annuleer</button>
-      <button class="btn-p" id="div-save-btn" onclick="saveDivSettings()">Opslaan</button>
+      <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-div-settings"]'>Annuleer</button>
+      <button class="btn-p" id="div-save-btn" data-action-click="saveDivSettings">Opslaan</button>
     </div>
   </div>
 </div>
@@ -711,7 +711,7 @@
   <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:min(520px,94vw);max-height:88vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.5);padding:22px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
       <span style="font-size:15px;font-weight:700;color:#e8e0cc">Bestelling detail</span>
-      <button class="modal-close" onclick="document.getElementById('mo-bestelling-detail').classList.add('hidden')">✕</button>
+      <button class="modal-close" data-action-click="closeModal" data-args-click='["mo-bestelling-detail"]'>✕</button>
     </div>
     <div id="mbd-content"></div>
   </div>
@@ -722,7 +722,7 @@
   <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:min(520px,94vw);padding:26px;box-shadow:0 20px 60px rgba(0,0,0,.5)">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
       <span style="font-size:15px;font-weight:700;color:#e8e0cc">💳 Sepay instellingen</span>
-      <button class="modal-close" onclick="document.getElementById('mo-sepay-settings').classList.add('hidden')">✕</button>
+      <button class="modal-close" data-action-click="closeModal" data-args-click='["mo-sepay-settings"]'>✕</button>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
       <div><label class="lbl">Login</label><input class="inp" id="sepay-login" placeholder="Sepay login"></div>
@@ -732,8 +732,8 @@
     </div>
     <div id="sepay-err" style="color:#ef4444;font-size:12px;margin-top:10px"></div>
     <div style="display:flex;gap:8px;margin-top:20px;justify-content:flex-end">
-      <button class="btn-g" onclick="document.getElementById('mo-sepay-settings').classList.add('hidden')">Annuleer</button>
-      <button class="btn-p" id="sepay-save-btn" onclick="saveSepaySettings()">Opslaan</button>
+      <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-sepay-settings"]'>Annuleer</button>
+      <button class="btn-p" id="sepay-save-btn" data-action-click="saveSepaySettings">Opslaan</button>
     </div>
   </div>
 </div>
@@ -743,7 +743,7 @@
   <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:min(520px,94vw);padding:26px;box-shadow:0 20px 60px rgba(0,0,0,.5)">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
       <span style="font-size:15px;font-weight:700;color:#e8e0cc">🏷️ CarPass instellingen</span>
-      <button class="modal-close" onclick="document.getElementById('mo-carpass-settings').classList.add('hidden')">✕</button>
+      <button class="modal-close" data-action-click="closeModal" data-args-click='["mo-carpass-settings"]'>✕</button>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
       <div><label class="lbl">KBO / Enterprise nummer</label><input class="inp" id="carpass-ent" placeholder="0123456789"></div>
@@ -754,8 +754,8 @@
     </div>
     <div id="carpass-err" style="color:#ef4444;font-size:12px;margin-top:10px"></div>
     <div style="display:flex;gap:8px;margin-top:20px;justify-content:flex-end">
-      <button class="btn-g" onclick="document.getElementById('mo-carpass-settings').classList.add('hidden')">Annuleer</button>
-      <button class="btn-p" id="carpass-save-btn" onclick="saveCarpassSettings()">Opslaan</button>
+      <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-carpass-settings"]'>Annuleer</button>
+      <button class="btn-p" id="carpass-save-btn" data-action-click="saveCarpassSettings">Opslaan</button>
     </div>
   </div>
 </div>
@@ -765,7 +765,7 @@
   <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:min(520px,94vw);padding:26px;box-shadow:0 20px 60px rgba(0,0,0,.5)">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
       <span style="font-size:15px;font-weight:700;color:#e8e0cc">📄 Peppol instellingen</span>
-      <button class="modal-close" onclick="document.getElementById('mo-peppol-settings').classList.add('hidden')">✕</button>
+      <button class="modal-close" data-action-click="closeModal" data-args-click='["mo-peppol-settings"]'>✕</button>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
       <div><label class="lbl">Peppol ID</label><input class="inp" id="peppol-id" placeholder="Peppol ID"></div>
@@ -775,8 +775,8 @@
     </div>
     <div id="peppol-err" style="color:#ef4444;font-size:12px;margin-top:10px"></div>
     <div style="display:flex;gap:8px;margin-top:20px;justify-content:flex-end">
-      <button class="btn-g" onclick="document.getElementById('mo-peppol-settings').classList.add('hidden')">Annuleer</button>
-      <button class="btn-p" id="peppol-save-btn" onclick="savePeppolSettings()">Opslaan</button>
+      <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-peppol-settings"]'>Annuleer</button>
+      <button class="btn-p" id="peppol-save-btn" data-action-click="savePeppolSettings">Opslaan</button>
     </div>
   </div>
 </div>
@@ -786,7 +786,7 @@
   <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:min(640px,94vw);padding:26px;box-shadow:0 20px 60px rgba(0,0,0,.5)">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
       <span style="font-size:15px;font-weight:700;color:#e8e0cc">🏦 CODA instellingen</span>
-      <button class="modal-close" onclick="document.getElementById('mo-coda-settings').classList.add('hidden')">✕</button>
+      <button class="modal-close" data-action-click="closeModal" data-args-click='["mo-coda-settings"]'>✕</button>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
       <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#ccc;cursor:pointer"><input type="checkbox" id="coda-auto-match" style="accent-color:#D4AF37">Automatisch matchen</label>
@@ -801,16 +801,16 @@
     </div>
     <div id="coda-err" style="color:#ef4444;font-size:12px;margin-top:10px"></div>
     <div style="display:flex;gap:8px;margin-top:20px;justify-content:flex-end">
-      <button class="btn-g" onclick="document.getElementById('mo-coda-settings').classList.add('hidden')">Annuleer</button>
-      <button class="btn-p" id="coda-save-btn" onclick="saveCodaSettings()">Opslaan</button>
+      <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-coda-settings"]'>Annuleer</button>
+      <button class="btn-p" id="coda-save-btn" data-action-click="saveCodaSettings">Opslaan</button>
     </div>
   </div>
 </div>
 
 <!-- ══════ MODAAL: NIEUW ARTIKEL (VOORRAAD) ══════ -->
-<div id="mo-new-artikel" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" onclick="if(event.target===this)closeModal('mo-new-artikel')">
+<div id="mo-new-artikel" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" data-action-click="__backdropClose" data-args-click='["mo-new-artikel"]'>
   <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:100%;max-width:680px;padding:28px;position:relative">
-    <button onclick="closeModal('mo-new-artikel')" style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
+    <button data-action-click="closeModal" data-args-click='["mo-new-artikel"]' style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
     <div class="sec" style="font-size:16px;margin-bottom:20px">+ Nieuw Artikel</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
       <div style="grid-column:span 2"><label class="lbl">Omschrijving *</label><input class="inp" id="nar-naam" placeholder="Naam of omschrijving van het artikel"></div>
@@ -826,16 +826,16 @@
     </div>
     <div id="nar-err" style="color:#ef4444;font-size:13px;margin-bottom:10px;display:none"></div>
     <div style="display:flex;justify-content:flex-end;gap:10px">
-      <button class="btn-g" onclick="closeModal('mo-new-artikel')">Annuleren</button>
-      <button class="btn-p" id="nar-btn" onclick="saveNewArtikel()">Artikel aanmaken</button>
+      <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-new-artikel"]'>Annuleren</button>
+      <button class="btn-p" id="nar-btn" data-action-click="saveNewArtikel">Artikel aanmaken</button>
     </div>
   </div>
 </div>
 
 <!-- ══════ MODAAL: NIEUWE BESTELLING ══════ -->
-<div id="mo-new-bestelling" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" onclick="if(event.target===this)closeModal('mo-new-bestelling')">
+<div id="mo-new-bestelling" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" data-action-click="__backdropClose" data-args-click='["mo-new-bestelling"]'>
   <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:100%;max-width:620px;padding:28px;position:relative">
-    <button onclick="closeModal('mo-new-bestelling')" style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
+    <button data-action-click="closeModal" data-args-click='["mo-new-bestelling"]' style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
     <div class="sec" style="font-size:16px;margin-bottom:20px">+ Nieuwe Bestelling</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
       <div><label class="lbl">Leverancier *</label><select class="inp" id="nbes-lev" title="Leverancier"><option value="">— Selecteer —</option></select></div>
@@ -845,16 +845,16 @@
     </div>
     <div id="nbes-err" style="color:#ef4444;font-size:13px;margin-bottom:10px;display:none"></div>
     <div style="display:flex;justify-content:flex-end;gap:10px">
-      <button class="btn-g" onclick="closeModal('mo-new-bestelling')">Annuleren</button>
-      <button class="btn-p" id="nbes-btn" onclick="saveNewBestelling()">Bestelling aanmaken</button>
+      <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-new-bestelling"]'>Annuleren</button>
+      <button class="btn-p" id="nbes-btn" data-action-click="saveNewBestelling">Bestelling aanmaken</button>
     </div>
   </div>
 </div>
 
 <!-- ══════ MODAAL: CAR HOTEL INNAME ══════ -->
-<div id="mo-new-carhotel" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" onclick="if(event.target===this)closeModal('mo-new-carhotel')">
+<div id="mo-new-carhotel" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" data-action-click="__backdropClose" data-args-click='["mo-new-carhotel"]'>
   <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:100%;max-width:600px;padding:28px;position:relative">
-    <button onclick="closeModal('mo-new-carhotel')" style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
+    <button data-action-click="closeModal" data-args-click='["mo-new-carhotel"]' style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
     <div class="sec" style="font-size:16px;margin-bottom:20px">+ Car Hotel Inname</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
       <div><label class="lbl">Klantnaam *</label><input class="inp" id="nch-klant" placeholder="Naam klant"></div>
@@ -867,24 +867,24 @@
     </div>
     <div id="nch-err" style="color:#ef4444;font-size:13px;margin-bottom:10px;display:none"></div>
     <div style="display:flex;justify-content:flex-end;gap:10px">
-      <button class="btn-g" onclick="closeModal('mo-new-carhotel')">Annuleren</button>
-      <button class="btn-p" id="nch-btn" onclick="saveNewCarHotel()">Inname registreren</button>
+      <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-new-carhotel"]'>Annuleren</button>
+      <button class="btn-p" id="nch-btn" data-action-click="saveNewCarHotel">Inname registreren</button>
     </div>
   </div>
 </div>
 
 <!-- ══════ MODAAL: FACTUUR DETAIL ══════ -->
-<div id="mo-fact-detail" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" onclick="if(event.target===this)closeModal('mo-fact-detail')">
+<div id="mo-fact-detail" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" data-action-click="__backdropClose" data-args-click='["mo-fact-detail"]'>
   <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:100%;max-width:820px;padding:28px;position:relative">
-    <button onclick="closeModal('mo-fact-detail')" style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
+    <button data-action-click="closeModal" data-args-click='["mo-fact-detail"]' style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
     <div id="fd-content"><div style="text-align:center;padding:40px"><div class="spin" style="margin:0 auto"></div></div></div>
   </div>
 </div>
 
 <!-- ══════ MODAAL: NIEUWE RESERVERING (VERVANGWAGEN) ══════ -->
-<div id="mo-new-reservering" class="modal-bg" onclick="if(event.target===this)closeModal('mo-new-reservering')">
+<div id="mo-new-reservering" class="modal-bg" data-action-click="__backdropClose" data-args-click='["mo-new-reservering"]'>
   <div class="modal-box" style="max-width:480px">
-    <div class="modal-hdr"><span>Vervangwagen uitlenen</span><button class="modal-close" onclick="closeModal('mo-new-reservering')">✕</button></div>
+    <div class="modal-hdr"><span>Vervangwagen uitlenen</span><button class="modal-close" data-action-click="closeModal" data-args-click='["mo-new-reservering"]'>✕</button></div>
     <div style="padding:20px;display:flex;flex-direction:column;gap:12px">
       <div>
         <label class="lbl">Voertuig *</label>
@@ -903,17 +903,17 @@
       <div><label class="lbl">Kilometerstand bij uitgifte</label><input id="nrv-mileage" class="inp" type="number" placeholder="bijv. 45000"></div>
       <div id="nrv-err" style="color:#f87171;font-size:12px;display:none"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end">
-        <button class="btn-g" onclick="closeModal('mo-new-reservering')">Annuleren</button>
-        <button class="btn-p" id="nrv-btn" onclick="saveNewReservering()">Uitleen registreren</button>
+        <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-new-reservering"]'>Annuleren</button>
+        <button class="btn-p" id="nrv-btn" data-action-click="saveNewReservering">Uitleen registreren</button>
       </div>
     </div>
   </div>
 </div>
 
 <!-- ══════ MODAAL: NIEUW CONTRACT ══════ -->
-<div id="mo-new-contract" class="modal-bg" onclick="if(event.target===this)closeModal('mo-new-contract')">
+<div id="mo-new-contract" class="modal-bg" data-action-click="__backdropClose" data-args-click='["mo-new-contract"]'>
   <div class="modal-box" style="max-width:500px">
-    <div class="modal-hdr"><span>Nieuw contract</span><button class="modal-close" onclick="closeModal('mo-new-contract')">✕</button></div>
+    <div class="modal-hdr"><span>Nieuw contract</span><button class="modal-close" data-action-click="closeModal" data-args-click='["mo-new-contract"]'>✕</button></div>
     <div style="padding:20px;display:flex;flex-direction:column;gap:12px">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <div>
@@ -956,17 +956,17 @@
       </div>
       <div id="ncon-err" style="color:#f87171;font-size:12px;display:none"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end">
-        <button class="btn-g" onclick="closeModal('mo-new-contract')">Annuleren</button>
-        <button class="btn-p" id="ncon-btn" onclick="saveNewContract()">Contract aanmaken</button>
+        <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-new-contract"]'>Annuleren</button>
+        <button class="btn-p" id="ncon-btn" data-action-click="saveNewContract">Contract aanmaken</button>
       </div>
     </div>
   </div>
 </div>
 
 <!-- ══════ MODAAL: NIEUWE LEVERANCIER ══════ -->
-<div id="mo-new-leverancier" class="modal-bg" onclick="if(event.target===this)closeModal('mo-new-leverancier')">
+<div id="mo-new-leverancier" class="modal-bg" data-action-click="__backdropClose" data-args-click='["mo-new-leverancier"]'>
   <div class="modal-box" style="max-width:560px">
-    <div class="modal-hdr"><span>Leverancier toevoegen</span><button class="modal-close" onclick="closeModal('mo-new-leverancier')">✕</button></div>
+    <div class="modal-hdr"><span>Leverancier toevoegen</span><button class="modal-close" data-action-click="closeModal" data-args-click='["mo-new-leverancier"]'>✕</button></div>
     <div style="padding:20px;display:flex;flex-direction:column;gap:12px">
       <div style="display:grid;grid-template-columns:2fr 1fr;gap:10px">
         <div><label class="lbl">Naam *</label><input id="nlev-name" class="inp" placeholder="Bedrijfsnaam"></div>
@@ -1002,18 +1002,18 @@
       <div><label class="lbl">Notities</label><textarea id="nlev-notes" class="inp" rows="2" style="resize:vertical" placeholder="Eventuele notities…"></textarea></div>
       <div id="nlev-err" style="color:#f87171;font-size:12px;display:none"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end">
-        <button class="btn-g" onclick="closeModal('mo-new-leverancier')">Annuleren</button>
-        <button class="btn-p" id="nlev-btn" onclick="saveNewLeverancier()">Leverancier toevoegen</button>
+        <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-new-leverancier"]'>Annuleren</button>
+        <button class="btn-p" id="nlev-btn" data-action-click="saveNewLeverancier">Leverancier toevoegen</button>
       </div>
     </div>
   </div>
 </div>
 
 <!-- ══════ MODAAL: NIEUWE GEBRUIKER ══════ -->
-<div id="mo-new-gebruiker" class="modal-bg" onclick="if(event.target===this)closeModal('mo-new-gebruiker')">
+<div id="mo-new-gebruiker" class="modal-bg" data-action-click="__backdropClose" data-args-click='["mo-new-gebruiker"]'>
   <div class="modal-box" style="max-width:440px">
-    <div class="modal-hdr"><span>Gebruiker toevoegen</span><button class="modal-close" onclick="closeModal('mo-new-gebruiker')">✕</button></div>
-    <form onsubmit="saveGebruiker();return false" autocomplete="off" style="padding:20px;display:flex;flex-direction:column;gap:12px">
+    <div class="modal-hdr"><span>Gebruiker toevoegen</span><button class="modal-close" data-action-click="closeModal" data-args-click='["mo-new-gebruiker"]'>✕</button></div>
+    <form data-action-submit="saveGebruiker" data-prevent="1" autocomplete="off" style="padding:20px;display:flex;flex-direction:column;gap:12px">
       <div><label class="lbl">Naam *</label><input id="ngb-name" class="inp" placeholder="Volledige naam"></div>
       <div><label class="lbl">E-mail *</label><input id="ngb-email" class="inp" type="email" placeholder="medewerker@garage.be"></div>
       <div><label class="lbl">Tijdelijk wachtwoord *</label><input id="ngb-pass" class="inp" type="password" placeholder="Min. 8 tekens"></div>
@@ -1031,7 +1031,7 @@
       </label>
       <div id="ngb-err" style="color:#f87171;font-size:12px;display:none"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end">
-        <button type="button" class="btn-g" onclick="closeModal('mo-new-gebruiker')">Annuleren</button>
+        <button type="button" class="btn-g" data-action-click="closeModal" data-args-click='["mo-new-gebruiker"]'>Annuleren</button>
         <button type="submit" class="btn-p" id="ngb-btn">Gebruiker aanmaken</button>
       </div>
     </form>
@@ -1039,14 +1039,14 @@
 </div>
 
 <!-- ══════ MODAAL: NIEUW VOERTUIG ══════ -->
-<div id="mo-new-vt" class="modal-bg" onclick="if(event.target===this)closeModal('mo-new-vt')">
+<div id="mo-new-vt" class="modal-bg" data-action-click="__backdropClose" data-args-click='["mo-new-vt"]'>
   <div class="modal-box" style="max-width:560px">
-    <div class="modal-hdr"><span>Voertuig toevoegen</span><button class="modal-close" onclick="closeModal('mo-new-vt')">✕</button></div>
+    <div class="modal-hdr"><span>Voertuig toevoegen</span><button class="modal-close" data-action-click="closeModal" data-args-click='["mo-new-vt"]'>✕</button></div>
     <div style="padding:20px;display:flex;flex-direction:column;gap:12px">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <div style="grid-column:span 2"><label class="lbl">Klant *</label>
           <select id="nvt-klant" class="inp" style="width:100%"><option value="">— Selecteer klant —</option></select></div>
-        <div><label class="lbl">Kenteken *</label><input id="nvt-kenteken" class="inp" placeholder="1-ABC-234" style="text-transform:uppercase" oninput="this.value=this.value.toUpperCase()"></div>
+        <div><label class="lbl">Kenteken *</label><input id="nvt-kenteken" class="inp" placeholder="1-ABC-234" style="text-transform:uppercase" data-action-input="__uppercase"></div>
         <div><label class="lbl">Brandstof</label>
           <select id="nvt-brandstof" class="inp">
             <option value="">Onbekend</option><option value="diesel">Diesel</option>
@@ -1065,27 +1065,27 @@
       </div>
       <div id="nvt-err" style="color:#f87171;font-size:12px;display:none"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end">
-        <button class="btn-g" onclick="closeModal('mo-new-vt')">Annuleren</button>
-        <button class="btn-p" id="nvt-btn" onclick="saveNewVoertuig()">Voertuig toevoegen</button>
+        <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-new-vt"]'>Annuleren</button>
+        <button class="btn-p" id="nvt-btn" data-action-click="saveNewVoertuig">Voertuig toevoegen</button>
       </div>
     </div>
   </div>
 </div>
 
 <!-- ══════ MODAAL: WERKORDER DETAIL ══════ -->
-<div id="mo-wo" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" onclick="if(event.target===this)closeModal('mo-wo')">
+<div id="mo-wo" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" data-action-click="__backdropClose" data-args-click='["mo-wo"]'>
   <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:100%;max-width:880px;padding:28px;position:relative">
     <div id="mo-wo-content"><div style="text-align:center;padding:40px"><div class="spin" style="margin:0 auto"></div></div></div>
   </div>
 </div>
 
 <!-- ══════ MODAAL: NIEUW WERKORDER ══════ -->
-<div id="mo-new-wo" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" onclick="if(event.target===this)closeModal('mo-new-wo')">
+<div id="mo-new-wo" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" data-action-click="__backdropClose" data-args-click='["mo-new-wo"]'>
   <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:100%;max-width:680px;padding:28px;position:relative">
-    <button onclick="closeModal('mo-new-wo')" style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
+    <button data-action-click="closeModal" data-args-click='["mo-new-wo"]' style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
     <div class="sec" style="font-size:16px;margin-bottom:20px">+ Nieuw Werkorder</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
-      <div><label class="lbl">Klant *</label><select class="inp" id="nwo-klant" title="Klant" onchange="nwoLoadVoertuigen()"><option value="">— Selecteer klant —</option></select></div>
+      <div><label class="lbl">Klant *</label><select class="inp" id="nwo-klant" title="Klant" data-action-change="nwoLoadVoertuigen"><option value="">— Selecteer klant —</option></select></div>
       <div><label class="lbl">Voertuig</label><select class="inp" id="nwo-voertuig" title="Voertuig"><option value="">— Selecteer eerst klant —</option></select></div>
       <div><label class="lbl">Prioriteit</label><select class="inp" id="nwo-prioriteit" title="Prioriteit"><option value="LOW">Laag</option><option value="MEDIUM" selected>Normaal</option><option value="HIGH">Hoog</option><option value="URGENT">Urgent</option></select></div>
       <div><label class="lbl">Monteur</label><select class="inp" id="nwo-monteur" title="Monteur"><option value="">— Geen —</option></select></div>
@@ -1098,19 +1098,19 @@
     </div>
     <div id="nwo-err" style="color:#ef4444;font-size:13px;margin-bottom:10px;display:none"></div>
     <div style="display:flex;justify-content:flex-end;gap:10px">
-      <button class="btn-g" onclick="closeModal('mo-new-wo')">Annuleren</button>
-      <button class="btn-p" id="nwo-save-btn" onclick="saveNewWO()">Werkorder aanmaken</button>
+      <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-new-wo"]'>Annuleren</button>
+      <button class="btn-p" id="nwo-save-btn" data-action-click="saveNewWO">Werkorder aanmaken</button>
     </div>
   </div>
 </div>
 
 <!-- ══════ MODAAL: KLANT AANMAKEN / BEWERKEN ══════ -->
-<div id="mo-new-klant" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" onclick="if(event.target===this)closeModal('mo-new-klant')">
+<div id="mo-new-klant" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" data-action-click="__backdropClose" data-args-click='["mo-new-klant"]'>
   <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:100%;max-width:680px;padding:28px;position:relative">
-    <button onclick="closeModal('mo-new-klant')" style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
+    <button data-action-click="closeModal" data-args-click='["mo-new-klant"]' style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
     <div class="sec" style="font-size:16px;margin-bottom:20px" id="nkl-title">Nieuwe Klant</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
-      <div><label class="lbl">Type</label><select class="inp" id="nkl-type" title="Type klant" onchange="nklToggleType()"><option value="particulier">Particulier</option><option value="zakelijk">Bedrijf</option></select></div>
+      <div><label class="lbl">Type</label><select class="inp" id="nkl-type" title="Type klant" data-action-change="nklToggleType"><option value="particulier">Particulier</option><option value="zakelijk">Bedrijf</option></select></div>
       <div><label class="lbl">Naam *</label><input class="inp" id="nkl-naam" placeholder="Volledige naam of bedrijfsnaam"></div>
       <div id="nkl-row-voornaam"><label class="lbl">Voornaam</label><input class="inp" id="nkl-voornaam" title="Voornaam" placeholder="Voornaam"></div>
       <div id="nkl-row-bedrijf"><label class="lbl">Bedrijfsnaam</label><input class="inp" id="nkl-bedrijf" placeholder="Officiële bedrijfsnaam"></div>
@@ -1127,16 +1127,16 @@
     <div id="nkl-err" style="color:#ef4444;font-size:13px;margin-bottom:10px;display:none"></div>
     <input type="hidden" id="nkl-id">
     <div style="display:flex;justify-content:flex-end;gap:10px">
-      <button class="btn-g" onclick="closeModal('mo-new-klant')">Annuleren</button>
-      <button class="btn-p" id="nkl-save-btn" onclick="saveKlant()">Klant opslaan</button>
+      <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-new-klant"]'>Annuleren</button>
+      <button class="btn-p" id="nkl-save-btn" data-action-click="saveKlant">Klant opslaan</button>
     </div>
   </div>
 </div>
 
 <!-- ══════ MODAAL: NIEUWE FACTUUR ══════ -->
-<div id="mo-new-fact" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" onclick="if(event.target===this)closeModal('mo-new-fact')">
+<div id="mo-new-fact" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" data-action-click="__backdropClose" data-args-click='["mo-new-fact"]'>
   <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:100%;max-width:680px;padding:28px;position:relative">
-    <button onclick="closeModal('mo-new-fact')" style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
+    <button data-action-click="closeModal" data-args-click='["mo-new-fact"]' style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
     <div class="sec" style="font-size:16px;margin-bottom:20px">+ Nieuwe Factuur</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
       <div><label class="lbl">Klant *</label><select class="inp" id="nfact-klant" title="Klant"><option value="">— Selecteer klant —</option></select></div>
@@ -1145,23 +1145,23 @@
       <div><label class="lbl">Betalingsstatus</label><select class="inp" id="nfact-status" title="Betalingsstatus"><option value="concept">Concept</option><option value="verstuurd">Verstuurd</option><option value="betaald">Betaald</option><option value="vervallen">Vervallen</option></select></div>
       <div><label class="lbl">Factuurdatum</label><input class="inp" type="date" id="nfact-datum" title="Factuurdatum"></div>
       <div><label class="lbl">Vervaldag</label><input class="inp" type="date" id="nfact-verval" title="Vervaldag"></div>
-      <div><label class="lbl">Bedrag excl. BTW (€)</label><input class="inp" type="number" step="0.01" id="nfact-excl" title="Bedrag excl. BTW" placeholder="0.00" oninput="nfactCalcTotal()"></div>
-      <div><label class="lbl">BTW-bedrag (€)</label><input class="inp" type="number" step="0.01" id="nfact-btw" title="BTW-bedrag" placeholder="0.00" oninput="nfactCalcTotal()"></div>
+      <div><label class="lbl">Bedrag excl. BTW (€)</label><input class="inp" type="number" step="0.01" id="nfact-excl" title="Bedrag excl. BTW" placeholder="0.00" data-action-input="nfactCalcTotal"></div>
+      <div><label class="lbl">BTW-bedrag (€)</label><input class="inp" type="number" step="0.01" id="nfact-btw" title="BTW-bedrag" placeholder="0.00" data-action-input="nfactCalcTotal"></div>
       <div><label class="lbl">Totaal incl. BTW (€)</label><input class="inp" type="number" step="0.01" id="nfact-total" title="Totaal incl. BTW" placeholder="0.00" readonly style="background:#161616"></div>
       <div style="grid-column:span 2"><label class="lbl">Notities</label><textarea class="inp" id="nfact-note" rows="2" style="resize:vertical" placeholder="Interne of externe notitie…"></textarea></div>
     </div>
     <div id="nfact-err" style="color:#ef4444;font-size:13px;margin-bottom:10px;display:none"></div>
     <div style="display:flex;justify-content:flex-end;gap:10px">
-      <button class="btn-g" onclick="closeModal('mo-new-fact')">Annuleren</button>
-      <button class="btn-p" id="nfact-save-btn" onclick="saveNewFactuur()">Factuur aanmaken</button>
+      <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-new-fact"]'>Annuleren</button>
+      <button class="btn-p" id="nfact-save-btn" data-action-click="saveNewFactuur">Factuur aanmaken</button>
     </div>
   </div>
 </div>
 
 <!-- ══════ MODAAL: NIEUWE TIJDREGISTRATIE ══════ -->
-<div id="mo-new-tijd" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" onclick="if(event.target===this)closeModal('mo-new-tijd')">
+<div id="mo-new-tijd" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" data-action-click="__backdropClose" data-args-click='["mo-new-tijd"]'>
   <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:100%;max-width:560px;padding:28px;position:relative">
-    <button onclick="closeModal('mo-new-tijd')" style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
+    <button data-action-click="closeModal" data-args-click='["mo-new-tijd"]' style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
     <div class="sec" style="font-size:16px;margin-bottom:20px">+ Tijdregistratie</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
       <div><label class="lbl">Medewerker *</label><select class="inp" id="ntijd-emp" title="Medewerker"><option value="">— Selecteer —</option></select></div>
@@ -1173,16 +1173,16 @@
     </div>
     <div id="ntijd-err" style="color:#ef4444;font-size:13px;margin-bottom:10px;display:none"></div>
     <div style="display:flex;justify-content:flex-end;gap:10px">
-      <button class="btn-g" onclick="closeModal('mo-new-tijd')">Annuleren</button>
-      <button class="btn-p" id="ntijd-save-btn" onclick="saveNewTijdregistratie()">Opslaan</button>
+      <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-new-tijd"]'>Annuleren</button>
+      <button class="btn-p" id="ntijd-save-btn" data-action-click="saveNewTijdregistratie">Opslaan</button>
     </div>
   </div>
 </div>
 
 <!-- ══════ MODAAL: NIEUWE MEDEWERKER ══════ -->
-<div id="mo-new-medewerker" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" onclick="if(event.target===this)closeModal('mo-new-medewerker')">
+<div id="mo-new-medewerker" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" data-action-click="__backdropClose" data-args-click='["mo-new-medewerker"]'>
   <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:100%;max-width:520px;padding:28px;position:relative">
-    <button onclick="closeModal('mo-new-medewerker')" style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
+    <button data-action-click="closeModal" data-args-click='["mo-new-medewerker"]' style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
     <div class="sec" style="font-size:16px;margin-bottom:20px">+ Nieuwe Medewerker</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
       <div><label class="lbl">Voornaam *</label><input class="inp" id="nmed-voornaam" placeholder="Jan"></div>
@@ -1194,16 +1194,16 @@
     </div>
     <div id="nmed-err" style="color:#ef4444;font-size:13px;margin-bottom:10px;display:none"></div>
     <div style="display:flex;justify-content:flex-end;gap:10px">
-      <button class="btn-g" onclick="closeModal('mo-new-medewerker')">Annuleren</button>
-      <button class="btn-p" id="nmed-btn" onclick="saveNewMedewerker()">Medewerker aanmaken</button>
+      <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-new-medewerker"]'>Annuleren</button>
+      <button class="btn-p" id="nmed-btn" data-action-click="saveNewMedewerker">Medewerker aanmaken</button>
     </div>
   </div>
 </div>
 
 <!-- ══════ MODAAL: NIEUW VLOOTVOERTUIG ══════ -->
-<div id="mo-new-vlootvoertuig" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" onclick="if(event.target===this)closeModal('mo-new-vlootvoertuig')">
+<div id="mo-new-vlootvoertuig" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" data-action-click="__backdropClose" data-args-click='["mo-new-vlootvoertuig"]'>
   <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:100%;max-width:520px;padding:28px;position:relative">
-    <button onclick="closeModal('mo-new-vlootvoertuig')" style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
+    <button data-action-click="closeModal" data-args-click='["mo-new-vlootvoertuig"]' style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
     <div class="sec" style="font-size:16px;margin-bottom:20px">+ Vlootvoertuig toevoegen</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
       <div style="grid-column:span 2"><label class="lbl">Kenteken *</label><input class="inp" id="nvl-kenteken" placeholder="1-ABC-234" style="text-transform:uppercase"></div>
@@ -1215,16 +1215,16 @@
     </div>
     <div id="nvl-err" style="color:#ef4444;font-size:13px;margin-bottom:10px;display:none"></div>
     <div style="display:flex;justify-content:flex-end;gap:10px">
-      <button class="btn-g" onclick="closeModal('mo-new-vlootvoertuig')">Annuleren</button>
-      <button class="btn-p" id="nvl-btn" onclick="saveNewVlootvoertuig()">Toevoegen</button>
+      <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-new-vlootvoertuig"]'>Annuleren</button>
+      <button class="btn-p" id="nvl-btn" data-action-click="saveNewVlootvoertuig">Toevoegen</button>
     </div>
   </div>
 </div>
 
 <!-- ══════ MODAAL: NIEUWE AFSPRAAK (PLANNING) ══════ -->
-<div id="mo-plan-detail" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" onclick="if(event.target===this)closeModal('mo-plan-detail')">
+<div id="mo-plan-detail" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" data-action-click="__backdropClose" data-args-click='["mo-plan-detail"]'>
   <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:100%;max-width:620px;padding:28px;position:relative">
-    <button onclick="closeModal('mo-plan-detail')" style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
+    <button data-action-click="closeModal" data-args-click='["mo-plan-detail"]' style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
     <div class="sec" style="font-size:16px;margin-bottom:20px">Afspraak bewerken</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
       <div style="grid-column:span 2"><label class="lbl">Titel *</label><input class="inp" id="eplan-title" placeholder="Bijv. APK keuring…"></div>
@@ -1238,18 +1238,18 @@
     </div>
     <div id="eplan-err" style="color:#ef4444;font-size:13px;margin-bottom:10px;display:none"></div>
     <div style="display:flex;justify-content:space-between;align-items:center">
-      <button class="btn-g" id="eplan-del-btn" onclick="deletePlanItem()" style="color:#ef4444;border-color:#ef444433">🗑 Verwijderen</button>
+      <button class="btn-g" id="eplan-del-btn" data-action-click="deletePlanItem" style="color:#ef4444;border-color:#ef444433">🗑 Verwijderen</button>
       <div style="display:flex;gap:10px">
-        <button class="btn-g" onclick="closeModal('mo-plan-detail')">Annuleren</button>
-        <button class="btn-p" id="eplan-save-btn" onclick="savePlanEdit()">Opslaan</button>
+        <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-plan-detail"]'>Annuleren</button>
+        <button class="btn-p" id="eplan-save-btn" data-action-click="savePlanEdit">Opslaan</button>
       </div>
     </div>
   </div>
 </div>
 
-<div id="mo-new-plan" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" onclick="if(event.target===this)closeModal('mo-new-plan')">
+<div id="mo-new-plan" class="hidden" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;background:rgba(0,0,0,.75);overflow-y:auto" data-action-click="__backdropClose" data-args-click='["mo-new-plan"]'>
   <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;width:100%;max-width:620px;padding:28px;position:relative">
-    <button onclick="closeModal('mo-new-plan')" style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
+    <button data-action-click="closeModal" data-args-click='["mo-new-plan"]' style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
     <div class="sec" style="font-size:16px;margin-bottom:20px">+ Nieuwe Afspraak</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
       <div style="grid-column:span 2"><label class="lbl">Titel *</label><input class="inp" id="nplan-title" placeholder="Bijv. APK keuring, bandenwisseling…"></div>
@@ -1263,8 +1263,8 @@
     </div>
     <div id="nplan-err" style="color:#ef4444;font-size:13px;margin-bottom:10px;display:none"></div>
     <div style="display:flex;justify-content:flex-end;gap:10px">
-      <button class="btn-g" onclick="closeModal('mo-new-plan')">Annuleren</button>
-      <button class="btn-p" id="nplan-save-btn" onclick="saveNewAfspraak()">Afspraak aanmaken</button>
+      <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-new-plan"]'>Annuleren</button>
+      <button class="btn-p" id="nplan-save-btn" data-action-click="saveNewAfspraak">Afspraak aanmaken</button>
     </div>
   </div>
 </div>
@@ -1284,17 +1284,17 @@
 
 
 <!-- MODAAL: GARAGEREGISTER ONTVANGST -->
-<div id="mo-new-register" class="modal-bg" onclick="if(event.target===this)closeModal('mo-new-register')">
+<div id="mo-new-register" class="modal-bg" data-action-click="__backdropClose" data-args-click='["mo-new-register"]'>
   <div class="modal-box" style="max-width:480px">
-    <div class="modal-hdr"><span>Ontvangst registreren</span><button class="modal-close" onclick="closeModal('mo-new-register')">✕</button></div>
+    <div class="modal-hdr"><span>Ontvangst registreren</span><button class="modal-close" data-action-click="closeModal" data-args-click='["mo-new-register"]'>✕</button></div>
     <div style="padding:20px;display:flex;flex-direction:column;gap:12px">
       <div><label class="lbl">Kenteken *</label><input id="ngr-kenteken" class="inp" placeholder="1-ABC-234" style="text-transform:uppercase"></div>
       <div><label class="lbl">Chassisnummer (VIN) *</label><input id="ngr-chassis" class="inp" placeholder="WAUZZZ…" style="text-transform:uppercase"></div>
       <div><label class="lbl">Reden / omschrijving</label><input id="ngr-desc" class="inp" placeholder="Onderhoud, herstelling…"></div>
       <div id="ngr-err" style="color:#f87171;font-size:12px;display:none"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end">
-        <button class="btn-g" onclick="closeModal('mo-new-register')">Annuleren</button>
-        <button class="btn-p" onclick="saveOntvangst()">Ontvangst registreren</button>
+        <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-new-register"]'>Annuleren</button>
+        <button class="btn-p" data-action-click="saveOntvangst">Ontvangst registreren</button>
       </div>
     </div>
   </div>

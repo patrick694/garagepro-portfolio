@@ -16,7 +16,7 @@ export function renderFacturen(list) {
   document.getElementById('fact-subtitle').textContent = `${fact.length} ${fact.length === 1 ? 'factuur' : 'facturen'} \xb7 Open: ${fmtEur(openTotal)}`;
 
   document.getElementById('fact-tbody').innerHTML = fact.length ? fact.map(f => `
-    <tr style="cursor:pointer" onclick="openFactuurDetail(${f.id})">
+    <tr style="cursor:pointer" data-action-click="openFactuurDetail" data-args-click='[${f.id}]'>
       <td style="font-weight:700;color:#c18e1f">${esc(f.invoice_number)}</td>
       <td style="font-weight:500">${esc(f.customer_name || f.customer_id || '\u2014')}</td>
       <td style="font-size:12px;color:#777">${fmtDate(f.issue_date)}</td>
@@ -25,8 +25,8 @@ export function renderFacturen(list) {
       <td style="font-weight:700">${fmtEur(f.total_amount||f.total)}</td>
       <td>${invStatusBadge(f.payment_status)}</td>
       <td style="display:flex;gap:4px">
-        <button class="btn-g" style="font-size:11px;padding:4px 8px" onclick="downloadFactuurPdf(${f.id},event)">PDF</button>
-        <button class="btn-g" style="font-size:11px;padding:4px 8px;background:#e0f2fe;color:#0369a1" onclick="sendFactuurEmail(${f.id},event)" title="Stuur factuur per e-mail">E-mail</button>
+        <button class="btn-g" style="font-size:11px;padding:4px 8px" data-action-click="downloadFactuurPdf" data-args-click='[${f.id},{"$event":1}]'>PDF</button>
+        <button class="btn-g" style="font-size:11px;padding:4px 8px;background:#e0f2fe;color:#0369a1" data-action-click="sendFactuurEmail" data-args-click='[${f.id},{"$event":1}]' title="Stuur factuur per e-mail">E-mail</button>
       </td>
     </tr>`).join('') : '<tr><td colspan="8" style="text-align:center;color:#555;padding:20px">Geen facturen</td></tr>';
 }
@@ -65,7 +65,7 @@ export async function openFactuurDetail(id) {
       {s:'deels_betaald', label:'\xbd Gedeeltelijk',   col:'#b45309', bg:'#fffbeb'},
       {s:'verstuurd',    label:'Verstuurd',     col:'#1d4ed8', bg:'#eff6ff'},
       {s:'vervallen',    label:'\u26a0 Vervallen',     col:'#dc2626', bg:'#fef2f2'},
-    ].map(x => `<button onclick="updateFactuurStatus(${f.id},'${x.s}')" style="font-size:11px;padding:4px 10px;border-radius:6px;border:1px solid ${x.col}33;background:${ps===x.s?x.bg:'transparent'};color:${x.col};cursor:pointer;font-weight:${ps===x.s?700:400}">${x.label}</button>`).join('');
+    ].map(x => `<button data-action-click="updateFactuurStatus" data-args-click='[${f.id},"${x.s}"]' style="font-size:11px;padding:4px 10px;border-radius:6px;border:1px solid ${x.col}33;background:${ps===x.s?x.bg:'transparent'};color:${x.col};cursor:pointer;font-weight:${ps===x.s?700:400}">${x.label}</button>`).join('');
 
     fdEl.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px;padding-right:30px">
@@ -104,9 +104,9 @@ export async function openFactuurDetail(id) {
         <div style="display:flex;gap:6px;flex-wrap:wrap">${statusBtns}</div>
       </div>
       <div style="display:flex;gap:8px;justify-content:flex-end">
-        <button class="btn-g" onclick="closeModal('mo-fact-detail')">Sluiten</button>
-        <button class="btn-g" style="background:#e0f2fe;color:#0369a1" onclick="sendFactuurEmail(${f.id},event)">E-mail versturen</button>
-        <button class="btn-p" onclick="downloadFactuurPdf(${f.id},event)">PDF downloaden</button>
+        <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-fact-detail"]'>Sluiten</button>
+        <button class="btn-g" style="background:#e0f2fe;color:#0369a1" data-action-click="sendFactuurEmail" data-args-click='[${f.id},{"$event":1}]'>E-mail versturen</button>
+        <button class="btn-p" data-action-click="downloadFactuurPdf" data-args-click='[${f.id},{"$event":1}]'>PDF downloaden</button>
       </div>`;
   } catch(e) {
     document.getElementById('fd-content').innerHTML = `<div style="color:#ef4444;padding:20px">Fout: ${e.message}</div>`;

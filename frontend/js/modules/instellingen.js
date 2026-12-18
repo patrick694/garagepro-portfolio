@@ -73,8 +73,8 @@ async function renderInstProfiel() {
     </div>
     <div id="isp-msg" style="text-align:right;margin-bottom:8px;font-size:12px;display:none"></div>
     <div style="display:flex;justify-content:flex-end;gap:8px">
-      <button class="btn-g" onclick="renderInstProfiel()">Annuleren</button>
-      <button class="btn-p" id="isp-btn" onclick="saveInstProfiel()">Opslaan</button>
+      <button class="btn-g" data-action-click="renderInstProfiel">Annuleren</button>
+      <button class="btn-p" id="isp-btn" data-action-click="saveInstProfiel">Opslaan</button>
     </div>`;
 }
 
@@ -154,7 +154,7 @@ async function renderInstGebruikers() {
   document.getElementById('inst-content').innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
       <div class="sec" style="font-size:15px">Gebruikers &amp; rechten</div>
-      <button class="btn-p" onclick="openNewGebruiker()">+ Gebruiker</button>
+      <button class="btn-p" data-action-click="openNewGebruiker">+ Gebruiker</button>
     </div>
     <table class="tbl">
       <thead><tr><th>Naam</th><th>E-mail</th><th>Rol</th><th>Status</th><th>Laatste login</th><th></th></tr></thead>
@@ -167,7 +167,7 @@ async function renderInstGebruikers() {
             <td><span class="badge" style="background:${bg};color:${fg}">${esc(u.role)}</span></td>
             <td>${u.is_active ? '<span class="badge" style="background:#dcfce7;color:#14532d">Actief</span>' : '<span class="badge" style="background:#fef2f2;color:#991b1b">Inactief</span>'}</td>
             <td style="font-size:12px;color:#777">${fmtDate(u.last_login)}</td>
-            <td><button class="btn-g" style="font-size:11px;padding:3px 8px" onclick="openEditGebruiker(${u.id})">Bewerken</button></td>
+            <td><button class="btn-g" style="font-size:11px;padding:3px 8px" data-action-click="openEditGebruiker" data-args-click='[${u.id}]'>Bewerken</button></td>
           </tr>`;
         }).join('')}
       </tbody>
@@ -298,8 +298,8 @@ async function renderInstFacturatie() {
     </div>
     <div id="isf-msg" style="text-align:right;margin-bottom:8px;font-size:12px;display:none"></div>
     <div style="display:flex;justify-content:flex-end;gap:8px">
-      <button class="btn-g" onclick="renderInstFacturatie()">Annuleren</button>
-      <button class="btn-p" id="isf-btn" onclick="saveInstFacturatie()">Opslaan</button>
+      <button class="btn-g" data-action-click="renderInstFacturatie">Annuleren</button>
+      <button class="btn-p" id="isf-btn" data-action-click="saveInstFacturatie">Opslaan</button>
     </div>`;
 }
 
@@ -352,15 +352,15 @@ async function renderInstEmail() {
       <div style="background:#2a2a2a;border:1px solid #333;border-radius:10px;padding:12px">
         <div style="font-size:11px;color:#777;text-transform:uppercase;margin-bottom:8px">Notificaties</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn-g" style="font-size:11px" onclick="triggerAutomation('notifications/process-reminders',event)">\ud83d\udd14 Herinneringen uitvoeren</button>
-          <button class="btn-g" style="font-size:11px" onclick="renderInstEmail()">\u21bb Vernieuwen</button>
+          <button class="btn-g" style="font-size:11px" data-action-click="triggerAutomation" data-args-click='["notifications/process-reminders",{"$event":1}]'>\ud83d\udd14 Herinneringen uitvoeren</button>
+          <button class="btn-g" style="font-size:11px" data-action-click="renderInstEmail">\u21bb Vernieuwen</button>
         </div>
       </div>
       <div style="background:#2a2a2a;border:1px solid #333;border-radius:10px;padding:12px">
         <div style="font-size:11px;color:#777;text-transform:uppercase;margin-bottom:8px">Test e-mail</div>
         <div style="display:flex;gap:8px;align-items:flex-end">
           <div style="flex:1"><label class="lbl">Ontvanger</label><input class="inp" id="ise-to" type="email" placeholder="test@garage.be"></div>
-          <button class="btn-p" id="ise-btn" style="font-size:11px" onclick="sendInstTestEmail()">Verstuur test</button>
+          <button class="btn-p" id="ise-btn" style="font-size:11px" data-action-click="sendInstTestEmail">Verstuur test</button>
         </div>
         <div id="ise-msg" style="font-size:12px;margin-top:8px;display:none"></div>
       </div>
@@ -414,7 +414,7 @@ async function renderInstAutomatie() {
   let html = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
       <div class="sec" style="font-size:15px">Automatie &amp; taken</div>
-      <button class="btn-p" onclick="triggerAutomation('automation/run',event)">\u25b6 Alles uitvoeren</button>
+      <button class="btn-p" data-action-click="triggerAutomation" data-args-click='["automation/run",{"$event":1}]'>\u25b6 Alles uitvoeren</button>
     </div>
     <div style="background:#2a2a2a;border:1px solid #333;border-radius:10px;padding:12px 16px;margin-bottom:14px;display:flex;gap:24px;flex-wrap:wrap">
       <div><div style="font-size:10px;color:#777;text-transform:uppercase">Cron</div>
@@ -439,7 +439,7 @@ async function renderInstAutomatie() {
           <div style="font-size:11px;color:#777">Laatste: ${t.last_run ? fmtDate(t.last_run) : 'Nooit uitgevoerd'}</div></div></div>
       <div style="display:flex;align-items:center;gap:8px">
         <span class="badge" style="background:${stBg};color:${stFg}">${t.last_status||'\u2014'}</span>
-        <button class="btn-g" style="font-size:11px;padding:3px 10px" onclick="triggerAutomation('${endpoint}',event)">\u25b6 Nu</button></div></div>`;
+        <button class="btn-g" style="font-size:11px;padding:3px 10px" data-action-click="triggerAutomation" data-args-click='["${endpoint}",{"$event":1}]'>\u25b6 Nu</button></div></div>`;
   });
   html += '</div>';
   document.getElementById('inst-content').innerHTML = html;
@@ -472,17 +472,17 @@ async function renderInstIntegraties() {
   const divActive = div.is_active == 1;
 
   const carpassActions = carpassActive
-    ? `<button class="btn-g" style="font-size:11px" onclick="openCarpassSettings()">Instellingen</button><button class="btn-g" style="font-size:11px" onclick="testIntegration('carpass/test',event)">Test</button>`
-    : `<button class="btn-p" style="font-size:11px" onclick="openCarpassSettings()">Verbinden</button>`;
+    ? `<button class="btn-g" style="font-size:11px" data-action-click="openCarpassSettings">Instellingen</button><button class="btn-g" style="font-size:11px" data-action-click="testIntegration" data-args-click='["carpass/test",{"$event":1}]'>Test</button>`
+    : `<button class="btn-p" style="font-size:11px" data-action-click="openCarpassSettings">Verbinden</button>`;
   const sepayActions = sepayActive
-    ? `<button class="btn-g" style="font-size:11px" onclick="openSepaySettings()">Instellingen</button><button class="btn-g" style="font-size:11px" onclick="testIntegration('sepay/test',event)">Test</button>`
-    : `<button class="btn-p" style="font-size:11px" onclick="openSepaySettings()">Verbinden</button>`;
+    ? `<button class="btn-g" style="font-size:11px" data-action-click="openSepaySettings">Instellingen</button><button class="btn-g" style="font-size:11px" data-action-click="testIntegration" data-args-click='["sepay/test",{"$event":1}]'>Test</button>`
+    : `<button class="btn-p" style="font-size:11px" data-action-click="openSepaySettings">Verbinden</button>`;
   const peppolActions = peppolActive
-    ? `<button class="btn-g" style="font-size:11px" onclick="openPeppolSettings()">Instellingen</button><button class="btn-g" style="font-size:11px" onclick="testIntegration('peppol/test',event)">Test</button>`
-    : `<button class="btn-p" style="font-size:11px" onclick="openPeppolSettings()">Verbinden</button>`;
+    ? `<button class="btn-g" style="font-size:11px" data-action-click="openPeppolSettings">Instellingen</button><button class="btn-g" style="font-size:11px" data-action-click="testIntegration" data-args-click='["peppol/test",{"$event":1}]'>Test</button>`
+    : `<button class="btn-p" style="font-size:11px" data-action-click="openPeppolSettings">Verbinden</button>`;
   const divActions = divActive
-    ? `<button class="btn-g" style="font-size:11px" onclick="openDivSettings()">Instellingen</button><button class="btn-g" style="font-size:11px" onclick="testIntegration('div/test',event)">Test</button>`
-    : `<button class="btn-p" style="font-size:11px" onclick="openDivSettings()">Verbinden</button>`;
+    ? `<button class="btn-g" style="font-size:11px" data-action-click="openDivSettings">Instellingen</button><button class="btn-g" style="font-size:11px" data-action-click="testIntegration" data-args-click='["div/test",{"$event":1}]'>Test</button>`
+    : `<button class="btn-p" style="font-size:11px" data-action-click="openDivSettings">Verbinden</button>`;
 
   function integCard(icon, name, connected, detail, actionHtml) {
     const col = connected ? '#16a34a' : '#9a9a9a';
@@ -511,8 +511,8 @@ async function renderInstIntegraties() {
     <div style="display:flex;flex-direction:column;gap:10px">
       ${integCard('\ud83d\udcc5','Google Calendar', g.connected===true,
         g.connected ? `Verbonden als ${g.email||'\u2014'}` : 'Niet gekoppeld',
-        g.connected ? `<button class="btn-g" style="font-size:11px" onclick="triggerAutomation('google/sync',event)">Synchroniseer</button>` :
-        `<button class="btn-p" style="font-size:11px" onclick="connectGoogle(event)">Koppelen</button>`)}
+        g.connected ? `<button class="btn-g" style="font-size:11px" data-action-click="triggerAutomation" data-args-click='["google/sync",{"$event":1}]'>Synchroniseer</button>` :
+        `<button class="btn-p" style="font-size:11px" data-action-click="connectGoogle" data-args-click='[{"$event":1}]'>Koppelen</button>`)}
       ${integCard('\ud83d\udce7','Gmail (E-mail)', em.available===true, em.message||'Status onbekend', '')}
       ${integCard('\ud83c\udff7\ufe0f','CarPass Belgi\u00eb', carpassActive,
         `Gebruiker: ${cp.username||'\u2014'} \u00b7 Bedrijf: ${cp.enterprise_number||'\u2014'} \u00b7 Sandbox: ${cp.sandbox?'Ja':'Nee'}`,
@@ -525,7 +525,7 @@ async function renderInstIntegraties() {
         peppolActions)}
       ${integCard('\ud83c\udfe6','CODA (Bankimport)', true,
         `Auto-match: ${codaAuto ? 'Ja' : 'Nee'} \u00b7 Standaard IBAN: ${codaIban}`,
-        `<button class="btn-g" style="font-size:11px" onclick="openCodaSettings()">Instellingen</button><button class="btn-g" style="font-size:11px" onclick="show('kasboek',null)">Open CODA</button>`)}
+        `<button class="btn-g" style="font-size:11px" data-action-click="openCodaSettings">Instellingen</button><button class="btn-g" style="font-size:11px" data-action-click="show" data-args-click='["kasboek",null]'>Open CODA</button>`)}
       ${integCard('\ud83d\ude97','DIV (Voertuiginschrijving)', divActive,
         div.webdiv_username ? `Gebruiker: ${div.webdiv_username} \u00b7 KBO: ${div.enterprise_number||'\u2014'} \u00b7 Paswoord: ${div.has_password?'\u2713 Ingesteld':'Niet ingesteld'}` : 'WebDIV portaal voor inschrijving van voertuigen',
         divActions)}
@@ -657,19 +657,19 @@ function renderInstBackup() {
       <div style="background:#2a2a2a;border:1px solid #333;border-radius:10px;padding:16px">
         <div style="font-size:10px;font-weight:700;color:#777;text-transform:uppercase;margin-bottom:6px">\ud83d\udce6 Database Export</div>
         <div style="font-size:12px;color:#9a9a9a;margin-bottom:12px">Volledige export van alle data (werkorders, klanten, facturen\u2026) als JSON.</div>
-        <button onclick="downloadBackup(event)" class="btn-p" style="display:inline-flex;align-items:center;gap:6px;font-size:12px">\ud83d\udcbe Download backup</button>
+        <button data-action-click="downloadBackup" data-args-click='[{"$event":1}]' class="btn-p" style="display:inline-flex;align-items:center;gap:6px;font-size:12px">\ud83d\udcbe Download backup</button>
       </div>
       <div style="background:#2a2a2a;border:1px solid #333;border-radius:10px;padding:16px">
         <div style="font-size:10px;font-weight:700;color:#777;text-transform:uppercase;margin-bottom:6px">\ud83d\udd12 GDPR &amp; Privacy</div>
         <div style="font-size:12px;color:#9a9a9a;margin-bottom:12px">Klantgegevens exporteren of verwijderen via de klantenkaart.</div>
-        <button class="btn-g" style="font-size:12px" onclick="show('klanten',null)">\u2192 Naar klanten</button>
+        <button class="btn-g" style="font-size:12px" data-action-click="show" data-args-click='["klanten",null]'>\u2192 Naar klanten</button>
       </div>
     </div>
     <div class="sec" style="font-size:13px;margin-bottom:8px">Backup via automatie</div>
     <div style="background:#2a2a2a;border:1px solid #333;border-radius:10px;padding:14px;display:flex;justify-content:space-between;align-items:center">
       <div><div style="font-weight:600;font-size:13px;color:#e8e0cc">\ud83d\udcbe Database Backup</div>
         <div style="font-size:11px;color:#777">Handmatig een backup-taak uitvoeren</div></div>
-      <button class="btn-p" style="font-size:12px" onclick="triggerAutomation('automation/backup',event)">\u25b6 Backup starten</button>
+      <button class="btn-p" style="font-size:12px" data-action-click="triggerAutomation" data-args-click='["automation/backup",{"$event":1}]'>\u25b6 Backup starten</button>
     </div>`;
 }
 

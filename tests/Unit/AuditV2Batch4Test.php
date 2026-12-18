@@ -52,9 +52,9 @@ class AuditV2Batch4Test extends TestCase
     public function testGebruikerFormSingleSubmitDispatch(): void
     {
         $html = $this->frontend('index.html');
-        self::assertStringContainsString('onsubmit="saveGebruiker();return false"', $html);
+        self::assertStringContainsString('data-action-submit="saveGebruiker"', $html);
         self::assertStringContainsString('<button type="submit" class="btn-p" id="ngb-btn">', $html);
-        self::assertStringNotContainsString('id="ngb-btn" onclick', $html);
+        self::assertStringNotContainsString('id="ngb-btn" data-action-click', $html);
 
         $code = $this->frontend('js/modules/instellingen.js');
         self::assertStringContainsString('export async function saveGebruiker()', $code);

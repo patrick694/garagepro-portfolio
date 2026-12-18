@@ -34,7 +34,7 @@ export function renderWerkorders(list) {
         const plate = w.vehicle_info || w.license_plate || '';
         const plateMatch = plate.match(/^([A-Z0-9][-A-Z0-9]*)/i);
         const plateDisp = plateMatch ? plateMatch[1] : plate;
-        html += `<div class="k-card" onclick="openWO(${w.id})" style="cursor:pointer">
+        html += `<div class="k-card" data-action-click="openWO" data-args-click='[${w.id}]' style="cursor:pointer">
           <div style="display:flex;justify-content:space-between;margin-bottom:6px">
             <span style="font-weight:700;font-size:11px;color:#2563eb">${esc(w.workorder_number)}</span>
             <span style="font-size:10px;color:#777">${fmtDate(w.planned_date || w.start_date || w.created_at)}</span>
@@ -53,7 +53,7 @@ export function renderWerkorders(list) {
   const listEl = document.getElementById('wo-list');
   kanban.innerHTML = html || '<div style="color:#555;padding:20px">Geen werkorders</div>';
   if (listEl) {
-    const rows = wos.map(w => `<tr onclick="openWO(${w.id})" style="cursor:pointer">
+    const rows = wos.map(w => `<tr data-action-click="openWO" data-args-click='[${w.id}]' style="cursor:pointer">
       <td style="padding:8px;font-weight:700;color:#2563eb">${esc(w.workorder_number)}</td>
       <td style="padding:8px">${esc(w.customer_name || w.customer_id || '—')}</td>
       <td style="padding:8px">${esc(w.vehicle_info || w.license_plate || '—')}</td>
@@ -101,7 +101,7 @@ export async function openWO(id) {
   const [_sbg,_sfg] = (WO_STATUS_COLORS[wo.status]||'#2a2a2a,#aaa').split(',');
 
   document.getElementById('mo-wo-content').innerHTML = `
-    <button onclick="closeModal('mo-wo')" style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
+    <button data-action-click="closeModal" data-args-click='["mo-wo"]' style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">✕</button>
     <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px;padding-right:30px">
       <div>
         <div style="font-size:20px;font-weight:800;color:#e8e0cc">Werkorder ${esc(wo.workorder_number||'#'+wo.id)}</div>
@@ -109,7 +109,7 @@ export async function openWO(id) {
       </div>
       <div style="display:flex;align-items:center;gap:8px">
         <div style="font-size:10px;color:#777;text-align:right;margin-right:4px">Handmatige<br>correctie</div>
-        <select id="wo-status-sel-${wo.id}" class="inp" style="width:auto;font-size:12px;background:${_sbg};color:${_sfg};border-color:${_sfg};font-weight:700" onchange="updateWOStatus(${wo.id},this.value,true)">${statusOptions}</select>
+        <select id="wo-status-sel-${wo.id}" class="inp" style="width:auto;font-size:12px;background:${_sbg};color:${_sfg};border-color:${_sfg};font-weight:700" data-action-change="updateWOStatus" data-args-change='[${wo.id},{"$value":1},true]'>${statusOptions}</select>
       </div>
     </div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px">
@@ -127,24 +127,24 @@ export async function openWO(id) {
     ${wo.description ? `<div class="card" style="padding:12px;margin-bottom:14px;font-size:13px;color:#ccc;line-height:1.5">${esc(wo.description)}</div>` : ''}
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
       <div class="sec" style="font-size:13px">Werkregels (${lines.length})</div>
-      <button class="btn-p" style="font-size:11px;padding:4px 10px" onclick="toggleWoLineForm(${wo.id})">+ Werkregel</button>
+      <button class="btn-p" style="font-size:11px;padding:4px 10px" data-action-click="toggleWoLineForm" data-args-click='[${wo.id}]'>+ Werkregel</button>
     </div>
     <div id="wo-add-line-form" style="display:none;background:#252525;border-radius:8px;padding:12px;margin-bottom:10px">
       <div style="display:grid;grid-template-columns:1fr 2fr 80px 100px 70px auto;gap:8px;align-items:end">
         <div><div style="font-size:10px;color:#777;margin-bottom:3px">TYPE</div>
-          <select id="wl-type" class="inp" style="font-size:12px" onchange="if(this.value==='arbeid'){document.getElementById('wl-price').value=LABOR_RATE;document.getElementById('wl-desc').placeholder='Arbeidsuren'}else{document.getElementById('wl-price').value='';document.getElementById('wl-desc').placeholder='Bijv. Olie verversen 5W30'}"><option value="arbeid">Arbeid</option><option value="onderdeel">Onderdeel</option><option value="extern">Extern</option></select></div>
+          <select id="wl-type" class="inp" style="font-size:12px" data-action-change="wlTypeChange" data-args-change='[{"$this":1}]'><option value="arbeid">Arbeid</option><option value="onderdeel">Onderdeel</option><option value="extern">Extern</option></select></div>
         <div><div style="font-size:10px;color:#777;margin-bottom:3px">OMSCHRIJVING *</div><input id="wl-desc" class="inp" style="font-size:12px" placeholder="Bijv. Olie verversen 5W30"></div>
         <div><div style="font-size:10px;color:#777;margin-bottom:3px">AANTAL</div><input id="wl-qty" class="inp" type="number" step="0.5" value="1" style="font-size:12px"></div>
         <div><div style="font-size:10px;color:#777;margin-bottom:3px">PRIJS (€)</div><input id="wl-price" class="inp" type="number" step="0.01" placeholder="0.00" style="font-size:12px"></div>
         <div><div style="font-size:10px;color:#777;margin-bottom:3px">BTW%</div><select id="wl-vat" class="inp" style="font-size:12px"><option value="21">21%</option><option value="6">6%</option><option value="0">0%</option></select></div>
-        <div><button class="btn-p" id="wl-save-btn" style="font-size:12px;padding:6px 12px" onclick="saveWoLijn(${wo.id})">&#43; Toevoegen</button></div>
+        <div><button class="btn-p" id="wl-save-btn" style="font-size:12px;padding:6px 12px" data-action-click="saveWoLijn" data-args-click='[${wo.id}]'>&#43; Toevoegen</button></div>
       </div>
       <div id="wl-err" style="color:#f87171;font-size:12px;margin-top:6px;display:none"></div>
     </div>
     ${lines.length ? `<table class="tbl"><thead><tr><th>Type</th><th>Voorraad</th><th>Omschrijving</th><th>Aantal</th><th>Prijs/stuk</th><th>BTW%</th><th>Totaal excl.</th></tr></thead><tbody>
       ${lines.map(l => `<tr style="background:${l.from_stock ? '#052e16' : 'transparent'}">
         <td><span class="badge" style="background:${l.type==='arbeid'?'#14532d':'#1e3a5f'};color:${l.type==='arbeid'?'#86efac':'#93c5fd'};text-transform:capitalize">${esc(l.type||'—')}</span></td>
-        <td style="text-align:center;padding:4px">${l.type==='onderdeel' ? `<label title="Uit eigen voorraad" style="cursor:${l.from_stock?'default':'pointer'};display:flex;align-items:center;justify-content:center;gap:4px"><input type="checkbox" ${l.from_stock?'checked disabled':''} onchange="if(this.checked)markUitEigenVoorraad(${l.id},this)" style="accent-color:#a3e635;cursor:${l.from_stock?'default':'pointer'}"> <span style="font-size:9px;color:${l.from_stock?'#a3e635':'#666'}">${l.from_stock?'✓ Eigen':'Eigen'}</span></label>` : '<span style="color:#444">—</span>'}</td>
+        <td style="text-align:center;padding:4px">${l.type==='onderdeel' ? `<label title="Uit eigen voorraad" style="cursor:${l.from_stock?'default':'pointer'};display:flex;align-items:center;justify-content:center;gap:4px"><input type="checkbox" ${l.from_stock?'checked disabled':''} data-action-change="markUitEigenVoorraad" data-args-change='[${l.id},{"$this":1}]' style="accent-color:#a3e635;cursor:${l.from_stock?'default':'pointer'}"> <span style="font-size:9px;color:${l.from_stock?'#a3e635':'#666'}">${l.from_stock?'✓ Eigen':'Eigen'}</span></label>` : '<span style="color:#444">—</span>'}</td>
         <td style="font-size:12px">${esc(l.description||'—')}</td>
         <td style="text-align:center">${parseFloat(l.quantity||1).toFixed(2)}</td>
         <td style="text-align:right">${fmtEur(l.unit_price)}</td>
@@ -163,10 +163,10 @@ export async function openWO(id) {
     </tfoot></table>`
     : '<div style="color:#555;font-size:13px;padding:8px 0">Nog geen werkregels toegevoegd.</div>'}
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
-      <button class="btn-g" onclick="closeModal('mo-wo')">Sluiten</button>
-      ${lines.some(l => l.type === 'onderdeel') ? `<button id="btn-bestel-${wo.id}" class="btn-g" style="border-color:#a3e635;color:#a3e635" onclick="bestelOnderdelenFromWO(${wo.id})">🛒 Bestel onderdelen</button>` : ''}
-      ${lines.length > 0 ? `<button class="btn-p" onclick="createInvoiceFromWO(${wo.id})">📄 Factureer Werkbon</button>` : ''}
-      <button class="btn-g" onclick="closeModal('mo-wo');show('facturatie',null)">→ Facturatie</button>
+      <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-wo"]'>Sluiten</button>
+      ${lines.some(l => l.type === 'onderdeel') ? `<button id="btn-bestel-${wo.id}" class="btn-g" style="border-color:#a3e635;color:#a3e635" data-action-click="bestelOnderdelenFromWO" data-args-click='[${wo.id}]'>🛒 Bestel onderdelen</button>` : ''}
+      ${lines.length > 0 ? `<button class="btn-p" data-action-click="createInvoiceFromWO" data-args-click='[${wo.id}]'>📄 Factureer Werkbon</button>` : ''}
+      <button class="btn-g" data-action-click="__seq" data-args-click='[[["closeModal","mo-wo"],["show","facturatie",null]]]'>→ Facturatie</button>
     </div>`;
 }
 
@@ -366,6 +366,7 @@ export async function updateWOStatus(id, newStatus, withWarning = false) {
 }
 
 export async function markUitEigenVoorraad(lineId, checkboxEl) {
+  if (!checkboxEl.checked) return;
   checkboxEl.disabled = true;
   try {
     const res = await apiFetch('/api/v1/workorder-lines/' + lineId + '/from-stock', '', 'POST', {});
@@ -457,5 +458,16 @@ window.saveWoLijn = saveWoLijn;
 window.nwoLoadVoertuigen = nwoLoadVoertuigen;
 window.createInvoiceFromWO = createInvoiceFromWO;
 window.markUitEigenVoorraad = markUitEigenVoorraad;
+window.wlTypeChange = function (select) {
+  const price = document.getElementById('wl-price');
+  const desc = document.getElementById('wl-desc');
+  if (select.value === 'arbeid') {
+    price.value = LABOR_RATE;
+    desc.placeholder = 'Arbeidsuren';
+  } else {
+    price.value = '';
+    desc.placeholder = 'Bijv. Olie verversen 5W30';
+  }
+};
 window.bestelOnderdelenFromWO = bestelOnderdelenFromWO;
 window.LABOR_RATE = LABOR_RATE;

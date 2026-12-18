@@ -92,11 +92,11 @@ export function renderPlanning() {
         const pal = palettes[(weekItems.indexOf(p)) % palettes.length];
         const label = (p.title || p.type || 'Afspraak').substring(0,22);
         const sub   = (p.employee_name || p.customer_name || p.description || '').substring(0,20);
-        cellContent += `<div onclick="event.stopPropagation();openPlanDetail(${p.id})" style="background:${pal.bg};border-left:3px solid ${pal.bl};border-radius:4px;padding:3px 5px;font-size:10px;font-weight:600;color:${pal.fg};margin-bottom:2px;line-height:1.3;cursor:pointer" title="${esc(p.title||'')} \u2014 ${esc(p.start_time||'')}">
+        cellContent += `<div data-action-click="__seq" data-args-click='[[["__stop"],["openPlanDetail",${p.id}]]]' style="background:${pal.bg};border-left:3px solid ${pal.bl};border-radius:4px;padding:3px 5px;font-size:10px;font-weight:600;color:${pal.fg};margin-bottom:2px;line-height:1.3;cursor:pointer" title="${esc(p.title||'')} \u2014 ${esc(p.start_time||'')}">
           ${esc(label)}${sub ? '<br><span style="font-weight:400;opacity:.8">'+esc(sub)+'</span>' : ''}
         </div>`;
       });
-      html += `<div style="padding:4px;border-right:1px solid #2e2e2e;border-bottom:1px solid #2e2e2e;min-height:48px;background:${cellBg};cursor:pointer" onclick="openNewAfspraak('${cellDateStr}')">${cellContent}</div>`;
+      html += `<div style="padding:4px;border-right:1px solid #2e2e2e;border-bottom:1px solid #2e2e2e;min-height:48px;background:${cellBg};cursor:pointer" data-action-click="openNewAfspraak" data-args-click='["${cellDateStr}"]'>${cellContent}</div>`;
     });
   });
   html += `</div>`;
@@ -116,7 +116,7 @@ export function renderPlanning() {
       const pal = palettes[i % palettes.length];
       const d = parsePlanDate(p);
       const timeStr = p.start_time ? p.start_time.substring(0,5) + (p.end_time ? '\u2013'+p.end_time.substring(0,5) : '') : '';
-      return `<div onclick="openPlanDetail(${p.id})" style="background:#232323;border:1px solid #333;border-left:3px solid ${pal.bl};border-radius:8px;padding:10px 12px;min-width:180px;flex:1;cursor:pointer" onmouseover="this.style.borderColor='${pal.bl}'" onmouseout="this.style.borderColor='#333'">
+      return `<div data-action-click="openPlanDetail" data-args-click='[${p.id}]' style="background:#232323;border:1px solid #333;border-left:3px solid ${pal.bl};border-radius:8px;padding:10px 12px;min-width:180px;flex:1;cursor:pointer" data-action-mouseover="__hoverStyle" data-args-mouseover='[null,"${pal.bl}"]' data-action-mouseout="__hoverStyle" data-args-mouseout='[null,"#333"]'>
          <div style="font-size:10px;color:#777;margin-bottom:3px">${nlDayCaps[d.getDay()]} ${d.getDate()} ${nlMonths[d.getMonth()]}${timeStr ? ' \xb7 '+timeStr : ''}</div>
          <div style="font-weight:700;font-size:12px;color:#e8e0cc">${esc(p.title||p.type||'Afspraak')}</div>
          ${p.employee_name ? `<div style="font-size:11px;color:#888;margin-top:2px">\ud83d\udc64 ${esc(p.employee_name)}</div>` : ''}
@@ -238,7 +238,7 @@ export async function openPlanDetail(id) {
   const timeStr = p.start_time ? p.start_time.substring(0,5) + (p.end_time ? ' \u2013 '+p.end_time.substring(0,5) : '') : '';
 
   document.getElementById('mo-wo-content').innerHTML = `
-    <button onclick="closeModal('mo-wo')" style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">\u2715</button>
+    <button data-action-click="closeModal" data-args-click='["mo-wo"]' style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">\u2715</button>
     <div style="font-size:20px;font-weight:800;color:#e8e0cc;margin-bottom:4px">${esc(p.title||'Afspraak')}</div>
     <div style="font-size:13px;color:#777;margin-bottom:16px">\ud83d\udcc5 ${dateStr}${timeStr ? ' \xb7 \ud83d\udd50 '+timeStr : ''}</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px">
@@ -257,14 +257,14 @@ export async function openPlanDetail(id) {
       </div>
       <div id="pe-err" style="color:#f87171;font-size:12px;margin-top:6px;display:none"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">
-        <button class="btn-g" onclick="document.getElementById('plan-edit-form').style.display='none'">Annuleren</button>
-        <button class="btn-p" id="pe-save-btn" onclick="savePlanEdit(${p.id})">Opslaan</button>
+        <button class="btn-g" data-action-click="__hide" data-args-click='["plan-edit-form"]'>Annuleren</button>
+        <button class="btn-p" id="pe-save-btn" data-action-click="savePlanEdit" data-args-click='[${p.id}]'>Opslaan</button>
       </div>
     </div>
     <div style="display:flex;gap:8px;justify-content:flex-end">
-      <button class="btn-g" onclick="closeModal('mo-wo')">Sluiten</button>
-      <button class="btn-g" style="border-color:#ef4444;color:#ef4444" onclick="deletePlanItem(${p.id})">Verwijderen</button>
-      <button class="btn-p" onclick="document.getElementById('plan-edit-form').style.display='block'">Bewerken</button>
+      <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-wo"]'>Sluiten</button>
+      <button class="btn-g" style="border-color:#ef4444;color:#ef4444" data-action-click="deletePlanItem" data-args-click='[${p.id}]'>Verwijderen</button>
+      <button class="btn-p" data-action-click="__showEl" data-args-click='["plan-edit-form"]'>Bewerken</button>
     </div>`;
   document.getElementById('mo-wo').classList.remove('hidden');
 }

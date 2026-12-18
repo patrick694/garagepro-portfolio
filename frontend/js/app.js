@@ -11,6 +11,7 @@ import {
   setAllLeveranciers, setAllBestellingen,
 } from './state.js';
 import { apiFetchMeta, fetchAll, fetchAllVehicles } from './api.js';
+import './actions.js'; // data-action-* event delegation (CSP zonder unsafe-inline)
 import { checkAuth, doLogin, doLogout } from './auth.js';
 import { show, openModal, closeModal, globalSearch } from './ui.js';
 import {

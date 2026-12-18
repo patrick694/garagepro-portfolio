@@ -228,7 +228,7 @@ export function renderLeveranciers(list) {
   document.getElementById('lev-list-header').textContent = `Leveranciers (${levs.length})`;
 
   document.getElementById('lev-list').innerHTML = levs.slice(0,100).map((l,i) => `
-    <div class="kl-item ${i===0&&!list?'active':''}" onclick="showLeverancier(${l.id})">
+    <div class="kl-item ${i===0&&!list?'active':''}" data-action-click="showLeverancier" data-args-click='[${l.id}]'>
       <div style="font-weight:600;font-size:13px;color:#e8e0cc">${esc(l.name)}</div>
       ${l.category ? `<div style="font-size:11px;color:#666">${esc(l.category.replace(/_/g,' '))}</div>` : ''}
       ${l.city ? `<div style="font-size:11px;color:#555">${esc(l.city)}</div>` : ''}
@@ -244,7 +244,7 @@ export function showLeverancier(id) {
     <div style="padding:18px">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px">
         <div><div style="font-size:17px;font-weight:800;color:#e8e0cc">${esc(l.name)}</div><div style="font-size:12px;color:#777">${esc((l.category||'').replace(/_/g,' '))}${l.supplier_number?' \u00b7 '+esc(l.supplier_number):''}</div></div>
-        <button class="btn-g" onclick="openEditLeverancier(${l.id})">Bewerken</button>
+        <button class="btn-g" data-action-click="openEditLeverancier" data-args-click='[${l.id}]'>Bewerken</button>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px">
         <div><div class="lbl">Contactpersoon</div><div style="font-size:13px">${esc(l.contact_person||'\u2014')}</div></div>
@@ -415,7 +415,7 @@ export function renderBestellingen(list) {
       <td style="font-size:12px">${fmtDate(b.expected_delivery||b.delivery_date)}</td>
       <td style="font-weight:600">${fmtEur(b.total_price||b.total||b.total_amount)}</td>
       <td><span class="badge" style="${statusStyle[st]||''}">${statusMap[st]||st}</span></td>
-      <td><button class="btn-g" style="font-size:11px;padding:4px 8px" onclick="openBestelling(${b.id})">Detail</button></td>
+      <td><button class="btn-g" style="font-size:11px;padding:4px 8px" data-action-click="openBestelling" data-args-click='[${b.id}]'>Detail</button></td>
     </tr>`;
   }).join('') : '<tr><td colspan="7" style="text-align:center;color:#555;padding:20px">Geen bestellingen</td></tr>';
 }
@@ -505,7 +505,7 @@ export function openBestelling(id) {
     <div style="display:flex;gap:6px;flex-wrap:wrap">
       ${Object.entries(statusMap).map(([code,label]) =>
         `<button class="btn-g" style="font-size:12px;padding:5px 12px;${b.status===code?'border-color:#D4AF37;color:#D4AF37':''}"
-           onclick="updateBestStatus(${b.id},'${code}',this)">${label}</button>`
+           data-action-click="updateBestStatus" data-args-click='[${b.id},"${code}",{"$this":1}]'>${label}</button>`
       ).join('')}
     </div>
     <div id="mbd-err" style="color:#ef4444;font-size:12px;margin-top:8px;display:none"></div>`;
@@ -555,7 +555,7 @@ export function renderPersoneel() {
       ${p.phone ? `<div style="font-size:11px;color:#777;margin-bottom:4px">${esc(p.phone)}</div>` : ''}
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
         <span class="badge" style="background:#f0fdf4;color:#14532d">Actief</span>
-        <button class="btn-g" style="font-size:11px;padding:4px 8px" onclick="openPersDetail(${p.id})">Profiel</button>
+        <button class="btn-g" style="font-size:11px;padding:4px 8px" data-action-click="openPersDetail" data-args-click='[${p.id}]'>Profiel</button>
       </div>
     </div>`).join('') : '<div style="text-align:center;color:#555;padding:40px;grid-column:span 3">Geen medewerkers gevonden</div>';
 }
@@ -618,7 +618,7 @@ export function openPersDetail(id) {
   if (!p) return;
   const name = [p.first_name, p.name].filter(Boolean).join(' ') || '#' + id;
   document.getElementById('mo-wo-content').innerHTML = `
-    <button onclick="closeModal('mo-wo')" style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">\u2715</button>
+    <button data-action-click="closeModal" data-args-click='["mo-wo"]' style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">\u2715</button>
     <div style="display:flex;align-items:center;gap:14px;margin-bottom:20px;padding-right:30px">
       <div style="width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#D4AF37,#9a6f10);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;color:white">${initials(name)}</div>
       <div>
@@ -633,7 +633,7 @@ export function openPersDetail(id) {
       <div><div class="lbl">Status</div><div>${p.is_active !== false ? '<span class="badge" style="background:#f0fdf4;color:#14532d">Actief</span>' : '<span class="badge" style="background:#fef2f2;color:#991b1b">Inactief</span>'}</div></div>
     </div>
     <div style="display:flex;gap:8px;justify-content:flex-end">
-      <button class="btn-g" onclick="closeModal('mo-wo')">Sluiten</button>
+      <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-wo"]'>Sluiten</button>
     </div>`;
   document.getElementById('mo-wo').classList.remove('hidden');
 }
@@ -665,8 +665,8 @@ export function renderVervangwagens() {
       ${v.license_plate ? plateHTML(v.license_plate) : ''}
       ${v.mileage ? `<div style="font-size:11px;color:#777;margin-top:8px">${parseInt(v.mileage).toLocaleString()} km</div>` : ''}
       <div style="margin-top:10px;display:flex;gap:6px">
-        <button class="btn-p" style="font-size:11px;padding:4px 10px" onclick="openNewReservering(${v.id})">Reserveer</button>
-        <button class="btn-g" style="font-size:11px;padding:4px 8px" onclick="toggleVCStatus(${v.id},event)">
+        <button class="btn-p" style="font-size:11px;padding:4px 10px" data-action-click="openNewReservering" data-args-click='[${v.id}]'>Reserveer</button>
+        <button class="btn-g" style="font-size:11px;padding:4px 8px" data-action-click="toggleVCStatus" data-args-click='[${v.id},{"$event":1}]'>
           ${(v.status==='available'||v.status==='beschikbaar'||v.is_available) ? '\u2192 In gebruik' : '\u2192 Beschikbaar'}
         </button>
       </div>
@@ -974,7 +974,7 @@ export function renderCarHotel() {
       ${s.occupied_since ? `<div style="font-size:10px;color:#555;margin-top:4px">Ingenomen: ${fmtDate(s.occupied_since)}</div>` : ''}
       <div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center">
         <span style="font-size:12px;font-weight:600;color:#c18e1f">${fmtEur(s.price)}/seizoen</span>
-        <button class="btn-g" style="font-size:11px;padding:3px 8px" onclick="openCarHotelSpot(${s.id},${isVrij?1:0})">${isVrij ? 'Innemen' : 'Detail'}</button>
+        <button class="btn-g" style="font-size:11px;padding:3px 8px" data-action-click="openCarHotelSpot" data-args-click='[${s.id},${isVrij?1:0}]'>${isVrij ? 'Innemen' : 'Detail'}</button>
       </div>
     </div>`;
   }).join('');
@@ -1057,7 +1057,7 @@ export function openCarHotelSpot(id, isVrij) {
   } else {
     const moEl = document.getElementById('mo-wo');
     document.getElementById('mo-wo-content').innerHTML = `
-      <button onclick="closeModal('mo-wo')" style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">\u2715</button>
+      <button data-action-click="closeModal" data-args-click='["mo-wo"]' style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">\u2715</button>
       <div style="font-size:20px;font-weight:800;color:#e8e0cc;margin-bottom:16px;padding-right:30px">
         \ud83c\udd7f\ufe0f Plaats ${esc(s.number||'\u2014')}
         <span class="badge" style="background:#fef3c7;color:#92400e;font-size:13px;margin-left:8px">Bezet</span>
@@ -1072,7 +1072,7 @@ export function openCarHotelSpot(id, isVrij) {
       </div>
       ${s.notes ? `<div class="card" style="padding:10px;font-size:12px;color:#aaa;margin-bottom:14px">${esc(s.notes)}</div>` : ''}
       <div style="display:flex;gap:8px;justify-content:flex-end">
-        <button class="btn-g" onclick="closeModal('mo-wo')">Sluiten</button>
+        <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-wo"]'>Sluiten</button>
       </div>`;
     moEl.classList.remove('hidden');
   }

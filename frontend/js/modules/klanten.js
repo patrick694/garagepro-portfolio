@@ -15,7 +15,7 @@ export function renderKlanten(list) {
   document.getElementById('klanten-list-header').textContent = `Klanten (${klanten.length})`;
 
   document.getElementById('klanten-list').innerHTML = klanten.slice(0,100).map((k,i) => `
-    <div class="kl-item ${i===0 && !list ? 'active' : ''}" onclick="showKlant(${k.id})">
+    <div class="kl-item ${i===0 && !list ? 'active' : ''}" data-action-click="showKlant" data-args-click='[${k.id}]'>
       <div style="font-weight:600;font-size:13px;color:#e8e0cc">${esc(k.name)}</div>
       ${k.email ? `<div style="font-size:11px;color:#666">${esc(k.email)}</div>` : ''}
       ${k.phone ? `<div style="font-size:11px;color:#555">${esc(k.phone)}</div>` : ''}
@@ -50,13 +50,13 @@ export function showKlant(id) {
             <div style="font-size:12px;color:#777">Klant #${k.id}${k.customer_number ? ' \xb7 '+esc(k.customer_number) : ''}</div>
           </div>
         </div>
-        <div style="display:flex;gap:8px"><button class="btn-g" onclick="openEditKlant(${k.id})">Bewerken</button><button class="btn-g" onclick="openNewVoertuig(${k.id})">+ Voertuig</button><button class="btn-p" onclick="openNewWO();document.getElementById('nwo-klant').value=${k.id};nwoLoadVoertuigen()">+ Werkorder</button></div>
+        <div style="display:flex;gap:8px"><button class="btn-g" data-action-click="openEditKlant" data-args-click='[${k.id}]'>Bewerken</button><button class="btn-g" data-action-click="openNewVoertuig" data-args-click='[${k.id}]'>+ Voertuig</button><button class="btn-p" data-action-click="__seq" data-args-click='[[["openNewWO"],["__setValue","nwo-klant",${k.id}],["nwoLoadVoertuigen"]]]'>+ Werkorder</button></div>
       </div>
       <div style="display:flex;gap:4px">
-        <button onclick="showKlantTab('info')"        id="ktab-info"        ${tabStyle('info', true)}>Info</button>
-        <button onclick="showKlantTab('voertuigen')"  id="ktab-voertuigen"  ${tabStyle('voertuigen', false)}>Voertuigen (${klantVtg.length})</button>
-        <button onclick="showKlantTab('werkorders')"  id="ktab-werkorders"  ${tabStyle('werkorders', false)}>Werkorders (${klantWO.length})</button>
-        <button onclick="showKlantTab('facturen')"    id="ktab-facturen"    ${tabStyle('facturen', false)}>Facturen (${klantFact.length})</button>
+        <button data-action-click="showKlantTab" data-args-click='["info"]'        id="ktab-info"        ${tabStyle('info', true)}>Info</button>
+        <button data-action-click="showKlantTab" data-args-click='["voertuigen"]'  id="ktab-voertuigen"  ${tabStyle('voertuigen', false)}>Voertuigen (${klantVtg.length})</button>
+        <button data-action-click="showKlantTab" data-args-click='["werkorders"]'  id="ktab-werkorders"  ${tabStyle('werkorders', false)}>Werkorders (${klantWO.length})</button>
+        <button data-action-click="showKlantTab" data-args-click='["facturen"]'    id="ktab-facturen"    ${tabStyle('facturen', false)}>Facturen (${klantFact.length})</button>
       </div>
     </div>
     <div id="klant-tab-content">
@@ -103,7 +103,7 @@ export function showKlantTab(tab) {
     </div>`;
   } else if (tab === 'voertuigen') {
     tc.innerHTML = `<div style="padding:14px 18px">` + (klantVtg.length
-      ? klantVtg.map(v => `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #2e2e2e;cursor:pointer" onclick="vtOpenDetail(${v.id})">
+      ? klantVtg.map(v => `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #2e2e2e;cursor:pointer" data-action-click="vtOpenDetail" data-args-click='[${v.id}]'>
           <div>
             <div style="font-weight:700;color:#c18e1f">${esc(v.license_plate||'\u2014')}</div>
             <div style="font-size:12px;color:#aaa">${esc(v.make||'')} ${esc(v.model||'')}${v.year?' ('+v.year+')':''}</div>
@@ -117,7 +117,7 @@ export function showKlantTab(tab) {
   } else if (tab === 'werkorders') {
     tc.innerHTML = klantWO.length
       ? `<table class="tbl"><thead><tr><th>WO#</th><th>Status</th><th>Omschrijving</th><th>Datum</th><th>Kostprijs</th></tr></thead><tbody>
-          ${klantWO.map(w => `<tr style="cursor:pointer" onclick="openWO(${w.id})">
+          ${klantWO.map(w => `<tr style="cursor:pointer" data-action-click="openWO" data-args-click='[${w.id}]'>
             <td style="font-weight:700;color:#c18e1f">${esc(w.workorder_number||'#'+w.id)}</td>
             <td>${woStatusBadge(w.status)}</td>
             <td style="font-size:12px">${esc((w.description||'\u2014').substring(0,40))}</td>
@@ -129,7 +129,7 @@ export function showKlantTab(tab) {
   } else if (tab === 'facturen') {
     tc.innerHTML = klantFact.length
       ? `<table class="tbl"><thead><tr><th>Factuur#</th><th>Datum</th><th>Totaal</th><th>Status</th></tr></thead><tbody>
-          ${klantFact.map(f => `<tr style="cursor:pointer" onclick="openFactuurDetail(${f.id})">
+          ${klantFact.map(f => `<tr style="cursor:pointer" data-action-click="openFactuurDetail" data-args-click='[${f.id}]'>
             <td style="font-weight:700;color:#c18e1f">${esc(f.invoice_number||'#'+f.id)}</td>
             <td style="font-size:12px;color:#777">${fmtDate(f.issue_date)}</td>
             <td style="font-weight:600">${fmtEur(f.total_amount||f.total)}</td>

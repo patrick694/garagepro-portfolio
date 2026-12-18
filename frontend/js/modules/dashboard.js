@@ -35,7 +35,7 @@ export function renderDashboard() {
   // WO table in dashboard (last 8)
   const recent = [...allWO].sort((a,b) => new Date(b.created_at||0)-new Date(a.created_at||0)).slice(0,8);
   document.getElementById('dash-wo-tbody').innerHTML = recent.length ? recent.map(w => `
-    <tr onclick="show('werkorders',null)" style="cursor:pointer">
+    <tr data-action-click="show" data-args-click='["werkorders",null]' style="cursor:pointer">
       <td style="font-weight:700;color:#c18e1f;font-size:12px">${esc(w.workorder_number)}</td>
       <td style="font-weight:600">${esc(w.customer_name || w.customer_id || '—')}</td>
       <td>${plateHTML(w.vehicle_info || w.license_plate)}</td>
