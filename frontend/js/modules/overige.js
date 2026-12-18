@@ -781,11 +781,11 @@ export function renderContracten() {
     return `<tr>
       <td style="font-weight:700;color:#c18e1f">${esc(c.contract_number||c.id)}</td>
       <td style="font-weight:500">${esc(c.customer_name||c.customer_id||'\u2014')}</td>
-      <td style="font-size:12px">${esc(c.type||c.contract_type||'\u2014')}</td>
-      <td>${plateHTML(c.vehicle_info||c.license_plate)}</td>
+      <td style="font-size:12px">${esc(((c.type||c.contract_type||'\u2014')+'').replace(/^./, ch => ch.toUpperCase()))}</td>
+      <td style="font-size:12px;text-transform:capitalize">${esc(c.frequency||'\u2014')}</td>
       <td style="font-size:12px;color:#777">${fmtDate(c.start_date)}</td>
       <td style="font-size:12px">${fmtDate(c.end_date)}</td>
-      <td style="font-weight:600">${fmtEur(c.annual_value||c.yearly_value||c.value)}</td>
+      <td style="font-weight:600">${fmtEur(c.amount||c.annual_value||c.yearly_value||c.value)}</td>
       <td>${active ? '<span class="badge" style="background:#f0fdf4;color:#14532d">Actief</span>' : '<span class="badge" style="background:#fef2f2;color:#991b1b">Vervallen</span>'}</td>
     </tr>`;
   }).join('') : '<tr><td colspan="8" style="text-align:center;color:#555;padding:20px">Geen contracten</td></tr>';
