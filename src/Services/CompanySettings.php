@@ -41,6 +41,13 @@ class CompanySettings
             'workorder_prefix' => 'WO-',
             'labor_rate' => 60.0,
             'logo_url' => '',
+            // Online boeken (v41); zelfde defaults als de
+            // kolom-defaults in migration_v41/docker_init.
+            'booking_enabled' => 1,
+            'booking_open_time' => '08:00',
+            'booking_close_time' => '17:00',
+            'booking_slot_minutes' => 60,
+            'booking_capacity_per_slot' => 2,
         ];
     }
 

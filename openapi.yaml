@@ -3379,10 +3379,25 @@ paths:
       tags: [Instellingen]
       summary: Bijwerken (settings)
       operationId: SettingsController_update_put
+      description: >-
+        Partiele update (alleen admin). Booking-keys:
+        booking_enabled (0|1, "0"|"1" of true|false),
+        booking_open_time/booking_close_time ("HH:MM", opening
+        voor sluiting), booking_slot_minutes (15-480, moet in het
+        venster passen), booking_capacity_per_slot (1-50).
+        Validatiefouten: 422 met error.details per veld (NL).
       requestBody:
         content:
           application/json:
-            schema: {type: object, additionalProperties: true}
+            schema:
+              type: object
+              additionalProperties: true
+              properties:
+                booking_enabled: {type: [integer, boolean], enum: [0, 1, true, false]}
+                booking_open_time: {type: string, pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$", example: "08:00"}
+                booking_close_time: {type: string, pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$", example: "17:00"}
+                booking_slot_minutes: {type: integer, minimum: 15, maximum: 480, example: 60}
+                booking_capacity_per_slot: {type: integer, minimum: 1, maximum: 50, example: 2}
       responses:
         "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}

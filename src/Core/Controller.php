@@ -125,7 +125,7 @@ abstract class Controller
         return $this->error(
             'Onbekende velden: ' . implode(', ', $unknown),
             'VALIDATION_ERROR',
-            [],
+            array_fill_keys($unknown, 'Onbekend veld'),
             422
         );
     }

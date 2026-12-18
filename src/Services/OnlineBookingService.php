@@ -51,12 +51,14 @@ class OnlineBookingService
             $open = '08:00';
             $close = '17:00';
         }
+        // Zelfde grenzen als SettingsController::validatePayload:
+        // wat de admin opslaat, moet hier ook echt gelden.
         $slotMinutes = (int) ($company['booking_slot_minutes'] ?? 60);
-        if (!in_array($slotMinutes, [30, 45, 60, 90, 120], true)) {
+        if ($slotMinutes < 15 || $slotMinutes > 480) {
             $slotMinutes = 60;
         }
         $capacity = (int) ($company['booking_capacity_per_slot'] ?? 2);
-        $capacity = max(1, min($capacity, 20));
+        $capacity = max(1, min($capacity, 50));
         $enabled = !isset($company['booking_enabled']) || (bool) $company['booking_enabled'];
         return [
             'enabled' => $enabled,

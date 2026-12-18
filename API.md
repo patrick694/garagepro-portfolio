@@ -3,7 +3,7 @@
 > Standalone PHP API (geen WordPress): 325 routes over 18 route-bestanden
 > in `routes/`, allemaal onder `/api/v1/`. Auth: JWT Bearer (1u access +
 > roterende refresh tokens), RBAC via `src/Config/Permissions.php`.
-> Database: MariaDB, schema + migraties v3–v40 in `database/`.
+> Database: MariaDB, schema + migraties v3–v41 in `database/`.
 > Machineleesbaar: `openapi.yaml` dekt alle routes (bewaakt door
 > `OpenApiCoverageTest`; genereer met `tools/generate_openapi.py`).
 
@@ -33,6 +33,37 @@ Volledig contract: `docs/BELGISCHE_WETGEVING.md`. Samenvatting:
   actief portaalaccount), `POST /workorders/{id}/inspection`
   (multipart `items` JSON, `notes`, `photos[]`; extra werk zet de
   werkbon op WAITING_APPROVAL, migratie v40).
+
+---
+
+## Online boeken: instellingen (booking, v41)
+
+De booking-instellingen leven in `company_settings` en lopen mee
+met de algemene instellingen-endpoints:
+
+- `GET /settings` (permissie `settings/index`) → `data` bevat
+  altijd alle settings-keys, ook zonder seed-rij. Booking-keys:
+  `booking_enabled` (int `0|1`, default `1`),
+  `booking_open_time` / `booking_close_time` (`"HH:MM"`, defaults
+  `"08:00"` / `"17:00"`), `booking_slot_minutes` (int, default
+  `60`), `booking_capacity_per_slot` (int, default `2`).
+- `PUT /settings` (alleen admin), partiële payload; alleen
+  bekende keys (onbekend → 422). `booking_enabled` accepteert
+  `0|1`, `"0"|"1"` en `true|false`; slot 15–480 minuten,
+  capaciteit 1–50, tijden `"HH:MM"` (seconden worden afgekapt).
+  Openingstijd moet vóór de sluitingstijd liggen en het slot moet
+  in dat venster passen, ook ten opzichte van opgeslagen waarden.
+  Validatiefouten: `422` met `error.code = "VALIDATION_ERROR"` en
+  `error.details` als map `veld → Nederlandstalige melding` met
+  alle foute velden. Succes: `200` met de volledige, genormaliseerde
+  settings in `data`.
+- Publiek: `GET /public/booking/slots?date=JJJJ-MM-DD` →
+  `{date, booking_enabled, slots:[{start,end,available,remaining}]}`;
+  `POST /public/booking` → `201 {booking_id, status:"pending",...}`,
+  `409` bij vol/dubbel/uitgeschakeld, `422` validatie, `429`
+  rate-limit. Zondag gesloten; maximaal 90 dagen vooruit.
+- Staff: `GET /bookings?status=pending|confirmed|rejected|cancelled`,
+  `PUT /bookings/{id}` met `{status}`.
 
 ---
 
