@@ -2,7 +2,8 @@
 # Usage:
 #   cp .env.example .env.demo   # then replace every secret, set APP_URL etc.
 #   docker compose --env-file .env.demo -f docker-compose.demo.yml -p garagepro-demo up -d --build
-# Expose only 127.0.0.1:8100 through your tunnel/reverse proxy of choice.
+# Public access runs through the Tailscale sidecar below (Funnel). The app
+# port stays bound to 127.0.0.1:8100 for local checks and the reset script.
 services:
   db:
     image: mariadb:10.11
@@ -68,5 +69,27 @@ services:
       retries: 3
       start_period: 30s
 
+  tailscale:
+    image: tailscale/tailscale:latest
+    container_name: garagepro-demo-tailscale
+    hostname: garagepro-demo
+    restart: unless-stopped
+    # containerboot (default entrypoint) kills interactive login after 60s,
+    # so run tailscaled directly. One-time setup after first start:
+    #   docker exec garagepro-demo-tailscale tailscale up --hostname=garagepro-demo
+    #   docker exec garagepro-demo-tailscale tailscale funnel --bg http://app:80
+    # Auth + funnel config persist in the state volume across restarts.
+    entrypoint: ["/usr/local/bin/tailscaled"]
+    command: ["--state=/var/lib/tailscale/tailscaled.state", "--socket=/tmp/tailscaled.sock"]
+    volumes:
+      - demo_tailscale_state:/var/lib/tailscale
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - net_admin
+    depends_on:
+      - app
+
 volumes:
   demo_db_data:
+  demo_tailscale_state:

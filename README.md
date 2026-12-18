@@ -17,7 +17,7 @@ database with demo data.
 
 ## Live demo
 
-**https://cachyos-x8664.tail3e2d7c.ts.net/app/** — login
+**https://garagepro-demo.tail3e2d7c.ts.net/app/** — login
 `admin@garagepro.local` / `demo1234`. The demo database resets daily
 (04:00 CET) and the demo is only online while the host machine is on, so it
 may be unreachable at times.
