@@ -509,6 +509,7 @@ class LinkController extends Controller
             'invoice'  => 'invoices',
             'planning' => 'planning_items',
             'order'    => 'orders',
+            default    => 'invoices',
         };
     }
 }

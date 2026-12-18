@@ -6,11 +6,6 @@ parameters:
 			path: src/Controllers/ImportLegacyController.php
 
 		-
-			message: "#^Match expression does not handle remaining value\\: string$#"
-			count: 1
-			path: src/Controllers/LinkController.php
-
-		-
 			message: "#^Expression on left side of \\?\\? is not nullable\\.$#"
 			count: 2
 			path: src/Controllers/WorkorderRevisionController.php
@@ -64,11 +59,6 @@ parameters:
 			message: "#^Method GaragePro\\\\Services\\\\SepayService\\:\\:verifySignature\\(\\) is unused\\.$#"
 			count: 1
 			path: src/Services/SepayService.php
-
-		-
-			message: "#^Constant GaragePro\\\\Services\\\\WorkorderCostService\\:\\:VAT_RATE is unused\\.$#"
-			count: 1
-			path: src/Services/WorkorderCostService.php
 
 		-
 			message: "#^Method GaragePro\\\\Services\\\\WorkorderStatusService\\:\\:sendNotification\\(\\) never returns null so it can be removed from the return type\\.$#"

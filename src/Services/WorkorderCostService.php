@@ -27,7 +27,6 @@ class WorkorderCostService
     private const HOURLY_RATE_INVOICE = 60.00;
 
     /** BTW percentage */
-    private const VAT_RATE = 21.0;
 
     public function __construct()
     {
