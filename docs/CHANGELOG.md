@@ -5,10 +5,11 @@ Gegenereerd uit conventional commits met `tools/generate_changelog.py`
 De oude WordPress-plugin-changelog (februari 2026) is vervangen; die staat
 nog in de git-historie van dit bestand.
 
-## Unreleased — 2026-12-18
+## v1.1.0 — 2026-12-18
 
 ### Nieuw
 
+- **frontend:** i18n overige modules en booking-instellingen UI (44e7dd2)
 - **frontend:** boekingen staff-UI en UX-hardening (641d82b)
 - **frontend:** 2FA UI, EPC-QR, betaal- en boekingspagina, i18n (2d5aaa1)
 - **backend:** 2FA, SMP-lookup, betaalpagina, online boeken (7b7c6bf)
@@ -27,9 +28,14 @@ nog in de git-historie van dit bestand.
 
 ### Documentatie
 
+- **changelog:** changelog genereren uit conventional commits (6730c15)
 - **readme:** resterende punten ronde, testtelling 362+28 (d7af63f)
 - **readme:** Belgische wetgeving ronde en testtelling 341+21 (5db90a0)
 - **readme:** sync na frontend/backend ronde (8ef5047)
+
+### Tests
+
+- **werkbrug:** WO_STATUSES-regex volgt labelKey-veld (dec03bb)
 
 ### CI
 
@@ -37,6 +43,7 @@ nog in de git-historie van dit bestand.
 
 ### Onderhoud
 
+- **repo:** executable bit van frontend/index.html verwijderen (9a05f20)
 - **repo:** onnodige executable bits verwijderen (88776f7)
 - **release:** versienummers gelijktrekken op 1.0.9 (3479604)
 

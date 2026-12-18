@@ -180,13 +180,13 @@ status workflow, all 20 modules seeded with fictional demo data, and a
 verified end-to-end flow (customer -> vehicle -> work order -> invoice
 -> payment).
 
-Quality gates on every push (PHP 8.4 + 8.5): 369 PHPUnit tests,
+Quality gates on every push (PHP 8.4 + 8.5): 386 PHPUnit tests,
 PHPStan level 7 with zero errors over src, routes, bin, cron, public
 and tests (no baseline; iterable value types
 exempted), PSR-12 code style, composer audit, a gitleaks secrets scan
 a Docker boot test from an empty database (health, login, settings) and Playwright UI tests (login, module navigation, customer/workorder/invoice/planning/settings flows in e2e/).
 
-Latest release: **v1.0.9** — complete/atomic backup-restore, multi-tab
+Latest release: **v1.1.0** — complete/atomic backup-restore, multi-tab
 refresh serialization, accessibility fixes, data-integrity constraints
 (migration v35), full OpenAPI coverage and PHPStan level 7. Since then,
 on `main`: strict unknown-field rejection on all endpoints, the CSP
