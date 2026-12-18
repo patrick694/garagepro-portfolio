@@ -6,7 +6,7 @@
  */
 
 import {
-  token, DATA,
+  token, DATA, allWO, allKlanten, allFacturen, allLeveranciers, allBestellingen,
   setAllWO, setAllKlanten, setAllFacturen,
   setAllLeveranciers, setAllBestellingen,
 } from './state.js';
@@ -110,7 +110,12 @@ export async function initApp() {
 
   // Decode JWT payload for user info
   try {
-    const payload = JSON.parse(atob(token.split('.')[1]));
+    // JWT-payload is base64url + UTF-8: kale atob() faalt op -/_ en
+    // verminkt namen met accenten.
+    const b64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const bytes = Uint8Array.from(atob(b64.padEnd(Math.ceil(b64.length / 4) * 4, '=')),
+      c => c.charCodeAt(0));
+    const payload = JSON.parse(new TextDecoder().decode(bytes));
     const name = payload.name || payload.username || payload.sub || 'Beheerder';
     document.getElementById('user-name').textContent  = name;
     document.getElementById('user-avatar').textContent = name.substring(0,2).toUpperCase();
@@ -178,26 +183,31 @@ export async function refreshData(force = false) {
     return [];
   }
 
-  // Populate shared state
-  setAllWO(items(woResp));
-  setAllKlanten(items(klantResp));
-  setAllFacturen(items(factResp));
-  setAllLeveranciers(items(levResp));
-  setAllBestellingen(items(bestResp));
+  // Populate shared state. Een mislukte fetch (success:false) houdt
+  // de vorige data: een serverfout mag er niet uitzien als "alles
+  // leeg" en mag het scherm niet wissen waar de gebruiker in zit.
+  // De toast uit ui.js meldt de fout al.
+  const keep = (resp, prev) => resp?.success === false ? prev : items(resp);
+  setAllWO(keep(woResp, allWO));
+  setAllKlanten(keep(klantResp, allKlanten));
+  setAllFacturen(keep(factResp, allFacturen));
+  setAllLeveranciers(keep(levResp, allLeveranciers));
+  setAllBestellingen(keep(bestResp, allBestellingen));
 
-  DATA.kas            = items(kasResp);
-  DATA.voorraad       = items(voorraadResp);
-  DATA.garageregister = items(grResp);
-  DATA.personeel      = items(persResp);
-  DATA.planning       = items(planResp);
-  DATA.vervangwagens  = items(vcResp);
-  DATA.contracten     = items(conResp);
-  DATA.fleet          = items(fleetResp);
-  DATA.tijd           = items(tijdResp);
-  DATA.carhotel       = items(chResp);
-  DATA.voertuigen     = Array.isArray(voertuigenResp)
-    ? voertuigenResp
-    : items(voertuigenResp);
+  DATA.kas            = keep(kasResp, DATA.kas || []);
+  DATA.voorraad       = keep(voorraadResp, DATA.voorraad || []);
+  DATA.garageregister = keep(grResp, DATA.garageregister || []);
+  DATA.personeel      = keep(persResp, DATA.personeel || []);
+  DATA.planning       = keep(planResp, DATA.planning || []);
+  DATA.vervangwagens  = keep(vcResp, DATA.vervangwagens || []);
+  DATA.contracten     = keep(conResp, DATA.contracten || []);
+  DATA.fleet          = keep(fleetResp, DATA.fleet || []);
+  DATA.tijd           = keep(tijdResp, DATA.tijd || []);
+  DATA.carhotel       = keep(chResp, DATA.carhotel || []);
+  // fetchAllVehicles: null = laden mislukt, [] = echt leeg.
+  DATA.voertuigen     = voertuigenResp === null
+    ? (DATA.voertuigen || [])
+    : (Array.isArray(voertuigenResp) ? voertuigenResp : items(voertuigenResp));
 
   // Render all modules
   renderDashboard();

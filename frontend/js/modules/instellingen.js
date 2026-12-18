@@ -7,7 +7,7 @@
  */
 
 import { API, token, DATA } from '../state.js';
-import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw } from '../api.js';
+import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
 import { esc, fmtDate, isValidEmailAddress } from '../utils.js';
 
 let instInitialized = false;
@@ -139,13 +139,13 @@ export async function saveInstProfiel() {
       method:'PUT', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
       body: JSON.stringify(payload),
     });
-    const j = await r.json();
+    const j = await readJson(r);
     msg.style.display = 'block';
-    if (j.success) { msg.style.color = '#16a34a'; msg.textContent = '\u2713 Wijzigingen opgeslagen'; }
+    if (isApiSuccess(r, j)) { msg.style.color = '#16a34a'; msg.textContent = '\u2713 Wijzigingen opgeslagen'; }
     else { msg.style.color = '#ef4444'; msg.textContent = apiErrorMessage(j, 'Fout bij opslaan'); }
   } catch(e) {
     msg.style.display = 'block'; msg.style.color = '#ef4444';
-    msg.textContent = 'Verbindingsfout: ' + e.message;
+    msg.textContent = networkErrorMessage(e);
   }
   btn.disabled = false; btn.textContent = 'Opslaan';
 }
@@ -225,10 +225,10 @@ export async function saveNewGebruiker() {
   btn.disabled = true; btn.textContent = 'Aanmaken\u2026';
   try {
     const r = await apiFetchRaw(`${API}/users`, { method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'}, body:JSON.stringify(payload) });
-    const j = await r.json();
-    if (j.success || r.ok) { window.closeModal('mo-new-gebruiker'); renderInstGebruikers(); }
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) { window.closeModal('mo-new-gebruiker'); renderInstGebruikers(); }
     else { errEl.textContent = apiErrorMessage(j, 'Fout bij aanmaken'); errEl.style.display = 'block'; btn.disabled = false; btn.textContent = 'Gebruiker aanmaken'; }
-  } catch(e) { errEl.textContent = 'Verbindingsfout: ' + e.message; errEl.style.display = 'block'; btn.disabled = false; btn.textContent = 'Gebruiker aanmaken'; }
+  } catch(e) { errEl.textContent = networkErrorMessage(e); errEl.style.display = 'block'; btn.disabled = false; btn.textContent = 'Gebruiker aanmaken'; }
 }
 
 export function openEditGebruiker(id) {
@@ -265,14 +265,14 @@ export async function saveEditGebruiker() {
   btn.disabled = true; btn.textContent = 'Opslaan\u2026';
   try {
     const r = await apiFetchRaw(`${API}/users/${_editGebId}`, { method:'PUT', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'}, body:JSON.stringify(payload) });
-    const j = await r.json();
-    if (j.success || r.ok) {
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
       window.closeModal('mo-new-gebruiker');
       document.querySelector('#mo-new-gebruiker .modal-hdr span').textContent = 'Gebruiker toevoegen';
       btn.textContent = 'Gebruiker aanmaken'; _editGebId = null;
       renderInstGebruikers();
     } else { errEl.textContent = apiErrorMessage(j, 'Fout bij opslaan'); errEl.style.display = 'block'; btn.disabled = false; btn.textContent = 'Opslaan'; }
-  } catch(e) { errEl.textContent = 'Verbindingsfout: ' + e.message; errEl.style.display = 'block'; btn.disabled = false; btn.textContent = 'Opslaan'; }
+  } catch(e) { errEl.textContent = networkErrorMessage(e); errEl.style.display = 'block'; btn.disabled = false; btn.textContent = 'Opslaan'; }
 }
 
 // ──── Facturatie ────
@@ -330,11 +330,11 @@ export async function saveInstFacturatie() {
   };
   try {
     const r = await apiFetchRaw(`${API}/settings`, { method:'PUT', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'}, body:JSON.stringify(payload) });
-    const j = await r.json();
+    const j = await readJson(r);
     msg.style.display = 'block';
-    if (j.success) { msg.style.color = '#16a34a'; msg.textContent = '\u2713 Facturatie-instellingen opgeslagen'; }
+    if (isApiSuccess(r, j)) { msg.style.color = '#16a34a'; msg.textContent = '\u2713 Facturatie-instellingen opgeslagen'; }
     else { msg.style.color = '#ef4444'; msg.textContent = apiErrorMessage(j, 'Fout bij opslaan'); }
-  } catch(e) { msg.style.display = 'block'; msg.style.color = '#ef4444'; msg.textContent = 'Verbindingsfout: ' + e.message; }
+  } catch(e) { msg.style.display = 'block'; msg.style.color = '#ef4444'; msg.textContent = networkErrorMessage(e); }
   btn.disabled = false; btn.textContent = 'Opslaan';
 }
 
@@ -455,8 +455,9 @@ export async function triggerAutomation(endpoint, ev) {
   btn.disabled = true; btn.textContent = '\u2026';
   try {
     const r = await apiFetchRaw(`${API}/${endpoint}`, {method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'}});
-    const j = await r.json();
-    btn.textContent = j.success ? '\u2713' : '\u2717';
+    const j = await readJson(r);
+    btn.textContent = isApiSuccess(r, j) ? '\u2713' : '\u2717';
+    if (!isApiSuccess(r, j)) btn.title = apiErrorMessage(j, 'Actie mislukt');
     setTimeout(() => { btn.textContent = orig; btn.disabled = false; }, 2500);
   } catch(e) { btn.textContent = '\u2717'; btn.disabled = false; }
 }
@@ -542,9 +543,10 @@ export async function testIntegration(endpoint, ev) {
   btn.disabled = true; btn.textContent = '\u2026';
   try {
     const r = await apiFetchRaw(`${API}/${endpoint}`, {method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'}});
-    const j = await r.json();
-    btn.textContent = j.success ? '\u2713 OK' : '\u2717 Fout';
-    btn.style.color = j.success ? '#16a34a' : '#ef4444';
+    const j = await readJson(r);
+    btn.textContent = isApiSuccess(r, j) ? '\u2713 OK' : '\u2717 Fout';
+    btn.style.color = isApiSuccess(r, j) ? '#16a34a' : '#ef4444';
+    if (!isApiSuccess(r, j)) btn.title = apiErrorMessage(j, 'Test mislukt');
     setTimeout(() => { btn.textContent = orig; btn.style.color = ''; btn.disabled = false; }, 3000);
   } catch(e) { btn.textContent = '\u2717'; btn.disabled = false; }
 }
@@ -565,9 +567,9 @@ export async function saveDivSettings() {
   const body = { enterprise_number:document.getElementById('div-ent').value.trim(), webdiv_username:document.getElementById('div-user').value.trim(), is_active:document.getElementById('div-active').checked?1:0 };
   const pwd = document.getElementById('div-pwd').value; if (pwd) body.webdiv_password = pwd;
   const btn = document.getElementById('div-save-btn'); btn.disabled=true; btn.textContent='\u2026';
-  try { const r = await apiFetchRaw(`${API}/div/settings`,{method:'PUT',headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(body)}); const j=await r.json();
-    if(j.success||r.ok){document.getElementById('mo-div-settings').classList.add('hidden');renderInstIntegraties();}else{errEl.textContent=apiErrorMessage(j,'Fout bij opslaan');}
-  }catch(e){errEl.textContent='Verbindingsfout: '+e.message;}
+  try { const r = await apiFetchRaw(`${API}/div/settings`,{method:'PUT',headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(body)}); const j=await readJson(r);
+    if(isApiSuccess(r,j)){document.getElementById('mo-div-settings').classList.add('hidden');renderInstIntegraties();}else{errEl.textContent=apiErrorMessage(j,'Fout bij opslaan');}
+  }catch(e){errEl.textContent=networkErrorMessage(e);}
   btn.disabled=false; btn.textContent='Opslaan';
 }
 
@@ -581,9 +583,9 @@ export async function saveSepaySettings() {
   const errEl=document.getElementById('sepay-err'); errEl.textContent='';
   const body={login:document.getElementById('sepay-login').value.trim(),terminal_id:document.getElementById('sepay-terminal').value.trim(),is_active:document.getElementById('sepay-active').checked?1:0,auto_mark_paid:document.getElementById('sepay-auto-paid').checked?1:0};
   const btn=document.getElementById('sepay-save-btn'); btn.disabled=true; btn.textContent='\u2026';
-  try{const r=await apiFetchRaw(`${API}/sepay/settings`,{method:'PUT',headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();
-    if(j.success||r.ok){document.getElementById('mo-sepay-settings').classList.add('hidden');renderInstIntegraties();}else{errEl.textContent=apiErrorMessage(j,'Fout bij opslaan');}
-  }catch(e){errEl.textContent='Verbindingsfout: '+e.message;}
+  try{const r=await apiFetchRaw(`${API}/sepay/settings`,{method:'PUT',headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await readJson(r);
+    if(isApiSuccess(r,j)){document.getElementById('mo-sepay-settings').classList.add('hidden');renderInstIntegraties();}else{errEl.textContent=apiErrorMessage(j,'Fout bij opslaan');}
+  }catch(e){errEl.textContent=networkErrorMessage(e);}
   btn.disabled=false; btn.textContent='Opslaan';
 }
 
@@ -599,9 +601,9 @@ export async function saveCarpassSettings() {
   const body={enterprise_number:document.getElementById('carpass-ent').value.trim(),username:document.getElementById('carpass-user').value.trim(),is_active:document.getElementById('carpass-active').checked?1:0,sandbox:document.getElementById('carpass-sandbox').checked?1:0};
   const password=document.getElementById('carpass-pass').value; if(password)body.password=password;
   const btn=document.getElementById('carpass-save-btn'); btn.disabled=true; btn.textContent='\u2026';
-  try{const r=await apiFetchRaw(`${API}/carpass/settings`,{method:'PUT',headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();
-    if(j.success||r.ok){document.getElementById('mo-carpass-settings').classList.add('hidden');renderInstIntegraties();}else{errEl.textContent=apiErrorMessage(j,'Fout bij opslaan');}
-  }catch(e){errEl.textContent='Verbindingsfout: '+e.message;}
+  try{const r=await apiFetchRaw(`${API}/carpass/settings`,{method:'PUT',headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await readJson(r);
+    if(isApiSuccess(r,j)){document.getElementById('mo-carpass-settings').classList.add('hidden');renderInstIntegraties();}else{errEl.textContent=apiErrorMessage(j,'Fout bij opslaan');}
+  }catch(e){errEl.textContent=networkErrorMessage(e);}
   btn.disabled=false; btn.textContent='Opslaan';
 }
 
@@ -617,9 +619,9 @@ export async function savePeppolSettings() {
   const body={peppol_id:document.getElementById('peppol-id').value.trim(),is_active:document.getElementById('peppol-active').checked?1:0,sandbox:document.getElementById('peppol-sandbox').checked?1:0};
   const key=document.getElementById('peppol-key').value.trim(); if(key)body.api_key=key;
   const btn=document.getElementById('peppol-save-btn'); btn.disabled=true; btn.textContent='\u2026';
-  try{const r=await apiFetchRaw(`${API}/peppol/settings`,{method:'PUT',headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();
-    if(j.success||r.ok){document.getElementById('mo-peppol-settings').classList.add('hidden');renderInstIntegraties();}else{errEl.textContent=apiErrorMessage(j,'Fout bij opslaan');}
-  }catch(e){errEl.textContent='Verbindingsfout: '+e.message;}
+  try{const r=await apiFetchRaw(`${API}/peppol/settings`,{method:'PUT',headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await readJson(r);
+    if(isApiSuccess(r,j)){document.getElementById('mo-peppol-settings').classList.add('hidden');renderInstIntegraties();}else{errEl.textContent=apiErrorMessage(j,'Fout bij opslaan');}
+  }catch(e){errEl.textContent=networkErrorMessage(e);}
   btn.disabled=false; btn.textContent='Opslaan';
 }
 
@@ -647,9 +649,9 @@ export async function saveCodaSettings() {
   if(Number.isNaN(retentionYears)||retentionYears<7||retentionYears>20){errEl.textContent='Bewaartermijn moet tussen 7 en 20 jaar liggen';return;}
   const payload={auto_match_enabled:document.getElementById('coda-auto-match').checked?'1':'0',duplicate_check:document.getElementById('coda-duplicate').checked?'1':'0',ogm_match_enabled:document.getElementById('coda-ogm').checked?'1':'0',reference_match_enabled:document.getElementById('coda-ref').checked?'1':'0',amount_match_enabled:document.getElementById('coda-amount').checked?'1':'0',auto_reconcile_threshold:String(threshold),default_account_number:document.getElementById('coda-default-account').value.trim(),amount_match_days:String(matchDays),retention_years:String(retentionYears)};
   btn.disabled=true; btn.textContent='\u2026';
-  try{const r=await apiFetchRaw(`${API}/coda/settings`,{method:'PUT',headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(payload)});const j=await r.json();
-    if(j.success||r.ok){document.getElementById('mo-coda-settings').classList.add('hidden');renderInstIntegraties();}else{errEl.textContent=apiErrorMessage(j,'Fout bij opslaan');}
-  }catch(e){errEl.textContent='Verbindingsfout: '+e.message;}
+  try{const r=await apiFetchRaw(`${API}/coda/settings`,{method:'PUT',headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(payload)});const j=await readJson(r);
+    if(isApiSuccess(r,j)){document.getElementById('mo-coda-settings').classList.add('hidden');renderInstIntegraties();}else{errEl.textContent=apiErrorMessage(j,'Fout bij opslaan');}
+  }catch(e){errEl.textContent=networkErrorMessage(e);}
   btn.disabled=false; btn.textContent='Opslaan';
 }
 
@@ -734,7 +736,7 @@ window.connectGoogle = async function connectGoogle(ev) {
     if (url && /^https:\/\//i.test(url)) window.open(url, '_blank', 'noopener,noreferrer');
     else alert(apiErrorMessage(r, 'Google-koppeling kon niet gestart worden'));
   } catch (e) {
-    alert('Verbindingsfout: ' + e.message);
+    alert(networkErrorMessage(e));
   }
   if (btn) btn.disabled = false;
 };

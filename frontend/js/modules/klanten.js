@@ -6,30 +6,49 @@
  */
 
 import { API, token, allWO, allKlanten, allFacturen, DATA } from '../state.js';
-import { apiFetch, apiErrorMessage, apiFetchRaw } from '../api.js';
+import { apiFetch, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
 import { esc, fmtDate, fmtEur, plateHTML, initials, woStatusBadge, invStatusBadge, isValidEmailAddress } from '../utils.js';
+
+let _selectedKlantId = null;
 
 export function renderKlanten(list) {
   const klanten = list || allKlanten;
   document.getElementById('klanten-subtitle').textContent = `${klanten.length} ${klanten.length === 1 ? 'klant' : 'klanten'}`;
   document.getElementById('klanten-list-header').textContent = `Klanten (${klanten.length})`;
 
-  document.getElementById('klanten-list').innerHTML = klanten.slice(0,100).map((k,i) => `
-    <div class="kl-item ${i===0 && !list ? 'active' : ''}" data-action-click="showKlant" data-args-click='[${k.id}]'>
+  document.getElementById('klanten-list').innerHTML = (klanten.length
+    ? klanten.slice(0,100).map(k => `
+    <div class="kl-item ${k.id == _selectedKlantId ? 'active' : ''}" tabindex="0" role="button" data-action-click="showKlant" data-args-click='[${k.id}]'>
       <div class="u49">${esc(k.name)}</div>
       ${k.email ? `<div class="u2">${esc(k.email)}</div>` : ''}
       ${k.phone ? `<div class="u119">${esc(k.phone)}</div>` : ''}
-    </div>`).join('');
+    </div>`).join('')
+      + (klanten.length > 100
+        ? `<div class="u69">Eerste 100 van ${klanten.length} — verfijn je zoekopdracht</div>` : '')
+    : '<div class="u69">Geen klanten gevonden</div>');
 
-  if (klanten.length > 0 && !list) showKlant(klanten[0].id);
+  if (!list) {
+    // Refresh mag de geopende klant niet terugzetten naar de eerste;
+    // alleen bij eerste render (of als de klant verdwenen is) kiezen.
+    const keep = klanten.find(k => k.id == _selectedKlantId);
+    if (keep) showKlant(keep.id);
+    else if (klanten.length > 0) showKlant(klanten[0].id);
+    else {
+      _selectedKlantId = null;
+      document.getElementById('klant-detail').innerHTML =
+        '<div class="u69">Geen klanten — maak er een aan met “+ Nieuwe Klant”.</div>';
+    }
+  }
 }
 
 export function showKlant(id) {
   const k = allKlanten.find(x => x.id == id);
   if (!k) return;
-  document.querySelectorAll('.kl-item').forEach(el => el.classList.remove('active'));
-  document.querySelectorAll('.kl-item').forEach(el => {
-    if (el.onclick && el.onclick.toString().includes(String(id))) el.classList.add('active');
+  _selectedKlantId = k.id;
+  document.querySelectorAll('#klanten-list .kl-item').forEach(el => {
+    let active = false;
+    try { active = JSON.parse(el.dataset.argsClick || '[]')[0] == id; } catch (_) { /* geen args */ }
+    el.classList.toggle('active', active);
   });
 
   const ini = initials(k.name);
@@ -227,8 +246,8 @@ export async function saveKlant() {
       headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
       body: JSON.stringify(payload),
     });
-    const j = await r.json();
-    if (j.success) {
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
       const saved = j.data || j.customer || j;
       if (id) {
         const idx = allKlanten.findIndex(x => x.id == id);
@@ -245,7 +264,7 @@ export async function saveKlant() {
       btn.disabled = false; btn.textContent = id ? 'Wijzigingen opslaan' : 'Klant aanmaken';
     }
   } catch(e) {
-    errEl.textContent = 'Verbindingsfout: ' + e.message;
+    errEl.textContent = networkErrorMessage(e);
     errEl.style.display = 'block';
     btn.disabled = false; btn.textContent = id ? 'Wijzigingen opslaan' : 'Klant aanmaken';
   }

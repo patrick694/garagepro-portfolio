@@ -123,6 +123,7 @@ import { registerAction } from './actions.js';
 // Klik op een zoekresultaat: dropdown dicht + naar het record.
 registerAction('__searchNav', (type, id) => {
   document.getElementById('gs-drop').style.display = 'none';
+  document.getElementById('gs-input')?.setAttribute('aria-expanded', 'false');
   if (type.startsWith('customer')) { window.showKlant(id); window.show('klanten', null); }
   else if (type.startsWith('vehicle')) { window.vtOpenDetail(id); }
   else if (type.startsWith('workorder')) { window.openWO(id); }
@@ -136,11 +137,12 @@ export function globalSearch(q) {
   const drop = document.getElementById('gs-drop');
   q = q.trim();
   const seq = ++_gsSeq;
-  if (q.length < 2) { drop.style.display = 'none'; return; }
+  if (q.length < 2) { drop.style.display = 'none'; document.getElementById('gs-input')?.setAttribute('aria-expanded', 'false'); return; }
   clearTimeout(_gsTimer);
   _gsTimer = setTimeout(async () => {
     if (seq !== _gsSeq) return;
     drop.style.display = 'block';
+    document.getElementById('gs-input')?.setAttribute('aria-expanded', 'true');
     drop.innerHTML = '<div class="u384">Zoeken…</div>';
     try {
       const r = await apiFetchRaw(`${API}/search/quick?q=${encodeURIComponent(q)}`, {
@@ -185,6 +187,12 @@ export function globalSearch(q) {
 // ESC to close modals
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
+  const drop = document.getElementById('gs-drop');
+  if (drop && drop.style.display !== 'none' && drop.innerHTML) {
+    drop.style.display = 'none';
+    document.getElementById('gs-input')?.setAttribute('aria-expanded', 'false');
+    return;
+  }
   const modals = [...document.querySelectorAll('[id^="mo-"]:not(.hidden)')]
     .filter(el => el.classList.contains('open') || !el.classList.contains('modal-bg'));
   if (modals.length) closeModal(modals[modals.length - 1].id);
@@ -204,6 +212,7 @@ document.addEventListener('click', e => {
   const drop = document.getElementById('gs-drop');
   if (drop && !e.target.closest('#gs-drop') && !e.target.closest('#gs-input')) {
     drop.style.display = 'none';
+    document.getElementById('gs-input')?.setAttribute('aria-expanded', 'false');
   }
 });
 
@@ -218,6 +227,11 @@ document.addEventListener('click', e => {
  * schermlezer- en klik-op-label-gedrag zonder 1300 regels HTML te herschrijven.
  */
 export function associateLabels(root = document) {
+  // Foutvakken (*-err) als alert: schermlezers kondigen de melding
+  // aan zodra ze verschijnt, in plaats van stil in de DOM te staan.
+  root.querySelectorAll('[id$="-err"]').forEach(el => {
+    if (!el.getAttribute('role')) el.setAttribute('role', 'alert');
+  });
   root.querySelectorAll('label').forEach(label => {
     if (label.htmlFor || label.querySelector('input, select, textarea')) return;
     const wrap = label.parentElement;
@@ -250,6 +264,13 @@ function initAccessibility() {
   document.querySelectorAll('.modal-close').forEach(b => {
     if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', 'Sluiten');
   });
+  // Uitloggen is een div: toetsenbordbedienbaar maken.
+  const logout = document.querySelector('[data-action-click="doLogout"]');
+  if (logout) {
+    logout.setAttribute('tabindex', '0');
+    logout.setAttribute('role', 'button');
+    logout.setAttribute('aria-label', 'Uitloggen');
+  }
 }
 initAccessibility();
 
@@ -257,7 +278,8 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Enter' && e.key !== ' ') return;
   const el = e.target;
   if (el.classList?.contains('nav-item') || el.classList?.contains('tab')
-      || el.classList?.contains('gs-item')) {
+      || el.classList?.contains('gs-item') || el.classList?.contains('kl-item')
+      || el.getAttribute?.('data-action-click') === 'doLogout') {
     e.preventDefault();
     el.click();
   }

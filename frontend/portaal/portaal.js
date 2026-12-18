@@ -4,6 +4,31 @@
 
 const API_BASE = '/api/v1/portal';
 
+function timeoutSignal() {
+    return typeof AbortSignal !== 'undefined' && AbortSignal.timeout
+        ? AbortSignal.timeout(30_000) : undefined;
+}
+
+// Bekende codes -> NL, ongeacht status/ruwe backendtekst.
+const ERROR_CODE_MESSAGES = {
+    INVALID_TRANSITION: 'Deze statusovergang is niet toegestaan vanuit de huidige status.',
+    AUTH_ERROR: 'Uw sessie is verlopen — log opnieuw in.',
+    UNAUTHORIZED: 'Uw sessie is verlopen — log opnieuw in.',
+    FORBIDDEN: 'U hebt geen toegang tot deze actie.',
+    NOT_FOUND: 'Het gevraagde item bestaat niet (meer).',
+    CONFLICT: 'Dit conflicteert met bestaande gegevens — vernieuw de pagina en probeer opnieuw.',
+    RATE_LIMITED: 'Te veel verzoeken — wacht even en probeer opnieuw.',
+    TOO_MANY_REQUESTS: 'Te veel verzoeken — wacht even en probeer opnieuw.',
+    PAYLOAD_TOO_LARGE: 'De handtekening is te groot.',
+    INTERNAL_ERROR: 'Er ging iets mis op de server — probeer het zo opnieuw.',
+    SERVER_ERROR: 'Er ging iets mis op de server — probeer het zo opnieuw.',
+};
+function apiErrorMessage(json, fallback) {
+    const code = json?.error?.code || json?.code;
+    if (code && ERROR_CODE_MESSAGES[code]) return ERROR_CODE_MESSAGES[code];
+    return json?.error?.message || json?.message || fallback;
+}
+
 // ── State ──────────────────────────────────────────────────────
 function storedCustomer() {
     try { return JSON.parse(localStorage.getItem('portal_customer') || 'null'); }
@@ -42,8 +67,7 @@ async function api(endpoint, options = {}) {
     try {
         const res = await fetch(url, {
             ...options, headers,
-            signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout
-                ? AbortSignal.timeout(30_000) : undefined,
+            signal: timeoutSignal(),
         });
         const json = await res.json().catch(() => null);
 
@@ -53,8 +77,8 @@ async function api(endpoint, options = {}) {
             return null;
         }
 
-        if (!res.ok) {
-            throw new Error(json?.error?.message || 'Er is een fout opgetreden');
+        if (!res.ok || json?.success === false) {
+            throw new Error(apiErrorMessage(json, 'Er is een fout opgetreden'));
         }
 
         return json?.data ?? null;
@@ -62,13 +86,16 @@ async function api(endpoint, options = {}) {
         state.error = (e?.name === 'TimeoutError' || e?.name === 'AbortError')
             ? 'De server reageert niet — probeer opnieuw.'
             : (e?.message || 'Er is een fout opgetreden');
-        render();
+        // Geen render() hier: dat herbouwde de pagina en wiste bv.
+        // een net gezette handtekening of ingevuld formulier.
+        // Loaders renderen zelf na afloop; acties tonen state.error.
         return null;
     }
 }
 
 // ── Auth ───────────────────────────────────────────────────────
 async function login(email, password) {
+    if (state.loading) return;
     state.loading = true;
     state.error = null;
     render();
@@ -77,12 +104,15 @@ async function login(email, password) {
         const res = await fetch(`${API_BASE}/auth/login`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, password })
+            body: JSON.stringify({ email, password }),
+            signal: timeoutSignal()
         });
         const json = await res.json().catch(() => null);
 
-        if (!res.ok || !json?.data?.token) {
-            state.error = json?.error?.message || 'Inloggen mislukt';
+        if (!res.ok || json?.success === false || !json?.data?.token) {
+            state.error = res.status === 401
+                ? 'Ongeldige inloggegevens'
+                : apiErrorMessage(json, 'Inloggen mislukt');
             state.loading = false;
             render();
             return;
@@ -107,6 +137,8 @@ function logout() {
     state.token = null;
     state.customer = null;
     state.data = {};
+    state.currentPage = 'dashboard';
+    if (state.authView !== 'reset') state.authView = 'login';
     localStorage.removeItem('portal_token');
     localStorage.removeItem('portal_customer');
     render();
@@ -114,6 +146,7 @@ function logout() {
 
 // ── Forgot Password ───────────────────────────────────────────
 async function forgotPassword(email) {
+    if (state.loading) return;
     state.loading = true;
     state.error = null;
     render();
@@ -122,7 +155,8 @@ async function forgotPassword(email) {
         const res = await fetch(`${API_BASE}/auth/forgot-password`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email })
+            body: JSON.stringify({ email }),
+            signal: timeoutSignal()
         });
         await res.json().catch(() => null);
         // Altijd dezelfde uitkomst tonen, ook als het adres onbekend is:
@@ -138,6 +172,7 @@ async function forgotPassword(email) {
 }
 
 async function resetPassword(token, password, confirmPassword) {
+    if (state.loading) return;
     if (password !== confirmPassword) {
         state.error = 'Wachtwoorden komen niet overeen';
         render();
@@ -157,12 +192,13 @@ async function resetPassword(token, password, confirmPassword) {
         const res = await fetch(`${API_BASE}/auth/reset-password`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ token, password })
+            body: JSON.stringify({ token, password }),
+            signal: timeoutSignal()
         });
-        const json = await res.json();
+        const json = await res.json().catch(() => null);
 
-        if (!res.ok) {
-            state.error = json.error?.message || 'Er is een fout opgetreden';
+        if (!res.ok || json?.success === false) {
+            state.error = apiErrorMessage(json, 'Er is een fout opgetreden');
         } else {
             state.authView = 'reset-success';
             state.resetToken = null;
@@ -845,7 +881,12 @@ function profileField(label, value) {
 }
 
 // ── Helpers ─────────────────────────────────────────────────────
-function escHtml(str) { const d = document.createElement('div'); d.textContent = str ?? ''; return d.innerHTML; }
+function escHtml(str) {
+    // Ook quotes escapen (zoals esc() in de beheer-UI), zodat de
+    // uitkomst veilig is in attributen én tekst.
+    return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
 function fmt(n) { const v = parseFloat(n); return (Number.isNaN(v) ? 0 : v).toFixed(2).replace('.', ','); }
 function fmtDate(d) {
     if (!d) return '-';
@@ -953,8 +994,12 @@ async function submitSignature(quoteId) {
         alert('✅ Offerte succesvol ondertekend! Dank u voor uw goedkeuring.');
         navigate('quote-detail', quoteId);
     } else {
-        btn.disabled = false;
-        btn.innerHTML = '✅ Offerte ondertekenen';
+        // Handtekening blijft staan (api() rendert niet meer opnieuw):
+        // alleen de knop vrijgeven zodat opnieuw proberen kan.
+        if (state.error) alert(state.error);
+        const btn2 = document.getElementById('submitSignature') || btn;
+        btn2.disabled = false;
+        btn2.innerHTML = '✅ Offerte ondertekenen';
     }
 }
 
@@ -1021,6 +1066,7 @@ function attachEvents() {
                     new_password: document.getElementById('newPassword').value
                 })
             });
+            if (!data && state.error) alert(state.error);
             if (data) {
                 alert('Wachtwoord succesvol gewijzigd.');
                 const cur = document.getElementById('currentPassword');

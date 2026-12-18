@@ -6,7 +6,7 @@
  */
 
 import { API, token, allWO, DATA } from '../state.js';
-import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw } from '../api.js';
+import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
 import { esc, fmtDate } from '../utils.js';
 import { doLogout } from '../auth.js';
 
@@ -154,7 +154,7 @@ export async function openNewAfspraak(preDate) {
         return;
       }
       if (r.ok) {
-        const j = await r.json();
+        const j = await readJson(r);
         personeel = (j.data && Array.isArray(j.data.items)) ? j.data.items : [];
         DATA.personeel = personeel;
       }
@@ -206,8 +206,8 @@ export async function saveNewAfspraak() {
       headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
       body: JSON.stringify(payload),
     });
-    const j = await r.json();
-    if (j.success || r.ok) {
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
       const saved = j.data || {};
       const emp = (DATA.personeel||[]).find(e => e.id == empId);
       if (!DATA.planning) DATA.planning = [];
@@ -225,7 +225,7 @@ export async function saveNewAfspraak() {
       btn.disabled = false; btn.textContent = 'Afspraak aanmaken';
     }
   } catch(e) {
-    errEl.textContent = 'Verbindingsfout: ' + e.message;
+    errEl.textContent = networkErrorMessage(e);
     errEl.style.display = 'block';
     btn.disabled = false; btn.textContent = 'Afspraak aanmaken';
   }
@@ -297,8 +297,8 @@ export async function savePlanEdit(id) {
       headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
       body: JSON.stringify(payload),
     });
-    const j = await r.json();
-    if (j.success || r.ok) {
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
       const idx = (DATA.planning||[]).findIndex(x => x.id == id);
       if (idx >= 0) DATA.planning[idx] = { ...DATA.planning[idx], ...payload, ...(j.data||{}) };
       renderPlanning();
@@ -309,7 +309,7 @@ export async function savePlanEdit(id) {
       btn.disabled = false; btn.textContent = 'Opslaan';
     }
   } catch(e) {
-    errEl.textContent = 'Verbindingsfout: ' + e.message;
+    errEl.textContent = networkErrorMessage(e);
     errEl.style.display = 'block';
     btn.disabled = false; btn.textContent = 'Opslaan';
   }
@@ -329,8 +329,8 @@ export async function deletePlanItem(id) {
       DATA.planning = (DATA.planning||[]).filter(x => x.id != id);
       renderPlanning();
       window.closeModal('mo-wo');
-    } else { const j = await r.json().catch(() => ({})); alert('Fout bij verwijderen: ' + (j.error?.message || r.status)); }
-  } catch(e) { alert('Verbindingsfout — probeer opnieuw'); }
+    } else { const j = await readJson(r); alert('Fout bij verwijderen: ' + apiErrorMessage(j, 'HTTP ' + r.status)); }
+  } catch(e) { alert(networkErrorMessage(e)); }
   finally { _deletingPlan = false; }
 }
 

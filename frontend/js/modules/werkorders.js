@@ -6,7 +6,7 @@
  */
 
 import { API, token, allWO, allKlanten, allFacturen, allBestellingen, DATA, setAllWO } from '../state.js';
-import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw } from '../api.js';
+import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
 import { esc, fmtDate, fmtEur, plateHTML, woStatusBadge, woStatusLabel, invStatusBadge, WO_COLS, WO_STATUSES, WO_STATUS_SEQUENCE, woStatusLevel, WO_STATUS_SELECT_CLASS } from '../utils.js';
 
 let woFilter = '', woStatusFilter = '';
@@ -85,7 +85,9 @@ function applyWOFilter() {
   renderWerkorders(list);
 }
 
+let _woDetailSeq = 0;
 export async function openWO(id) {
+  const seq = ++_woDetailSeq;
   const wo = allWO.find(w => w.id == id);
   const mo = document.getElementById('mo-wo');
   document.getElementById('mo-wo-content').innerHTML = `<div class="u42"><div class="spin u30"></div>Laden…</div>`;
@@ -93,6 +95,7 @@ export async function openWO(id) {
   if (!wo) { document.getElementById('mo-wo-content').innerHTML = '<div class="u70">Werkorder niet gevonden.</div>'; return; }
 
   const linesResp = await apiFetchMeta(`workorder-lines?workorder_id=${id}&per_page=100`);
+  if (seq !== _woDetailSeq) return; // nieuwere werkorder geopend: stale antwoord negeren
   const lines = linesResp.data?.items || [];
 
   // Huidige status altijd als optie tonen, ook als het een legacy
@@ -225,8 +228,8 @@ export async function saveWoLijn(woId) {
       headers: {Authorization: `Bearer ${token}`, 'Content-Type': 'application/json'},
       body: JSON.stringify(payload),
     });
-    const j = await r.json();
-    if (j.success || r.ok) {
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
       const woIdx = allWO.findIndex(w => w.id == woId);
       if (woIdx >= 0) {
         allWO[woIdx].total_cost = (parseFloat(allWO[woIdx].total_cost||0) + total).toFixed(2);
@@ -242,7 +245,7 @@ export async function saveWoLijn(woId) {
       btn.disabled = false; btn.innerHTML = '&#43; Toevoegen';
     }
   } catch(e) {
-    errEl.textContent = 'Verbindingsfout: ' + e.message;
+    errEl.textContent = networkErrorMessage(e);
     errEl.style.display = 'block';
     btn.disabled = false; btn.innerHTML = '&#43; Toevoegen';
   }
@@ -316,8 +319,8 @@ export async function saveNewWO() {
       headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
       body: JSON.stringify(body),
     });
-    const j = await r.json();
-    if (j.success) {
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
       const newWO = j.data;
       allWO.unshift(newWO);
       renderWerkorders();
@@ -330,7 +333,7 @@ export async function saveNewWO() {
       btn.disabled = false; btn.textContent = 'Werkorder aanmaken';
     }
   } catch(e) {
-    errEl.textContent = 'Verbindingsfout: ' + e.message;
+    errEl.textContent = networkErrorMessage(e);
     errEl.style.display = 'block';
     btn.disabled = false; btn.textContent = 'Werkorder aanmaken';
   }
@@ -360,8 +363,8 @@ export async function updateWOStatus(id, newStatus, withWarning = false) {
       headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
       body: JSON.stringify({status: newStatus}),
     });
-    const j = await r.json();
-    if (j.success) {
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
       const idx = allWO.findIndex(w => w.id == id);
       if (idx >= 0) allWO[idx].status = newStatus;
       renderWerkorders();
@@ -409,7 +412,7 @@ export async function markUitEigenVoorraad(lineId, checkboxEl) {
   } catch(e) {
     checkboxEl.checked  = false;
     checkboxEl.disabled = false;
-    alert('❌ Netwerkfout: ' + e.message);
+    alert('❌ ' + networkErrorMessage(e));
   }
 }
 
@@ -434,7 +437,7 @@ export async function bestelOnderdelenFromWO(woId) {
       if (btn) { btn.disabled = false; btn.innerHTML = '🛒 Bestel onderdelen'; }
     }
   } catch (e) {
-    alert('❌ Netwerkfout: ' + e.message);
+    alert('❌ ' + networkErrorMessage(e));
     if (btn) { btn.disabled = false; btn.innerHTML = '🛒 Bestel onderdelen'; }
   }
 }
@@ -449,8 +452,8 @@ export async function createInvoiceFromWO(woId) {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
     });
-    const j = await r.json();
-    if (j.success) {
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
       const inv   = j.data?.invoice || {};
       const lines = j.data?.lines  || [];
       allFacturen.unshift({ ...inv, lines });

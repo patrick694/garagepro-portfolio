@@ -9,7 +9,7 @@ import {
   token, setToken, refreshToken, setRefreshToken, DATA,
   setAllWO, setAllKlanten, setAllFacturen, setAllLeveranciers, setAllBestellingen,
 } from './state.js';
-import { buildApiUrl } from './api.js';
+import { buildApiUrl, apiErrorMessage, networkErrorMessage } from './api.js';
 
 export function checkAuth() {
   if (!token) {
@@ -47,7 +47,7 @@ export async function doLogin() {
         ? AbortSignal.timeout(30_000) : undefined,
     });
     const j = await r.json().catch(() => null);
-    if (r.ok && j.success && j.data && j.data.token) {
+    if (r.ok && j?.success && j.data?.token) {
       setToken(j.data.token);
       localStorage.setItem('auth_token', j.data.token);
       if (j.data.refresh_token) {
@@ -59,13 +59,19 @@ export async function doLogin() {
       import('./app.js').then(m => m.initApp());
     } else {
       passEl.value = '';
-      err.textContent = j?.error?.message || j?.message || 'Ongeldige inloggegevens';
+      // 401 altijd generiek (geen account-enumeratie via de melding),
+      // 429/5xx via de NL-codemapping; nooit ruwe backendtekst.
+      err.textContent = r.status === 401
+        ? 'Ongeldige inloggegevens'
+        : apiErrorMessage(j, r.status >= 500
+          ? 'Er ging iets mis op de server — probeer het zo opnieuw.'
+          : 'Ongeldige inloggegevens');
       err.style.display = 'block';
       passEl.focus();
     }
   } catch (e) {
     passEl.value = '';
-    err.textContent = 'Verbindingsfout — probeer opnieuw';
+    err.textContent = networkErrorMessage(e);
     err.style.display = 'block';
   } finally {
     btn.innerHTML = 'Aanmelden';
@@ -180,7 +186,29 @@ function clearLocalSession() {
     el.classList.add('hidden');
     el.classList.remove('open');
   });
+  // Gerenderde bedrijfsdata ook uit de DOM halen, niet alleen uit
+  // het geheugen: achter het login-overlay bleef anders alles
+  // staan (zichtbaar via devtools/overlay weghalen op een gedeelde pc).
+  // Alleen dynamische containers; statische formulieren blijven heel
+  // zodat opnieuw inloggen zonder reload werkt.
+  ['klanten-list', 'klant-detail', 'lev-list', 'lev-detail',
+   'dash-wo-tbody', 'dash-facturen-list', 'fact-tbody', 'fd-content',
+   'mo-wo-content', 'mbd-content', 'inst-content', 'kas-tbody',
+   'kas-summary', 'vr-tbody', 'best-tbody', 'con-tbody', 'fleet-tbody',
+   'gr-tbody', 'tijd-tbody', 'pers-grid', 'planning-cal',
+   'brug-wo-banner', 'brug-wo-list', 'brug-emp-grid', 'vc-grid',
+   'ch-grid', 'wo-kanban', 'wo-list', 'vt-tbody', 'planning-list',
+   'stat-wo', 'stat-fact', 'stat-klanten', 'stat-lev',
+  ].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = ''; });
+  document.querySelectorAll('[id^="kpi-"]').forEach(el => { el.textContent = ''; });
+  const userName = document.getElementById('user-name');
+  if (userName) userName.textContent = '';
+  const userAvatar = document.getElementById('user-avatar');
+  if (userAvatar) userAvatar.textContent = '';
+  const keuring = document.getElementById('keuring-alert');
+  if (keuring) keuring.style.display = 'none';
   document.getElementById('login-overlay')?.classList.remove('hidden');
+  document.getElementById('login-user')?.focus();
 }
 
 export function doLogout() {

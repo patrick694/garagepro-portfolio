@@ -6,7 +6,7 @@
  */
 
 import { API, token, allWO, allKlanten, DATA } from '../state.js';
-import { apiErrorMessage, apiFetchRaw } from '../api.js';
+import { apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
 import { esc, fmtDate, fmtEur, plateHTML, woStatusBadge } from '../utils.js';
 
 let vtFilter = '', vtBrandstof = '';
@@ -120,8 +120,8 @@ export async function saveNewVoertuig() {
       headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
       body: JSON.stringify(payload),
     });
-    const j = await r.json();
-    if (j.success || r.ok) {
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
       const saved = j.data || {};
       const klant = allKlanten.find(k => k.id == klantId);
       const newVt = { id: saved.id || Date.now(), ...payload, customer_name: klant?.name || '', ...saved };
@@ -135,7 +135,7 @@ export async function saveNewVoertuig() {
       btn.disabled = false; btn.textContent = 'Voertuig toevoegen';
     }
   } catch(e) {
-    errEl.textContent = 'Verbindingsfout: ' + e.message;
+    errEl.textContent = networkErrorMessage(e);
     errEl.style.display = 'block';
     btn.disabled = false; btn.textContent = 'Voertuig toevoegen';
   }

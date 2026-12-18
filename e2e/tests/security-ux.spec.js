@@ -77,3 +77,71 @@ test('labels zijn gekoppeld aan velden (a11y)', async ({ page }) => {
   });
   expect(labelFor).toBeGreaterThan(0);
 });
+
+test('foutcontract: INVALID_TRANSITION geeft NL-melding (400 én 422)', async ({ page }) => {
+  await login(page);
+  const msgs = await page.evaluate(() => [
+    window.apiErrorMessage({ success: false, error: { code: 'INVALID_TRANSITION', message: 'Invalid status transition' } }),
+    window.apiErrorMessage({ success: false, error: { code: 'INVALID_TRANSITION', message: 'x', details: { allowed: ['IN_PROGRESS'] } } }),
+    window.apiErrorMessage({ success: false, error: { code: 'INTERNAL_ERROR', message: 'SQLSTATE[42S02] secret table' } }),
+    window.apiErrorMessage({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Validatie mislukt', details: { email: ['Ongeldig emailadres'] } } }),
+    window.isApiSuccess({ ok: true }, { success: false }),
+    window.isApiSuccess({ ok: false }, { success: true }),
+    window.isApiSuccess({ ok: true }, { success: true }),
+  ]);
+  expect(msgs[0]).toContain('statusovergang is niet toegestaan');
+  expect(msgs[0]).not.toContain('Invalid');
+  expect(msgs[1]).toContain('IN_PROGRESS');
+  expect(msgs[2]).not.toContain('SQLSTATE');
+  expect(msgs[3]).toContain('Ongeldig emailadres');
+  expect(msgs.slice(4)).toEqual([false, false, true]);
+});
+
+test('statuswissel met 422 INVALID_TRANSITION: NL-alert en select teruggedraaid', async ({ page }) => {
+  await login(page);
+  await nav(page, 'Werkorders', 'werkorders');
+  const card = page.locator('#wo-kanban .k-card').first();
+  await expect(card).toBeVisible({ timeout: 15_000 });
+  await card.click();
+  const sel = page.locator('select[id^="wo-status-sel-"]');
+  await expect(sel).toBeVisible({ timeout: 15_000 });
+  const original = await sel.inputValue();
+  const target = await sel.evaluate((el, cur) =>
+    [...el.options].find(o => !o.disabled && o.value !== cur)?.value, original);
+  expect(target).toBeTruthy();
+
+  await page.route('**/api/v1/workorders/*', route => {
+    if (route.request().method() !== 'PUT') return route.continue();
+    return route.fulfill({
+      status: 422,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        success: false,
+        error: { code: 'INVALID_TRANSITION', message: 'Invalid status transition from X to Y' },
+      }),
+    });
+  });
+  const dialogs = [];
+  page.on('dialog', async d => { dialogs.push(d.message()); await d.accept(); });
+  await sel.selectOption(target);
+  await expect.poll(() => dialogs.some(m => m.includes('statusovergang is niet toegestaan')),
+    { timeout: 15_000 }).toBe(true);
+  expect(dialogs.join(' ')).not.toContain('Invalid status transition');
+  await expect(sel).toHaveValue(original);
+});
+
+test('uitloggen wist gerenderde bedrijfsdata uit de DOM', async ({ page }) => {
+  await login(page);
+  await nav(page, 'Klanten', 'klanten');
+  await expect(page.locator('#klanten-list .kl-item').first()).toBeVisible({ timeout: 15_000 });
+  await page.evaluate(() => window.doLogout());
+  await expect(page.locator('#login-overlay')).toBeVisible();
+  const leftover = await page.evaluate(() => ({
+    klanten: document.getElementById('klanten-list').innerHTML,
+    detail: document.getElementById('klant-detail').innerHTML,
+    token: localStorage.getItem('auth_token'),
+  }));
+  expect(leftover.klanten).toBe('');
+  expect(leftover.detail).toBe('');
+  expect(leftover.token).toBeNull();
+});

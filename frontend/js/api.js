@@ -47,8 +47,67 @@ export async function parseJsonSafe(response) {
   try { return await response.json(); } catch (_) { return null; }
 }
 
+/**
+ * Variant voor mutatie-callers die daarna j.success/j.data lezen:
+ * een niet-JSON antwoord (500-HTML, lege body) geeft {} in plaats van
+ * een throw, zodat de fouttak met een nette melding loopt in plaats
+ * van de catch met een ruwe "Unexpected token"-melding.
+ */
+export async function readJson(response) {
+  return (await parseJsonSafe(response)) ?? {};
+}
+
+/**
+ * Eén success-definitie voor alle mutaties: HTTP ok én geen
+ * success:false in de body. Het oude `j.success || r.ok` maskeerde
+ * een 200-met-success:false als gelukt (UI toonde de nieuwe status
+ * terwijl de server niets had opgeslagen).
+ */
+export function isApiSuccess(response, payload) {
+  return !!response?.ok && payload?.success !== false;
+}
+
+/** Nette NL-melding voor netwerk-/timeoutfouten; nooit e.message ruw. */
+export function networkErrorMessage(e) {
+  return e?.name === 'TimeoutError' || e?.name === 'AbortError'
+    ? 'De server reageert niet (timeout) — probeer opnieuw'
+    : 'Verbindingsfout — controleer je verbinding en probeer opnieuw';
+}
+
+// Bekende foutcodes krijgen altijd een NL-melding, ongeacht de
+// HTTP-status (INVALID_TRANSITION was 400 en wordt mogelijk 422:
+// de UI mag van die wissel niets merken) en ongeacht de ruwe
+// backendtekst (Engels, of details die niet naar de gebruiker horen).
+const ERROR_CODE_MESSAGES = {
+  INVALID_TRANSITION: 'Deze statusovergang is niet toegestaan vanuit de huidige status.',
+  INVALID_JSON: 'Het verzoek kon niet worden verwerkt — probeer opnieuw.',
+  AUTH_ERROR: 'Niet ingelogd of sessie verlopen — log opnieuw in.',
+  UNAUTHORIZED: 'Niet ingelogd of sessie verlopen — log opnieuw in.',
+  FORBIDDEN: 'Je hebt geen toegang tot deze actie.',
+  NOT_FOUND: 'Het gevraagde item bestaat niet (meer).',
+  CONFLICT: 'Dit conflicteert met bestaande gegevens — vernieuw de pagina en probeer opnieuw.',
+  RATE_LIMITED: 'Te veel verzoeken — wacht even en probeer opnieuw.',
+  TOO_MANY_REQUESTS: 'Te veel verzoeken — wacht even en probeer opnieuw.',
+  PAYLOAD_TOO_LARGE: 'Het bestand of de handtekening is te groot.',
+  INTERNAL_ERROR: 'Er ging iets mis op de server — probeer het zo opnieuw.',
+  SERVER_ERROR: 'Er ging iets mis op de server — probeer het zo opnieuw.',
+};
+
 export function apiErrorMessage(payload, fallback = 'Onbekende fout') {
   if (!payload) return fallback;
+  const code = payload.error?.code || payload.code;
+  if (code && ERROR_CODE_MESSAGES[code]) {
+    // Alleen bij INVALID_TRANSITION zijn details voor de gebruiker
+    // nuttig (bv. toegestane statussen); de rest blijft generiek.
+    if (code === 'INVALID_TRANSITION') {
+      const d = payload.error?.details ?? payload.details;
+      const allowed = d?.allowed ?? d?.allowed_statuses ?? d?.toegestane_statussen;
+      if (Array.isArray(allowed) && allowed.length) {
+        return `${ERROR_CODE_MESSAGES[code]} Toegestaan: ${allowed.join(', ')}.`;
+      }
+    }
+    return ERROR_CODE_MESSAGES[code];
+  }
   let base = '';
   if (typeof payload.error === 'string' && payload.error.trim()) base = payload.error;
   else if (payload.error && typeof payload.error.message === 'string' && payload.error.message.trim()) base = payload.error.message;
@@ -90,7 +149,7 @@ export async function apiFetch(endpoint, params = '', method = 'GET', body = nul
       }
       doLogout(); return null;
     }
-    if (!r.ok) {
+    if (!r.ok || j?.success === false) {
       if (upperMethod === 'GET') notifyReadError(r.status);
       return {
         success: false,
@@ -104,11 +163,8 @@ export async function apiFetch(endpoint, params = '', method = 'GET', body = nul
     return j ?? { success: true, data: null };
   } catch (e) {
     // Geen ruwe netwerk-/timeoutmelding naar de gebruiker lekken.
-    const msg = e?.name === 'TimeoutError' || e?.name === 'AbortError'
-      ? 'De server reageert niet (timeout) — probeer opnieuw'
-      : 'Verbindingsfout — controleer je verbinding en probeer opnieuw';
     if ((method || 'GET').toUpperCase() === 'GET') { notifyReadError(0); return []; }
-    return { success: false, error: { message: msg } };
+    return { success: false, status: 0, error: { message: networkErrorMessage(e) } };
   }
 }
 
@@ -143,7 +199,7 @@ export async function apiFetchMeta(endpoint, params = '', _retried = false) {
       doLogout(); return { data: [], meta: {} };
     }
     const j = await parseJsonSafe(r);
-    if (!r.ok) {
+    if (!r.ok || j?.success === false) {
       // Foutpayload niet als data doorgeven (callers renderen j.data);
       // error/message blijven beschikbaar voor apiErrorMessage().
       notifyReadError(r.status);
@@ -178,6 +234,12 @@ function extractTotal(resp, fallback) {
 export async function fetchAll(endpoint) {
   const perPage = 100;
   const first = await apiFetchMeta(endpoint, `?per_page=${perPage}&page=1`);
+  // Fout expliciet doorgeven: zonder dit zag refreshData een
+  // serverfout als "0 rijen" en wiste het alle geladen data.
+  if (first?.success === false) {
+    return { success: false, status: first.status, error: first.error,
+      data: { items: [], total: 0 } };
+  }
   const items0 = extractItems(first);
   const total = extractTotal(first, null);
   if (total !== null) {
@@ -189,6 +251,11 @@ export async function fetchAll(endpoint) {
       Array.from({ length: pages - 1 }, (_, i) =>
         apiFetchMeta(endpoint, `?per_page=${perPage}&page=${i + 2}`))
     );
+    if (rest.some(r => r?.success === false)) {
+      // Deels geladen is erger dan oud: caller houdt vorige data.
+      return { success: false, status: rest.find(r => r?.success === false)?.status,
+        data: { items: [], total: 0 } };
+    }
     const all = [...items0];
     rest.forEach(r => all.push(...extractItems(r)));
     return { data: { items: all, total } };
@@ -197,6 +264,9 @@ export async function fetchAll(endpoint) {
   let page = 2;
   while (all.length >= (page - 1) * perPage && items0.length === perPage && page <= 50) {
     const resp = await apiFetchMeta(endpoint, `?per_page=${perPage}&page=${page}`);
+    if (resp?.success === false) {
+      return { success: false, status: resp.status, data: { items: [], total: 0 } };
+    }
     const items = extractItems(resp);
     all.push(...items);
     if (items.length < perPage) break;
@@ -207,7 +277,9 @@ export async function fetchAll(endpoint) {
 
 export async function fetchAllVehicles() {
   const resp = await fetchAll('vehicles');
-  return resp.data.items;
+  // null = laden mislukt (caller houdt vorige voertuigen);
+  // [] = echt geen voertuigen.
+  return resp.success === false ? null : resp.data.items;
 }
 
 // ── Register globals for inline onclick handlers ──
@@ -215,4 +287,6 @@ window.apiFetch = apiFetch;
 window.apiFetchRaw = apiFetchRaw;
 window.apiFetchMeta = apiFetchMeta;
 window.apiErrorMessage = apiErrorMessage;
+window.isApiSuccess = isApiSuccess;
+window.networkErrorMessage = networkErrorMessage;
 window.buildApiUrl = buildApiUrl;

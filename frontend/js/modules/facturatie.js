@@ -6,7 +6,7 @@
  */
 
 import { API, token, allWO, allKlanten, allFacturen } from '../state.js';
-import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw } from '../api.js';
+import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
 import { esc, fmtDate, fmtEur, invStatusBadge } from '../utils.js';
 
 export function renderFacturen(list) {
@@ -35,8 +35,10 @@ export function filterFacturen(s) {
   renderFacturen(s ? allFacturen.filter(f => f.payment_status === s) : allFacturen);
 }
 
+let _factDetailSeq = 0;
 export async function openFactuurDetail(id) {
   if (!id) return;
+  const seq = ++_factDetailSeq;
   const mo  = document.getElementById('mo-fact-detail');
   const fdEl = document.getElementById('fd-content');
   fdEl.innerHTML = '<div class="u42"><div class="spin u30"></div>Laden\u2026</div>';
@@ -46,8 +48,9 @@ export async function openFactuurDetail(id) {
       apiFetchRaw(`${API}/invoices/${id}`,                              {headers:{Authorization:`Bearer ${token}`}}),
       apiFetchRaw(`${API}/invoice-lines?invoice_id=${id}&per_page=50`, {headers:{Authorization:`Bearer ${token}`}})
     ]);
-    const fj = await fr.json();
-    const lj = await lr.json();
+    const fj = await readJson(fr);
+    const lj = await readJson(lr);
+    if (seq !== _factDetailSeq) return; // nieuwere factuur geopend: stale antwoord negeren
     const f = fj.data || fj.invoice || fj;
     const lines = lj.data?.items || lj.data || lj.items || (Array.isArray(lj) ? lj : []);
     if (!f || !f.id) { fdEl.innerHTML = '<div class="u70">Factuur niet gevonden.</div>'; return; }
@@ -109,7 +112,7 @@ export async function openFactuurDetail(id) {
         <button class="btn-p" data-action-click="downloadFactuurPdf" data-args-click='[${f.id},{"$event":1}]'>PDF downloaden</button>
       </div>`;
   } catch(e) {
-    document.getElementById('fd-content').innerHTML = `<div class="u70">Fout: ${esc(e.message)}</div>`;
+    if (seq === _factDetailSeq) document.getElementById('fd-content').innerHTML = `<div class="u70">${esc(networkErrorMessage(e))}</div>`;
   }
 }
 
@@ -122,8 +125,8 @@ export async function updateFactuurStatus(id, status) {
       headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},
       body: JSON.stringify({payment_status: status})
     });
-    const j = await r.json();
-    if (j.success || r.ok) {
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
       const idx = allFacturen.findIndex(x => x.id == id);
       if (idx >= 0) allFacturen[idx].payment_status = status;
       renderFacturen();
@@ -172,7 +175,7 @@ export async function sendFactuurEmail(id, e) {
     }
   } catch(err) {
     console.error('sendFactuurEmail error:', err);
-    alert('Fout bij versturen: ' + err.message);
+    alert(networkErrorMessage(err));
   }
 }
 
@@ -247,8 +250,8 @@ export async function saveNewFactuur() {
       headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
       body: JSON.stringify(payload),
     });
-    const j = await r.json();
-    if (j.success) {
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
       const saved = j.data || j.invoice || {};
       allFacturen.unshift({
         id:             saved.id || Date.now(),
@@ -273,7 +276,7 @@ export async function saveNewFactuur() {
       btn.disabled = false; btn.textContent = 'Factuur aanmaken';
     }
   } catch(e) {
-    errEl.textContent = 'Verbindingsfout: ' + e.message;
+    errEl.textContent = networkErrorMessage(e);
     errEl.style.display = 'block';
     btn.disabled = false; btn.textContent = 'Factuur aanmaken';
   }

@@ -6,7 +6,7 @@
  */
 
 import { API, token, allWO, DATA } from '../state.js';
-import { apiErrorMessage, apiFetchRaw } from '../api.js';
+import { apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
 import { esc, fmtDate, csvCell } from '../utils.js';
 import { addLaborLine } from './werkbrug.js';
 
@@ -198,8 +198,8 @@ export async function swStop() {
       headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
       body: JSON.stringify(payload),
     });
-    const j = await r.json();
-    if (j.success || r.ok) {
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
       const saved = j.data || {};
       if (!DATA.tijd) DATA.tijd = [];
       DATA.tijd.unshift({ id: saved.id || Date.now(), employee_name: empName, ...payload, ...saved });
@@ -216,7 +216,7 @@ export async function swStop() {
       if (!swPaused) { swStartTime = Date.now() - (totalActiveSecs - swElapsed) * 1000; swInterval = setInterval(swTick, 500); }
     }
   } catch(e) {
-    errEl.textContent = 'Verbindingsfout: ' + e.message;
+    errEl.textContent = networkErrorMessage(e);
     errEl.style.display = 'block';
     stopBtn.disabled = false; stopBtn.textContent = origTxt;
     if (!swPaused) { swStartTime = Date.now() - (totalActiveSecs - swElapsed) * 1000; swInterval = setInterval(swTick, 500); }
@@ -312,8 +312,8 @@ export async function saveNewTijdregistratie() {
       headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
       body: JSON.stringify(payload),
     });
-    const j = await r.json();
-    if (j.success || r.ok) {
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
       const saved = j.data || {};
       if (!DATA.tijd) DATA.tijd = [];
       DATA.tijd.unshift({ id: saved.id || Date.now(), employee_name: empName, ...payload, ...saved });
@@ -328,7 +328,7 @@ export async function saveNewTijdregistratie() {
       btn.disabled = false; btn.textContent = 'Registratie toevoegen';
     }
   } catch(e) {
-    errEl.textContent = 'Verbindingsfout: ' + e.message;
+    errEl.textContent = networkErrorMessage(e);
     errEl.style.display = 'block';
     btn.disabled = false; btn.textContent = 'Registratie toevoegen';
   }

@@ -6,7 +6,7 @@
  */
 
 import { API, token, allWO, DATA } from '../state.js';
-import { apiErrorMessage, apiFetchRaw } from '../api.js';
+import { apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
 import { esc, WO_STATUSES } from '../utils.js';
 
 let LABOR_RATE = parseInt(localStorage.getItem('gp_labor_rate')||'60',10) || 60;
@@ -302,8 +302,8 @@ export async function brugStop() {
       method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
       body: JSON.stringify(payload),
     });
-    const j = await r.json();
-    if (j.success || r.ok) {
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
       brugRunning = false; brugPaused = false;
       if (!DATA.tijd) DATA.tijd = [];
       DATA.tijd.unshift({...(j.data||{}), ...payload, employee_name: brugEmpName});

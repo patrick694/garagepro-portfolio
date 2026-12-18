@@ -13,7 +13,7 @@ import {
   allWO, allKlanten, allFacturen,
   allLeveranciers, allBestellingen,
 } from '../state.js';
-import { apiFetch, apiErrorMessage, apiFetchRaw } from '../api.js';
+import { apiFetch, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
 import {
   esc, fmtDate, fmtEur, plateHTML,
   initials, avatarColor, isValidEmailAddress, invStatusBadge, csvCell,
@@ -82,8 +82,8 @@ export async function saveKasboekEntry() {
       method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
       body: JSON.stringify(payload),
     });
-    const j = await r.json();
-    if (j.success) {
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
       const saved = j.data || j.entry || {};
       if (!DATA.kas) DATA.kas = [];
       DATA.kas.unshift({ id: saved.id || Date.now(), ...payload, ...saved });
@@ -99,7 +99,7 @@ export async function saveKasboekEntry() {
       errEl.style.display = 'block';
     }
   } catch(e) {
-    errEl.textContent = 'Verbindingsfout: ' + e.message;
+    errEl.textContent = networkErrorMessage(e);
     errEl.style.display = 'block';
   }
   btn.disabled = false; btn.textContent = 'Boeken';
@@ -117,7 +117,7 @@ export async function exportKasboekCODA() {
     } else {
       alert('CODA export niet beschikbaar. Controleer integratie-instellingen.');
     }
-  } catch(e) { alert('CODA export mislukt: ' + e.message); }
+  } catch(e) { alert('CODA export mislukt — ' + networkErrorMessage(e)); }
 }
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -202,8 +202,8 @@ export async function saveNewArtikel() {
       method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
       body: JSON.stringify(payload),
     });
-    const j = await r.json();
-    if (j.success) {
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
       const saved = j.data || j.item || {};
       if (!DATA.voorraad) DATA.voorraad = [];
       DATA.voorraad.unshift({ id: saved.id || Date.now(), ...payload, ...saved });
@@ -214,7 +214,7 @@ export async function saveNewArtikel() {
       errEl.style.display = 'block'; btn.disabled = false; btn.textContent = 'Artikel aanmaken';
     }
   } catch(e) {
-    errEl.textContent = 'Verbindingsfout: ' + e.message;
+    errEl.textContent = networkErrorMessage(e);
     errEl.style.display = 'block'; btn.disabled = false; btn.textContent = 'Artikel aanmaken';
   }
 }
@@ -222,24 +222,45 @@ export async function saveNewArtikel() {
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
    LEVERANCIERS
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+let _selectedLevId = null;
+
 export function renderLeveranciers(list) {
   const levs = list || allLeveranciers;
   document.getElementById('lev-subtitle').textContent = `${levs.length} leveranciers`;
   document.getElementById('lev-list-header').textContent = `Leveranciers (${levs.length})`;
 
-  document.getElementById('lev-list').innerHTML = levs.slice(0,100).map((l,i) => `
-    <div class="kl-item ${i===0&&!list?'active':''}" data-action-click="showLeverancier" data-args-click='[${l.id}]'>
+  document.getElementById('lev-list').innerHTML = (levs.length
+    ? levs.slice(0,100).map(l => `
+    <div class="kl-item ${l.id == _selectedLevId ? 'active' : ''}" tabindex="0" role="button" data-action-click="showLeverancier" data-args-click='[${l.id}]'>
       <div class="u49">${esc(l.name)}</div>
       ${l.category ? `<div class="u2">${esc(l.category.replace(/_/g,' '))}</div>` : ''}
       ${l.city ? `<div class="u119">${esc(l.city)}</div>` : ''}
-    </div>`).join('');
+    </div>`).join('')
+      + (levs.length > 100
+        ? `<div class="u69">Eerste 100 van ${levs.length} — verfijn je zoekopdracht</div>` : '')
+    : '<div class="u69">Geen leveranciers gevonden</div>');
 
-  if (levs.length > 0 && !list) showLeverancier(levs[0].id);
+  if (!list) {
+    const keep = levs.find(l => l.id == _selectedLevId);
+    if (keep) showLeverancier(keep.id);
+    else if (levs.length > 0) showLeverancier(levs[0].id);
+    else {
+      _selectedLevId = null;
+      document.getElementById('lev-detail').innerHTML =
+        '<div class="u69">Geen leveranciers — maak er een aan met “+ Leverancier”.</div>';
+    }
+  }
 }
 
 export function showLeverancier(id) {
   const l = allLeveranciers.find(x => x.id == id);
   if (!l) return;
+  _selectedLevId = l.id;
+  document.querySelectorAll('#lev-list .kl-item').forEach(el => {
+    let active = false;
+    try { active = JSON.parse(el.dataset.argsClick || '[]')[0] == id; } catch (_) { /* geen args */ }
+    el.classList.toggle('active', active);
+  });
   document.getElementById('lev-detail').innerHTML = `
     <div class="u395">
       <div class="u242">
@@ -306,8 +327,8 @@ export async function saveNewLeverancier() {
       method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
       body: JSON.stringify(payload),
     });
-    const j = await r.json();
-    if (j.success || r.ok) {
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
       const saved = j.data || j.supplier || {};
       allLeveranciers.unshift({ id: saved.id || Date.now(), ...payload, ...saved });
       renderLeveranciers();
@@ -317,7 +338,7 @@ export async function saveNewLeverancier() {
       errEl.style.display = 'block'; btn.disabled = false; btn.textContent = 'Leverancier toevoegen';
     }
   } catch(e) {
-    errEl.textContent = 'Verbindingsfout: ' + e.message;
+    errEl.textContent = networkErrorMessage(e);
     errEl.style.display = 'block'; btn.disabled = false; btn.textContent = 'Leverancier toevoegen';
   }
 }
@@ -376,8 +397,8 @@ export async function saveEditLeverancier() {
       method:'PUT', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
       body: JSON.stringify(payload),
     });
-    const j = await r.json();
-    if (j.success || r.ok) {
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
       const idx = allLeveranciers.findIndex(x => x.id == _editLevId);
       if (idx >= 0) allLeveranciers[idx] = {...allLeveranciers[idx], ...payload};
       renderLeveranciers();
@@ -390,7 +411,7 @@ export async function saveEditLeverancier() {
       errEl.style.display = 'block'; btn.disabled = false; btn.textContent = 'Opslaan';
     }
   } catch(e) {
-    errEl.textContent = 'Verbindingsfout: ' + e.message;
+    errEl.textContent = networkErrorMessage(e);
     errEl.style.display = 'block'; btn.disabled = false; btn.textContent = 'Opslaan';
   }
 }
@@ -460,8 +481,8 @@ export async function saveNewBestelling() {
       method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
       body: JSON.stringify(payload),
     });
-    const j = await r.json();
-    if (j.success) {
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
       const saved = j.data || j.order || {};
       allBestellingen.unshift({
         id: saved.id || Date.now(), order_number: saved.order_number || ('#' + (saved.id || '')),
@@ -475,7 +496,7 @@ export async function saveNewBestelling() {
       errEl.style.display = 'block'; btn.disabled = false; btn.textContent = 'Bestelling aanmaken';
     }
   } catch(e) {
-    errEl.textContent = 'Verbindingsfout: ' + e.message;
+    errEl.textContent = networkErrorMessage(e);
     errEl.style.display = 'block'; btn.disabled = false; btn.textContent = 'Bestelling aanmaken';
   }
 }
@@ -526,8 +547,8 @@ export async function updateBestStatus(id, newStatus, btn) {
       method:'PATCH', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
       body: JSON.stringify({ status: newStatus }),
     });
-    const j = await r.json();
-    if (j.success || r.ok) {
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
       const idx = (allBestellingen||[]).findIndex(x => x.id == id);
       if (idx >= 0) allBestellingen[idx].status = newStatus;
       renderBestellingen();
@@ -537,7 +558,7 @@ export async function updateBestStatus(id, newStatus, btn) {
       errEl.style.display = 'block'; btn.disabled = false; btn.textContent = origText;
     }
   } catch(e) {
-    errEl.textContent = 'Verbindingsfout: ' + e.message;
+    errEl.textContent = networkErrorMessage(e);
     errEl.style.display = 'block'; btn.disabled = false; btn.textContent = origText;
   }
 }
@@ -601,8 +622,8 @@ export async function saveNewMedewerker() {
       method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
       body: JSON.stringify(payload),
     });
-    const j = await r.json();
-    if (j.success) {
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
       if (!DATA.personeel) DATA.personeel = [];
       DATA.personeel.push({ ...payload, ...(j.data || {}), id: j.data?.id || Date.now() });
       renderPersoneel();
@@ -612,7 +633,7 @@ export async function saveNewMedewerker() {
       errEl.style.display = 'block'; btn.disabled = false; btn.textContent = 'Medewerker aanmaken';
     }
   } catch(e) {
-    errEl.textContent = 'Verbindingsfout: ' + e.message;
+    errEl.textContent = networkErrorMessage(e);
     errEl.style.display = 'block'; btn.disabled = false; btn.textContent = 'Medewerker aanmaken';
   }
 }
@@ -691,8 +712,8 @@ export async function toggleVCStatus(id, ev) {
       method:'PUT', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
       body: JSON.stringify({ status: newStatus }),
     });
-    const j = await r.json();
-    if (j.success || r.ok) {
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
       vc.status = newStatus; vc.is_available = !isAvail;
       renderVervangwagens();
     } else {
@@ -700,7 +721,7 @@ export async function toggleVCStatus(id, ev) {
       if (btn) { btn.disabled = false; btn.textContent = isAvail ? '\u2192 In gebruik' : '\u2192 Beschikbaar'; }
     }
   } catch(e) {
-    alert('Verbindingsfout: ' + e.message);
+    alert(networkErrorMessage(e));
     if (btn) { btn.disabled = false; btn.textContent = isAvail ? '\u2192 In gebruik' : '\u2192 Beschikbaar'; }
   }
 }
@@ -758,8 +779,8 @@ export async function saveNewReservering() {
       method:'PUT', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
       body: JSON.stringify(payload),
     });
-    const j = await r.json();
-    if (j.success || r.ok) {
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
       const v = (DATA.vervangwagens || []).find(x => x.id == vehicleId);
       if (v) Object.assign(v, payload);
       renderVervangwagens();
@@ -769,7 +790,7 @@ export async function saveNewReservering() {
       errEl.style.display = 'block'; btn.disabled = false; btn.textContent = 'Uitleen registreren';
     }
   } catch(e) {
-    errEl.textContent = 'Verbindingsfout: ' + e.message;
+    errEl.textContent = networkErrorMessage(e);
     errEl.style.display = 'block'; btn.disabled = false; btn.textContent = 'Uitleen registreren';
   }
 }
@@ -853,8 +874,8 @@ export async function saveNewContract() {
       method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
       body: JSON.stringify(payload),
     });
-    const j = await r.json();
-    if (j.success || r.ok) {
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
       const saved = j.data || j.contract || {};
       if (!DATA.contracten) DATA.contracten = [];
       DATA.contracten.unshift({ id: saved.id || Date.now(), ...payload, ...saved });
@@ -865,7 +886,7 @@ export async function saveNewContract() {
       errEl.style.display = 'block'; btn.disabled = false; btn.textContent = 'Contract aanmaken';
     }
   } catch(e) {
-    errEl.textContent = 'Verbindingsfout: ' + e.message;
+    errEl.textContent = networkErrorMessage(e);
     errEl.style.display = 'block'; btn.disabled = false; btn.textContent = 'Contract aanmaken';
   }
 }
@@ -930,8 +951,8 @@ export async function saveNewVlootvoertuig() {
       method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
       body: JSON.stringify(payload),
     });
-    const j = await r.json();
-    if (j.success) {
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
       if (!DATA.fleet) DATA.fleet = [];
       DATA.fleet.push(j.data || { ...payload, id: Date.now() });
       renderFleet();
@@ -941,7 +962,7 @@ export async function saveNewVlootvoertuig() {
       if (btn) { btn.disabled = false; btn.textContent = 'Toevoegen'; }
     }
   } catch(e) {
-    if (errEl) { errEl.textContent = 'Verbindingsfout: ' + e.message; errEl.style.display = 'block'; }
+    if (errEl) { errEl.textContent = networkErrorMessage(e); errEl.style.display = 'block'; }
     if (btn) { btn.disabled = false; btn.textContent = 'Toevoegen'; }
   }
 }
@@ -1025,8 +1046,8 @@ export async function saveNewCarHotel() {
       method: _editCarHotelId ? 'PUT' : 'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
       body: JSON.stringify(payload),
     });
-    const j = await r.json();
-    if (j.success) {
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
       const saved = j.data || j.spot || {};
       if (!DATA.carhotel) DATA.carhotel = [];
       if (_editCarHotelId) {
@@ -1042,7 +1063,7 @@ export async function saveNewCarHotel() {
       errEl.style.display = 'block'; btn.disabled = false; btn.textContent = 'Inname registreren';
     }
   } catch(e) {
-    errEl.textContent = 'Verbindingsfout: ' + e.message;
+    errEl.textContent = networkErrorMessage(e);
     errEl.style.display = 'block'; btn.disabled = false; btn.textContent = 'Inname registreren';
   }
 }
@@ -1140,13 +1161,13 @@ export async function saveOntvangst() {
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
       body: JSON.stringify({ license_plate: plate, chassis_number: chassis, description: desc, date_in: new Date().toISOString().slice(0, 10), code: 1 }),
     });
-    const j = await r.json();
-    if (!j.success) throw new Error(j.error?.message || 'Aanmaken mislukt');
+    const j = await readJson(r);
+    if (!isApiSuccess(r, j)) { errEl.textContent = apiErrorMessage(j, 'Aanmaken mislukt'); errEl.style.display = 'block'; return; }
     if (!DATA.garageregister) DATA.garageregister = [];
     DATA.garageregister.unshift(j.data || { license_plate: plate, chassis_number: chassis, description: desc, date_in: new Date().toISOString().slice(0, 10) });
     renderGarageregister();
     window.closeModal('mo-new-register');
-  } catch (e) { errEl.textContent = 'Fout: ' + e.message; errEl.style.display = 'block'; }
+  } catch (e) { errEl.textContent = networkErrorMessage(e); errEl.style.display = 'block'; }
   finally { if (btn) btn.disabled = false; }
 }
 
