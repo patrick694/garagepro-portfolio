@@ -1094,6 +1094,35 @@ export function updateStats() {
   document.getElementById('stat-lev').textContent       = allLeveranciers.length;
 }
 
+
+export function exportRegisterCSV() {
+  const gr = DATA.garageregister || [];
+  const rows = [['Datum', 'Kenteken', 'Chassis', 'Code', 'Factuur', 'Omschrijving']];
+  gr.forEach(g => rows.push([g.date_in || g.created_at || '', g.license_plate || '', g.chassis_number || '', g.code ?? '', g.invoice_number || '', (g.description || '').replace(/;/g, ',')]));
+  const csv = rows.map(r => r.join(';')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = 'garageregister.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+export async function nieuweOntvangst() {
+  const plate = prompt('Kenteken van ontvangen voertuig:');
+  if (!plate) return;
+  const desc = prompt('Reden / omschrijving:') || '';
+  try {
+    const r = await fetch(`${API}/garage-register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+      body: JSON.stringify({ license_plate: plate.trim().toUpperCase(), description: desc, date_in: new Date().toISOString().slice(0, 10), code: 1 }),
+    });
+    const j = await r.json();
+    if (!j.success) throw new Error(j.error?.message || 'Aanmaken mislukt');
+    alert('Ontvangst geregistreerd. Ververs de pagina om het register bij te werken.');
+  } catch (e) { alert('Fout: ' + e.message); }
+}
+
 /* ──── Register all on window ──── */
 window.renderKasboek        = renderKasboek;
 window.saveKasboekEntry     = saveKasboekEntry;
@@ -1135,3 +1164,6 @@ window.saveNewCarHotel      = saveNewCarHotel;
 window.openCarHotelSpot     = openCarHotelSpot;
 window.renderGarageregister = renderGarageregister;
 window.updateStats          = updateStats;
+
+window.exportRegisterCSV = exportRegisterCSV;
+window.nieuweOntvangst = nieuweOntvangst;
