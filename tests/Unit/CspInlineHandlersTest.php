@@ -43,10 +43,26 @@ class CspInlineHandlersTest extends TestCase
     {
         $conf = $this->src('docker/000-default.conf');
         self::assertMatchesRegularExpression(
-            "/script-src 'self' https:\\/\\/cdn\\.jsdelivr\\.net https:\\/\\/cdn\\.tailwindcss\\.com;/",
+            "/script-src 'self' https:\\/\\/cdn\\.jsdelivr\\.net;/",
             $conf
         );
         self::assertStringNotContainsString("script-src 'self' 'unsafe-inline'", $conf);
+        // Tailwind Play CDN is vervangen door lokaal gegenereerde CSS.
+        self::assertStringNotContainsString('cdn.tailwindcss.com', $conf);
+    }
+
+    public function testPortalUsesLocalTailwindCss(): void
+    {
+        $html = $this->src('frontend/portaal/index.html');
+        self::assertStringNotContainsString('cdn.tailwindcss.com', $html);
+        self::assertStringNotContainsString('portaal-config.js', $html);
+        self::assertStringContainsString('href="portaal.css"', $html);
+        // Gegenereerde CSS bevat de klassen die de loginpagina gebruikt.
+        $css = $this->src('frontend/portaal/portaal.css');
+        foreach (['.bg-gray-50', '.bg-blue-600', '.min-h-screen', '.rounded-2xl', '.shadow-xl'] as $cls) {
+            self::assertStringContainsString($cls, $css, $cls);
+        }
+        self::assertFileDoesNotExist(dirname(__DIR__, 2) . '/frontend/portaal/portaal-config.js');
     }
 
     public function testDelegationWired(): void
