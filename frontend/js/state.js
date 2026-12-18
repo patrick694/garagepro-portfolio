@@ -10,6 +10,9 @@ export const API = '/api/v1';
 /** @type {string|null} JWT token */
 export let token = localStorage.getItem('auth_token');
 
+/** @type {string|null} Refresh token (rotatie) */
+export let refreshToken = localStorage.getItem('refresh_token');
+
 /** @type {Object} Global data store for module data */
 export const DATA = {};
 
@@ -31,6 +34,7 @@ export let allBestellingen = [];
 // ── Setters (needed because ES module exports are live bindings) ──
 
 export function setToken(val) { token = val; }
+export function setRefreshToken(val) { refreshToken = val; }
 export function setAllWO(val) { allWO = val; }
 export function setAllKlanten(val) { allKlanten = val; }
 export function setAllFacturen(val) { allFacturen = val; }

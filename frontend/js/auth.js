@@ -5,7 +5,7 @@
  * @module auth
  */
 
-import { token, setToken } from './state.js';
+import { token, setToken, refreshToken, setRefreshToken } from './state.js';
 import { buildApiUrl } from './api.js';
 
 export function checkAuth() {
@@ -36,6 +36,10 @@ export async function doLogin() {
     if (r.ok && j.success && j.data && j.data.token) {
       setToken(j.data.token);
       localStorage.setItem('auth_token', j.data.token);
+      if (j.data.refresh_token) {
+        setRefreshToken(j.data.refresh_token);
+        localStorage.setItem('refresh_token', j.data.refresh_token);
+      }
       document.getElementById('login-overlay').classList.add('hidden');
       import('./app.js').then(m => m.initApp());
     } else {
@@ -51,9 +55,53 @@ export async function doLogin() {
   }
 }
 
+let refreshPromise = null;
+
+/** Vernieuw access token via refresh-rotatie. Retourneert true bij succes. */
+export function tryRefresh() {
+  if (!refreshToken) return Promise.resolve(false);
+  if (!refreshPromise) {
+    refreshPromise = (async () => {
+      try {
+        const r = await fetch(buildApiUrl('auth/refresh'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh_token: refreshToken })
+        });
+        const j = await r.json().catch(() => null);
+        if (r.ok && j?.success && j.data?.token) {
+          setToken(j.data.token);
+          localStorage.setItem('auth_token', j.data.token);
+          if (j.data.refresh_token) {
+            setRefreshToken(j.data.refresh_token);
+            localStorage.setItem('refresh_token', j.data.refresh_token);
+          }
+          return true;
+        }
+        return false;
+      } catch (_) {
+        return false;
+      } finally {
+        refreshPromise = null;
+      }
+    })();
+  }
+  return refreshPromise;
+}
+
 export function doLogout() {
+  const rt = refreshToken;
   localStorage.removeItem('auth_token');
+  localStorage.removeItem('refresh_token');
   setToken(null);
+  setRefreshToken(null);
+  if (rt) {
+    fetch(buildApiUrl('auth/logout'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: rt })
+    }).catch(() => {});
+  }
   document.querySelectorAll('.modal-bg, [id^="mo-"]').forEach(el => el.classList.add('hidden'));
   document.getElementById('login-overlay').classList.remove('hidden');
 }

@@ -6,7 +6,7 @@
  */
 
 import { API, token } from './state.js';
-import { doLogout } from './auth.js';
+import { doLogout, tryRefresh } from './auth.js';
 
 // ── URL Helpers ──
 
@@ -40,7 +40,7 @@ export function apiErrorMessage(payload, fallback = 'Onbekende fout') {
 
 // ── Core Fetch ──
 
-export async function apiFetch(endpoint, params = '', method = 'GET', body = null) {
+export async function apiFetch(endpoint, params = '', method = 'GET', body = null, _retried = false) {
   try {
     const upperMethod = (method || 'GET').toUpperCase();
     const options = {
@@ -54,7 +54,12 @@ export async function apiFetch(endpoint, params = '', method = 'GET', body = nul
     const r = await fetch(buildApiUrl(endpoint, params), options);
     const j = await parseJsonSafe(r);
 
-    if (r.status === 401) { doLogout(); return null; }
+    if (r.status === 401) {
+      if (!_retried && await tryRefresh()) {
+        return apiFetch(endpoint, params, method, body, true);
+      }
+      doLogout(); return null;
+    }
     if (!r.ok) {
       return {
         success: false,
@@ -71,12 +76,15 @@ export async function apiFetch(endpoint, params = '', method = 'GET', body = nul
   }
 }
 
-export async function apiFetchMeta(endpoint, params = '') {
+export async function apiFetchMeta(endpoint, params = '', _retried = false) {
   try {
     const r = await fetch(buildApiUrl(endpoint, params), {
       headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
     });
-    if (r.status === 401) { doLogout(); return { data: [], meta: {} }; }
+    if (r.status === 401) {
+      if (!_retried && await tryRefresh()) return apiFetchMeta(endpoint, params, true);
+      doLogout(); return { data: [], meta: {} };
+    }
     const j = await parseJsonSafe(r);
     return j;
   } catch (e) { return { data: [], meta: {} }; }

@@ -103,7 +103,7 @@ Try the global search at the top: `Peeters`, `Golf` or plate `1-ABC-101` jump st
 
 ```
 frontend/          Vanilla-JS frontend (modules per domain) + customer portal
-public/index.php   Front controller, JWT auth, routing
+public/index.php   Front controller, JWT auth (1h access + rotating refresh tokens with reuse detection), routing
 routes/            Route definitions per domain
 src/
   Controllers/     HTTP layer
@@ -152,7 +152,7 @@ status workflow, all 20 modules seeded with fictional demo data, and a
 verified end-to-end flow (customer -> vehicle -> work order -> invoice
 -> payment).
 
-Quality gates on every push (PHP 8.3 + 8.4): 156 PHPUnit 12 tests,
+Quality gates on every push (PHP 8.3 + 8.4): 163 PHPUnit 12 tests,
 PHPStan level 6 with zero errors (no baseline; iterable value types
 exempted), PSR-12 code style.
 

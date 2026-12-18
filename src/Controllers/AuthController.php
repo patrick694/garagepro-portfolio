@@ -8,6 +8,7 @@ use GaragePro\Core\Controller;
 use GaragePro\Core\Response;
 use GaragePro\Core\Auth;
 use GaragePro\Core\Database;
+use GaragePro\Services\RefreshTokenService;
 
 /**
  * Auth Controller - Echte database authenticatie
@@ -80,11 +81,19 @@ class AuthController extends Controller
             ];
 
             $token = $this->auth->generateToken($payload);
+            $refresh = (new RefreshTokenService($db))->issue(
+                (int) $user['id'],
+                $_SERVER['HTTP_USER_AGENT'] ?? null,
+                $ip
+            );
 
             $this->getLogger()->info('Gebruiker ingelogd', ['user_id' => $user['id'], 'email' => $user['email']]);
 
             return $this->success([
                 'token' => $token,
+                'refresh_token' => $refresh['token'],
+                'expires_in' => (int) \GaragePro\Config\Config::getInstance()->get('jwt.expiration', 3600),
+                'refresh_expires_in' => RefreshTokenService::TTL_SECONDS,
                 'user' => [
                     'user_id' => (int)$user['id'],
                     'email' => $user['email'],
@@ -213,19 +222,57 @@ class AuthController extends Controller
                     ->setHeader('Retry-After', (string) $retryAfter);
             }
 
-            $token = $this->getRequest()->getAuthToken();
-
-            if (!$token) {
-                return $this->unauthorized('Token is verplicht');
+            $data = $this->getRequest()->getJson();
+            $refreshToken = $data['refresh_token'] ?? null;
+            if (!$refreshToken || !is_string($refreshToken)) {
+                return $this->unauthorized('Refresh token is verplicht');
             }
 
-            $newToken = $this->auth->refreshToken($token);
+            $db = Database::getInstance();
+            $result = (new RefreshTokenService($db))->rotate(
+                $refreshToken,
+                $_SERVER['HTTP_USER_AGENT'] ?? null,
+                $ip
+            );
 
-            if (!$newToken) {
+            if ($result['status'] === 'reuse') {
+                $this->getLogger()->warning(
+                    'Refresh token hergebruik gedetecteerd, family ingetrokken',
+                    ['user_id' => $result['user_id'] ?? null, 'ip' => $ip]
+                );
+                return $this->unauthorized('Ongeldig of verlopen token');
+            }
+            if ($result['status'] !== 'ok') {
                 return $this->unauthorized('Ongeldig of verlopen token');
             }
 
-            return $this->success(['token' => $newToken]);
+            $user = Database::fetchOne(
+                'SELECT id, email, name, role, is_active FROM users WHERE id = ? LIMIT 1',
+                [$result['user_id']]
+            );
+            if (!$user || !$user['is_active']) {
+                (new RefreshTokenService($db))->revokeFamily((string) $result['family_id']);
+                return $this->unauthorized('Ongeldig of verlopen token');
+            }
+
+            $token = $this->auth->generateToken([
+                'user_id' => (int) $user['id'],
+                'email' => $user['email'],
+                'role' => $user['role'],
+            ]);
+
+            return $this->success([
+                'token' => $token,
+                'refresh_token' => $result['token'],
+                'expires_in' => (int) \GaragePro\Config\Config::getInstance()->get('jwt.expiration', 3600),
+                'refresh_expires_in' => RefreshTokenService::TTL_SECONDS,
+                'user' => [
+                    'user_id' => (int) $user['id'],
+                    'email' => $user['email'],
+                    'name' => $user['name'],
+                    'role' => $user['role'],
+                ],
+            ]);
         } catch (\Exception $e) {
             return $this->error('Token vernieuwing mislukt', 'AUTH_ERROR', [], 401);
         }
@@ -236,6 +283,15 @@ class AuthController extends Controller
      */
     public function logout(): Response
     {
+        try {
+            $data = $this->getRequest()->getJson();
+            $refreshToken = $data['refresh_token'] ?? null;
+            if ($refreshToken && is_string($refreshToken)) {
+                (new RefreshTokenService(Database::getInstance()))->revokeByToken($refreshToken);
+            }
+        } catch (\Exception $e) {
+            $this->getLogger()->warning('Logout refresh-revoke mislukt', ['error' => $e->getMessage()]);
+        }
         return $this->success(['message' => 'Succesvol uitgelogd']);
     }
 }

@@ -72,8 +72,8 @@ class Config
         $this->config['jwt'] = [
             'secret' => $jwtSecret,
             'algorithm' => 'HS256',
-            'expiration' => (int)($_ENV['JWT_EXPIRATION'] ?? 28800), // 8 uur
-            'refresh_expiration' => 604800, // 7 days
+            'expiration' => (int)($_ENV['JWT_EXPIRATION'] ?? 3600), // 1 uur access token (refresh roteert)
+            'refresh_expiration' => 2592000, // 30 dagen refresh token
         ];
 
         // CORS
