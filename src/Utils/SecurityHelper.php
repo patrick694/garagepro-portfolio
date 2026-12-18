@@ -25,36 +25,6 @@ class SecurityHelper
     }
 
     /**
-     * Validate CSRF token
-     */
-    public static function validateCsrfToken(string $token): bool
-    {
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
-        if (!isset($_SESSION['csrf_token'])) {
-            return false;
-        }
-
-        return hash_equals($_SESSION['csrf_token'], $token);
-    }
-
-    /**
-     * Generate CSRF token
-     */
-    public static function generateCsrfToken(): string
-    {
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
-        if (!isset($_SESSION['csrf_token'])) {
-            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-        }
-
-        return $_SESSION['csrf_token'];
-    }
-
-    /**
      * Hash password securely
      */
     public static function hashPassword(string $password): string
@@ -137,14 +107,6 @@ class SecurityHelper
     }
 
     /**
-     * Validate origin for CORS
-     */
-    public static function isValidOrigin(string $origin, array $allowedOrigins): bool
-    {
-        return in_array($origin, $allowedOrigins, true);
-    }
-
-    /**
      * Sanitize SQL like (though should use prepared statements)
      */
     public static function escapeSqlLike(string $value): string
@@ -167,14 +129,19 @@ class SecurityHelper
      */
     public static function getSecurityHeaders(): array
     {
+        // Geen X-XSS-Protection: deprecated en in oude browsers juist
+        // een XSS-vector; de CSP dekt dit. frame/base/form 'none':
+        // API-responses (JSON/PDF/CSV) horen nooit geframed of als
+        // formulier-doel gebruikt te worden.
         return [
             'X-Content-Type-Options' => 'nosniff',
             'X-Frame-Options' => 'DENY',
-            'X-XSS-Protection' => '1; mode=block',
             'Referrer-Policy' => 'strict-origin-when-cross-origin',
             'Permissions-Policy' => 'geolocation=(), microphone=(), camera=()',
             'Strict-Transport-Security' => 'max-age=31536000; includeSubDomains',
-            'Content-Security-Policy' => "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:;",
+            'Content-Security-Policy' => "default-src 'self'; script-src 'self'; "
+                . "style-src 'self'; img-src 'self' data: https:; "
+                . "frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
         ];
     }
 }

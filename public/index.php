@@ -61,6 +61,13 @@ $isDebug = $config->isDebug();
 $isProduction = $config->isProduction();
 ini_set('display_errors', ($isDebug && !$isProduction) ? '1' : '0');
 
+// Security headers op alle API-responses, ook de OPTIONS-preflight
+// hieronder (Apache zet ze alleen nog voor niet-API-paden, zie
+// docker/000-default.conf, zodat ze niet dubbel staan).
+foreach (\GaragePro\Utils\SecurityHelper::getSecurityHeaders() as $name => $value) {
+    header("{$name}: {$value}");
+}
+
 $allowedOrigins = $config->get('cors.allowed_origins', []);
 if ($origin && in_array($origin, $allowedOrigins, true)) {
     header("Access-Control-Allow-Origin: {$origin}");
@@ -78,11 +85,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 // Initialize application
 try {
-    // Security headers op alle responses
-    foreach (\GaragePro\Utils\SecurityHelper::getSecurityHeaders() as $name => $value) {
-        header("{$name}: {$value}");
-    }
-
     // Generate and store request ID for tracing
     $requestId = \GaragePro\Utils\SecurityHelper::generateRequestId();
     $_SERVER['REQUEST_ID'] = $requestId;

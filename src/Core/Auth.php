@@ -66,8 +66,21 @@ class Auth
             $algorithm = $config->get('jwt.algorithm', 'HS256');
 
             $decoded = JWT::decode($token, new Key($secret, $algorithm));
+            $payload = (array) $decoded;
 
-            return (array)$decoded;
+            // iss/aud werden bij uitgifte gezet maar nooit gecontroleerd:
+            // een token van een andere uitgifte met hetzelfde secret
+            // (of zonder claims) werd gewoon geaccepteerd.
+            $aud = $payload['aud'] ?? null;
+            if (
+                ($payload['iss'] ?? null) !== 'garagepro'
+                || !in_array($aud, ['garagepro-staff', 'garagepro-portal'], true)
+            ) {
+                $this->logger->warning('Token verification failed: iss/aud mismatch');
+                return null;
+            }
+
+            return $payload;
         } catch (\Exception $e) {
             $this->logger->warning('Token verification failed', [
                 'error' => $e->getMessage(),

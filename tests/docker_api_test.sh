@@ -399,7 +399,9 @@ echo -e "${CYAN}── 25. Security Headers ──${NC}"
 HEADERS=$(curl -sI "$BASE/customers" -H "$AUTH")
 assert_contains "X-Content-Type-Options present" "$HEADERS" "X-Content-Type-Options"
 assert_contains "X-Frame-Options present" "$HEADERS" "X-Frame-Options"
-assert_contains "X-XSS-Protection present" "$HEADERS" "X-XSS-Protection"
+assert_contains "Permissions-Policy present" "$HEADERS" "Permissions-Policy"
+assert_contains "Cache-Control no-store" "$HEADERS" "no-store"
+assert_not_contains "X-XSS-Protection removed" "$HEADERS" "X-XSS-Protection"
 assert_not_contains "PHP version hidden" "$HEADERS" "PHP/"
 assert_not_contains "X-Powered-By hidden" "$HEADERS" "X-Powered-By"
 

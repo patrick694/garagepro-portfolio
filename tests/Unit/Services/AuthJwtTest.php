@@ -60,6 +60,34 @@ class AuthJwtTest extends TestCase
         self::assertNull($auth->verifyToken(''));
     }
 
+    public function testForeignIssuerOrAudienceRejected(): void
+    {
+        // Correct ondertekend met hetzelfde secret, maar niet door
+        // GaragePro uitgegeven (iss/aud): moet geweigerd worden.
+        // iss/aud werden eerder alleen gezet, nooit gecontroleerd.
+        $secret = (string) \GaragePro\Config\Config::getInstance()
+            ->get('jwt.secret');
+        $base = ['user_id' => 7, 'iat' => time(), 'exp' => time() + 3600];
+        $auth = new Auth();
+
+        $foreign = \Firebase\JWT\JWT::encode(
+            $base + ['iss' => 'andere-app', 'aud' => 'garagepro-staff'],
+            $secret,
+            'HS256'
+        );
+        self::assertNull($auth->verifyToken($foreign));
+
+        $wrongAud = \Firebase\JWT\JWT::encode(
+            $base + ['iss' => 'garagepro', 'aud' => 'andere-app'],
+            $secret,
+            'HS256'
+        );
+        self::assertNull($auth->verifyToken($wrongAud));
+
+        $noClaims = \Firebase\JWT\JWT::encode($base, $secret, 'HS256');
+        self::assertNull($auth->verifyToken($noClaims));
+    }
+
     public function testExpiredTokenAndRefreshGuards(): void
     {
         $auth = new Auth();

@@ -91,10 +91,11 @@ class HealthController extends Controller
 
             // ── Upload directory schrijfbaar ───────────────────────────────
             $uploadWritable = is_writable($uploadDir . '/invoices');
+            // Geen 'path': het absolute serverpad hoeft niet in een
+            // API-response, ook niet achter auth.
             $checks['uploads'] = [
                 'status'   => $uploadWritable ? 'ok' : 'error',
                 'writable' => $uploadWritable,
-                'path'     => $uploadDir . '/invoices',
             ];
             if (!$uploadWritable) {
                 $overall = 'error';

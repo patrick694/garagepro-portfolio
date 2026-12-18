@@ -9,6 +9,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libzip-dev unzi
 # Apache config: route all to public/index.php + pass env vars
 COPY docker/000-default.conf /etc/apache2/sites-available/000-default.conf
 
+
 # Copy app
 COPY --chown=www-data:www-data . /var/www/html/
 RUN mkdir -p /var/www/html/logs /var/www/html/uploads/invoices && chown -R www-data:www-data /var/www/html/logs /var/www/html/uploads
@@ -21,6 +22,14 @@ RUN composer install --no-dev --no-interaction --prefer-dist --no-progress --opt
     # Gmail en Calendar worden gebruikt (GmailService/GoogleCalendarService).
     && find vendor/google/apiclient-services/src -mindepth 1 -maxdepth 1 \
          ! -name 'Gmail*' ! -name 'Calendar*' -exec rm -rf {} +
+
+# PHP-hardening (expose_php uit, disable_functions, open_basedir,
+# upload-limieten op app-maat). Zonder deze COPY draaide de container
+# op PHP-defaults: X-Powered-By zichtbaar en upload_max_filesize=2M,
+# terwijl de import-endpoints tot 20 MB accepteren. Bewust NA de
+# composer-install: die heeft parse_ini_file/allow_url_fopen nodig,
+# de hardening zet ze uit voor runtime.
+COPY docker/garagepro.ini /usr/local/etc/php/conf.d/garagepro.ini
 
 WORKDIR /var/www/html
 EXPOSE 80

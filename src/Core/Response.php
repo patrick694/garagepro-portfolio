@@ -27,6 +27,10 @@ class Response
     private function setDefaultHeaders(): void
     {
         $this->headers['Content-Type'] = 'application/json';
+        // Geauthenticeerde API-data hoort in geen enkele cache;
+        // expliciet no-store in plaats van heuristische caching.
+        // CSV/PDF-downloads overschrijven dit waar nodig.
+        $this->headers['Cache-Control'] = 'no-store';
 
         // CORS headers — valideer origin tegen whitelist
         $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
