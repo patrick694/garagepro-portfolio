@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace GaragePro\Services;
 
+use GaragePro\Core\Database;
 use GaragePro\Core\Service;
 use GaragePro\Repositories\Implementations\MySQLSupplierRepository;
 use GaragePro\Repositories\Interfaces\SupplierRepositoryInterface;
@@ -127,12 +128,31 @@ class SupplierService extends Service
         return $result;
     }
 
+    /**
+     * Pure guard (testbaar zonder DB): een leverancier met bestellingen
+     * kan niet verwijderd worden (FK orders.supplier_id); dat is een
+     * validatiefout (422), geen interne fout (500).
+     */
+    public static function assertDeletable(int $orderCount): void
+    {
+        if ($orderCount > 0) {
+            throw new ValidationException(
+                'Leverancier heeft bestellingen en kan niet verwijderd worden'
+            );
+        }
+    }
+
     public function deleteSupplier(int $id): bool
     {
         $existing = $this->repository->findById($id);
         if (!$existing) {
             throw new ResourceNotFoundException('Leverancier niet gevonden');
         }
+        $orders = Database::fetchOne(
+            'SELECT COUNT(*) AS c FROM orders WHERE supplier_id = ?',
+            [$id]
+        );
+        self::assertDeletable((int) ($orders['c'] ?? 0));
 
         $this->logInfo('Deleting supplier', ['supplier_id' => $id]);
         return $this->repository->delete($id);

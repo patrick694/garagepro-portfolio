@@ -36,6 +36,68 @@ class GarageRegisterController extends Controller
     }
 
     /**
+     * Valideer een register-entry (puur, testbaar zonder DB).
+     * Zonder deze controle gaf bv. een tekstuele code een 500
+     * (code is een tinyint-kolom) in plaats van een nette 422.
+     *
+     * @param array<string, mixed> $data
+     * @return array<string, string> veld => melding (leeg = geldig)
+     */
+    public static function validateEntry(array $data, bool $isNew): array
+    {
+        $errors = [];
+        $required = $isNew ? ['date_in', 'license_plate', 'chassis_number', 'code'] : [];
+        foreach ($required as $field) {
+            if (!isset($data[$field]) || (is_string($data[$field]) && trim($data[$field]) === '')) {
+                $errors[$field] = "{$field} is verplicht";
+            }
+        }
+        foreach (['date_in', 'date_out'] as $field) {
+            if (!empty($data[$field])) {
+                $value = is_string($data[$field]) ? $data[$field] : '';
+                $parsed = \DateTimeImmutable::createFromFormat('Y-m-d', $value);
+                if ($parsed === false || $parsed->format('Y-m-d') !== $value) {
+                    $errors[$field] = "{$field} moet een geldige datum zijn (JJJJ-MM-DD)";
+                }
+            }
+        }
+        if (
+            empty($errors['date_in']) && empty($errors['date_out'])
+            && !empty($data['date_in']) && !empty($data['date_out'])
+            && (string) $data['date_out'] < (string) $data['date_in']
+        ) {
+            $errors['date_out'] = 'date_out mag niet voor date_in liggen';
+        }
+        $maxLengths = [
+            'license_plate' => 15,
+            'chassis_number' => 25,
+            'vat_number_contractor' => 25,
+            'invoice_number' => 30,
+        ];
+        foreach ($maxLengths as $field => $max) {
+            if (isset($data[$field])) {
+                if (!is_string($data[$field]) && !is_numeric($data[$field])) {
+                    $errors[$field] = "{$field} moet tekst zijn";
+                } elseif (mb_strlen((string) $data[$field]) > $max) {
+                    $errors[$field] = "{$field} mag max. {$max} tekens bevatten";
+                }
+            }
+        }
+        if (isset($data['code']) && $data['code'] !== '') {
+            $code = $data['code'];
+            $codeOk = (is_int($code) || (is_string($code) && preg_match('/^-?\d+$/', $code) === 1))
+                && (int) $code >= 0 && (int) $code <= 127;
+            if (!$codeOk) {
+                $errors['code'] = 'code moet een geheel getal tussen 0 en 127 zijn';
+            }
+        }
+        if (isset($data['description']) && !is_string($data['description'])) {
+            $errors['description'] = 'description moet tekst zijn';
+        }
+        return $errors;
+    }
+
+    /**
      * GET /api/v1/garage-register — lijst met paginatie
      */
     public function index(): Response
@@ -100,6 +162,10 @@ class GarageRegisterController extends Controller
             if ($unknownError = $this->unknownFieldsError($data, $this->allowedColumns)) {
                 return $unknownError;
             }
+            if ($errors = self::validateEntry($data, true)) {
+                return $this->error('Validatie mislukt', 'VALIDATION_ERROR', $errors, 422);
+            }
+            $data['code'] = (int) $data['code'];
 
             // Doorlopende nummering is server-side: een client-nummer
             // wordt genegeerd zodat er nooit gaten/dubbels ontstaan.
@@ -150,6 +216,12 @@ class GarageRegisterController extends Controller
                     [],
                     403
                 );
+            }
+            if ($errors = self::validateEntry(array_merge($existing, $data), false)) {
+                return $this->error('Validatie mislukt', 'VALIDATION_ERROR', $errors, 422);
+            }
+            if (isset($data['code'])) {
+                $data['code'] = (int) $data['code'];
             }
             unset($data['sequence_number'], $data['entry_type'], $data['correction_of_id']);
 
@@ -274,6 +346,9 @@ class GarageRegisterController extends Controller
                 return $this->notFound('Garageregister entry niet gevonden');
             }
             unset($data['reason'], $data['sequence_number'], $data['is_locked']);
+            if ($errors = self::validateEntry(array_merge($existing, $data), false)) {
+                return $this->error('Validatie mislukt', 'VALIDATION_ERROR', $errors, 422);
+            }
             $entry = [
                 'date_in' => $data['date_in'] ?? $existing['date_in'],
                 'date_out' => $data['date_out'] ?? $existing['date_out'],

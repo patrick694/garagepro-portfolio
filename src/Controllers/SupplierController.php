@@ -156,6 +156,8 @@ class SupplierController extends Controller
             return $this->success(['message' => 'Leverancier verwijderd']);
         } catch (ResourceNotFoundException $e) {
             return $this->notFound($e->getMessage());
+        } catch (ValidationException $e) {
+            return $this->error($e->getMessage(), 'VALIDATION_ERROR', [], 422);
         } catch (\GaragePro\Exceptions\AuthorizationException $e) {
             throw $e;
         } catch (\Exception $e) {

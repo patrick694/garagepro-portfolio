@@ -15,6 +15,16 @@ class MySQLStockRepository extends Repository implements StockRepositoryInterfac
 {
     protected string $table = 'stock_items';
 
+    /**
+     * Voorraadmutatie voor beide hoeveelheidkolommen. Let op: MySQL
+     * evalueert SET-toewijzingen van links naar rechts; daarom moet
+     * quantity_in_stock vanaf zichzelf ophogen en niet vanaf quantity
+     * (dat telde de delta dubbel in quantity_in_stock).
+     */
+    public const UPDATE_QUANTITY_SQL = 'UPDATE stock_items'
+        . ' SET quantity = quantity + ?, quantity_in_stock = quantity_in_stock + ?,'
+        . ' last_updated = NOW() WHERE id = ? AND quantity + ? >= 0';
+
     public function findByPartCode(string $partCode): ?array
     {
         $sql = "SELECT * FROM {$this->table} WHERE part_code = ?";
@@ -44,8 +54,10 @@ class MySQLStockRepository extends Repository implements StockRepositoryInterfac
 
     public function updateQuantity(int $id, int $quantity): bool
     {
-        $sql = "UPDATE {$this->table} SET quantity = quantity + ?, quantity_in_stock = quantity + ?, last_updated = NOW() WHERE id = ? AND quantity + ? >= 0";
-        $stmt = Database::execute($sql, [$quantity, $quantity, $id, $quantity]);
+        $stmt = Database::execute(
+            self::UPDATE_QUANTITY_SQL,
+            [$quantity, $quantity, $id, $quantity]
+        );
         return $stmt->rowCount() > 0;
     }
 
