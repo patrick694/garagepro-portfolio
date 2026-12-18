@@ -92,7 +92,9 @@ class WorkorderRevisionController extends Controller
             if (!in_array($data['reason'], self::VALID_REASONS, true)) {
                 return $this->error(
                     'Ongeldige reden. Kies uit: ' . implode(', ', self::VALID_REASONS),
-                    'VALIDATION_ERROR', [], 422
+                    'VALIDATION_ERROR',
+                    [],
+                    422
                 );
             }
 
@@ -200,7 +202,9 @@ class WorkorderRevisionController extends Controller
             if ($revision['status'] !== 'pending') {
                 return $this->error(
                     "Kan niet wijzigen: status is '{$revision['status']}'.",
-                    'INVALID_STATE', [], 409
+                    'INVALID_STATE',
+                    [],
+                    409
                 );
             }
 
@@ -212,7 +216,9 @@ class WorkorderRevisionController extends Controller
                     if ($col === 'reason' && !in_array($data[$col], self::VALID_REASONS, true)) {
                         return $this->error(
                             'Ongeldige reden. Kies uit: ' . implode(', ', self::VALID_REASONS),
-                            'VALIDATION_ERROR', [], 422
+                            'VALIDATION_ERROR',
+                            [],
+                            422
                         );
                     }
                     $sets[]   = "{$col} = ?";
@@ -253,7 +259,9 @@ class WorkorderRevisionController extends Controller
             if ($revision['status'] !== 'pending') {
                 return $this->error(
                     "Kan niet verwijderen: status is '{$revision['status']}'.",
-                    'INVALID_STATE', [], 409
+                    'INVALID_STATE',
+                    [],
+                    409
                 );
             }
 
@@ -299,7 +307,9 @@ class WorkorderRevisionController extends Controller
             if ($revision['status'] !== 'pending') {
                 return $this->error(
                     "Kan niet goedkeuren: status is '{$revision['status']}'.",
-                    'INVALID_STATE', [], 409
+                    'INVALID_STATE',
+                    [],
+                    409
                 );
             }
 
@@ -350,7 +360,9 @@ class WorkorderRevisionController extends Controller
             if ($revision['status'] !== 'pending') {
                 return $this->error(
                     "Kan niet afwijzen: status is '{$revision['status']}'.",
-                    'INVALID_STATE', [], 409
+                    'INVALID_STATE',
+                    [],
+                    409
                 );
             }
 

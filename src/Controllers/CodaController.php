@@ -95,7 +95,6 @@ class CodaController extends Controller
             $result = $this->service->importFile($content, $filename, $userId);
 
             return $this->success($result, 201);
-
         } catch (\InvalidArgumentException $e) {
             return $this->error('Ongeldig CODA bestand', 'INVALID_CODA', [], 400);
         } catch (\RuntimeException $e) {
@@ -126,7 +125,9 @@ class CodaController extends Controller
         try {
             $id = (int) $this->request->getParam('id');
             $detail = $this->service->getFileDetail($id);
-            if (!$detail) return $this->notFound('CODA bestand niet gevonden');
+            if (!$detail) {
+                return $this->notFound('CODA bestand niet gevonden');
+            }
             return $this->success($detail);
         } catch (\Throwable $e) {
             $this->logger->error('CODA fileDetail error', ['error' => $e->getMessage()]);
@@ -140,7 +141,9 @@ class CodaController extends Controller
         try {
             $id = (int) $this->request->getParam('id');
             $file = $this->service->getOriginalFile($id);
-            if (!$file) return $this->notFound('CODA bestand niet gevonden');
+            if (!$file) {
+                return $this->notFound('CODA bestand niet gevonden');
+            }
 
             header('Content-Type: text/plain; charset=utf-8');
             header('Content-Disposition: attachment; filename="' . $file['filename'] . '"');

@@ -10,7 +10,8 @@ class CustomerCreatedEvent implements EventInterface
         private int $customerId,
         private string $name,
         private array $data = [],
-    ) {}
+    ) {
+    }
 
     public function getName(): string
     {

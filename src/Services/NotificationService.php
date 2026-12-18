@@ -367,7 +367,7 @@ HTML;
         $b = $this->getBedrijf();
 
         $subject = "Goedkeuring vereist — Extra werkzaamheden werkorder {$wo['workorder_number']}";
-        
+
         $body = "Geachte {$klantNaam},
 
 Tijdens de reparatie van uw voertuig ({$wo['vehicle_info']}) hebben we aanvullende schade ontdekt die aandacht vereist.
@@ -430,7 +430,7 @@ Met vriendelijke groeten,
 
         $b = $this->getBedrijf();
         $subject = "Klant heeft revisie goedgekeurd — Werkorder {$wo['workorder_number']}";
-        
+
         $body = "Goedkeuring ontvangen voor revisie #{$revision['revision_number']}
 
 Werkorder: {$wo['workorder_number']}
@@ -483,7 +483,7 @@ De werkorder kan nu worden voortgezet met de extra werkzaamheden.
 
         $b = $this->getBedrijf();
         $subject = "Klant heeft revisie AFGEWEZEN — Werkorder {$wo['workorder_number']} — Actie vereist";
-        
+
         $body = "De klant heeft revisie #{$revision['revision_number']} AFGEWEZEN
 
 Werkorder: {$wo['workorder_number']}
@@ -523,7 +523,7 @@ Klant e-mail: {$wo['cust_email']}
     private function buildRevisionApprovalHtml(string $klantNaam, array $wo, array $revision, array $b): string
     {
         $amount = number_format($revision['additional_cost_estimate'], 2, ',', '.');
-        
+
         return "<!DOCTYPE html>
 <html>
 <head>
@@ -577,4 +577,3 @@ Klant e-mail: {$wo['cust_email']}
 </html>";
     }
 }
-

@@ -114,7 +114,6 @@ class WorkorderController extends ResourceController
 
             $id = $this->getWorkorderService()->create($data);
             return $this->success(['id' => $id], 201);
-
         } catch (\GaragePro\Exceptions\AuthenticationException $e) {
             return $this->error($e->getMessage(), 'AUTH_ERROR', [], 401);
         } catch (\GaragePro\Exceptions\AuthorizationException $e) {
@@ -143,7 +142,6 @@ class WorkorderController extends ResourceController
             $result = $this->getWorkorderService()->update($id, $data, $user);
 
             return $this->success($result);
-
         } catch (\GaragePro\Exceptions\AuthenticationException $e) {
             return $this->error($e->getMessage(), 'AUTH_ERROR', [], 401);
         } catch (\GaragePro\Exceptions\AuthorizationException $e) {
@@ -192,7 +190,6 @@ class WorkorderController extends ResourceController
                 'message'      => "Status gewijzigd naar {$result['new_status']}",
                 'notification' => $result['notification'],
             ]);
-
         } catch (\InvalidArgumentException $e) {
             // Ongeldige transitie — geef terugkoppeling aan de UI
             return $this->error($e->getMessage(), 'INVALID_TRANSITION', [], 400);
@@ -222,7 +219,6 @@ class WorkorderController extends ResourceController
             $result = $this->getStatusService()->getAvailableTransitions($id);
 
             return $this->success($result);
-
         } catch (\RuntimeException $e) {
             return $this->notFound($e->getMessage());
         } catch (\GaragePro\Exceptions\AuthenticationException $e) {
@@ -248,7 +244,6 @@ class WorkorderController extends ResourceController
             $result = $this->getStatusService()->getHistory($id);
 
             return $this->success($result);
-
         } catch (\GaragePro\Exceptions\AuthenticationException $e) {
             return $this->error($e->getMessage(), 'AUTH_ERROR', [], 401);
         } catch (\Exception $e) {

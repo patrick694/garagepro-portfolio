@@ -1,4 +1,5 @@
 <?php
+
 /**
  * TimeEntryService
  *
@@ -118,7 +119,9 @@ class TimeEntryService
         [$eh, $em] = explode(':', $end)   + [0, 0];
         $startMin  = (int)$sh * 60 + (int)$sm;
         $endMin    = (int)$eh * 60 + (int)$em;
-        if ($endMin < $startMin) { $endMin += 24 * 60; } // middernacht
+        if ($endMin < $startMin) {
+            $endMin += 24 * 60;
+        } // middernacht
         return ($endMin - $startMin) / 60.0;
     }
 }

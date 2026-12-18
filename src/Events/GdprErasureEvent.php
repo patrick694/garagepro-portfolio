@@ -10,7 +10,8 @@ class GdprErasureEvent implements EventInterface
         private int $customerId,
         private int $erasedBy,
         private array $data = [],
-    ) {}
+    ) {
+    }
 
     public function getName(): string
     {

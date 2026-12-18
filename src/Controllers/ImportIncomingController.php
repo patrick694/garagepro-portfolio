@@ -50,11 +50,17 @@ class ImportIncomingController extends Controller
             $files = [];
             foreach (self::INCOMING_SUBDIRS as $subdir) {
                 $dir = self::INCOMING_DIR . '/' . $subdir;
-                if (!is_dir($dir)) continue;
+                if (!is_dir($dir)) {
+                    continue;
+                }
                 foreach (scandir($dir) as $f) {
-                    if ($f === '.' || $f === '..' || str_starts_with($f, '_')) continue;
+                    if ($f === '.' || $f === '..' || str_starts_with($f, '_')) {
+                        continue;
+                    }
                     $ext = strtolower(pathinfo($f, PATHINFO_EXTENSION));
-                    if ($typeFilter !== 'all' && $ext !== $typeFilter) continue;
+                    if ($typeFilter !== 'all' && $ext !== $typeFilter) {
+                        continue;
+                    }
                     $files[] = [
                         'filename' => $f,
                         'type'     => $ext,
@@ -91,7 +97,9 @@ class ImportIncomingController extends Controller
             }
             $files = [];
             foreach (scandir(self::BACKUP_DIR) as $f) {
-                if ($f === '.' || $f === '..' || is_dir(self::BACKUP_DIR . '/' . $f)) continue;
+                if ($f === '.' || $f === '..' || is_dir(self::BACKUP_DIR . '/' . $f)) {
+                    continue;
+                }
                 $files[] = [
                     'filename' => $f,
                     'type'     => strtolower(pathinfo($f, PATHINFO_EXTENSION)),
@@ -123,11 +131,15 @@ class ImportIncomingController extends Controller
                 $type = strtolower($data['type']);
                 foreach (self::INCOMING_SUBDIRS as $subdir) {
                     $dir = self::INCOMING_DIR . '/' . $subdir;
-                    if (!is_dir($dir)) continue;
+                    if (!is_dir($dir)) {
+                        continue;
+                    }
                     foreach (scandir($dir) as $f) {
                         if (strtolower(pathinfo($f, PATHINFO_EXTENSION)) === $type) {
                             $filenames[] = $f;
-                            if (count($filenames) >= $limit) break 2;
+                            if (count($filenames) >= $limit) {
+                                break 2;
+                            }
                         }
                     }
                 }
@@ -139,7 +151,10 @@ class ImportIncomingController extends Controller
                 $path = null;
                 foreach (self::INCOMING_SUBDIRS as $subdir) {
                     $candidate = self::INCOMING_DIR . '/' . $subdir . '/' . $filename;
-                    if (file_exists($candidate)) { $path = $candidate; break; }
+                    if (file_exists($candidate)) {
+                        $path = $candidate;
+                        break;
+                    }
                 }
                 if (!$path) {
                     $results[] = ['file' => $filename, 'error' => 'Niet gevonden'];

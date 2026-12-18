@@ -1,4 +1,5 @@
 <?php
+
 namespace GaragePro\Services;
 
 class BridgeTimeOrchestrator
@@ -11,12 +12,14 @@ class BridgeTimeOrchestrator
         'WAITING_PARTS','WAITING_APPROVAL','PAUSED','DONE','DELIVERED','INVOICED','CANCELLED',
     ];
 
-    private ?TimeEntryService     $timeEntry   = null;
+    private ?TimeEntryService $timeEntry   = null;
     private ?WorkorderCostService $costService = null;
 
     public function handleStatusChange(int $workorderId, string $newStatus): void
     {
-        if ($workorderId <= 0) return;
+        if ($workorderId <= 0) {
+            return;
+        }
         $upper = strtoupper(trim($newStatus));
         if (in_array($upper, self::TIMER_START, true)) {
             $this->doStart($workorderId, $upper);
@@ -29,7 +32,9 @@ class BridgeTimeOrchestrator
     {
         try {
             $entry = $this->timeEntry()->start($workorderId);
-            if ($entry) error_log("[BTO] Timer gestart WO#{$workorderId} '$status' entry#{$entry['id']}");
+            if ($entry) {
+                error_log("[BTO] Timer gestart WO#{$workorderId} '$status' entry#{$entry['id']}");
+            }
         } catch (\Throwable $t) {
             error_log("[BTO] doStart WO#{$workorderId}: " . $t->getMessage());
         }
@@ -39,7 +44,9 @@ class BridgeTimeOrchestrator
     {
         try {
             $entry = $this->timeEntry()->stop($workorderId);
-            if (!$entry) return;
+            if (!$entry) {
+                return;
+            }
             error_log("[BTO] Timer gestopt WO#{$workorderId} '$status' entry#{$entry['id']}");
             if (class_exists(WorkorderCostService::class)) {
                 $this->costService()->syncTimeEntries($workorderId);

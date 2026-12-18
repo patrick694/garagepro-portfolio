@@ -11,7 +11,8 @@ class InvoiceCreatedEvent implements EventInterface
         private string $type,
         private int $customerId,
         private array $data = [],
-    ) {}
+    ) {
+    }
 
     public function getName(): string
     {

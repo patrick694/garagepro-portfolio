@@ -33,7 +33,7 @@ class CustomerController extends ResourceController
 
     /**
      * POST /api/v1/customers
-     * 
+     *
      * Override parent store() to auto-generate customer_number
      * Format: KL-00001, KL-00002, etc.
      */

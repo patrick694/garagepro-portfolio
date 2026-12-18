@@ -167,7 +167,6 @@ class GmailService extends Service
                 'message_id' => $sent->getId(),
                 'from' => $fromEmail,
             ];
-
         } catch (\Google\Service\Exception $e) {
             $errors = $e->getErrors();
             $reason = $errors[0]['reason'] ?? 'unknown';
@@ -185,7 +184,6 @@ class GmailService extends Service
 
             $this->logError("Gmail API error: {$msg}");
             return ['success' => false, 'error' => "Gmail fout: {$msg}"];
-
         } catch (\Exception $e) {
             $this->logError("Gmail send failed: " . $e->getMessage());
             return ['success' => false, 'error' => 'Email verzenden mislukt: ' . $e->getMessage()];
@@ -218,7 +216,9 @@ class GmailService extends Service
             $innerHeaders = substr($inner, 0, strpos($inner, "\r\n\r\n"));
             $contentType = '';
             foreach (explode("\r\n", $innerHeaders) as $line) {
-                if (stripos($line, 'Content-Type:') === 0) $contentType = $line;
+                if (stripos($line, 'Content-Type:') === 0) {
+                    $contentType = $line;
+                }
             }
             $message = $headers . "\r\n";
             $message .= "--{$mixed}\r\n{$contentType}\r\n\r\n{$innerBody}\r\n";

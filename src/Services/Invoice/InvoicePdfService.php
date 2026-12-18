@@ -67,10 +67,10 @@ class InvoicePdfService
         $linesHtml = '';
         foreach ($lines as $i => $line) {
             $desc      = htmlspecialchars($line['description']    ?? '');
-            $qty       = number_format((float)($line['quantity']       ?? 1),  2, ',', '.');
-            $price     = number_format((float)($line['unit_price']     ?? 0),  2, ',', '.');
+            $qty       = number_format((float)($line['quantity']       ?? 1), 2, ',', '.');
+            $price     = number_format((float)($line['unit_price']     ?? 0), 2, ',', '.');
             $vatPct    = number_format((float)($line['vat_percentage'] ?? 21), 1, ',', '.');
-            $lineTotal = number_format((float)($line['total']          ?? 0),  2, ',', '.');
+            $lineTotal = number_format((float)($line['total']          ?? 0), 2, ',', '.');
             $rowBg     = ($i % 2 === 0) ? '#ffffff' : '#f7f9fc';
             $linesHtml .= "<tr style=\"background:{$rowBg};\"><td style=\"padding:9px 12px;border-bottom:1px solid #e8ecf0;\">{$desc}</td>"
                 . "<td style=\"padding:9px 12px;border-bottom:1px solid #e8ecf0;text-align:center;width:60px;\">{$qty}</td>"

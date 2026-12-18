@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace GaragePro\Services;
@@ -144,7 +145,6 @@ class JobQueue
             )->execute([$jobId]);
 
             return ['id' => $jobId, 'class' => $jobClass, 'success' => true, 'error' => null];
-
         } catch (\Throwable $e) {
             $error    = $e->getMessage();
             $attempts = (int) $row['attempts']; // al verhoogd tijdens claim

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace GaragePro\Utils;
@@ -76,7 +77,6 @@ class RateLimiter
             }
 
             return [$allowed, $remaining, $retryAfter];
-
         } catch (\Throwable $e) {
             // Bij DB-fout: request doorlaten (fail open — DB-storing mag
             // gebruikers niet buitensluiten). Log wél de fout.

@@ -243,7 +243,7 @@ class StatusController extends Controller
                     'bg_color'    => $s['bg_color']     ?? '#f1f5f9',
                     'sort_order'  => (int)($s['sort_order'] ?? 0),
                     'timer_start' => in_array($code, $timerStart, true),
-                    'timer_stop'  => in_array($code, $timerStop,  true),
+                    'timer_stop'  => in_array($code, $timerStop, true),
                 ];
             }, $statuses);
 

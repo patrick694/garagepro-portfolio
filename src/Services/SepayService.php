@@ -6,10 +6,10 @@ use GaragePro\Core\Database;
 
 /**
  * SepayService - WECR (Wireless Electronic Cash Register) integratie
- * 
+ *
  * Sepay betaalterminal koppeling via SOAP WECR protocol v2.0
  * Endpoint: https://wecr.sepay.nl/wecr.asmx
- * 
+ *
  * Functies:
  * - StartTransaction: Stuur bedrag naar terminal
  * - GetTransactionStatus: Check status van transactie

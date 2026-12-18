@@ -367,7 +367,7 @@ class AutomationService
                 1 => ['file', $filepath, 'w'],  // stdout naar file
                 2 => ['pipe', 'w']   // stderr
             ];
-            
+
             $process = proc_open(
                 [
                     'mysqldump',
@@ -388,7 +388,7 @@ class AutomationService
                 $this->logger->error("Kan mysqldump niet starten");
                 return $stats;
             }
-            
+
             fclose($pipes[0]);
             $errorOutput = stream_get_contents($pipes[2]);
             fclose($pipes[2]);
@@ -416,7 +416,7 @@ class AutomationService
 
             // Compress met native PHP gzencode (veiliger dan shell exec)
             $gzFile = $filepath . '.gz';
-            
+
             $sqlContent = file_get_contents($filepath);
             if ($sqlContent === false) {
                 $this->logger->warning("Kan backup bestand niet lezen voor compressie");

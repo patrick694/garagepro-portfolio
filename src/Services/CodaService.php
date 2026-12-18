@@ -188,7 +188,9 @@ class CodaService
                     // Auto-matching
                     if ($this->getSetting('auto_match_enabled', '1') === '1') {
                         $matched = $this->autoMatch($txId, $tx, $userId);
-                        if ($matched) $totalMatched++;
+                        if ($matched) {
+                            $totalMatched++;
+                        }
                     }
                 }
             }
@@ -207,14 +209,14 @@ class CodaService
                 'warnings' => $parsed['warnings'] ?? [],
                 'message' => "CODA bestand succesvol geïmporteerd: {$totalTransactions} transacties, {$totalMatched} automatisch gematcht.",
             ];
-
         } catch (\Throwable $e) {
             Database::rollback();
             // Update status met foutmelding
             if (isset($fileId)) {
                 try {
                     Database::execute('UPDATE coda_files SET status = ?, error_message = ? WHERE id = ?', ['error', $e->getMessage(), $fileId]);
-                } catch (\Throwable $ignore) {}
+                } catch (\Throwable $ignore) {
+                }
             }
             throw $e;
         }
@@ -268,14 +270,18 @@ class CodaService
             "SELECT id FROM invoices WHERE REPLACE(REPLACE(REPLACE(structured_communication, '+', ''), '/', ''), ' ', '') = ? AND status IN ('sent', 'overdue') LIMIT 1",
             [$ogmClean]
         );
-        if ($invoice) return (int) $invoice['id'];
+        if ($invoice) {
+            return (int) $invoice['id'];
+        }
 
         // Zoek ook op factuurnummer als OGM
         $invoice = Database::fetchOne(
             "SELECT id FROM invoices WHERE ogm_reference = ? AND status IN ('sent', 'overdue') LIMIT 1",
             [$ogm]
         );
-        if ($invoice) return (int) $invoice['id'];
+        if ($invoice) {
+            return (int) $invoice['id'];
+        }
 
         return null;
     }
@@ -297,7 +303,9 @@ class CodaService
                     "SELECT id FROM invoices WHERE (invoice_number = ? OR invoice_number LIKE ?) AND status IN ('sent', 'overdue') LIMIT 1",
                     [$ref, '%' . SecurityHelper::escapeSqlLike($ref) . '%']
                 );
-                if ($invoice) return (int) $invoice['id'];
+                if ($invoice) {
+                    return (int) $invoice['id'];
+                }
             }
         }
 
@@ -333,10 +341,14 @@ class CodaService
     public function manualMatch(int $txId, int $invoiceId, int $userId): array
     {
         $tx = Database::fetchOne('SELECT id, amount FROM coda_transactions WHERE id = ?', [$txId]);
-        if (!$tx) throw new \RuntimeException('Transactie niet gevonden');
+        if (!$tx) {
+            throw new \RuntimeException('Transactie niet gevonden');
+        }
 
         $invoice = Database::fetchOne('SELECT id, invoice_number, total FROM invoices WHERE id = ?', [$invoiceId]);
-        if (!$invoice) throw new \RuntimeException('Factuur niet gevonden');
+        if (!$invoice) {
+            throw new \RuntimeException('Factuur niet gevonden');
+        }
 
         $this->setMatch($txId, $invoiceId, 'manual', 100.0, $userId);
 
@@ -365,7 +377,9 @@ class CodaService
             'SELECT ct.*, cs.account_number FROM coda_transactions ct JOIN coda_statements cs ON ct.statement_id = cs.id WHERE ct.id = ?',
             [$txId]
         );
-        if (!$tx) throw new \RuntimeException('Transactie niet gevonden');
+        if (!$tx) {
+            throw new \RuntimeException('Transactie niet gevonden');
+        }
 
         // Maak kasboekboeking
         $entryId = $this->createCashbookEntry($tx);
@@ -426,7 +440,9 @@ class CodaService
     private function updateInvoicePaymentStatus(int $invoiceId, float $amount): void
     {
         $invoice = Database::fetchOne('SELECT id, total, payment_status FROM invoices WHERE id = ?', [$invoiceId]);
-        if (!$invoice) return;
+        if (!$invoice) {
+            return;
+        }
 
         // Tel totaal ontvangen betalingen
         $paid = Database::fetchOne(
@@ -469,7 +485,9 @@ class CodaService
     public function getFileDetail(int $id): ?array
     {
         $file = Database::fetchOne('SELECT id, filename, file_size, bank_name, bank_bic, creation_date, upload_date, statement_count, status, error_message, created_at FROM coda_files WHERE id = ?', [$id]);
-        if (!$file) return null;
+        if (!$file) {
+            return null;
+        }
 
         $file['statements'] = Database::fetchAll(
             'SELECT * FROM coda_statements WHERE coda_file_id = ? ORDER BY id',
@@ -494,7 +512,9 @@ class CodaService
     public function deleteFile(int $id): void
     {
         $file = Database::fetchOne('SELECT id FROM coda_files WHERE id = ?', [$id]);
-        if (!$file) throw new \RuntimeException('CODA bestand niet gevonden');
+        if (!$file) {
+            throw new \RuntimeException('CODA bestand niet gevonden');
+        }
 
         // Verwijder gerelateerde kasboekboekingen
         $entries = Database::fetchAll(

@@ -130,7 +130,6 @@ class QuotePortalService extends Service
                 'email_sent' => $emailResult['success'],
                 'portal_email' => $customerEmail,
             ];
-
         } catch (\Exception $e) {
             $this->logError('QuotePortalService fout', [
                 'invoice_id' => $invoiceId,
@@ -209,20 +208,35 @@ class QuotePortalService extends Service
 
         if ($accountResult['is_new']) {
             $plainBody = $this->buildNewAccountPlainEmail(
-                $klantNaam, $invoiceNumber, $totalAmount,
-                $accountResult['email'], $accountResult['temp_password'], $bedrijfNaam
+                $klantNaam,
+                $invoiceNumber,
+                $totalAmount,
+                $accountResult['email'],
+                $accountResult['temp_password'],
+                $bedrijfNaam
             );
             $htmlBody = $this->buildNewAccountHtmlEmail(
-                $klantNaam, $invoiceNumber, $totalAmount,
-                $accountResult['email'], $accountResult['temp_password'],
-                $bedrijfNaam, $bedrijf
+                $klantNaam,
+                $invoiceNumber,
+                $totalAmount,
+                $accountResult['email'],
+                $accountResult['temp_password'],
+                $bedrijfNaam,
+                $bedrijf
             );
         } else {
             $plainBody = $this->buildExistingAccountPlainEmail(
-                $klantNaam, $invoiceNumber, $totalAmount, $bedrijfNaam
+                $klantNaam,
+                $invoiceNumber,
+                $totalAmount,
+                $bedrijfNaam
             );
             $htmlBody = $this->buildExistingAccountHtmlEmail(
-                $klantNaam, $invoiceNumber, $totalAmount, $bedrijfNaam, $bedrijf
+                $klantNaam,
+                $invoiceNumber,
+                $totalAmount,
+                $bedrijfNaam,
+                $bedrijf
             );
         }
 

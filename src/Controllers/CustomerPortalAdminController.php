@@ -25,18 +25,25 @@ class CustomerPortalAdminController extends Controller
             $customerId = (int)($data['customer_id'] ?? 0);
             $email = trim($data['email'] ?? '');
 
-            if (!$customerId) return $this->error('customer_id is verplicht', 'VALIDATION_ERROR', [], 400);
+            if (!$customerId) {
+                return $this->error('customer_id is verplicht', 'VALIDATION_ERROR', [], 400);
+            }
 
             $customer = Database::fetchOne('SELECT * FROM customers WHERE id = ?', [$customerId]);
-            if (!$customer) return $this->notFound('Klant niet gevonden');
+            if (!$customer) {
+                return $this->notFound('Klant niet gevonden');
+            }
 
-            if (!$email) $email = $customer['email'] ?? '';
+            if (!$email) {
+                $email = $customer['email'] ?? '';
+            }
             if (!$email || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 return $this->error('Geldig emailadres is verplicht', 'VALIDATION_ERROR', [], 400);
             }
 
             $existing = Database::fetchOne(
-                'SELECT id, is_active FROM customer_portal_accounts WHERE customer_id = ?', [$customerId]
+                'SELECT id, is_active FROM customer_portal_accounts WHERE customer_id = ?',
+                [$customerId]
             );
 
             if ($existing && $existing['is_active']) {
@@ -97,7 +104,9 @@ class CustomerPortalAdminController extends Controller
         $this->requirePermission('customer_portal', 'destroy');
         try {
             $account = Database::fetchOne('SELECT * FROM customer_portal_accounts WHERE id = ?', [$id]);
-            if (!$account) return $this->notFound('Portaal account niet gevonden');
+            if (!$account) {
+                return $this->notFound('Portaal account niet gevonden');
+            }
 
             Database::execute('UPDATE customer_portal_accounts SET is_active = 0 WHERE id = ?', [$id]);
             return $this->success(['message' => 'Account gedeactiveerd']);
@@ -112,13 +121,19 @@ class CustomerPortalAdminController extends Controller
         $this->requirePermission('customer_portal', 'store');
         try {
             $invoice = Database::fetchOne(
-                'SELECT * FROM invoices WHERE id = ? AND type = "offerte" AND deleted_at IS NULL', [$invoiceId]
+                'SELECT * FROM invoices WHERE id = ? AND type = "offerte" AND deleted_at IS NULL',
+                [$invoiceId]
             );
-            if (!$invoice) return $this->notFound('Offerte niet gevonden');
-            if ($invoice['signature_received_at']) return $this->error('Deze offerte is al ondertekend', 'ALREADY_SIGNED', [], 400);
+            if (!$invoice) {
+                return $this->notFound('Offerte niet gevonden');
+            }
+            if ($invoice['signature_received_at']) {
+                return $this->error('Deze offerte is al ondertekend', 'ALREADY_SIGNED', [], 400);
+            }
 
             $portalAccount = Database::fetchOne(
-                'SELECT id, email, is_active FROM customer_portal_accounts WHERE customer_id = ?', [$invoice['customer_id']]
+                'SELECT id, email, is_active FROM customer_portal_accounts WHERE customer_id = ?',
+                [$invoice['customer_id']]
             );
             if (!$portalAccount || !$portalAccount['is_active']) {
                 return $this->error('Deze klant heeft geen actief portaal account. Stuur eerst een uitnodiging.', 'NO_PORTAL_ACCOUNT', [], 400);
@@ -147,9 +162,12 @@ class CustomerPortalAdminController extends Controller
         $this->requirePermission('customer_portal', 'update');
         try {
             $invoice = Database::fetchOne(
-                'SELECT id, invoice_number FROM invoices WHERE id = ? AND deleted_at IS NULL', [$id]
+                'SELECT id, invoice_number FROM invoices WHERE id = ? AND deleted_at IS NULL',
+                [$id]
             );
-            if (!$invoice) return $this->notFound('Factuur/offerte niet gevonden');
+            if (!$invoice) {
+                return $this->notFound('Factuur/offerte niet gevonden');
+            }
 
             $data = $this->getRequest()->getJson();
             $visible = (bool)($data['visible'] ?? false);
@@ -179,7 +197,9 @@ class CustomerPortalAdminController extends Controller
                  WHERE qs.invoice_id = ?',
                 [$invoiceId]
             );
-            if (!$signature) return $this->notFound('Geen handtekening gevonden voor deze offerte');
+            if (!$signature) {
+                return $this->notFound('Geen handtekening gevonden voor deze offerte');
+            }
             return $this->success(['signature' => $signature]);
         } catch (\Exception $e) {
             $this->getLogger()->error('Get signature error', ['error' => $e->getMessage()]);

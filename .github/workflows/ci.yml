@@ -45,4 +45,3 @@ jobs:
 
       - name: PHP_CodeSniffer
         run: vendor/bin/phpcs src --standard=PSR12 --extensions=php --ignore=vendor
-        continue-on-error: true

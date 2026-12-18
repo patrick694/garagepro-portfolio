@@ -212,9 +212,13 @@ class ReportingService
         $werken = $wacht = $overig = 0;
         foreach ($rows as $row) {
             $n = (int)$row['aantal'];
-            if (in_array($row['status'], $werkenKeys, true))      $werken += $n;
-            elseif (in_array($row['status'], $wachtKeys, true))   $wacht  += $n;
-            else                                                   $overig += $n;
+            if (in_array($row['status'], $werkenKeys, true)) {
+                $werken += $n;
+            } elseif (in_array($row['status'], $wachtKeys, true)) {
+                $wacht  += $n;
+            } else {
+                $overig += $n;
+            }
         }
 
         // 3. Gemiddelde bruto-marge (laatste 50 afgewerkte orders)

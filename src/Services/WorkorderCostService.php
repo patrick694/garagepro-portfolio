@@ -357,10 +357,18 @@ class WorkorderCostService
      */
     private function getMarginStatus(float $percent): string
     {
-        if ($percent >= 30) return 'excellent';
-        if ($percent >= 20) return 'goed';
-        if ($percent >= 10) return 'acceptabel';
-        if ($percent > 0)   return 'laag';
+        if ($percent >= 30) {
+            return 'excellent';
+        }
+        if ($percent >= 20) {
+            return 'goed';
+        }
+        if ($percent >= 10) {
+            return 'acceptabel';
+        }
+        if ($percent > 0) {
+            return 'laag';
+        }
         return 'verlies';
     }
 }

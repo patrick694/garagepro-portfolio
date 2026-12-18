@@ -11,7 +11,8 @@ class PaymentReceivedEvent implements EventInterface
         private float $amount,
         private string $method,
         private array $data = [],
-    ) {}
+    ) {
+    }
 
     public function getName(): string
     {

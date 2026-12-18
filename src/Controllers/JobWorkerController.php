@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace GaragePro\Controllers;
@@ -60,7 +61,9 @@ class JobWorkerController extends Controller
      */
     public function work(): Response
     {
-        if (!$this->authorize()) return $this->authError();
+        if (!$this->authorize()) {
+            return $this->authError();
+        }
 
         $queue = $this->getRequest()->getQuery('queue') ?: null;
         $limit = (int) ($this->getRequest()->getQuery('limit') ?? 50);
@@ -82,7 +85,9 @@ class JobWorkerController extends Controller
      */
     public function workQueue(): Response
     {
-        if (!$this->authorize()) return $this->authError();
+        if (!$this->authorize()) {
+            return $this->authError();
+        }
 
         $queue = $this->getRequest()->getParam('queue');
         $limit = (int) ($this->getRequest()->getQuery('limit') ?? 50);
@@ -102,7 +107,9 @@ class JobWorkerController extends Controller
      */
     public function stats(): Response
     {
-        if (!$this->authorize()) return $this->authError();
+        if (!$this->authorize()) {
+            return $this->authError();
+        }
         return $this->success(JobQueue::stats());
     }
 
@@ -111,7 +118,9 @@ class JobWorkerController extends Controller
      */
     public function failed(): Response
     {
-        if (!$this->authorize()) return $this->authError();
+        if (!$this->authorize()) {
+            return $this->authError();
+        }
 
         $limit = (int) ($this->getRequest()->getQuery('limit') ?? 50);
         return $this->success([
@@ -124,7 +133,9 @@ class JobWorkerController extends Controller
      */
     public function retry(): Response
     {
-        if (!$this->authorize()) return $this->authError();
+        if (!$this->authorize()) {
+            return $this->authError();
+        }
 
         $id = (int) $this->getRequest()->getParam('id');
 
@@ -145,7 +156,9 @@ class JobWorkerController extends Controller
      */
     public function purge(): Response
     {
-        if (!$this->authorize()) return $this->authError();
+        if (!$this->authorize()) {
+            return $this->authError();
+        }
 
         $days    = (int) ($this->getRequest()->getQuery('days') ?? 30);
         $deleted = JobQueue::purge($days);

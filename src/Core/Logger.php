@@ -62,7 +62,7 @@ class Logger
      */
     public function request(int $statusCode, float $durationMs): void
     {
-        $level = match(true) {
+        $level = match (true) {
             $statusCode >= 500 => 'ERROR',
             $statusCode >= 400 => 'WARNING',
             default            => 'INFO',

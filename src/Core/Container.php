@@ -29,7 +29,9 @@ class Container
     /** @var array<string, string> Interface → implementation aliases */
     private array $aliases = [];
 
-    private function __construct() {}
+    private function __construct()
+    {
+    }
 
     /**
      * Get the global container instance.

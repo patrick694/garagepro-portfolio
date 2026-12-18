@@ -1,5 +1,7 @@
 <?php
+
 declare(strict_types=1);
+
 namespace GaragePro\Jobs;
 
 use GaragePro\Services\EmailService;
@@ -11,16 +13,23 @@ use GaragePro\Services\EmailService;
 final class SendEmailJob extends AbstractJob
 {
     public function __construct(
-        private string  $to,
-        private string  $subject,
-        private string  $bodyHtml,
-        private string  $bodyText = '',
-        private ?string $replyTo  = null,
-        private array   $attachments = []
-    ) {}
+        private string $to,
+        private string $subject,
+        private string $bodyHtml,
+        private string $bodyText = '',
+        private ?string $replyTo = null,
+        private array $attachments = []
+    ) {
+    }
 
-    public function getQueue(): string    { return 'email'; }
-    public function getMaxAttempts(): int { return 5; }
+    public function getQueue(): string
+    {
+        return 'email';
+    }
+    public function getMaxAttempts(): int
+    {
+        return 5;
+    }
 
     public function handle(): void
     {

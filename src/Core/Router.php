@@ -11,7 +11,7 @@ class Router
 {
     private array $routes = [];
     private Logger $logger;
-    
+
     /**
      * Routes die GEEN authenticatie vereisen (deny-by-default).
      * Alle andere routes vereisen een geldig JWT token.

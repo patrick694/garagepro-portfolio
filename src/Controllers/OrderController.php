@@ -366,5 +366,6 @@ class OrderController extends Controller
             throw $e;
         } catch (\Exception $e) {
             return $this->handleInternalError('Order createFromWorkorder error', $e);
-        }    }
+        }
+    }
 }

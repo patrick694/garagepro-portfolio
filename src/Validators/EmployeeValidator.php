@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace GaragePro\Validators;
@@ -7,7 +8,9 @@ class EmployeeValidator extends BaseValidator
 {
     private const ROLES = ['monteur', 'receptie', 'boekhouding', 'admin'];
 
-    public function __construct(private bool $isNew = true) {}
+    public function __construct(private bool $isNew = true)
+    {
+    }
 
     protected function validateData(array $data): void
     {
@@ -16,7 +19,7 @@ class EmployeeValidator extends BaseValidator
         }
 
         if (!empty($data['name'])) {
-            $this->minLength($data, 'name', 2,   'Familienaam moet minstens 2 tekens bevatten');
+            $this->minLength($data, 'name', 2, 'Familienaam moet minstens 2 tekens bevatten');
             $this->maxLength($data, 'name', 100, 'Familienaam mag max. 100 tekens bevatten');
         }
 
@@ -38,13 +41,17 @@ class EmployeeValidator extends BaseValidator
         }
 
         if (isset($data['role'])) {
-            $this->inArray($data, 'role', self::ROLES,
-                'Ongeldige rol. Kies uit: ' . implode(', ', self::ROLES));
+            $this->inArray(
+                $data,
+                'role',
+                self::ROLES,
+                'Ongeldige rol. Kies uit: ' . implode(', ', self::ROLES)
+            );
         }
 
         if (isset($data['hourly_rate'])) {
             $this->float($data, 'hourly_rate', 'Uurtarief moet een getal zijn');
-            $this->minValue($data, 'hourly_rate', 0,     'Uurtarief mag niet negatief zijn');
+            $this->minValue($data, 'hourly_rate', 0, 'Uurtarief mag niet negatief zijn');
             $this->maxValue($data, 'hourly_rate', 999.99, 'Uurtarief lijkt onrealistisch hoog (max 999.99)');
         }
 

@@ -374,7 +374,7 @@ class InAppNotificationService extends Service
         foreach ($workorders as $wo) {
             $dedupKey = "stalled_wo_{$wo['id']}";
             $days = (int)((time() - strtotime($wo['updated_at'])) / 86400);
-            $statusLabel = match($wo['status']) {
+            $statusLabel = match ($wo['status']) {
                 'IN_PROGRESS' => 'in behandeling',
                 'WAITING_PARTS' => 'wacht op onderdelen',
                 default => strtolower($wo['status']),

@@ -1,5 +1,7 @@
 <?php
+
 declare(strict_types=1);
+
 namespace GaragePro\Jobs;
 
 use GaragePro\Services\CarPassService;
@@ -10,10 +12,18 @@ use GaragePro\Services\CarPassService;
  */
 final class SubmitCarPassJob extends AbstractJob
 {
-    public function __construct(private int $workorderId) {}
+    public function __construct(private int $workorderId)
+    {
+    }
 
-    public function getQueue(): string    { return 'carpass'; }
-    public function getMaxAttempts(): int { return 3; }
+    public function getQueue(): string
+    {
+        return 'carpass';
+    }
+    public function getMaxAttempts(): int
+    {
+        return 3;
+    }
 
     public function handle(): void
     {
@@ -27,7 +37,10 @@ final class SubmitCarPassJob extends AbstractJob
         }
     }
 
-    public function toPayload(): array   { return ['workorder_id' => $this->workorderId]; }
+    public function toPayload(): array
+    {
+        return ['workorder_id' => $this->workorderId];
+    }
 
     public static function fromPayload(array $p): static
     {

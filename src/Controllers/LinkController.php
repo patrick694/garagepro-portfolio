@@ -172,7 +172,9 @@ class LinkController extends Controller
             "SELECT i.id, i.invoice_number, i.customer_id, c.name AS customer_name, i.issue_date FROM invoices i LEFT JOIN customers c ON c.id = i.customer_id WHERE i.id = ?",
             [$invoiceId]
         );
-        if (!$invoice) return [];
+        if (!$invoice) {
+            return [];
+        }
         $suggestions = [];
 
         if ($invoice['customer_id']) {
@@ -213,7 +215,9 @@ class LinkController extends Controller
             "SELECT id, title, description, date FROM planning_items WHERE id = ?",
             [$planningId]
         );
-        if (!$item) return [];
+        if (!$item) {
+            return [];
+        }
         $suggestions = [];
         $text = strtolower(($item['title'] ?? '') . ' ' . ($item['description'] ?? ''));
 
@@ -256,7 +260,9 @@ class LinkController extends Controller
              FROM orders o LEFT JOIN suppliers s ON s.id = o.supplier_id WHERE o.id = ?",
             [$orderId]
         );
-        if (!$order) return [];
+        if (!$order) {
+            return [];
+        }
         $suggestions = [];
 
         if ($order['supplier_id']) {
@@ -295,7 +301,9 @@ class LinkController extends Controller
     private function inList(array $list, int $id): bool
     {
         foreach ($list as $item) {
-            if (($item['id'] ?? null) === $id) return true;
+            if (($item['id'] ?? null) === $id) {
+                return true;
+            }
         }
         return false;
     }
@@ -318,14 +326,18 @@ class LinkController extends Controller
             }
 
             $wo = Database::fetchOne("SELECT id FROM workorders WHERE id = ?", [$workorderId]);
-            if (!$wo) return $this->notFound('Werkbon niet gevonden');
+            if (!$wo) {
+                return $this->notFound('Werkbon niet gevonden');
+            }
 
             $table = $this->getTable($type);
             $stmt = Database::execute(
                 "UPDATE {$table} SET workorder_id = ? WHERE id = ?",
                 [$workorderId, $id]
             );
-            if ($stmt->rowCount() === 0) return $this->notFound(ucfirst($type) . ' niet gevonden');
+            if ($stmt->rowCount() === 0) {
+                return $this->notFound(ucfirst($type) . ' niet gevonden');
+            }
 
             $this->getLogger()->info('Entity linked', ['type' => $type, 'id' => $id, 'workorder_id' => $workorderId]);
 
@@ -356,7 +368,9 @@ class LinkController extends Controller
 
             $table = $this->getTable($type);
             $stmt = Database::execute("UPDATE {$table} SET workorder_id = NULL WHERE id = ?", [$id]);
-            if ($stmt->rowCount() === 0) return $this->notFound(ucfirst($type) . ' niet gevonden');
+            if ($stmt->rowCount() === 0) {
+                return $this->notFound(ucfirst($type) . ' niet gevonden');
+            }
 
             $this->getLogger()->info('Entity unlinked', ['type' => $type, 'id' => $id]);
             return $this->success(['message' => ucfirst($type) . ' ontkoppeld', 'type' => $type, 'id' => $id]);
@@ -383,7 +397,9 @@ class LinkController extends Controller
             }
 
             $wo = Database::fetchOne("SELECT id FROM workorders WHERE id = ?", [$workorderId]);
-            if (!$wo) return $this->notFound('Werkbon niet gevonden');
+            if (!$wo) {
+                return $this->notFound('Werkbon niet gevonden');
+            }
 
             $table = $this->getTable($type);
             $placeholders = implode(',', array_fill(0, count($ids), '?'));
@@ -434,10 +450,14 @@ class LinkController extends Controller
             "SELECT i.id, i.invoice_number, i.customer_id, c.name AS customer_name FROM invoices i LEFT JOIN customers c ON c.id = i.customer_id WHERE i.workorder_id IS NULL AND i.deleted_at IS NULL"
         );
         foreach ($invoices as $inv) {
-            $woId = null; $method = null;
+            $woId = null;
+            $method = null;
             if ($inv['customer_id']) {
                 $wo = Database::fetchOne("SELECT id FROM workorders WHERE customer_id = ? ORDER BY id DESC LIMIT 1", [$inv['customer_id']]);
-                if ($wo) { $woId = $wo['id']; $method = 'customer_id'; }
+                if ($wo) {
+                    $woId = $wo['id'];
+                    $method = 'customer_id';
+                }
             }
             if ($woId) {
                 $m = ['invoice_id' => $inv['id'], 'invoice_number' => $inv['invoice_number'], 'workorder_id' => $woId, 'method' => $method];
@@ -456,7 +476,8 @@ class LinkController extends Controller
         $matches = [];
         $items = Database::fetchAll("SELECT id, title, description, date FROM planning_items WHERE workorder_id IS NULL");
         foreach ($items as $item) {
-            $woId = null; $method = null;
+            $woId = null;
+            $method = null;
             $text = strtolower(($item['title'] ?? '') . ' ' . ($item['description'] ?? ''));
             if (preg_match('/\d-[a-z]{3}-\d{3}/i', $text, $pm)) {
                 $plate = strtoupper($pm[0]);
@@ -464,7 +485,10 @@ class LinkController extends Controller
                     "SELECT w.id FROM workorders w JOIN vehicles v ON v.id = w.vehicle_id WHERE v.license_plate = ? ORDER BY w.id DESC LIMIT 1",
                     [$plate]
                 );
-                if ($wo) { $woId = $wo['id']; $method = 'nummerplaat'; }
+                if ($wo) {
+                    $woId = $wo['id'];
+                    $method = 'nummerplaat';
+                }
             }
             if ($woId) {
                 $m = ['planning_id' => $item['id'], 'title' => $item['title'], 'workorder_id' => $woId, 'method' => $method];
@@ -483,13 +507,17 @@ class LinkController extends Controller
         $matches = [];
         $orders = Database::fetchAll("SELECT id, order_number, supplier_id FROM orders WHERE workorder_id IS NULL AND deleted_at IS NULL");
         foreach ($orders as $ord) {
-            $woId = null; $method = null;
+            $woId = null;
+            $method = null;
             if ($ord['supplier_id']) {
                 $linked = Database::fetchOne(
                     "SELECT DISTINCT workorder_id FROM orders WHERE supplier_id = ? AND workorder_id IS NOT NULL ORDER BY id DESC LIMIT 1",
                     [$ord['supplier_id']]
                 );
-                if ($linked) { $woId = $linked['workorder_id']; $method = 'supplier_linked'; }
+                if ($linked) {
+                    $woId = $linked['workorder_id'];
+                    $method = 'supplier_linked';
+                }
             }
             if ($woId) {
                 $m = ['order_id' => $ord['id'], 'order_number' => $ord['order_number'], 'workorder_id' => $woId, 'method' => $method];

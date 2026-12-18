@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace GaragePro\Validators;
@@ -7,7 +8,9 @@ class StockValidator extends BaseValidator
 {
     private const VAT_RATES = [0, 6, 12, 21];
 
-    public function __construct(private bool $isNew = true) {}
+    public function __construct(private bool $isNew = true)
+    {
+    }
 
     protected function validateData(array $data): void
     {
@@ -17,7 +20,7 @@ class StockValidator extends BaseValidator
         }
 
         if (!empty($data['part_name'])) {
-            $this->minLength($data, 'part_name', 2,   'Artikelnaam moet minstens 2 tekens bevatten');
+            $this->minLength($data, 'part_name', 2, 'Artikelnaam moet minstens 2 tekens bevatten');
             $this->maxLength($data, 'part_name', 255, 'Artikelnaam mag max. 255 tekens bevatten');
         }
 
@@ -46,8 +49,10 @@ class StockValidator extends BaseValidator
 
         if (isset($data['vat_percentage'])) {
             if (!in_array((int) $data['vat_percentage'], self::VAT_RATES, true)) {
-                $this->addError('vat_percentage',
-                    'Ongeldig BTW-tarief. Kies uit: ' . implode('%, ', self::VAT_RATES) . '%');
+                $this->addError(
+                    'vat_percentage',
+                    'Ongeldig BTW-tarief. Kies uit: ' . implode('%, ', self::VAT_RATES) . '%'
+                );
             }
         }
 

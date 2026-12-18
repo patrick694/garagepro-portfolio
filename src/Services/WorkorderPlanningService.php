@@ -88,7 +88,9 @@ class WorkorderPlanningService extends Service
         try {
             Database::beginTransaction();
             $existing = $this->workorderRepo->findById($workorderId);
-            if (!$existing) throw new ValidationException('Werkorder niet gevonden');
+            if (!$existing) {
+                throw new ValidationException('Werkorder niet gevonden');
+            }
 
             $data['updated_at'] = date('Y-m-d H:i:s');
             $this->workorderRepo->update($workorderId, $data);
@@ -96,7 +98,9 @@ class WorkorderPlanningService extends Service
             $planningId = $existing['planning_item_id'] ?? null;
             if ($planningId) {
                 $planningUpdates = $this->extractPlanningSync($data, $existing);
-                if (!empty($planningUpdates)) $this->updatePlanningItem($planningId, $planningUpdates);
+                if (!empty($planningUpdates)) {
+                    $this->updatePlanningItem($planningId, $planningUpdates);
+                }
             }
 
             Database::commit();
@@ -112,7 +116,9 @@ class WorkorderPlanningService extends Service
         try {
             Database::beginTransaction();
             $existing = Database::fetchOne("SELECT * FROM planning_items WHERE id = ?", [$planningId]);
-            if (!$existing) throw new ValidationException('Planning item niet gevonden');
+            if (!$existing) {
+                throw new ValidationException('Planning item niet gevonden');
+            }
 
             $this->updatePlanningItem($planningId, $data);
 
@@ -137,7 +143,9 @@ class WorkorderPlanningService extends Service
     {
         $data['created_at'] = $data['created_at'] ?? date('Y-m-d H:i:s');
         $data['updated_at'] = date('Y-m-d H:i:s');
-        if (empty($data['workorder_number'])) $data['workorder_number'] = $this->generateWorkorderNumber();
+        if (empty($data['workorder_number'])) {
+            $data['workorder_number'] = $this->generateWorkorderNumber();
+        }
         $sql = sprintf("INSERT INTO workorders (%s) VALUES (%s)", implode(', ', array_keys($data)), implode(', ', array_fill(0, count($data), '?')));
         Database::execute($sql, array_values($data));
         return (int) Database::lastInsertId();
@@ -153,7 +161,9 @@ class WorkorderPlanningService extends Service
 
     private function updatePlanningItem(int $id, array $data): bool
     {
-        if (empty($data)) return true;
+        if (empty($data)) {
+            return true;
+        }
         $sets = [];
         $params = [];
         foreach ($data as $col => $val) {
@@ -204,24 +214,36 @@ class WorkorderPlanningService extends Service
     private function extractPlanningSync(array $woData, array $existing): array
     {
         $sync = [];
-        if (isset($woData['assigned_to'])) $sync['employee_id'] = $woData['assigned_to'];
-        if (isset($woData['status'])) $sync['status'] = $this->mapWorkorderStatusToPlanning($woData['status']);
+        if (isset($woData['assigned_to'])) {
+            $sync['employee_id'] = $woData['assigned_to'];
+        }
+        if (isset($woData['status'])) {
+            $sync['status'] = $this->mapWorkorderStatusToPlanning($woData['status']);
+        }
         return $sync;
     }
 
     private function extractWorkorderSync(array $planData, array $existing): array
     {
         $sync = [];
-        if (isset($planData['employee_id'])) $sync['assigned_to'] = $planData['employee_id'];
-        if (isset($planData['status'])) $sync['status'] = $this->mapPlanningStatusToWorkorder($planData['status']);
+        if (isset($planData['employee_id'])) {
+            $sync['assigned_to'] = $planData['employee_id'];
+        }
+        if (isset($planData['status'])) {
+            $sync['status'] = $this->mapPlanningStatusToWorkorder($planData['status']);
+        }
         return $sync;
     }
 
     private function buildPlanningTitle(array $woData): string
     {
         $parts = [];
-        if (!empty($woData['customer_name'])) $parts[] = $woData['customer_name'];
-        if (!empty($woData['vehicle_info'])) $parts[] = $woData['vehicle_info'];
+        if (!empty($woData['customer_name'])) {
+            $parts[] = $woData['customer_name'];
+        }
+        if (!empty($woData['vehicle_info'])) {
+            $parts[] = $woData['vehicle_info'];
+        }
         return !empty($parts) ? implode(' - ', $parts) : 'Werkorder';
     }
 
@@ -251,7 +273,9 @@ class WorkorderPlanningService extends Service
 
     private function getEmployeeName(?int $employeeId): ?string
     {
-        if (!$employeeId) return null;
+        if (!$employeeId) {
+            return null;
+        }
         $employee = Database::fetchOne("SELECT name FROM users WHERE id = ?", [$employeeId]);
         return $employee['name'] ?? null;
     }

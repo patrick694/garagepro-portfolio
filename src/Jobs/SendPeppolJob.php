@@ -1,5 +1,7 @@
 <?php
+
 declare(strict_types=1);
+
 namespace GaragePro\Jobs;
 
 use GaragePro\Services\PeppolService;
@@ -10,10 +12,18 @@ use GaragePro\Services\PeppolService;
  */
 final class SendPeppolJob extends AbstractJob
 {
-    public function __construct(private int $invoiceId) {}
+    public function __construct(private int $invoiceId)
+    {
+    }
 
-    public function getQueue(): string    { return 'peppol'; }
-    public function getMaxAttempts(): int { return 3; }
+    public function getQueue(): string
+    {
+        return 'peppol';
+    }
+    public function getMaxAttempts(): int
+    {
+        return 3;
+    }
 
     public function handle(): void
     {
@@ -27,7 +37,10 @@ final class SendPeppolJob extends AbstractJob
         }
     }
 
-    public function toPayload(): array  { return ['invoice_id' => $this->invoiceId]; }
+    public function toPayload(): array
+    {
+        return ['invoice_id' => $this->invoiceId];
+    }
 
     public static function fromPayload(array $p): static
     {

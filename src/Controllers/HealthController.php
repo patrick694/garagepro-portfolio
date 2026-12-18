@@ -62,7 +62,9 @@ class HealthController extends Controller
                 'version'       => $dbStatus['version'] ?? null,
                 'message'       => $dbStatus['message'] ?? null,
             ];
-            if (!$dbStatus['ok']) $overall = 'error';
+            if (!$dbStatus['ok']) {
+                $overall = 'error';
+            }
 
             // ── Schijfruimte ──────────────────────────────────────────────
             $uploadDir  = dirname(__DIR__, 2) . '/uploads';
@@ -73,8 +75,12 @@ class HealthController extends Controller
                 : 0;
 
             $diskStatus = $diskUsedPct > 90 ? 'warning' : 'ok';
-            if ($diskUsedPct > 95) $diskStatus = 'error';
-            if ($diskStatus !== 'ok') $overall = ($overall === 'error') ? 'error' : 'warning';
+            if ($diskUsedPct > 95) {
+                $diskStatus = 'error';
+            }
+            if ($diskStatus !== 'ok') {
+                $overall = ($overall === 'error') ? 'error' : 'warning';
+            }
 
             $checks['disk'] = [
                 'status'       => $diskStatus,
@@ -90,7 +96,9 @@ class HealthController extends Controller
                 'writable' => $uploadWritable,
                 'path'     => $uploadDir . '/invoices',
             ];
-            if (!$uploadWritable) $overall = 'error';
+            if (!$uploadWritable) {
+                $overall = 'error';
+            }
 
             // ── PHP ────────────────────────────────────────────────────────
             $checks['php'] = [
@@ -103,7 +111,9 @@ class HealthController extends Controller
 
             // ── Job queue ─────────────────────────────────────────────────
             $checks['job_queue'] = $this->checkJobQueue();
-            if ($checks['job_queue']['status'] === 'error') $overall = 'error';
+            if ($checks['job_queue']['status'] === 'error') {
+                $overall = 'error';
+            }
 
             // ── Response ──────────────────────────────────────────────────
             $responseMs = round((microtime(true) - $this->startTime) * 1000, 2);
@@ -169,8 +179,12 @@ class HealthController extends Controller
             )->fetchColumn();
 
             $status = 'ok';
-            if ($failed > 10) $status = 'warning';
-            if ($stuck > 0)   $status = 'warning';
+            if ($failed > 10) {
+                $status = 'warning';
+            }
+            if ($stuck > 0) {
+                $status = 'warning';
+            }
 
             return [
                 'status'  => $status,

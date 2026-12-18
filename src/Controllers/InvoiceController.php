@@ -103,7 +103,6 @@ class InvoiceController extends ResourceController
             $result = $this->getInvoiceService()->createFromWorkOrder($workorderId);
 
             return $this->success($result, 201);
-
         } catch (\GaragePro\Exceptions\AuthenticationException $e) {
             return $this->error($e->getMessage(), 'AUTH_ERROR', [], 401);
         } catch (\GaragePro\Exceptions\AuthorizationException $e) {

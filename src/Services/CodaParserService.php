@@ -53,7 +53,9 @@ class CodaParserService
 
         foreach ($lines as $lineNum => $line) {
             $line = rtrim($line);
-            if (empty($line)) continue;
+            if (empty($line)) {
+                continue;
+            }
 
             $recordType = substr($line, 0, 1);
 
@@ -163,7 +165,9 @@ class CodaParserService
     {
         $sign = substr($line, 42, 1);
         $amount = $this->parseAmount(substr($line, 43, 15));
-        if ($sign === '1') $amount = -$amount;
+        if ($sign === '1') {
+            $amount = -$amount;
+        }
 
         return [
             'account_structure'    => substr($line, 1, 1),
@@ -182,7 +186,9 @@ class CodaParserService
     {
         $sign = substr($line, 31, 1);
         $amount = $this->parseAmount(substr($line, 32, 15));
-        if ($sign === '1') $amount = -$amount;
+        if ($sign === '1') {
+            $amount = -$amount;
+        }
 
         $commType = substr($line, 61, 1);
         $communication = trim(substr($line, 62, 53));
@@ -289,7 +295,9 @@ class CodaParserService
     {
         $sign = substr($line, 41, 1);
         $amount = $this->parseAmount(substr($line, 42, 15));
-        if ($sign === '1') $amount = -$amount;
+        if ($sign === '1') {
+            $amount = -$amount;
+        }
 
         return [
             'closing_balance' => $amount,
@@ -329,7 +337,9 @@ class CodaParserService
             $base = substr($digits, 0, 10);
             $check = (int) substr($digits, 10, 2);
             $mod = (int) $base % 97;
-            if ($mod === 0) $mod = 97;
+            if ($mod === 0) {
+                $mod = 97;
+            }
             if ($mod === $check) {
                 $result['formatted'] = '+++' . substr($digits, 0, 3) . '/' . substr($digits, 3, 4) . '/' . substr($digits, 7, 5) . '+++';
                 $result['valid'] = true;
@@ -348,16 +358,22 @@ class CodaParserService
     private function parseAmount(string $raw): float
     {
         $raw = trim($raw);
-        if (empty($raw)) return 0.0;
+        if (empty($raw)) {
+            return 0.0;
+        }
         $clean = preg_replace('/[^0-9]/', '', $raw);
-        if (empty($clean)) return 0.0;
+        if (empty($clean)) {
+            return 0.0;
+        }
         return (float) $clean / 1000;
     }
 
     private function parseDate(string $raw): ?string
     {
         $raw = trim($raw);
-        if (empty($raw) || strlen($raw) < 6 || $raw === '000000') return null;
+        if (empty($raw) || strlen($raw) < 6 || $raw === '000000') {
+            return null;
+        }
         $day = substr($raw, 0, 2);
         $month = substr($raw, 2, 2);
         $year = substr($raw, 4, 2);
@@ -405,16 +421,31 @@ class CodaParserService
     {
         $content = str_replace("\r\n", "\n", $content);
         $lines = explode("\n", trim($content));
-        if (count($lines) < 4) return false;
-        if (substr($lines[0], 0, 1) !== '0') return false;
+        if (count($lines) < 4) {
+            return false;
+        }
+        if (substr($lines[0], 0, 1) !== '0') {
+            return false;
+        }
         $lastNonEmpty = '';
         foreach (array_reverse($lines) as $l) {
-            if (trim($l) !== '') { $lastNonEmpty = $l; break; }
+            if (trim($l) !== '') {
+                $lastNonEmpty = $l;
+                break;
+            }
         }
-        if (substr($lastNonEmpty, 0, 1) !== '9') return false;
+        if (substr($lastNonEmpty, 0, 1) !== '9') {
+            return false;
+        }
         return true;
     }
 
-    public function getErrors(): array { return $this->errors; }
-    public function getWarnings(): array { return $this->warnings; }
+    public function getErrors(): array
+    {
+        return $this->errors;
+    }
+    public function getWarnings(): array
+    {
+        return $this->warnings;
+    }
 }

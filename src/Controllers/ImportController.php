@@ -119,7 +119,10 @@ class ImportController extends Controller
             $path = null;
             foreach (self::INCOMING_SUBDIRS as $subdir) {
                 $candidate = self::INCOMING_DIR . '/' . $subdir . '/' . $filename;
-                if (file_exists($candidate)) { $path = $candidate; break; }
+                if (file_exists($candidate)) {
+                    $path = $candidate;
+                    break;
+                }
             }
 
             if (!$path) {

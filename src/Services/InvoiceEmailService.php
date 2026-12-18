@@ -25,10 +25,10 @@ class InvoiceEmailService extends Service
     private GmailService $gmail;
     private int $gmailUserId;
 
-    private InvoiceDataProvider  $data;
+    private InvoiceDataProvider $data;
     private InvoiceEmailRenderer $renderer;
-    private InvoicePdfService    $pdfService;
-    private InvoiceAuditLogger   $auditLogger;
+    private InvoicePdfService $pdfService;
+    private InvoiceAuditLogger $auditLogger;
 
     public function __construct(int $gmailUserId = 2)
     {

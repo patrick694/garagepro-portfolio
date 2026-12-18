@@ -43,7 +43,9 @@ class AutocompleteController extends Controller
         try {
             $this->requirePermission('customer', 'index');
             $q = $this->getQuery();
-            if ($q === '') return $this->success([]);
+            if ($q === '') {
+                return $this->success([]);
+            }
             $like = '%' . SecurityHelper::escapeSqlLike($q) . '%';
             $stmt = $this->db()->prepare(
                 "SELECT id,
@@ -74,7 +76,9 @@ class AutocompleteController extends Controller
         try {
             $this->requirePermission('vehicle', 'index');
             $q = $this->getQuery();
-            if ($q === '') return $this->success([]);
+            if ($q === '') {
+                return $this->success([]);
+            }
             $like = '%' . SecurityHelper::escapeSqlLike($q) . '%';
             $stmt = $this->db()->prepare(
                 "SELECT v.id,
@@ -107,7 +111,9 @@ class AutocompleteController extends Controller
         try {
             $this->requirePermission('supplier', 'index');
             $q = $this->getQuery();
-            if ($q === '') return $this->success([]);
+            if ($q === '') {
+                return $this->success([]);
+            }
             $like = '%' . SecurityHelper::escapeSqlLike($q) . '%';
             $stmt = $this->db()->prepare(
                 "SELECT id, name AS label, email, contact_person, phone
@@ -134,7 +140,9 @@ class AutocompleteController extends Controller
         try {
             $this->requirePermission('stock_item', 'index');
             $q = $this->getQuery();
-            if ($q === '') return $this->success([]);
+            if ($q === '') {
+                return $this->success([]);
+            }
             $like = '%' . SecurityHelper::escapeSqlLike($q) . '%';
             $stmt = $this->db()->prepare(
                 "SELECT id, name AS label, part_code, sku, unit_price, stock_quantity
@@ -161,7 +169,9 @@ class AutocompleteController extends Controller
         try {
             $this->requirePermission('user', 'index');
             $q = $this->getQuery();
-            if ($q === '') return $this->success([]);
+            if ($q === '') {
+                return $this->success([]);
+            }
             $like = '%' . SecurityHelper::escapeSqlLike($q) . '%';
             $stmt = $this->db()->prepare(
                 "SELECT id,
@@ -190,7 +200,9 @@ class AutocompleteController extends Controller
         try {
             $this->requirePermission('workorder', 'index');
             $q = $this->getQuery();
-            if ($q === '') return $this->success([]);
+            if ($q === '') {
+                return $this->success([]);
+            }
             $like = '%' . SecurityHelper::escapeSqlLike($q) . '%';
             $stmt = $this->db()->prepare(
                 "SELECT w.id,

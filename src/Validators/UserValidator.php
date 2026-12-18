@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace GaragePro\Validators;
@@ -7,18 +8,20 @@ class UserValidator extends BaseValidator
 {
     private const ROLES = ['admin', 'monteur', 'receptie', 'boekhouding'];
 
-    public function __construct(private bool $isNew = true) {}
+    public function __construct(private bool $isNew = true)
+    {
+    }
 
     protected function validateData(array $data): void
     {
         if ($this->isNew) {
-            $this->required($data, 'name',     'Naam is verplicht');
-            $this->required($data, 'email',    'E-mail is verplicht');
+            $this->required($data, 'name', 'Naam is verplicht');
+            $this->required($data, 'email', 'E-mail is verplicht');
             $this->required($data, 'password', 'Wachtwoord is verplicht');
         }
 
         if (!empty($data['name'])) {
-            $this->minLength($data, 'name', 2,   'Naam moet minstens 2 tekens bevatten');
+            $this->minLength($data, 'name', 2, 'Naam moet minstens 2 tekens bevatten');
             $this->maxLength($data, 'name', 100, 'Naam mag max. 100 tekens bevatten');
         }
 
@@ -38,8 +41,12 @@ class UserValidator extends BaseValidator
         }
 
         if (isset($data['role'])) {
-            $this->inArray($data, 'role', self::ROLES,
-                'Ongeldige rol. Kies uit: ' . implode(', ', self::ROLES));
+            $this->inArray(
+                $data,
+                'role',
+                self::ROLES,
+                'Ongeldige rol. Kies uit: ' . implode(', ', self::ROLES)
+            );
         }
 
         if (isset($data['is_active'])) {

@@ -1,9 +1,13 @@
 <?php
+
 declare(strict_types=1);
+
 namespace GaragePro\Controllers;
+
 use GaragePro\Core\Controller;
 use GaragePro\Core\Database;
 use GaragePro\Core\Response;
+
 class SettingsController extends Controller
 {
     private const ALLOWED = [
@@ -118,20 +122,21 @@ class SettingsController extends Controller
             $existingColumns = $this->getTableColumns();
             $allowedColumns = array_values(array_intersect(self::ALLOWED, $existingColumns));
 
-            $fields=[]; $values=[];
+            $fields = [];
+            $values = [];
             foreach ($allowedColumns as $col) {
-                if (array_key_exists($col,$body)) {
+                if (array_key_exists($col, $body)) {
                     $fields[] = "`{$col}` = ?";
-                    $values[] = in_array($col,['default_vat_rate','payment_days'],true) ? (int)$body[$col] : (string)$body[$col];
+                    $values[] = in_array($col, ['default_vat_rate','payment_days'], true) ? (int)$body[$col] : (string)$body[$col];
                 }
             }
             if (empty($fields)) {
                 return $this->error('Geen geldige velden', 'NO_VALID_FIELDS', [], 400);
             }
-            $values[]=1;
-            Database::execute("UPDATE company_settings SET ".implode(', ',$fields)." WHERE id = 1",$values);
+            $values[] = 1;
+            Database::execute("UPDATE company_settings SET " . implode(', ', $fields) . " WHERE id = 1", $values);
             $sqlColumns = implode(', ', array_map(static fn(string $col): string => "`{$col}`", $existingColumns));
-            $updated=Database::fetchOne("SELECT {$sqlColumns} FROM company_settings WHERE id = 1");
+            $updated = Database::fetchOne("SELECT {$sqlColumns} FROM company_settings WHERE id = 1");
             return $this->getResponse()->json([
                 'success' => true,
                 'data' => $this->normalizeSettingsPayload($updated ?? []),

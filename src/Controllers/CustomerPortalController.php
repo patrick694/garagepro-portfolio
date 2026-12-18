@@ -76,7 +76,9 @@ class CustomerPortalController extends Controller
                  FROM invoices WHERE id = ? AND customer_id = ? AND portal_visible = 1 AND deleted_at IS NULL',
                 [$id, $ctx['customer_id']]
             );
-            if (!$invoice) return $this->notFound('Factuur niet gevonden');
+            if (!$invoice) {
+                return $this->notFound('Factuur niet gevonden');
+            }
 
             $lines = Database::fetchAll(
                 'SELECT id, description, quantity, unit_price, vat_rate, vat_amount, line_total
@@ -125,7 +127,9 @@ class CustomerPortalController extends Controller
                  FROM invoices i WHERE i.id = ? AND i.customer_id = ? AND i.type = "offerte" AND i.portal_visible = 1 AND i.deleted_at IS NULL',
                 [$id, $ctx['customer_id']]
             );
-            if (!$quote) return $this->notFound('Offerte niet gevonden');
+            if (!$quote) {
+                return $this->notFound('Offerte niet gevonden');
+            }
 
             $lines = Database::fetchAll(
                 'SELECT id, description, quantity, unit_price, vat_rate, vat_amount, line_total
@@ -156,15 +160,23 @@ class CustomerPortalController extends Controller
                  FROM invoices WHERE id = ? AND customer_id = ? AND type = "offerte" AND portal_visible = 1 AND deleted_at IS NULL',
                 [$id, $ctx['customer_id']]
             );
-            if (!$quote) return $this->notFound('Offerte niet gevonden');
-            if (!$quote['signature_requested']) return $this->error('Er is geen handtekening gevraagd voor deze offerte', 'NOT_REQUESTED', [], 400);
-            if ($quote['signature_received_at']) return $this->error('Deze offerte is al ondertekend', 'ALREADY_SIGNED', [], 400);
+            if (!$quote) {
+                return $this->notFound('Offerte niet gevonden');
+            }
+            if (!$quote['signature_requested']) {
+                return $this->error('Er is geen handtekening gevraagd voor deze offerte', 'NOT_REQUESTED', [], 400);
+            }
+            if ($quote['signature_received_at']) {
+                return $this->error('Deze offerte is al ondertekend', 'ALREADY_SIGNED', [], 400);
+            }
 
             $data = $this->getRequest()->getJson();
             $signatureData = $data['signature_data'] ?? '';
             $signerName = trim($data['signer_name'] ?? '');
 
-            if (!$signatureData || !$signerName) return $this->error('Handtekening en naam zijn verplicht', 'VALIDATION_ERROR', [], 400);
+            if (!$signatureData || !$signerName) {
+                return $this->error('Handtekening en naam zijn verplicht', 'VALIDATION_ERROR', [], 400);
+            }
             if (!preg_match('/^data:image\/png;base64,[A-Za-z0-9+\/=]+$/', $signatureData)) {
                 return $this->error('Ongeldige handtekening formaat', 'VALIDATION_ERROR', [], 400);
             }
@@ -213,7 +225,9 @@ class CustomerPortalController extends Controller
                  WHERE c.id = ? AND cpa.id = ?',
                 [$ctx['customer_id'], $ctx['portal_account_id']]
             );
-            if (!$customer) return $this->notFound('Klantprofiel niet gevonden');
+            if (!$customer) {
+                return $this->notFound('Klantprofiel niet gevonden');
+            }
             return $this->success(['profile' => $customer]);
         } catch (\Exception $e) {
             $this->getLogger()->error('Portal profile error', ['error' => $e->getMessage()]);
@@ -229,8 +243,12 @@ class CustomerPortalController extends Controller
             $currentPassword = $data['current_password'] ?? '';
             $newPassword = $data['new_password'] ?? '';
 
-            if (!$currentPassword || !$newPassword) return $this->error('Huidig en nieuw wachtwoord zijn verplicht', 'VALIDATION_ERROR', [], 400);
-            if (strlen($newPassword) < 8) return $this->error('Nieuw wachtwoord moet minimaal 8 tekens bevatten', 'VALIDATION_ERROR', [], 400);
+            if (!$currentPassword || !$newPassword) {
+                return $this->error('Huidig en nieuw wachtwoord zijn verplicht', 'VALIDATION_ERROR', [], 400);
+            }
+            if (strlen($newPassword) < 8) {
+                return $this->error('Nieuw wachtwoord moet minimaal 8 tekens bevatten', 'VALIDATION_ERROR', [], 400);
+            }
 
             $account = Database::fetchOne('SELECT password_hash FROM customer_portal_accounts WHERE id = ?', [$ctx['portal_account_id']]);
             $auth = new \GaragePro\Core\Auth();
@@ -238,8 +256,10 @@ class CustomerPortalController extends Controller
                 return $this->error('Huidig wachtwoord is onjuist', 'AUTH_ERROR', [], 400);
             }
 
-            Database::execute('UPDATE customer_portal_accounts SET password_hash = ? WHERE id = ?',
-                [$auth->hashPassword($newPassword), $ctx['portal_account_id']]);
+            Database::execute(
+                'UPDATE customer_portal_accounts SET password_hash = ? WHERE id = ?',
+                [$auth->hashPassword($newPassword), $ctx['portal_account_id']]
+            );
             $this->logAction($ctx, 'password_change');
             return $this->success(['message' => 'Wachtwoord succesvol gewijzigd']);
         } catch (\Exception $e) {

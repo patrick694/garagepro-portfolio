@@ -16,11 +16,11 @@ namespace GaragePro\Core;
 class RequestContext
 {
     private static ?string $requestId   = null;
-    private static float   $startedAt   = 0.0;
-    private static string  $method      = '';
-    private static string  $path        = '';
-    private static ?int    $userId      = null;
-    private static string  $userRole    = '';
+    private static float $startedAt   = 0.0;
+    private static string $method      = '';
+    private static string $path        = '';
+    private static ?int $userId      = null;
+    private static string $userRole    = '';
 
     // ── Initialise at the very start of a request ───────────────────
 

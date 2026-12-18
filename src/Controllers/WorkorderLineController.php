@@ -46,7 +46,9 @@ class WorkorderLineController extends ResourceController
             if (($line['type'] ?? '') !== 'onderdeel') {
                 return $this->error(
                     'Alleen onderdeel-regels kunnen als eigen voorraad worden gemarkeerd',
-                    'VALIDATION_ERROR', [], 422
+                    'VALIDATION_ERROR',
+                    [],
+                    422
                 );
             }
 

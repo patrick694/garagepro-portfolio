@@ -112,7 +112,9 @@ class ImportParserService
                 };
 
                 $amount = (float)($getLineVal('cbc:LineExtensionAmount') ?? 0);
-                if ($amount == 0) continue;
+                if ($amount == 0) {
+                    continue;
+                }
 
                 $lines[] = [
                     'line_id'     => $getLineVal('cbc:ID'),
@@ -164,7 +166,8 @@ class ImportParserService
         }
         if (preg_match_all('/BE\s?0?\d{3}[\.\s]?\d{3}[\.\s]?\d{3}/i', $text, $m)) {
             $data['vat_numbers'] = array_values(array_unique(array_map(
-                fn($v) => strtoupper(preg_replace('/[\s.]/', '', $v)), $m[0]
+                fn($v) => strtoupper(preg_replace('/[\s.]/', '', $v)),
+                $m[0]
             )));
         }
         if (preg_match('/(?:totaal|total|bedrag\s*incl|te\s*betalen)[:\s]*[^\d]*([\d.,]+)/i', $text, $m)) {
@@ -207,7 +210,9 @@ class ImportParserService
                      WHERE REPLACE(REPLACE(REPLACE(vat_number, ' ', ''), '.', ''), '-', '') = ? LIMIT 3",
                     [$clean]
                 );
-                foreach ($found as $s) $suggestions['suppliers'][] = $s;
+                foreach ($found as $s) {
+                    $suggestions['suppliers'][] = $s;
+                }
             }
         }
 
@@ -217,7 +222,9 @@ class ImportParserService
                 "SELECT id, name, vat_number FROM suppliers WHERE name LIKE ? LIMIT 3",
                 ['%' . $supplierName . '%']
             );
-            foreach ($found as $s) $suggestions['suppliers'][] = $s;
+            foreach ($found as $s) {
+                $suggestions['suppliers'][] = $s;
+            }
         }
 
         if (!empty($parsed['invoice_number'])) {
@@ -236,7 +243,9 @@ class ImportParserService
                  FROM orders WHERE ABS(total_price - ?) < 0.02 LIMIT 5",
                 [$parsed['total_amount']]
             );
-            foreach ($found as $o) $suggestions['orders'][] = $o;
+            foreach ($found as $o) {
+                $suggestions['orders'][] = $o;
+            }
         }
 
         $ublTotal = $parsed['amounts']['total'] ?? null;
@@ -246,13 +255,19 @@ class ImportParserService
                  FROM orders WHERE ABS(total_price - ?) < 0.02 LIMIT 5",
                 [(float)$ublTotal]
             );
-            foreach ($found as $o) $suggestions['orders'][] = $o;
+            foreach ($found as $o) {
+                $suggestions['orders'][] = $o;
+            }
         }
 
         $dedup = function (array $items): array {
-            $seen = []; $result = [];
+            $seen = [];
+            $result = [];
             foreach ($items as $item) {
-                if (!isset($seen[$item['id']])) { $seen[$item['id']] = true; $result[] = $item; }
+                if (!isset($seen[$item['id']])) {
+                    $seen[$item['id']] = true;
+                    $result[] = $item;
+                }
             }
             return $result;
         };
@@ -280,7 +295,9 @@ class ImportParserService
     {
         if (preg_match('#(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})#', trim($date), $m)) {
             $year = (int)$m[3];
-            if ($year < 100) $year += 2000;
+            if ($year < 100) {
+                $year += 2000;
+            }
             return sprintf('%04d-%02d-%02d', $year, (int)$m[2], (int)$m[1]);
         }
         return $date;
