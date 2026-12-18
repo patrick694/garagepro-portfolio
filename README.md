@@ -59,6 +59,10 @@ No production dump is involved anywhere.
 
 ![Statistics](docs/screenshots/statistieken.png)
 
+![Invoicing](docs/screenshots/facturatie.png)
+
+![Planning](docs/screenshots/planning.png)
+
 ## Demo walkthrough
 
 Five minutes through the seeded demo (login `admin@garagepro.local` / `demo1234`):
@@ -148,11 +152,11 @@ status workflow, all 20 modules seeded with fictional demo data, and a
 verified end-to-end flow (customer -> vehicle -> work order -> invoice
 -> payment).
 
-Quality gates on every push (PHP 8.2 + 8.3): 156 PHPUnit tests,
+Quality gates on every push (PHP 8.3 + 8.4): 156 PHPUnit 12 tests,
 PHPStan level 6 with zero errors (no baseline; iterable value types
 exempted), PSR-12 code style.
 
-Latest release: **v1.0.3** — after a full audit, security (portal-token
+Latest release: **v1.0.4** — after a full audit, security (portal-token
 isolation, permission checks, trusted proxies, encrypted credentials,
 hashed portal tokens), UI create/edit alignment with the DB enums, and
 logic guards (no double invoicing, idempotent CODA/stock, atomic status
@@ -163,7 +167,8 @@ transitions) were fixed and verified end to end.
 - [x] Screenshots
 - [x] Short demo walkthrough
 - [x] PHPStan level 6 (iterable value types exempted)
-- [x] Full audit fixes (security, UI contract, logic guards) — v1.0.1–v1.0.3
+- [x] Full audit fixes (security, UI contract, logic guards) — v1.0.1–v1.0.4
+- [x] Vertical-slice UI test of all modules; create/edit verified per module
 - [ ] Live demo deployment
 
 ## License
