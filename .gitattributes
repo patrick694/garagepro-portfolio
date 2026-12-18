@@ -1,0 +1,30 @@
+# Tekstbestanden altijd met LF in de repo (shell/PHP breken op CRLF).
+* text=auto eol=lf
+*.sh text eol=lf
+*.py text eol=lf
+*.php text eol=lf
+*.sql text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+*.css text eol=lf
+*.js text eol=lf
+*.html text eol=lf
+.gitmessage text eol=lf
+.githooks/* text eol=lf
+
+# Binair: nooit EOL-conversie of tekst-diff.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.gz binary
+*.woff binary
+*.woff2 binary
+
+# Gegenereerd: wel in de repo, maar geen review-ruis op GitHub.
+composer.lock linguist-generated=true

@@ -151,3 +151,27 @@ jobs:
       - name: Opruimen
         if: always()
         run: docker compose down -v
+
+  commit-messages:
+    name: Commit-conventie
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (volledige historie voor de range)
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # Alleen de nieuwe commits van deze PR/push worden gecontroleerd;
+      # bestaande historie faalt nooit achteraf. PR = strikt,
+      # push = waarschuwing (directe pushes op main blijven mogelijk).
+      - name: Commit-onderwerpen valideren (PR, strikt)
+        if: github.event_name == 'pull_request'
+        run: >-
+          python3 tools/check_commit_messages.py
+          --range "origin/${{ github.base_ref }}..HEAD"
+
+      - name: Commit-onderwerpen valideren (push, waarschuwing)
+        if: github.event_name == 'push'
+        run: >-
+          python3 tools/check_commit_messages.py
+          --range "${{ github.event.before }}..${{ github.sha }}" --warn

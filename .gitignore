@@ -55,3 +55,17 @@ e2e/test-results/
 e2e/playwright-report/
 e2e/auth.json
 e2e/run.log
+
+# ── Gegenereerd / lokaal (aanvulling commit-infra ronde) ─────────
+/coverage/
+/.phpunit.cache/
+.php-cs-fixer.cache
+__pycache__/
+node_modules/
+playwright-report/
+test-results/
+/uploads/*
+!/uploads/.gitkeep
+*.dump
+*.orig
+.envrc

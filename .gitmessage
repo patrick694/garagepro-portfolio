@@ -1,0 +1,10 @@
+type(scope): onderwerp, max 72 tekens, geen punt aan het einde
+
+Wat: wat verandert er concreet?
+Waarom: welk probleem of welke wens lost dit op?
+Verificatie: PHPUnit/PHPStan/PHPCS/CI-resultaat, bv. "362 tests OK".
+
+# Types: feat fix docs perf refactor test ci build chore style revert
+# Scope bv.: backend frontend api security docker demo readme
+# Breaking change: feat(api)!: ... of BREAKING CHANGE: in de body.
+# Zie CONTRIBUTING.md voor de volledige conventie.
