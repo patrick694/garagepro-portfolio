@@ -23,19 +23,20 @@ fi
 touch "$LOCK_FILE"
 trap "rm -f $LOCK_FILE" EXIT
 
-CRON_KEY=$(grep "^CRON_SECRET=" /var/www/garagepro/.env 2>/dev/null | cut -d= -f2 | tr -d '"' | tr -d "'")
+API_BASE_OVERRIDE="${API_BASE:-}"
+CRON_KEY=$(grep "^CRON_SECRET=" "${GARAGEPRO_ROOT:-/var/www/garagepro}/.env" 2>/dev/null | cut -d= -f2- | tr -d '"' | tr -d "'")
 # Docker fallback: read from /etc/environment
 if [ -z "$CRON_KEY" ]; then
-  CRON_KEY=$(grep "^CRON_SECRET=" /etc/environment 2>/dev/null | cut -d= -f2 | tr -d '"' | tr -d "'")
+  CRON_KEY=$({ grep "^CRON_SECRET=" /etc/garagepro-cron.env 2>/dev/null || grep "^CRON_SECRET=" /etc/environment 2>/dev/null; } | cut -d= -f2- | tr -d '"' | tr -d "'")
 fi
 
 # Lees API_BASE_URL uit .env (geen hardcoded URL)
-API_BASE=$(grep "^API_BASE_URL=" /var/www/garagepro/.env 2>/dev/null | cut -d= -f2 | tr -d '"' | tr -d "'")
+API_BASE=$(grep "^API_BASE_URL=" "${GARAGEPRO_ROOT:-/var/www/garagepro}/.env" 2>/dev/null | cut -d= -f2- | tr -d '"' | tr -d "'")
 # Docker fallback
 if [ -z "$API_BASE" ]; then
-  API_BASE=$(grep "^API_BASE_URL=" /etc/environment 2>/dev/null | cut -d= -f2 | tr -d '"' | tr -d "'")
+  API_BASE=$({ grep "^API_BASE_URL=" /etc/garagepro-cron.env 2>/dev/null || grep "^API_BASE_URL=" /etc/environment 2>/dev/null; } | cut -d= -f2- | tr -d '"' | tr -d "'")
 fi
-API_BASE="${API_BASE:-https://garagepro.local/garagepro/api/v1}"
+API_BASE="${API_BASE_OVERRIDE:-${API_BASE:-https://garagepro.local/garagepro/api/v1}}"
 
 if [ -z "$CRON_KEY" ]; then
   echo "$(date +%Y-%m-%d\ %H:%M:%S) — FOUT: CRON_SECRET niet gevonden"

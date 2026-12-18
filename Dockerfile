@@ -1,7 +1,7 @@
 FROM php:8.4-apache
 
 # Install extensions
-RUN apt-get update && apt-get install -y --no-install-recommends libzip-dev unzip default-mysql-client curl \
+RUN apt-get update && apt-get install -y --no-install-recommends libzip-dev unzip default-mysql-client curl cron \
     && docker-php-ext-install pdo pdo_mysql zip \
     && a2enmod rewrite headers \
     && rm -rf /var/lib/apt/lists/*
@@ -33,3 +33,13 @@ COPY docker/garagepro.ini /usr/local/etc/php/conf.d/garagepro.ini
 
 WORKDIR /var/www/html
 EXPOSE 80
+
+# Entrypoint zet de cron-omgeving + crontab klaar en start daarna
+# Apache (CMD). Zonder deze regels was docker-entrypoint.sh dode code
+# en draaiden automation/reminders/job-queue nooit in de container.
+RUN chmod +x /var/www/html/docker-entrypoint.sh \
+        /var/www/html/cron-reminders.sh \
+        /var/www/html/cron-automation.sh \
+        /var/www/html/cron-jobs.sh
+ENTRYPOINT ["/var/www/html/docker-entrypoint.sh"]
+CMD ["apache2-foreground"]

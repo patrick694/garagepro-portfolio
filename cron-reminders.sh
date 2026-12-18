@@ -19,7 +19,17 @@
 
 set -euo pipefail
 
-GARAGEPRO_ROOT="/var/www/garagepro"
+GARAGEPRO_ROOT="${GARAGEPRO_ROOT:-$(cd "$(dirname "$0")" && pwd)}"
+
+# Docker: container-env staat in /etc/garagepro-cron.env (zie
+# docker-entrypoint.sh). Zonder dit hebben de PHP-scripts geen
+# DB-credentials onder cron.
+if [ -r /etc/garagepro-cron.env ]; then
+    set -a
+    # shellcheck disable=SC1091
+    . /etc/garagepro-cron.env
+    set +a
+fi
 PHP_BIN="$(command -v php)"
 LOG_DIR="${GARAGEPRO_ROOT}/logs"
 LOCK_DIR="${GARAGEPRO_ROOT}/logs"

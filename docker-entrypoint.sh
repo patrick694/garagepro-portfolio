@@ -1,28 +1,52 @@
 #!/bin/bash
 set -e
 
-# ── Export env vars for cron ──────────────────────────────────
-printenv | grep -E '^(APP_|DB_|JWT_|LOG_|CORS_|CRON_|WEBHOOK_|API_|FRONTEND_|ENCRYPTION_|TRUSTED_|MAIL_)' > /etc/environment
+# ── Cron-omgeving ─────────────────────────────────────────────────
+# Cron-jobs erven de container-env niet. Schrijf de app-env naar een
+# bestand dat alleen root en www-data kunnen lezen (er staan secrets
+# in; Apache draait zelf ook als www-data, dus geen extra blootstelling).
+umask 027
+# Shell-escaped wegschrijven (%q): cron-reminders.sh source't dit
+# bestand, dus een wachtwoord met spaties/$ mag geen code worden.
+: > /etc/garagepro-cron.env
+for var in $(compgen -e); do
+    case "$var" in
+        APP_*|DB_*|JWT_*|LOG_*|CORS_*|CRON_*|WEBHOOK_*|API_*|FRONTEND_*|ENCRYPTION_*|TRUSTED_*|MAIL_*)
+            printf '%s=%q\n' "$var" "${!var}" >> /etc/garagepro-cron.env
+            ;;
+    esac
+done
+chown root:www-data /etc/garagepro-cron.env
+chmod 640 /etc/garagepro-cron.env
 
-# ── Install cron jobs ─────────────────────────────────────────
+# ── Cron-jobs ─────────────────────────────────────────────────────
+# Als www-data, zodat logbestanden van de app-gebruiker blijven.
+# API_BASE wijst naar de eigen container: API_BASE_URL uit de compose
+# (https://garagepro.local/...) is van binnenuit niet bereikbaar en
+# is bedoeld als publieke URL in links/e-mails.
 cat > /etc/cron.d/garagepro << CRONEOF
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
-# Keuring reminders — daily at 08:00
-0 8 * * * root /var/www/html/cron-reminders.sh >> /var/www/html/logs/cron.log 2>&1
+# Keuring reminders — dagelijks om 08:00
+0 8 * * * www-data GARAGEPRO_ROOT=/var/www/html /var/www/html/cron-reminders.sh >> /var/www/html/logs/cron.log 2>&1
 
-# Automation tasks — daily at 07:00
-0 7 * * * root /var/www/html/cron-automation.sh >> /var/www/html/logs/cron-automation.log 2>&1
+# Automation taken — dagelijks om 07:00
+0 7 * * * www-data GARAGEPRO_ROOT=/var/www/html API_BASE=http://127.0.0.1/api/v1 /var/www/html/cron-automation.sh >> /var/www/html/logs/cron-automation.log 2>&1
 
+# Async job queue — elke minuut
+* * * * * www-data GARAGEPRO_ROOT=/var/www/html API_BASE=http://127.0.0.1/api/v1 /var/www/html/cron-jobs.sh >> /var/www/html/logs/cron-jobs.log 2>&1
 CRONEOF
-
 chmod 0644 /etc/cron.d/garagepro
+mkdir -p /var/www/html/logs
+chown www-data:www-data /var/www/html/logs
 
-# ── Start cron daemon ────────────────────────────────────────
-cron
+# Cron is bijzaak: als de daemon niet start, moet de site blijven werken.
+if cron; then
+    echo "[entrypoint] Cron daemon gestart"
+else
+    echo "[entrypoint] WAARSCHUWING: cron startte niet, alleen webserver" >&2
+fi
 
-echo "[entrypoint] Cron daemon started, launching Apache..."
-
-# ── Start Apache (foreground) ─────────────────────────────────
-exec apache2-foreground
+echo "[entrypoint] Start: $*"
+exec "$@"

@@ -16,3 +16,7 @@ phpcs.xml.dist
 *.md
 database/seed_demo*.sql
 database/schema_v1_DEPRECATED.sql
+.githooks
+.gitmessage
+.gitattributes
+.editorconfig

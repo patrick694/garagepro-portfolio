@@ -19,12 +19,13 @@ fi
 touch "$LOCK_FILE"
 trap "rm -f $LOCK_FILE" EXIT
 
-CRON_KEY=$(grep "^CRON_SECRET=" /var/www/garagepro/.env 2>/dev/null | cut -d= -f2 | tr -d '"' | tr -d "'")
-[ -z "$CRON_KEY" ] && CRON_KEY=$(grep "^CRON_SECRET=" /etc/environment 2>/dev/null | cut -d= -f2 | tr -d '"' | tr -d "'")
+API_BASE_OVERRIDE="${API_BASE:-}"
+CRON_KEY=$(grep "^CRON_SECRET=" "${GARAGEPRO_ROOT:-/var/www/garagepro}/.env" 2>/dev/null | cut -d= -f2- | tr -d '"' | tr -d "'")
+[ -z "$CRON_KEY" ] && CRON_KEY=$({ grep "^CRON_SECRET=" /etc/garagepro-cron.env 2>/dev/null || grep "^CRON_SECRET=" /etc/environment 2>/dev/null; } | cut -d= -f2- | tr -d '"' | tr -d "'")
 
-API_BASE=$(grep "^API_BASE_URL=" /var/www/garagepro/.env 2>/dev/null | cut -d= -f2 | tr -d '"' | tr -d "'")
-[ -z "$API_BASE" ] && API_BASE=$(grep "^API_BASE_URL=" /etc/environment 2>/dev/null | cut -d= -f2 | tr -d '"' | tr -d "'")
-API_BASE="${API_BASE:-https://garagepro.local/garagepro/api/v1}"
+API_BASE=$(grep "^API_BASE_URL=" "${GARAGEPRO_ROOT:-/var/www/garagepro}/.env" 2>/dev/null | cut -d= -f2- | tr -d '"' | tr -d "'")
+[ -z "$API_BASE" ] && API_BASE=$({ grep "^API_BASE_URL=" /etc/garagepro-cron.env 2>/dev/null || grep "^API_BASE_URL=" /etc/environment 2>/dev/null; } | cut -d= -f2- | tr -d '"' | tr -d "'")
+API_BASE="${API_BASE_OVERRIDE:-${API_BASE:-https://garagepro.local/garagepro/api/v1}}"
 
 [ -z "$CRON_KEY" ] && { echo "$(date +%Y-%m-%d\ %H:%M:%S) — FOUT: CRON_SECRET ontbreekt"; exit 1; }
 
