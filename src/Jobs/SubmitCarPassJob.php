@@ -18,7 +18,7 @@ class SubmitCarPassJob extends AbstractJob
     public function handle(): void
     {
         $service = new CarPassService();
-        $result  = $service->submit($this->workorderId);
+        $result  = $service->submitObservation($this->workorderId);
 
         if (!($result['success'] ?? false)) {
             throw new \RuntimeException(

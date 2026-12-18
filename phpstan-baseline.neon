@@ -61,11 +61,6 @@ parameters:
 			path: src/Jobs/SendPeppolJob.php
 
 		-
-			message: "#^Call to an undefined method GaragePro\\\\Services\\\\CarPassService\\:\\:submit\\(\\)\\.$#"
-			count: 1
-			path: src/Jobs/SubmitCarPassJob.php
-
-		-
 			message: "#^Unsafe usage of new static\\(\\)\\.$#"
 			count: 1
 			path: src/Jobs/SubmitCarPassJob.php
