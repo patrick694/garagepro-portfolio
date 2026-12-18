@@ -76,11 +76,6 @@ parameters:
 			path: src/Services/CarPassActivityMapper.php
 
 		-
-			message: "#^Method GaragePro\\\\Services\\\\CarPassService\\:\\:_legacyMapWerkorderToActivity\\(\\) is unused\\.$#"
-			count: 1
-			path: src/Services/CarPassService.php
-
-		-
 			message: "#^Method GaragePro\\\\Services\\\\CodaService\\:\\:createCashbookEntry\\(\\) never returns null so it can be removed from the return type\\.$#"
 			count: 1
 			path: src/Services/CodaService.php
@@ -96,7 +91,12 @@ parameters:
 			path: src/Services/InvoiceEmailService.php
 
 		-
-			message: "#^Method GaragePro\\\\Services\\\\NotificationService\\:\\:_legacyProcessKeuringReminders\\(\\) is unused\\.$#"
+			message: "#^Method GaragePro\\\\Services\\\\NotificationService\\:\\:buildKeuringHtml\\(\\) is unused\\.$#"
+			count: 1
+			path: src/Services/NotificationService.php
+
+		-
+			message: "#^Method GaragePro\\\\Services\\\\NotificationService\\:\\:buildKeuringText\\(\\) is unused\\.$#"
 			count: 1
 			path: src/Services/NotificationService.php
 
