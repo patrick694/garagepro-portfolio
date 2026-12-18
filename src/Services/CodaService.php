@@ -308,7 +308,7 @@ class CodaService
     {
         // Zoek facturen met exact hetzelfde bedrag binnen datumbereik
         $invoice = Database::fetchOne(
-            "SELECT id FROM invoices WHERE total_incl_vat = ? AND status IN ('sent', 'overdue') AND invoice_date BETWEEN DATE_SUB(?, INTERVAL ? DAY) AND DATE_ADD(?, INTERVAL ? DAY) LIMIT 1",
+            "SELECT id FROM invoices WHERE total = ? AND payment_status IN ('verstuurd', 'vervallen', 'open') AND issue_date BETWEEN DATE_SUB(?, INTERVAL ? DAY) AND DATE_ADD(?, INTERVAL ? DAY) LIMIT 1",
             [$amount, $date, $dayRange, $date, $dayRange]
         );
         return $invoice ? (int) $invoice['id'] : null;
@@ -335,7 +335,7 @@ class CodaService
         $tx = Database::fetchOne('SELECT id, amount FROM coda_transactions WHERE id = ?', [$txId]);
         if (!$tx) throw new \RuntimeException('Transactie niet gevonden');
 
-        $invoice = Database::fetchOne('SELECT id, invoice_number, total_incl_vat FROM invoices WHERE id = ?', [$invoiceId]);
+        $invoice = Database::fetchOne('SELECT id, invoice_number, total FROM invoices WHERE id = ?', [$invoiceId]);
         if (!$invoice) throw new \RuntimeException('Factuur niet gevonden');
 
         $this->setMatch($txId, $invoiceId, 'manual', 100.0, $userId);
@@ -393,7 +393,7 @@ class CodaService
         );
     }
 
-    private function createCashbookEntry(array $tx): ?int
+    private function createCashbookEntry(array $tx): int
     {
         $description = 'CODA: ';
         if (!empty($tx['counterparty_name'])) {
@@ -425,7 +425,7 @@ class CodaService
 
     private function updateInvoicePaymentStatus(int $invoiceId, float $amount): void
     {
-        $invoice = Database::fetchOne('SELECT id, total_incl_vat, status FROM invoices WHERE id = ?', [$invoiceId]);
+        $invoice = Database::fetchOne('SELECT id, total, payment_status FROM invoices WHERE id = ?', [$invoiceId]);
         if (!$invoice) return;
 
         // Tel totaal ontvangen betalingen
@@ -435,12 +435,12 @@ class CodaService
         );
         $totalPaid = (float) ($paid['total_paid'] ?? 0);
 
-        $invoiceTotal = (float) $invoice['total_incl_vat'];
+        $invoiceTotal = (float) $invoice['total'];
 
         if ($totalPaid >= $invoiceTotal - 0.01) {
-            Database::execute("UPDATE invoices SET status = 'paid', paid_at = NOW() WHERE id = ? AND status != 'paid'", [$invoiceId]);
+            Database::execute("UPDATE invoices SET payment_status = 'betaald', paid_date = CURDATE() WHERE id = ? AND payment_status != 'betaald'", [$invoiceId]);
         } elseif ($totalPaid > 0) {
-            Database::execute("UPDATE invoices SET status = 'partial' WHERE id = ? AND status NOT IN ('paid', 'partial')", [$invoiceId]);
+            Database::execute("UPDATE invoices SET payment_status = 'deels_betaald' WHERE id = ? AND payment_status NOT IN ('betaald', 'deels_betaald')", [$invoiceId]);
         }
     }
 

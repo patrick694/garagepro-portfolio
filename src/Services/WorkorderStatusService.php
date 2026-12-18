@@ -267,7 +267,7 @@ class WorkorderStatusService
     /**
      * Stuur statusnotificatie — nooit fataal voor de werkorder-wissel.
      */
-    private function sendNotification(int $workorderId, string $newStatus, string $oldStatus): ?array
+    private function sendNotification(int $workorderId, string $newStatus, string $oldStatus): array
     {
         try {
             $notifService = new NotificationService();

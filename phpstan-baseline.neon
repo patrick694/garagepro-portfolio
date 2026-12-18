@@ -46,19 +46,9 @@ parameters:
 			path: src/Services/CarPassActivityMapper.php
 
 		-
-			message: "#^Method GaragePro\\\\Services\\\\CodaService\\:\\:createCashbookEntry\\(\\) never returns null so it can be removed from the return type\\.$#"
-			count: 1
-			path: src/Services/CodaService.php
-
-		-
 			message: "#^Offset 'success' on array\\{old_status\\: string, new_status\\: string, notification\\: array\\|null\\} on left side of \\?\\? does not exist\\.$#"
 			count: 1
 			path: src/Services/OrderService.php
-
-		-
-			message: "#^Method GaragePro\\\\Services\\\\WorkorderStatusService\\:\\:sendNotification\\(\\) never returns null so it can be removed from the return type\\.$#"
-			count: 1
-			path: src/Services/WorkorderStatusService.php
 
 		-
 			message: "#^Variable \\$message on left side of \\?\\? is never defined\\.$#"
