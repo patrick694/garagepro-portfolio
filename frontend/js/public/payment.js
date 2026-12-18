@@ -23,13 +23,28 @@ let _data = null;
 let _state = 'loading'; // loading | ok | invalid | error | notoken
 
 function tokenFromUrl() {
-  const params = new URLSearchParams(location.search);
-  const fromQuery = params.get('token') || params.get('t');
-  if (fromQuery) return fromQuery.trim();
+  // Voorkeur: fragment (#token=…) — komt niet in serverlogs/Referer.
+  // Direct strippen zodat het token niet in de adresbalk/historie blijft.
   if (location.hash.length > 1) {
     const hash = location.hash.slice(1);
     const hashParams = new URLSearchParams(hash);
-    return (hashParams.get('token') || hash).trim();
+    const fromHash = (hashParams.get('token') || hashParams.get('t')
+      || (hash.includes('=') ? '' : hash)).trim();
+    if (fromHash) {
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
+      return fromHash;
+    }
+  }
+  // Tolerant: oude query-links blijven werken, ook gestript.
+  const params = new URLSearchParams(location.search);
+  const fromQuery = params.get('token') || params.get('t');
+  if (fromQuery) {
+    try {
+      params.delete('token'); params.delete('t');
+      const q = params.toString();
+      history.replaceState(null, '', location.pathname + (q ? '?' + q : ''));
+    } catch (_) {}
+    return fromQuery.trim();
   }
   // Pad-vorm /app/payment/<token> als de server dat ooit serveert.
   const parts = location.pathname.split('/').filter(Boolean);

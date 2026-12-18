@@ -25,6 +25,7 @@ export function beErrorMessage(status, payload, fallback) {
     return 'Deze functie is nog niet beschikbaar op de server (endpoint ontbreekt). ' +
       'Er is niets verstuurd of gewijzigd — probeer het later opnieuw.';
   }
+  if ((payload?.error?.code || payload?.code) === 'DEMO_MODE') return t('demo.blocked');
   if (status === 403) return 'Je hebt geen toegang tot deze actie (alleen beheerder).';
   const vinErr = vinServerError(status, payload);
   if (vinErr) return vinErr;

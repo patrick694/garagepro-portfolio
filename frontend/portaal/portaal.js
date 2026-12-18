@@ -20,6 +20,7 @@ const ERROR_CODE_MESSAGES = {
     RATE_LIMITED: 'Te veel verzoeken — wacht even en probeer opnieuw.',
     TOO_MANY_REQUESTS: 'Te veel verzoeken — wacht even en probeer opnieuw.',
     PAYLOAD_TOO_LARGE: 'De handtekening is te groot.',
+    DEMO_MODE: 'Deze actie is uitgeschakeld in de demo-omgeving.',
     INTERNAL_ERROR: 'Er ging iets mis op de server — probeer het zo opnieuw.',
     SERVER_ERROR: 'Er ging iets mis op de server — probeer het zo opnieuw.',
 };
@@ -187,6 +188,15 @@ async function login(email, password) {
 }
 
 function logout() {
+    // Server-revoke (tolerant: endpoint mag ontbreken); lokaal altijd wissen.
+    const tok = state.token;
+    if (tok) {
+        fetch(`${API_BASE}/auth/logout`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${tok}` },
+            body: '{}', keepalive: true, signal: timeoutSignal(),
+        }).catch(() => {});
+    }
     state.token = null;
     state.customer = null;
     state.data = {};

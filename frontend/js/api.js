@@ -5,7 +5,8 @@
  * @module api
  */
 
-import { API, token } from './state.js';
+import { API, token, setDemoMode } from './state.js';
+import { t } from './i18n.js';
 import { doLogout, tryRefresh } from './auth.js';
 
 // ── URL Helpers ──
@@ -70,14 +71,21 @@ export function isApiSuccess(response, payload) {
 /** Nette NL-melding voor netwerk-/timeoutfouten; nooit e.message ruw. */
 export function networkErrorMessage(e) {
   return e?.name === 'TimeoutError' || e?.name === 'AbortError'
-    ? 'De server reageert niet (timeout) — probeer opnieuw'
-    : 'Verbindingsfout — controleer je verbinding en probeer opnieuw';
+    ? t('common.timeout')
+    : t('common.networkError');
 }
 
 // Bekende foutcodes krijgen altijd een NL-melding, ongeacht de
 // HTTP-status (INVALID_TRANSITION was 400 en wordt mogelijk 422:
 // de UI mag van die wissel niets merken) en ongeacht de ruwe
 // backendtekst (Engels, of details die niet naar de gebruiker horen).
+// DEMO_MODE krijgt een vertaalde melding; de rest blijft NL (bestaand).
+export function isDemoModeError(payload) {
+  return (payload?.error?.code || payload?.code) === 'DEMO_MODE';
+}
+function noteDemoMode(payload) {
+  if (isDemoModeError(payload)) setDemoMode(true);
+}
 const ERROR_CODE_MESSAGES = {
   INVALID_TRANSITION: 'Deze statusovergang is niet toegestaan vanuit de huidige status.',
   INVALID_JSON: 'Het verzoek kon niet worden verwerkt — probeer opnieuw.',
@@ -96,6 +104,7 @@ const ERROR_CODE_MESSAGES = {
 export function apiErrorMessage(payload, fallback = 'Onbekende fout') {
   if (!payload) return fallback;
   const code = payload.error?.code || payload.code;
+  if (code === 'DEMO_MODE') return t('demo.blocked');
   if (code && ERROR_CODE_MESSAGES[code]) {
     // Alleen bij INVALID_TRANSITION zijn details voor de gebruiker
     // nuttig (bv. toegestane statussen); de rest blijft generiek.
@@ -142,6 +151,7 @@ export async function apiFetch(endpoint, params = '', method = 'GET', body = nul
 
     const r = await fetch(buildApiUrl(endpoint, params), withTimeout(options));
     const j = await parseJsonSafe(r);
+    noteDemoMode(j);
 
     if (r.status === 401) {
       if (!_retried && await tryRefresh()) {
@@ -154,7 +164,7 @@ export async function apiFetch(endpoint, params = '', method = 'GET', body = nul
       return {
         success: false,
         status: r.status,
-        error: j?.error || { message: j?.message || `HTTP ${r.status}` },
+        error: j?.error || { code: j?.code, message: j?.message || `HTTP ${r.status}` },
         data: j?.data ?? null
       };
     }
@@ -180,6 +190,10 @@ export async function apiFetchRaw(url, options = {}, _retried = false) {
   const headers = { ...(options.headers || {}) };
   if (token) headers['Authorization'] = `Bearer ${token}`;
   const r = await fetch(url, withTimeout({ ...options, headers }));
+  if (r.status === 403) {
+    // Alleen peek: body blijft leesbaar voor de caller.
+    try { noteDemoMode(await r.clone().json()); } catch (_) { /* geen JSON */ }
+  }
   if (r.status === 401) {
     if (!_retried && await tryRefresh()) {
       return apiFetchRaw(url, options, true);
@@ -199,12 +213,13 @@ export async function apiFetchMeta(endpoint, params = '', _retried = false) {
       doLogout(); return { data: [], meta: {} };
     }
     const j = await parseJsonSafe(r);
+    noteDemoMode(j);
     if (!r.ok || j?.success === false) {
       // Foutpayload niet als data doorgeven (callers renderen j.data);
       // error/message blijven beschikbaar voor apiErrorMessage().
       notifyReadError(r.status);
       return { success: false, status: r.status, data: [], meta: {},
-        error: j?.error || { message: j?.message || `HTTP ${r.status}` },
+        error: j?.error || { code: j?.code, message: j?.message || `HTTP ${r.status}` },
         message: j?.message };
     }
     return j ?? { data: [], meta: {} };

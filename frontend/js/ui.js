@@ -8,6 +8,8 @@
 import { API, token } from './state.js';
 import { esc, vinOf, vinHTML } from './utils.js';
 import { apiFetchRaw } from './api.js';
+import { t } from './i18n.js';
+import { isDemoMode } from './state.js';
 
 // ── Navigation ──
 
@@ -143,7 +145,7 @@ export function globalSearch(q) {
     if (seq !== _gsSeq) return;
     drop.style.display = 'block';
     document.getElementById('gs-input')?.setAttribute('aria-expanded', 'true');
-    drop.innerHTML = '<div class="u384">Zoeken…</div>';
+    drop.innerHTML = `<div class="u384">${esc(t('common.searching'))}</div>`;
     try {
       const r = await apiFetchRaw(`${API}/search/quick?q=${encodeURIComponent(q)}`, {
         headers: { 'Authorization': `Bearer ${token}` }
@@ -151,12 +153,12 @@ export function globalSearch(q) {
       const j = await r.json().catch(() => ({}));
       if (seq !== _gsSeq) return; // verouderd antwoord: nieuwere zoekopdracht loopt
       if (!r.ok) {
-        drop.innerHTML = '<div class="u385">Zoeken mislukt — probeer opnieuw</div>';
+        drop.innerHTML = `<div class="u385">${esc(t('common.searchFailed'))}</div>`;
         return;
       }
       const res = j.data?.results || j.results || [];
       if (!res.length && (!j.data || !Object.keys(j.data).length)) {
-        drop.innerHTML = '<div class="u138">Geen resultaten</div>';
+        drop.innerHTML = `<div class="u138">${esc(t('common.noResults'))}</div>`;
         return;
       }
       const items = Array.isArray(res) ? res : Object.entries(j.data || {}).flatMap(([type, arr]) =>
@@ -175,10 +177,10 @@ export function globalSearch(q) {
           <span class="u322">${icon}</span>
           <div><div class="u318">${esc(String(label).substring(0, 45))}</div>${sub ? `<div class="u57">${esc(String(sub).substring(0, 40))}</div>` : ''}${vin ? `<div>${vinHTML(vin)}</div>` : ''}</div>
         </div>`;
-      }).join('') || '<div class="u138">Geen resultaten</div>';
+      }).join('') || `<div class="u138">${esc(t('common.noResults'))}</div>`;
     } catch (e) {
       if (seq !== _gsSeq) return;
-      drop.innerHTML = '<div class="u385">Zoeken mislukt — controleer je verbinding</div>';
+      drop.innerHTML = `<div class="u385">${esc(t('common.searchConnFailed'))}</div>`;
     }
   }, 280);
 }
@@ -326,11 +328,38 @@ window.addEventListener('gp:api-read-error', () => {
     toast.setAttribute('aria-live', 'polite');
     document.body.appendChild(toast);
   }
-  toast.textContent = '⚠ Gegevens laden mislukt — controleer je verbinding of probeer het zo opnieuw.';
+  toast.textContent = t('common.loadFailed');
   toast.classList.add('show');
   clearTimeout(_toastTimer);
   _toastTimer = setTimeout(() => toast.classList.remove('show'), 6000);
 });
+
+// ── Demo-banner + gevaarlijke acties ──
+// Server is leidend (demo_mode / 403 DEMO_MODE); frontend toont de
+// banner en schakelt onomkeerbare acties uit, de rest wordt netjes
+// afgevangen via de DEMO_MODE-melding in api.js.
+const DEMO_DISABLED_ACTIONS = ['gdprAnonimiseerKlant', 'twoFactorDisable',
+  'deletePlanItem', 'woBetaallinkIntrekken', 'revokePaymentLink'];
+export function applyDemoMode() {
+  const on = isDemoMode();
+  const banner = document.getElementById('gp-demo-banner');
+  if (banner) {
+    banner.textContent = on ? t('demo.banner') : '';
+    banner.classList.toggle('hidden', !on);
+  }
+  document.body.classList.toggle('gp-demo', on);
+  if (on) {
+    document.querySelectorAll('[data-action-click]').forEach(el => {
+      if (DEMO_DISABLED_ACTIONS.includes(el.dataset.actionClick)) {
+        el.setAttribute('disabled', '');
+        el.setAttribute('aria-disabled', 'true');
+        el.title = t('demo.blocked');
+      }
+    });
+  }
+}
+window.addEventListener('gp:demo-mode', applyDemoMode);
+window.addEventListener('gp:lang-change', applyDemoMode);
 
 // ── Register globals ──
 window.show = show;
