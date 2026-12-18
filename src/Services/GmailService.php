@@ -120,7 +120,7 @@ class GmailService extends Service
      * @param string $subject Email subject
      * @param string $body    Email body (plain text)
      * @param string|null $htmlBody  Optional HTML body
-     * @return array{success: bool, message_id?: string, error?: string}
+     * @return array{success: bool, message_id?: string, error?: string, from?: string, needs_reauth?: bool}
      */
     public function sendEmail(
         int $userId,

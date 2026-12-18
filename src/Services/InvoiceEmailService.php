@@ -151,7 +151,7 @@ class InvoiceEmailService extends Service
      * Stuur een betalingsherinnering naar de klant van een vervallen factuur.
      * Werkt zonder PDF-bijlage en gebruikt een vereenvoudigd email-template.
      *
-     * @return array{success: bool, message: string}
+     * @return array{success: bool, message_id?: string, error?: string, from?: string, needs_reauth?: bool}
      */
     public function sendReminder(int $invoiceId): array
     {
@@ -194,7 +194,7 @@ class InvoiceEmailService extends Service
             mb_substr($textBody, 0, 300),
             false,
             $result['success'] ? 'sent' : 'failed',
-            $result['gmail_message_id'] ?? null
+            $result['message_id'] ?? null
         );
 
         return $result;
