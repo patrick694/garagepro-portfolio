@@ -180,13 +180,13 @@ status workflow, all 20 modules seeded with fictional demo data, and a
 verified end-to-end flow (customer -> vehicle -> work order -> invoice
 -> payment).
 
-Quality gates on every push (PHP 8.4 + 8.5): 302 PHPUnit tests,
+Quality gates on every push (PHP 8.4 + 8.5): 309 PHPUnit tests,
 PHPStan level 7 with zero errors over src, routes, bin, cron, public
 and tests (no baseline; iterable value types
 exempted), PSR-12 code style, composer audit, a gitleaks secrets scan
 a Docker boot test from an empty database (health, login, settings) and Playwright UI tests (login, module navigation, customer/workorder/invoice/planning/settings flows in e2e/).
 
-Latest release: **v1.0.8** — complete/atomic backup-restore, multi-tab
+Latest release: **v1.0.9** — complete/atomic backup-restore, multi-tab
 refresh serialization, accessibility fixes, data-integrity constraints
 (migration v35), full OpenAPI coverage and PHPStan level 7. Since then,
 on `main`: strict unknown-field rejection on all endpoints, the CSP
@@ -197,7 +197,7 @@ lazy-loaded Chart.js: initial transfer 496 KB → 94 KB), backend
 validation hardening (one error contract: 422 validation with Dutch
 messages, 400 invalid JSON, 405/409/413 where they belong) and a
 frontend security/UX round (escaping, action allowlist, modal focus,
-mobile layout) covered by extra Playwright tests.
+mobile layout) covered by extra Playwright tests. Latest round: error contract completed (INVALID_TRANSITION and domain errors 422, conflicts 409, upstream 502), pagination/job guards, status-history collation fix (migration v38), frontend tolerant of the error contract with no false successes and e2e self-cleanup (16 Playwright tests).
 
 - [x] Richer demo dataset (all modules)
 - [x] CI running tests, PHPStan and PHPCS on every push
