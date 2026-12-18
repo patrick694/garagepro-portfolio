@@ -405,7 +405,6 @@ CREATE TABLE `customers` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_customers_customer_number` (`customer_number`),
   KEY `idx_name` (`name`),
-  KEY `idx_email` (`email`),
   KEY `idx_is_active` (`is_active`),
   KEY `idx_customers_active_name` (`is_active`,`name`),
   KEY `idx_customers_email` (`email`)
@@ -599,17 +598,13 @@ CREATE TABLE `invoices` (
   `deleted_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `invoice_number` (`invoice_number`),
-  KEY `idx_invoice_number` (`invoice_number`),
   KEY `idx_customer_id` (`customer_id`),
   KEY `idx_payment_status` (`payment_status`),
   KEY `idx_due_date` (`due_date`),
   KEY `idx_deleted_at` (`deleted_at`),
-  KEY `idx_inv_customer_id` (`customer_id`),
-  KEY `idx_inv_workorder_id` (`workorder_id`),
   KEY `idx_inv_status_date` (`payment_status`,`issue_date`),
   KEY `idx_invoices_portal` (`customer_id`,`portal_visible`,`type`),
   KEY `idx_invoices_workorder_id` (`workorder_id`),
-  KEY `idx_invoices_invoice_number` (`invoice_number`),
   KEY `idx_invoices_customer_payment_status` (`customer_id`,`payment_status`),
   KEY `idx_invoices_payment_due_date` (`payment_status`,`due_date`),
   CONSTRAINT `invoices_ibfk_1` FOREIGN KEY (`customer_id`) REFERENCES `customers` (`id`),
@@ -763,7 +758,6 @@ CREATE TABLE `orders` (
   `deleted_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `order_number` (`order_number`),
-  KEY `idx_order_number` (`order_number`),
   KEY `idx_status` (`status`),
   KEY `idx_workorder_id` (`workorder_id`),
   KEY `idx_supplier_id` (`supplier_id`),
@@ -906,8 +900,7 @@ CREATE TABLE `schema_migrations` (
   `checksum` varchar(64) DEFAULT NULL,
   `execution_time_ms` int(11) DEFAULT 0,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `filename` (`filename`),
-  KEY `idx_filename` (`filename`)
+  UNIQUE KEY `filename` (`filename`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 -- docker_init bevat het volledige schema t/m de laatste migratie: markeer ze als applied
 INSERT IGNORE INTO `schema_migrations` (`filename`) VALUES
@@ -939,7 +932,8 @@ INSERT IGNORE INTO `schema_migrations` (`filename`) VALUES
   ('migration_v31_settings_tables.sql'),
   ('migration_v32_refresh_tokens.sql'),
   ('migration_v33_revision_transitions.sql'),
-  ('migration_v34_batch6.sql');
+  ('migration_v34_batch6.sql'),
+  ('migration_v35_data_integrity.sql');
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `sepay_transactions`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -1014,7 +1008,6 @@ CREATE TABLE `stock_items` (
   `created_at` timestamp NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `part_code` (`part_code`),
-  KEY `idx_part_code` (`part_code`),
   KEY `idx_quantity` (`quantity`),
   KEY `idx_category` (`category`),
   KEY `idx_supplier_id` (`supplier_id`),
@@ -1081,7 +1074,6 @@ CREATE TABLE `supplier_credentials` (
   `updated_at` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `supplier_id` (`supplier_id`),
-  KEY `idx_supplier_id` (`supplier_id`),
   KEY `idx_is_active` (`is_active`),
   CONSTRAINT `supplier_credentials_ibfk_1` FOREIGN KEY (`supplier_id`) REFERENCES `suppliers` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -1128,7 +1120,6 @@ CREATE TABLE `suppliers` (
   KEY `idx_category` (`category`),
   KEY `idx_status` (`status`),
   KEY `idx_is_active` (`is_active`),
-  KEY `idx_supplier_number` (`supplier_number`),
   KEY `idx_vat_number` (`vat_number`)
 ) ENGINE=InnoDB AUTO_INCREMENT=104 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -1187,7 +1178,6 @@ CREATE TABLE `users` (
   `updated_at` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `email` (`email`),
-  KEY `idx_email` (`email`),
   KEY `idx_role` (`role`),
   KEY `idx_is_active` (`is_active`)
 ) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -1311,10 +1301,8 @@ CREATE TABLE `vehicles` (
   `carpass_id` varchar(50) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_license_plate` (`license_plate`),
-  KEY `idx_license_plate` (`license_plate`),
   KEY `idx_customer_id` (`customer_id`),
   KEY `idx_vin` (`vin`),
-  KEY `idx_vehicles_license_plate` (`license_plate`),
   KEY `idx_vehicles_customer_active` (`customer_id`,`is_active`),
   CONSTRAINT `vehicles_ibfk_1` FOREIGN KEY (`customer_id`) REFERENCES `customers` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB AUTO_INCREMENT=108 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -1390,7 +1378,6 @@ CREATE TABLE `workorder_status_history` (
   KEY `idx_created_at` (`created_at`),
   KEY `fk_status_history_revision` (`revision_id`),
   KEY `idx_history_workorder_created` (`workorder_id`,`created_at`),
-  KEY `idx_wsh_workorder_created` (`workorder_id`,`created_at`),
   CONSTRAINT `fk_status_history_revision` FOREIGN KEY (`revision_id`) REFERENCES `workorder_revisions` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_status_history_workorder` FOREIGN KEY (`workorder_id`) REFERENCES `workorders` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -1434,7 +1421,6 @@ CREATE TABLE `workorders` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `workorder_number` (`workorder_number`),
   KEY `vehicle_id` (`vehicle_id`),
-  KEY `idx_workorder_number` (`workorder_number`),
   KEY `idx_status` (`status`),
   KEY `idx_customer_id` (`customer_id`),
   KEY `idx_assigned_to` (`assigned_to`),
@@ -1442,9 +1428,6 @@ CREATE TABLE `workorders` (
   KEY `idx_status_created` (`status`,`created_at`),
   KEY `idx_customer_status` (`customer_id`,`status`),
   KEY `idx_planned_date` (`planned_date`),
-  KEY `idx_workorders_status_created` (`status`,`created_at`),
-  KEY `idx_workorders_customer_status` (`customer_id`,`status`),
-  KEY `idx_workorders_planned_date` (`planned_date`),
   CONSTRAINT `workorders_ibfk_1` FOREIGN KEY (`customer_id`) REFERENCES `customers` (`id`),
   CONSTRAINT `workorders_ibfk_2` FOREIGN KEY (`vehicle_id`) REFERENCES `vehicles` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB AUTO_INCREMENT=107 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -1873,3 +1856,33 @@ CREATE TABLE IF NOT EXISTS refresh_tokens (
   KEY idx_refresh_user (user_id),
   CONSTRAINT fk_refresh_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- v35 data-integriteit (zie migration_v35_data_integrity.sql)
+-- v35: data-integriteit (CHECK-constraints) + dubbele indexen opruimen.
+--
+-- Constraints spiegelen de bestaande validators, zodat ook directe
+-- SQL/imports geen ongeldige rijen kunnen maken. Bewust géén constraint
+-- op invoices.total / unit_price: creditnota's en kortingslijnen mogen
+-- negatief zijn.
+ALTER TABLE workorder_lines
+  ADD CONSTRAINT IF NOT EXISTS chk_wol_quantity CHECK (quantity > 0),
+  ADD CONSTRAINT IF NOT EXISTS chk_wol_vat CHECK (vat_percentage IN (0, 6, 12, 21));
+ALTER TABLE invoice_lines
+  ADD CONSTRAINT IF NOT EXISTS chk_il_quantity CHECK (quantity > 0),
+  ADD CONSTRAINT IF NOT EXISTS chk_il_vat CHECK (vat_percentage IN (0, 6, 12, 21));
+ALTER TABLE order_items
+  ADD CONSTRAINT IF NOT EXISTS chk_oi_quantity CHECK (quantity > 0),
+  ADD CONSTRAINT IF NOT EXISTS chk_oi_received
+    CHECK (received_quantity >= 0 AND received_quantity <= quantity);
+ALTER TABLE stock_items
+  ADD CONSTRAINT IF NOT EXISTS chk_stock_quantity
+    CHECK (quantity >= 0 AND quantity_in_stock >= 0),
+  ADD CONSTRAINT IF NOT EXISTS chk_stock_vat CHECK (vat_percentage IN (0, 6, 12, 21));
+ALTER TABLE cashbook_entries
+  ADD CONSTRAINT IF NOT EXISTS chk_cashbook_amount CHECK (amount > 0);
+ALTER TABLE time_entries
+  ADD CONSTRAINT IF NOT EXISTS chk_time_nonnegative
+    CHECK (total_hours >= 0 AND break_minutes >= 0);
+ALTER TABLE vehicles
+  ADD CONSTRAINT IF NOT EXISTS chk_vehicle_mileage CHECK (mileage >= 0);
+

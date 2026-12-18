@@ -62,6 +62,7 @@ class MigrationRunner
         'migration_v32_refresh_tokens.sql' => ['table', 'refresh_tokens', ''],
         'migration_v33_revision_transitions.sql' => ['column_contains', 'status_definitions', 'can_transition_to', 'WAITING_APPROVAL'],
         'migration_v34_batch6.sql' => ['column', 'company_settings', 'labor_rate'],
+        'migration_v35_data_integrity.sql' => ['constraint', 'workorder_lines', 'chk_wol_quantity'],
     ];
 
     public function __construct(?Logger $logger = null, ?string $migrationsDir = null)
