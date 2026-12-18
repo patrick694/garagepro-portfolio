@@ -49,8 +49,3 @@ parameters:
 			message: "#^Offset 'success' on array\\{old_status\\: string, new_status\\: string, notification\\: array\\|null\\} on left side of \\?\\? does not exist\\.$#"
 			count: 1
 			path: src/Services/OrderService.php
-
-		-
-			message: "#^Comparison operation \"\\>\" between int\\<1, 16\\>\\|int\\<18, max\\> and 0 is always true\\.$#"
-			count: 1
-			path: src/Validators/VehicleValidator.php

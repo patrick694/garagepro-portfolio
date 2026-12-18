@@ -15,7 +15,7 @@ class VehicleValidator extends BaseValidator
 
         if (!empty($data['vin'])) {
             $this->maxLength($data, 'vin', 17);
-            if (strlen((string)$data['vin']) !== 17 && strlen((string)$data['vin']) > 0) {
+            if (strlen((string)$data['vin']) !== 17) {
                 $this->addError('vin', 'VIN moet exact 17 tekens zijn');
             }
         }
