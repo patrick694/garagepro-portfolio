@@ -8,8 +8,8 @@ use GaragePro\Validators\StockValidator;
 use PHPUnit\Framework\TestCase;
 
 /**
- * @covers \GaragePro\Validators\StockValidator
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\GaragePro\Validators\StockValidator::class)]
 class StockValidatorTest extends TestCase
 {
     public function testValidNewItem(): void
@@ -40,9 +40,7 @@ class StockValidatorTest extends TestCase
         $this->assertTrue($result);
     }
 
-    /**
-     * @dataProvider invalidVatProvider
-     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('invalidVatProvider')]
     public function testInvalidVat(float|int $vat): void
     {
         $v = new StockValidator(false);
@@ -55,9 +53,7 @@ class StockValidatorTest extends TestCase
         return [[5], [7], [25], [100]];
     }
 
-    /**
-     * @dataProvider validVatProvider
-     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('validVatProvider')]
     public function testValidVat(float|int $vat): void
     {
         $v = new StockValidator(false);

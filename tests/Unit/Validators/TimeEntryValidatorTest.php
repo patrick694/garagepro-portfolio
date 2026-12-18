@@ -8,8 +8,8 @@ use GaragePro\Validators\TimeEntryValidator;
 use PHPUnit\Framework\TestCase;
 
 /**
- * @covers \GaragePro\Validators\TimeEntryValidator
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\GaragePro\Validators\TimeEntryValidator::class)]
 class TimeEntryValidatorTest extends TestCase
 {
     public function testValidNewEntry(): void
@@ -67,9 +67,7 @@ class TimeEntryValidatorTest extends TestCase
         $this->assertArrayHasKey('status', $v->getErrors());
     }
 
-    /**
-     * @dataProvider validStatusProvider
-     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('validStatusProvider')]
     public function testValidStatuses(string $status): void
     {
         $v = new TimeEntryValidator(false);

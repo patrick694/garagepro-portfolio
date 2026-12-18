@@ -124,7 +124,7 @@ class CarPassActivityMapperTest extends TestCase
 
     // ── isValidCode() ─────────────────────────────────────────────────
 
-    /** @dataProvider validCodesProvider */
+    #[\PHPUnit\Framework\Attributes\DataProvider('validCodesProvider')]
     public function testIsValidCodeReturnsTrueForValidCodes(string $code): void
     {
         $this->assertTrue($this->mapper->isValidCode($code));

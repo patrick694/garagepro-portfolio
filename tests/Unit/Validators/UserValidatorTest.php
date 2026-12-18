@@ -8,8 +8,8 @@ use GaragePro\Validators\UserValidator;
 use PHPUnit\Framework\TestCase;
 
 /**
- * @covers \GaragePro\Validators\UserValidator
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\GaragePro\Validators\UserValidator::class)]
 class UserValidatorTest extends TestCase
 {
     // ── Geldige data ────────────────────────────────────────────────────────
@@ -125,9 +125,7 @@ class UserValidatorTest extends TestCase
         $this->assertArrayHasKey('role', $v->getErrors());
     }
 
-    /**
-     * @dataProvider roleProvider
-     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('roleProvider')]
     public function testValidRoles(string $role): void
     {
         $v = new UserValidator(false);
