@@ -16,10 +16,10 @@ function getNrBruggen() { return Math.max(1, parseInt(localStorage.getItem('gp_n
 
 // Voeg automatisch een arbeidsregel toe aan een werkorder na tijdregistratie
 export async function addLaborLine(workorderId, durationH, employeeName) {
-  if (!workorderId || !durationH || durationH <= 0) return;
+  if (!workorderId || !durationH || durationH <= 0) return false;
   const desc = `Arbeidsuren${employeeName ? ' \u2014 ' + employeeName : ''} (${parseFloat(durationH).toFixed(2).replace('.',',')} u)`;
   try {
-    await apiFetchRaw(`${API}/workorder-lines`, {
+    const r = await apiFetchRaw(`${API}/workorder-lines`, {
       method: 'POST',
       headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
       body: JSON.stringify({
@@ -31,7 +31,12 @@ export async function addLaborLine(workorderId, durationH, employeeName) {
         vat_percentage: LABOR_VAT,
       }),
     });
-  } catch(e) { console.warn('addLaborLine failed:', e); }
+    if (!r.ok) {
+      console.warn('addLaborLine failed: HTTP', r.status);
+      return false;
+    }
+    return true;
+  } catch(e) { console.warn('addLaborLine failed:', e); return false; }
 }
 
 const BRUG_STATUSES = [
@@ -268,21 +273,25 @@ export async function brugStop() {
   if (!brugRunning) return;
   const errEl = document.getElementById('brug-err');
   errEl.style.display = 'none';
-  if (!brugPaused) brugElapsed += Math.floor((Date.now() - brugStartTime) / 1000);
+  // Niet muteren vóór het opslaan (zelfde fix als swStop): bij een fout
+  // moet retry dezelfde duur sturen, geen dubbele telling. brugRunning
+  // blijft true tot het opslaan lukt, anders is retry onmogelijk.
+  const totalActiveSecs = brugElapsed + (brugPaused ? 0 : Math.floor((Date.now() - brugStartTime) / 1000));
   clearInterval(brugInterval);
-  brugRunning = false;
-  if (brugElapsed < 60) {
+  if (totalActiveSecs < 60) {
     errEl.textContent = 'Te kort \u2014 minimaal 1 minuut actief werken vereist.';
-    errEl.style.display = 'block'; return;
+    errEl.style.display = 'block';
+    brugRunning = false; brugPaused = false; brugElapsed = 0; brugPauseSecs = 0; brugPauseLog = [];
+    return;
   }
   const startDt = new Date(brugDayStart);
-  const endDt   = new Date(startDt.getTime() + (brugElapsed + brugPauseSecs) * 1000);
+  const endDt   = new Date(startDt.getTime() + (totalActiveSecs + brugPauseSecs) * 1000);
   const payload = {
     employee_id: parseInt(brugEmpId),
-    date:        startDt.toISOString().slice(0,10),
+    date:        startDt.getFullYear() + '-' + String(startDt.getMonth()+1).padStart(2,'0') + '-' + String(startDt.getDate()).padStart(2,'0'),
     start_time:  startDt.toTimeString().slice(0,5),
     end_time:    endDt.toTimeString().slice(0,5),
-    duration:    parseFloat((brugElapsed / 3600).toFixed(2)),
+    duration:    parseFloat((totalActiveSecs / 3600).toFixed(2)),
     description: (brugWO ? (brugWO.workorder_number||'WO '+brugWO.id) : '') + (brugNr > 0 && getNrBruggen() > 1 ? ' \u2014 Brug ' + brugNr : '') + ' \u2014 werkzaamheden',
   };
   if (brugWO) payload.workorder_id = brugWO.id;
@@ -295,9 +304,13 @@ export async function brugStop() {
     });
     const j = await r.json();
     if (j.success || r.ok) {
+      brugRunning = false; brugPaused = false;
       if (!DATA.tijd) DATA.tijd = [];
       DATA.tijd.unshift({...(j.data||{}), ...payload, employee_name: brugEmpName});
-      if (brugWO) addLaborLine(brugWO.id, payload.duration, brugEmpName);
+      if (brugWO && !(await addLaborLine(brugWO.id, payload.duration, brugEmpName))) {
+        errEl.textContent = 'Tijd opgeslagen, maar de arbeidsregel op de werkorder aanmaken mislukte — voeg ze handmatig toe.';
+        errEl.style.display = 'block';
+      }
       document.getElementById('brug-clock').textContent = '\u2713 Opgeslagen!';
       document.getElementById('brug-clock').style.color = '#16a34a';
       document.getElementById('brug-clock-status').textContent = `${payload.duration.toFixed(2)}u geregistreerd`;
@@ -310,11 +323,13 @@ export async function brugStop() {
       errEl.textContent = apiErrorMessage(j, 'Fout bij opslaan');
       errEl.style.display = 'block';
       btn.disabled = false; btn.textContent = '\u23f9 Opslaan';
+      if (!brugPaused) { brugStartTime = Date.now() - (totalActiveSecs - brugElapsed) * 1000; brugInterval = setInterval(brugTick, 500); }
     }
   } catch(e) {
-    errEl.textContent = 'Verbindingsfout: ' + e.message;
+    errEl.textContent = 'Verbindingsfout — probeer opnieuw';
     errEl.style.display = 'block';
     btn.disabled = false; btn.textContent = '\u23f9 Opslaan';
+    if (!brugPaused) { brugStartTime = Date.now() - (totalActiveSecs - brugElapsed) * 1000; brugInterval = setInterval(brugTick, 500); }
   }
 }
 

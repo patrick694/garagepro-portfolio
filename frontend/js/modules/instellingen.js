@@ -118,6 +118,11 @@ export async function saveInstProfiel() {
     invoice_footer: document.getElementById('isp-footer').value.trim(),
     labor_rate:     parseFloat(document.getElementById('isp-uurtarief')?.value || '60'),
   };
+  // Backend accepteert alleen http(s)-URL's voor website; een kale
+  // domeinnaam ("www.voorbeeld.be") aanvullen i.p.v. een 422 tonen.
+  if (payload.website && !/^https?:\/\//i.test(payload.website)) {
+    payload.website = 'https://' + payload.website;
+  }
   if (!payload.company_name) {
     msg.style.display = 'block'; msg.style.color = '#ef4444';
     msg.textContent = 'Garagenaam is verplicht';
@@ -437,7 +442,7 @@ async function renderInstAutomatie() {
         <div><div class="u49">${label}</div>
           <div class="u57">Laatste: ${t.last_run ? fmtDate(t.last_run) : 'Nooit uitgevoerd'}</div></div></div>
       <div class="u51">
-        <span class="badge ${stCls}">${t.last_status||'\u2014'}</span>
+        <span class="badge ${stCls}">${esc(t.last_status||'\u2014')}</span>
         <button class="btn-g u298" data-action-click="triggerAutomation" data-args-click='["${endpoint}",{"$event":1}]'>\u25b6 Nu</button></div></div>`;
   });
   html += '</div>';
@@ -553,7 +558,7 @@ export async function openDivSettings() {
   document.getElementById('div-pwd').placeholder = d.has_password ? '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022  (ongewijzigd)' : 'Wachtwoord';
   document.getElementById('div-active').checked = d.is_active==1;
   document.getElementById('div-err').textContent = '';
-  document.getElementById('mo-div-settings').classList.remove('hidden');
+  window.openModal('mo-div-settings');
 }
 export async function saveDivSettings() {
   const errEl = document.getElementById('div-err'); errEl.textContent = '';
@@ -570,7 +575,7 @@ export async function openSepaySettings() {
   const r = await apiFetchMeta('sepay/settings'); const d = r.data||{};
   document.getElementById('sepay-login').value=d.login||''; document.getElementById('sepay-terminal').value=d.terminal_id||'';
   document.getElementById('sepay-active').checked=d.is_active==1; document.getElementById('sepay-auto-paid').checked=!!d.auto_mark_paid;
-  document.getElementById('sepay-err').textContent=''; document.getElementById('mo-sepay-settings').classList.remove('hidden');
+  document.getElementById('sepay-err').textContent=''; window.openModal('mo-sepay-settings');
 }
 export async function saveSepaySettings() {
   const errEl=document.getElementById('sepay-err'); errEl.textContent='';
@@ -587,7 +592,7 @@ export async function openCarpassSettings() {
   document.getElementById('carpass-ent').value=d.enterprise_number||''; document.getElementById('carpass-user').value=d.username||'';
   document.getElementById('carpass-pass').value=''; document.getElementById('carpass-active').checked=d.is_active==1;
   document.getElementById('carpass-sandbox').checked=!!d.sandbox; document.getElementById('carpass-err').textContent='';
-  document.getElementById('mo-carpass-settings').classList.remove('hidden');
+  window.openModal('mo-carpass-settings');
 }
 export async function saveCarpassSettings() {
   const errEl=document.getElementById('carpass-err'); errEl.textContent='';
@@ -605,7 +610,7 @@ export async function openPeppolSettings() {
   document.getElementById('peppol-id').value=d.peppol_id||'';
   document.getElementById('peppol-key').value=''; document.getElementById('peppol-active').checked=d.is_active==1;
   document.getElementById('peppol-sandbox').checked=!!d.sandbox; document.getElementById('peppol-err').textContent='';
-  document.getElementById('mo-peppol-settings').classList.remove('hidden');
+  window.openModal('mo-peppol-settings');
 }
 export async function savePeppolSettings() {
   const errEl=document.getElementById('peppol-err'); errEl.textContent='';
@@ -630,7 +635,7 @@ export async function openCodaSettings() {
   document.getElementById('coda-default-account').value = val('default_account_number','');
   document.getElementById('coda-match-days').value = val('amount_match_days','5');
   document.getElementById('coda-retention').value = val('retention_years','7');
-  document.getElementById('coda-err').textContent=''; document.getElementById('mo-coda-settings').classList.remove('hidden');
+  document.getElementById('coda-err').textContent=''; window.openModal('mo-coda-settings');
 }
 export async function saveCodaSettings() {
   const errEl=document.getElementById('coda-err'); const btn=document.getElementById('coda-save-btn'); errEl.textContent='';
@@ -724,7 +729,9 @@ window.connectGoogle = async function connectGoogle(ev) {
   try {
     const r = await apiFetchMeta('google/auth');
     const url = r?.data?.auth_url;
-    if (url) window.open(url, '_blank');
+    // Alleen https-URL's openen (geen javascript:/data: uit een
+    // gecompromitteerde of foute API-response) en zonder opener-toegang.
+    if (url && /^https:\/\//i.test(url)) window.open(url, '_blank', 'noopener,noreferrer');
     else alert(apiErrorMessage(r, 'Google-koppeling kon niet gestart worden'));
   } catch (e) {
     alert('Verbindingsfout: ' + e.message);
@@ -746,13 +753,22 @@ window.saveCodaSettings = saveCodaSettings;
 
 export async function downloadBackup(ev) {
   ev?.preventDefault();
-  const r = await apiFetchRaw(`${API}/backup`, { headers: { Authorization: `Bearer ${token}` } });
-  if (!r.ok) { alert('Backup download mislukt'); return; }
-  const blob = await r.blob();
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'garagepro-backup.json';
-  a.click();
-  URL.revokeObjectURL(a.href);
+  const btn = ev?.target?.closest?.('button, a');
+  if (btn?.disabled) return;
+  if (btn) btn.disabled = true;
+  try {
+    const r = await apiFetchRaw(`${API}/backup`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!r.ok) { alert('Backup download mislukt'); return; }
+    const blob = await r.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'garagepro-backup.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  } catch (e) {
+    alert('Backup download mislukt — controleer je verbinding');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 window.downloadBackup = downloadBackup;

@@ -7,7 +7,7 @@
 
 import { API, token, allWO, allKlanten, allFacturen, allBestellingen, DATA, setAllWO } from '../state.js';
 import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw } from '../api.js';
-import { esc, fmtDate, fmtEur, plateHTML, woStatusBadge, invStatusBadge, WO_COLS, WO_STATUSES, WO_STATUS_SEQUENCE, woStatusLevel, WO_STATUS_SELECT_CLASS } from '../utils.js';
+import { esc, fmtDate, fmtEur, plateHTML, woStatusBadge, woStatusLabel, invStatusBadge, WO_COLS, WO_STATUSES, WO_STATUS_SEQUENCE, woStatusLevel, WO_STATUS_SELECT_CLASS } from '../utils.js';
 
 let woFilter = '', woStatusFilter = '';
 let woView = 'kanban';
@@ -89,14 +89,22 @@ export async function openWO(id) {
   const wo = allWO.find(w => w.id == id);
   const mo = document.getElementById('mo-wo');
   document.getElementById('mo-wo-content').innerHTML = `<div class="u42"><div class="spin u30"></div>Laden…</div>`;
-  mo.classList.remove('hidden');
+  window.openModal('mo-wo');
   if (!wo) { document.getElementById('mo-wo-content').innerHTML = '<div class="u70">Werkorder niet gevonden.</div>'; return; }
 
   const linesResp = await apiFetchMeta(`workorder-lines?workorder_id=${id}&per_page=100`);
   const lines = linesResp.data?.items || [];
 
-  const statusOptions = WO_STATUSES.map(s =>
-    `<option value="${s.code}" ${wo.status===s.code?'selected':''}>${s.label}</option>`
+  // Huidige status altijd als optie tonen, ook als het een legacy
+  // NL-flowcode is die niet in WO_STATUSES (canonieke Engelse codes)
+  // zit; anders toont de select misleidend OPEN als huidige status.
+  // De legacy-optie is disabled: de frontend stuurt alleen canonieke
+  // Engelse codes terug, NL is alleen weergave.
+  const statusOptions = (WO_STATUSES.some(s => s.code === wo.status)
+    ? WO_STATUSES
+    : [{ code: wo.status, label: woStatusLabel(wo.status), legacy: true }, ...WO_STATUSES]
+  ).map(s =>
+    `<option value="${esc(s.code)}" ${wo.status===s.code?'selected':''}${s.legacy?' disabled':''}>${esc(s.label)}</option>`
   ).join('');
   const _scls = WO_STATUS_SELECT_CLASS[wo.status] || 'u540';
 
@@ -261,7 +269,7 @@ export function openNewWO(vehicleId) {
   document.getElementById('nwo-err').style.display = 'none';
   const btn = document.getElementById('nwo-save-btn');
   btn.disabled = false; btn.textContent = 'Werkorder aanmaken';
-  mo.classList.remove('hidden');
+  window.openModal('mo-new-wo');
 }
 
 export function nwoLoadVoertuigen(preSelectId) {
@@ -334,7 +342,7 @@ export async function updateWOStatus(id, newStatus, withWarning = false) {
     if (wo && newStatus !== wo.status) {
       const curLvl = woStatusLevel(wo.status);
       const newLvl = woStatusLevel(newStatus);
-      const labelOf = s => (WO_STATUSES.find(x=>x.code===s)||{label:s}).label;
+      const labelOf = s => woStatusLabel(s);
       if (newLvl < curLvl) {
         const ok = confirm(`⚠️ Handmatige correctie — Terug in de flow\n\nVan: ${labelOf(wo.status)}\nNaar: ${labelOf(newStatus)}\n\nJe gaat terug in de workflow. Dit is toegestaan als de situatie het vereist.\nKlik OK om te bevestigen.`);
         if (!ok) { const sel = document.getElementById('wo-status-sel-'+id); if (sel) sel.value = wo.status; return false; }
@@ -344,6 +352,8 @@ export async function updateWOStatus(id, newStatus, withWarning = false) {
       }
     }
   }
+  const sel = document.getElementById('wo-status-sel-'+id);
+  if (sel) sel.disabled = true;
   try {
     const r = await apiFetchRaw(`${API}/workorders/${id}`, {
       method: 'PUT',
@@ -359,9 +369,20 @@ export async function updateWOStatus(id, newStatus, withWarning = false) {
       const statusCard = document.querySelector('#mo-wo-content .wo-status-card');
       if (statusCard) statusCard.innerHTML = woStatusBadge(newStatus);
     } else {
-      alert('Fout: kon status niet wijzigen (' + (j.message||r.status) + ')'); return false;
+      alert('Fout: kon status niet wijzigen (' + apiErrorMessage(j, 'HTTP ' + r.status) + ')');
+      const wo = allWO.find(w => w.id == id);
+      if (sel && wo) sel.value = wo.status;
+      return false;
     }
-  } catch(e) { console.error('Status update failed', e); alert('Verbindingsfout bij statuswijziging'); return false; }
+  } catch(e) {
+    console.error('Status update failed', e);
+    alert('Verbindingsfout bij statuswijziging');
+    const wo = allWO.find(w => w.id == id);
+    if (sel && wo) sel.value = wo.status;
+    return false;
+  } finally {
+    if (sel) sel.disabled = false;
+  }
   return true;
 }
 
@@ -418,8 +439,11 @@ export async function bestelOnderdelenFromWO(woId) {
   }
 }
 
+let _creatingInvoice = false;
 export async function createInvoiceFromWO(woId) {
+  if (_creatingInvoice) return;
   if (!confirm('Factuur aanmaken vanuit werkorder? Alle werkregels worden gekopieerd als factuurregels.')) return;
+  _creatingInvoice = true;
   try {
     const r = await apiFetchRaw(`${API}/invoices/from-workorder/${woId}`, {
       method: 'POST',
@@ -437,7 +461,9 @@ export async function createInvoiceFromWO(woId) {
       alert('Fout: ' + (j.error?.message || j.message || 'Onbekende fout'));
     }
   } catch (e) {
-    alert('Verbindingsfout: ' + e.message);
+    alert('Verbindingsfout — probeer opnieuw');
+  } finally {
+    _creatingInvoice = false;
   }
 }
 

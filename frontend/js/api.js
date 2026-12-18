@@ -26,6 +26,23 @@ export function buildApiUrl(endpoint = '', params = '') {
   return path ? `${API}/${path}${query}` : `${API}${query}`;
 }
 
+// Requests mogen nooit eindeloos hangen (knop blijft dan disabled en de
+// gebruiker ziet geen fout): 30s timeout, tenzij de caller zelf een
+// AbortSignal meegeeft.
+const API_TIMEOUT_MS = 30_000;
+export function withTimeout(options = {}) {
+  if (options.signal || typeof AbortSignal === 'undefined' || !AbortSignal.timeout) return options;
+  return { ...options, signal: AbortSignal.timeout(API_TIMEOUT_MS) };
+}
+
+// Leesfouten (GET) worden door callers als lege lijst getoond; meld ze
+// centraal zodat de UI een toast kan tonen in plaats van stil "geen data".
+function notifyReadError(status) {
+  try {
+    window.dispatchEvent(new CustomEvent('gp:api-read-error', { detail: { status } }));
+  } catch (_) { /* geen window (tests) */ }
+}
+
 export async function parseJsonSafe(response) {
   try { return await response.json(); } catch (_) { return null; }
 }
@@ -57,15 +74,14 @@ export function apiErrorMessage(payload, fallback = 'Onbekende fout') {
 export async function apiFetch(endpoint, params = '', method = 'GET', body = null, _retried = false) {
   try {
     const upperMethod = (method || 'GET').toUpperCase();
-    const options = {
-      method: upperMethod,
-      headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
-    };
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const options = { method: upperMethod, headers };
     if (body !== null && upperMethod !== 'GET' && upperMethod !== 'HEAD') {
       options.body = JSON.stringify(body);
     }
 
-    const r = await fetch(buildApiUrl(endpoint, params), options);
+    const r = await fetch(buildApiUrl(endpoint, params), withTimeout(options));
     const j = await parseJsonSafe(r);
 
     if (r.status === 401) {
@@ -75,6 +91,7 @@ export async function apiFetch(endpoint, params = '', method = 'GET', body = nul
       doLogout(); return null;
     }
     if (!r.ok) {
+      if (upperMethod === 'GET') notifyReadError(r.status);
       return {
         success: false,
         status: r.status,
@@ -86,7 +103,12 @@ export async function apiFetch(endpoint, params = '', method = 'GET', body = nul
     if (upperMethod === 'GET') return j?.data ?? j ?? [];
     return j ?? { success: true, data: null };
   } catch (e) {
-    return method === 'GET' ? [] : { success: false, error: { message: e.message } };
+    // Geen ruwe netwerk-/timeoutmelding naar de gebruiker lekken.
+    const msg = e?.name === 'TimeoutError' || e?.name === 'AbortError'
+      ? 'De server reageert niet (timeout) — probeer opnieuw'
+      : 'Verbindingsfout — controleer je verbinding en probeer opnieuw';
+    if ((method || 'GET').toUpperCase() === 'GET') { notifyReadError(0); return []; }
+    return { success: false, error: { message: msg } };
   }
 }
 
@@ -101,7 +123,7 @@ export async function apiFetch(endpoint, params = '', method = 'GET', body = nul
 export async function apiFetchRaw(url, options = {}, _retried = false) {
   const headers = { ...(options.headers || {}) };
   if (token) headers['Authorization'] = `Bearer ${token}`;
-  const r = await fetch(url, { ...options, headers });
+  const r = await fetch(url, withTimeout({ ...options, headers }));
   if (r.status === 401) {
     if (!_retried && await tryRefresh()) {
       return apiFetchRaw(url, options, true);
@@ -113,16 +135,24 @@ export async function apiFetchRaw(url, options = {}, _retried = false) {
 
 export async function apiFetchMeta(endpoint, params = '', _retried = false) {
   try {
-    const r = await fetch(buildApiUrl(endpoint, params), {
-      headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
-    });
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const r = await fetch(buildApiUrl(endpoint, params), withTimeout({ headers }));
     if (r.status === 401) {
       if (!_retried && await tryRefresh()) return apiFetchMeta(endpoint, params, true);
       doLogout(); return { data: [], meta: {} };
     }
     const j = await parseJsonSafe(r);
-    return j;
-  } catch (e) { return { data: [], meta: {} }; }
+    if (!r.ok) {
+      // Foutpayload niet als data doorgeven (callers renderen j.data);
+      // error/message blijven beschikbaar voor apiErrorMessage().
+      notifyReadError(r.status);
+      return { success: false, status: r.status, data: [], meta: {},
+        error: j?.error || { message: j?.message || `HTTP ${r.status}` },
+        message: j?.message };
+    }
+    return j ?? { data: [], meta: {} };
+  } catch (e) { notifyReadError(0); return { data: [], meta: {} }; }
 }
 
 function extractItems(resp) {
@@ -151,7 +181,9 @@ export async function fetchAll(endpoint) {
   const items0 = extractItems(first);
   const total = extractTotal(first, null);
   if (total !== null) {
-    const pages = Math.ceil(total / perPage);
+    // Cap op 50 pagina's (5000 rijen): een foute/huge total mag geen
+    // honderden parallelle requests afvuren.
+    const pages = Math.min(Math.ceil(total / perPage), 50);
     if (pages <= 1) return { data: { items: items0, total } };
     const rest = await Promise.all(
       Array.from({ length: pages - 1 }, (_, i) =>

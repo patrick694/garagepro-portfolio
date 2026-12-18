@@ -16,7 +16,7 @@ import {
 import { apiFetch, apiErrorMessage, apiFetchRaw } from '../api.js';
 import {
   esc, fmtDate, fmtEur, plateHTML,
-  initials, avatarColor, isValidEmailAddress, invStatusBadge,
+  initials, avatarColor, isValidEmailAddress, invStatusBadge, csvCell,
 } from '../utils.js';
 
 /* ──── local state ──── */
@@ -164,7 +164,7 @@ export function openNewArtikel() {
   document.getElementById('nar-err').style.display = 'none';
   document.getElementById('nar-btn').disabled = false;
   document.getElementById('nar-btn').textContent = 'Artikel aanmaken';
-  document.getElementById('mo-new-artikel').classList.remove('hidden');
+  window.openModal('mo-new-artikel');
 }
 
 export async function saveNewArtikel() {
@@ -414,7 +414,7 @@ export function renderBestellingen(list) {
       <td class="u8">${fmtDate(b.ordered_at||b.date||b.order_date||b.created_at)}</td>
       <td class="u4">${fmtDate(b.expected_delivery||b.delivery_date)}</td>
       <td class="u12">${fmtEur(b.total_price||b.total||b.total_amount)}</td>
-      <td><span class="badge ${statusClass[st]||''}">${statusMap[st]||st}</span></td>
+      <td><span class="badge ${statusClass[st]||''}">${esc(statusMap[st]||st)}</span></td>
       <td><button class="btn-g u58" data-action-click="openBestelling" data-args-click='[${b.id}]'>Detail</button></td>
     </tr>`;
   }).join('') : '<tr><td colspan="7" class="u7">Geen bestellingen</td></tr>';
@@ -434,7 +434,7 @@ export function openNewBestelling() {
   document.getElementById('nbes-err').style.display = 'none';
   document.getElementById('nbes-btn').disabled = false;
   document.getElementById('nbes-btn').textContent = 'Bestelling aanmaken';
-  document.getElementById('mo-new-bestelling').classList.remove('hidden');
+  window.openModal('mo-new-bestelling');
 }
 
 export async function saveNewBestelling() {
@@ -492,7 +492,7 @@ export function openBestelling(id) {
         <div class="u83">Bestelling ${esc(b.order_number||'#'+b.id)}</div>
         <div class="u301">${esc(b.supplier_name||'\u2014')}</div>
       </div>
-      <span class="badge ${statusClass[b.status]||'u477'}">${statusMap[b.status]||b.status||'\u2014'}</span>
+      <span class="badge ${statusClass[b.status]||'u477'}">${esc(statusMap[b.status]||b.status||'\u2014')}</span>
     </div>
     <div class="u247">
       <div><div class="lbl">Besteldatum</div>${fmtDate(b.ordered_at||b.order_date||b.date)}</div>
@@ -503,13 +503,17 @@ export function openBestelling(id) {
     </div>
     <div class="lbl u33">Status wijzigen</div>
     <div class="u103">
-      ${Object.entries(statusMap).map(([code,label]) =>
+      ${/* Eén knop per label: statusMap bevat upper- én lowercase
+           varianten voor weergave, dat gaf 14 dubbele knoppen. */
+        Object.entries(statusMap)
+        .filter(([code,label], i, arr) => arr.findIndex(([,l]) => l === label) === i)
+        .map(([code,label]) =>
         `<button class="btn-g u521${b.status===code?' u497':''}"
-           data-action-click="updateBestStatus" data-args-click='[${b.id},"${code}",{"$this":1}]'>${label}</button>`
+           data-action-click="updateBestStatus" data-args-click='[${b.id},"${code}",{"$this":1}]'>${esc(label)}</button>`
       ).join('')}
     </div>
     <div id="mbd-err" class="u204"></div>`;
-  mo.classList.remove('hidden');
+  window.openModal('mo-bestelling-detail');
 }
 
 export async function updateBestStatus(id, newStatus, btn) {
@@ -569,7 +573,7 @@ export function openNewMedewerker() {
   document.getElementById('nmed-err').style.display = 'none';
   document.getElementById('nmed-btn').disabled = false;
   document.getElementById('nmed-btn').textContent = 'Medewerker aanmaken';
-  document.getElementById('mo-new-medewerker').classList.remove('hidden');
+  window.openModal('mo-new-medewerker');
 }
 
 export async function saveNewMedewerker() {
@@ -635,7 +639,7 @@ export function openPersDetail(id) {
     <div class="u23">
       <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-wo"]'>Sluiten</button>
     </div>`;
-  document.getElementById('mo-wo').classList.remove('hidden');
+  window.openModal('mo-wo');
 }
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -890,7 +894,7 @@ export function openNewVlootvoertuig() {
   });
   const errEl = document.getElementById('nvl-err'); if (errEl) errEl.style.display = 'none';
   const btn = document.getElementById('nvl-btn'); if (btn) { btn.disabled = false; btn.textContent = 'Toevoegen'; }
-  document.getElementById('mo-new-vlootvoertuig').classList.remove('hidden');
+  window.openModal('mo-new-vlootvoertuig');
 }
 
 export async function saveNewVlootvoertuig() {
@@ -991,7 +995,7 @@ export function openNewCarHotel() {
   document.getElementById('nch-err').style.display = 'none';
   document.getElementById('nch-btn').disabled = false;
   document.getElementById('nch-btn').textContent = 'Inname registreren';
-  document.getElementById('mo-new-carhotel').classList.remove('hidden');
+  window.openModal('mo-new-carhotel');
 }
 
 export async function saveNewCarHotel() {
@@ -1073,7 +1077,7 @@ export function openCarHotelSpot(id, isVrij) {
       <div class="u23">
         <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-wo"]'>Sluiten</button>
       </div>`;
-    moEl.classList.remove('hidden');
+    window.openModal('mo-wo');
   }
 }
 
@@ -1098,27 +1102,21 @@ export function renderGarageregister() {
   }).join('') : '<tr><td colspan="7" class="u7">Geen garageregister items</td></tr>';
 }
 
-/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-   STATISTIEKEN
-   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
-export function updateStats() {
-  document.getElementById('stat-wo').textContent       = allWO.length;
-  document.getElementById('stat-klanten').textContent   = allKlanten.length;
-  document.getElementById('stat-fact').textContent      = allFacturen.length;
-  document.getElementById('stat-lev').textContent       = allLeveranciers.length;
-}
+/* Statistieken-rendering staat in modules/statistieken.js (updateStats);
+   hier stond een tweede, uitgeklede kopie die window.updateStats kon
+   overschrijven afhankelijk van laadvolgorde. */
 
 
 export function exportRegisterCSV() {
   const gr = DATA.garageregister || [];
   const rows = [['Datum', 'Kenteken', 'Chassis', 'Code', 'Factuur', 'Omschrijving']];
-  gr.forEach(g => rows.push([g.date_in || g.created_at || '', g.license_plate || '', g.chassis_number || '', g.code ?? '', g.invoice_number || '', (g.description || '').replace(/;/g, ',')]));
-  const csv = rows.map(r => r.join(';')).join('\n');
+  gr.forEach(g => rows.push([g.date_in || g.created_at || '', g.license_plate || '', g.chassis_number || '', g.code ?? '', g.invoice_number || '', g.description || '']));
+  const csv = rows.map(r => r.map(csvCell).join(';')).join('\n');
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
   a.download = 'garageregister.csv';
   a.click();
-  URL.revokeObjectURL(a.href);
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
 }
 
 export function nieuweOntvangst() {
@@ -1133,6 +1131,9 @@ export async function saveOntvangst() {
   const desc = document.getElementById('ngr-desc').value.trim();
   const errEl = document.getElementById('ngr-err');
   if (!plate || !chassis) { errEl.textContent = 'Kenteken en chassisnummer zijn verplicht.'; errEl.style.display = 'block'; return; }
+  const btn = document.querySelector('#mo-new-register [data-action-click="saveOntvangst"]');
+  if (btn?.disabled) return;
+  if (btn) btn.disabled = true;
   try {
     const r = await apiFetchRaw(`${API}/garage-register`, {
       method: 'POST',
@@ -1146,6 +1147,7 @@ export async function saveOntvangst() {
     renderGarageregister();
     window.closeModal('mo-new-register');
   } catch (e) { errEl.textContent = 'Fout: ' + e.message; errEl.style.display = 'block'; }
+  finally { if (btn) btn.disabled = false; }
 }
 
 /* ──── Register all on window ──── */
@@ -1188,7 +1190,6 @@ window.openNewCarHotel      = openNewCarHotel;
 window.saveNewCarHotel      = saveNewCarHotel;
 window.openCarHotelSpot     = openCarHotelSpot;
 window.renderGarageregister = renderGarageregister;
-window.updateStats          = updateStats;
 
 window.exportRegisterCSV = exportRegisterCSV;
 window.nieuweOntvangst = nieuweOntvangst;

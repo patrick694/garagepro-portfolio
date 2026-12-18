@@ -91,7 +91,7 @@ import {
   renderContracten, openNewContract, saveNewContract,
   renderFleet, openNewVlootvoertuig, saveNewVlootvoertuig,
   renderCarHotel, openNewCarHotel, saveNewCarHotel, openCarHotelSpot,
-  renderGarageregister, updateStats,
+  renderGarageregister,
 } from './modules/overige.js';
 
 
@@ -233,12 +233,7 @@ document.getElementById('login-pass').addEventListener('keydown', e => {
   if (e.key === 'Enter') doLogin();
 });
 
-document.addEventListener('keydown', e => {
-  if (e.key !== 'Escape') return;
-  const modals = [...document.querySelectorAll('.modal-bg:not(.hidden), [id^="mo-"]:not(.hidden)')]
-    .filter(el => !el.classList.contains('hidden') && el.id !== 'login-overlay');
-  if (modals.length) closeModal(modals[modals.length - 1].id);
-});
+// ESC-om-modal-te-sluiten staat in ui.js (één handler, geen dubbele).
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
    BOOTSTRAP

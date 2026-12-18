@@ -5,7 +5,10 @@
  * @module auth
  */
 
-import { token, setToken, refreshToken, setRefreshToken } from './state.js';
+import {
+  token, setToken, refreshToken, setRefreshToken, DATA,
+  setAllWO, setAllKlanten, setAllFacturen, setAllLeveranciers, setAllBestellingen,
+} from './state.js';
 import { buildApiUrl } from './api.js';
 
 export function checkAuth() {
@@ -21,18 +24,29 @@ export function checkAuth() {
 export async function doLogin() {
   const btn = document.getElementById('login-btn');
   const err = document.getElementById('login-err');
-  const user = document.getElementById('login-user').value.trim();
-  const pass = document.getElementById('login-pass').value;
+  const userEl = document.getElementById('login-user');
+  const passEl = document.getElementById('login-pass');
+  const user = userEl.value.trim();
+  const pass = passEl.value;
   err.style.display = 'none';
+  if (!user || !pass) {
+    err.textContent = 'Vul e-mailadres en wachtwoord in';
+    err.style.display = 'block';
+    (user ? passEl : userEl).focus();
+    return;
+  }
+  if (btn.disabled) return;
   btn.innerHTML = '<div class="spin"></div> Aanmelden…';
   btn.disabled = true;
   try {
     const r = await fetch(buildApiUrl('auth/login'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: user, password: pass })
+      body: JSON.stringify({ email: user, password: pass }),
+      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout
+        ? AbortSignal.timeout(30_000) : undefined,
     });
-    const j = await r.json();
+    const j = await r.json().catch(() => null);
     if (r.ok && j.success && j.data && j.data.token) {
       setToken(j.data.token);
       localStorage.setItem('auth_token', j.data.token);
@@ -40,13 +54,17 @@ export async function doLogin() {
         setRefreshToken(j.data.refresh_token);
         localStorage.setItem('refresh_token', j.data.refresh_token);
       }
+      passEl.value = '';
       document.getElementById('login-overlay').classList.add('hidden');
       import('./app.js').then(m => m.initApp());
     } else {
+      passEl.value = '';
       err.textContent = j?.error?.message || j?.message || 'Ongeldige inloggegevens';
       err.style.display = 'block';
+      passEl.focus();
     }
   } catch (e) {
+    passEl.value = '';
     err.textContent = 'Verbindingsfout — probeer opnieuw';
     err.style.display = 'block';
   } finally {
@@ -80,7 +98,9 @@ async function refreshOnce() {
     const r = await fetch(buildApiUrl('auth/refresh'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh_token: refreshToken })
+      body: JSON.stringify({ refresh_token: refreshToken }),
+      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout
+        ? AbortSignal.timeout(15_000) : undefined,
     });
     const j = await r.json().catch(() => null);
     if (r.ok && j?.success && j.data?.token) {
@@ -133,29 +153,47 @@ export function tryRefresh() {
 window.addEventListener('storage', e => {
   if (e.key !== 'auth_token' && e.key !== 'refresh_token') return;
   if (!localStorage.getItem('auth_token') && !localStorage.getItem('refresh_token')) {
-    setToken(null);
-    setRefreshToken(null);
-    document.getElementById('login-overlay')?.classList.remove('hidden');
+    clearLocalSession();
     return;
   }
   adoptStoredTokens();
 });
 
-export function doLogout() {
-  const rt = refreshToken;
+// Wis alle lokale sessiedata (tokens + geladen bedrijfsdata + zoekveld),
+// zodat na uitloggen geen klant/factuurdata in geheugen of DOM achterblijft
+// op een gedeelde werkplaats-pc.
+function clearLocalSession() {
   localStorage.removeItem('auth_token');
   localStorage.removeItem('refresh_token');
   setToken(null);
   setRefreshToken(null);
+  Object.keys(DATA).forEach(k => { delete DATA[k]; });
+  setAllWO([]); setAllKlanten([]); setAllFacturen([]);
+  setAllLeveranciers([]); setAllBestellingen([]);
+  const pass = document.getElementById('login-pass');
+  if (pass) pass.value = '';
+  const gs = document.getElementById('gs-input');
+  if (gs) gs.value = '';
+  const drop = document.getElementById('gs-drop');
+  if (drop) { drop.innerHTML = ''; drop.style.display = 'none'; }
+  document.querySelectorAll('.modal-bg, [id^="mo-"]').forEach(el => {
+    el.classList.add('hidden');
+    el.classList.remove('open');
+  });
+  document.getElementById('login-overlay')?.classList.remove('hidden');
+}
+
+export function doLogout() {
+  const rt = refreshToken;
+  clearLocalSession();
   if (rt) {
     fetch(buildApiUrl('auth/logout'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh_token: rt })
+      body: JSON.stringify({ refresh_token: rt }),
+      keepalive: true,
     }).catch(() => {});
   }
-  document.querySelectorAll('.modal-bg, [id^="mo-"]').forEach(el => el.classList.add('hidden'));
-  document.getElementById('login-overlay').classList.remove('hidden');
 }
 
 // ── Register globals ──

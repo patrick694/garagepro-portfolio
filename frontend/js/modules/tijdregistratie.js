@@ -7,7 +7,7 @@
 
 import { API, token, allWO, DATA } from '../state.js';
 import { apiErrorMessage, apiFetchRaw } from '../api.js';
-import { esc, fmtDate } from '../utils.js';
+import { esc, fmtDate, csvCell } from '../utils.js';
 import { addLaborLine } from './werkbrug.js';
 
 // ──── Stopwatch state ────
@@ -32,8 +32,8 @@ export function renderTijdregistratie() {
       <td class="u12">${esc(t.employee_name||t.employee_id||'\u2014')}</td>
       <td class="u201">${esc(t.workorder_number||t.workorder_id||'\u2014')}</td>
       <td>${esc(t.description||t.activity||'\u2014')}</td>
-      <td class="u4">${t.start_time ? String(t.start_time).slice(0,5) : '\u2014'}</td>
-      <td class="u4">${t.end_time ? String(t.end_time).slice(0,5) : '\u2014'}</td>
+      <td class="u4">${t.start_time ? esc(String(t.start_time).slice(0,5)) : '\u2014'}</td>
+      <td class="u4">${t.end_time ? esc(String(t.end_time).slice(0,5)) : '\u2014'}</td>
       <td class="u129">${parseFloat(t.total_hours||t.duration||t.hours||0).toFixed(1)}u</td>
     </tr>`).join('') : '<tr><td colspan="7" class="u7">Geen tijdregistraties</td></tr>';
 
@@ -203,8 +203,11 @@ export async function swStop() {
       const saved = j.data || {};
       if (!DATA.tijd) DATA.tijd = [];
       DATA.tijd.unshift({ id: saved.id || Date.now(), employee_name: empName, ...payload, ...saved });
-      if (woId) addLaborLine(parseInt(woId), durationH, empName);
       renderTijdregistratie();
+      if (woId && !(await addLaborLine(parseInt(woId), durationH, empName))) {
+        errEl.textContent = 'Tijd opgeslagen, maar de arbeidsregel op de werkorder aanmaken mislukte — voeg ze handmatig toe.';
+        errEl.style.display = 'block';
+      }
       swReset();
     } else {
       errEl.textContent = apiErrorMessage(j, 'Fout bij opslaan');
@@ -267,7 +270,7 @@ export async function openNewTijdregistratie() {
   woSel.innerHTML = '<option value="">\u2014 Optioneel \u2014</option>' +
     allWO.slice(0,100).map(w => `<option value="${w.id}">#${w.id} ${esc((w.description||'').substring(0,30))}</option>`).join('');
 
-  document.getElementById('mo-new-tijd').classList.remove('hidden');
+  window.openModal('mo-new-tijd');
 }
 
 export async function saveNewTijdregistratie() {
@@ -314,9 +317,11 @@ export async function saveNewTijdregistratie() {
       const saved = j.data || {};
       if (!DATA.tijd) DATA.tijd = [];
       DATA.tijd.unshift({ id: saved.id || Date.now(), employee_name: empName, ...payload, ...saved });
-      if (woId) addLaborLine(parseInt(woId), payload.duration, empName);
       renderTijdregistratie();
       window.closeModal('mo-new-tijd');
+      if (woId && !(await addLaborLine(parseInt(woId), payload.duration, empName))) {
+        alert('Tijd opgeslagen, maar de arbeidsregel op de werkorder aanmaken mislukte — voeg ze handmatig toe.');
+      }
     } else {
       errEl.textContent = apiErrorMessage(j, 'Fout bij opslaan');
       errEl.style.display = 'block';
@@ -337,12 +342,12 @@ export function exportTijdCSV() {
     t.date||'',
     t.employee_name||t.employee_id||'',
     t.workorder_number||t.workorder_id||'',
-    (t.description||'').replace(/"/g,'""'),
+    t.description||'',
     t.start_time||'',
     t.end_time||'',
     parseFloat(t.total_hours||t.duration||t.hours||0).toFixed(2),
   ]);
-  const csv = [headers.join(';'), ...rows.map(r => r.map(c => `"${c}"`).join(';'))].join('\n');
+  const csv = [headers.map(csvCell).join(';'), ...rows.map(r => r.map(csvCell).join(';'))].join('\n');
   const blob = new Blob(['\ufeff'+csv], {type:'text/csv;charset=utf-8'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

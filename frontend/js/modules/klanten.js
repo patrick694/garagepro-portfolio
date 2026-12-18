@@ -106,7 +106,7 @@ export function showKlantTab(tab) {
       ? klantVtg.map(v => `<div class="u238" data-action-click="vtOpenDetail" data-args-click='[${v.id}]'>
           <div>
             <div class="u29">${esc(v.license_plate||'\u2014')}</div>
-            <div class="u123">${esc(v.make||'')} ${esc(v.model||'')}${v.year?' ('+v.year+')':''}</div>
+            <div class="u123">${esc(v.make||'')} ${esc(v.model||'')}${v.year?' ('+esc(v.year)+')':''}</div>
           </div>
           <div class="u414">
             ${v.fuel_type ? `<div class="u423">${esc(v.fuel_type)}</div>` : ''}
@@ -158,7 +158,7 @@ export function openNewKlant() {
   document.getElementById('nkl-gdpr').checked = false;
   document.getElementById('nkl-err').style.display = 'none';
   nklToggleType();
-  document.getElementById('mo-new-klant').classList.remove('hidden');
+  window.openModal('mo-new-klant');
 }
 
 export function openEditKlant(id) {
@@ -182,7 +182,7 @@ export function openEditKlant(id) {
   document.getElementById('nkl-gdpr').checked = !!k.gdpr_consent;
   document.getElementById('nkl-err').style.display = 'none';
   nklToggleType();
-  document.getElementById('mo-new-klant').classList.remove('hidden');
+  window.openModal('mo-new-klant');
 }
 
 export function nklToggleType() {

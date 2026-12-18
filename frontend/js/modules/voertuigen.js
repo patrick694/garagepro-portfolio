@@ -37,7 +37,7 @@ export function renderVoertuigen(list) {
     return `<tr class="u27" data-action-click="vtOpenDetail" data-args-click='[${v.id}]'>
       <td>${plateHTML(v.license_plate)}</td>
       <td class="u12">${esc(v.make||'\u2014')} ${esc(v.model||'')}</td>
-      <td class="u96">${v.year||'\u2014'}</td>
+      <td class="u96">${esc(v.year||'\u2014')}</td>
       <td class="u125">${esc(v.fuel_type||'\u2014')}</td>
       <td class="u4">${v.mileage ? parseInt(v.mileage).toLocaleString()+' km' : '\u2014'}</td>
       <td>${klantCell}</td>
@@ -152,7 +152,7 @@ export function vtOpenDetail(vid) {
       <span class="u335">\ud83d\ude97</span>
       <div>
         <div class="u359">${plateHTML(v.license_plate)}</div>
-        <div class="u323">${esc(v.make||'')} ${esc(v.model||'')}${v.year?' ('+v.year+')':''}</div>
+        <div class="u323">${esc(v.make||'')} ${esc(v.model||'')}${v.year?' ('+esc(v.year)+')':''}</div>
         ${klant ? `<div class="u302">Klant: <a href="#" data-action-click="__seq" data-args-click='[[["closeModal","mo-wo"],["showKlant",${klant.id}],["show","klanten",null]]]' class="u200">${esc(klant.name)}</a></div>` : ''}
       </div>
     </div>
@@ -177,7 +177,7 @@ export function vtOpenDetail(vid) {
       <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-wo"]'>Sluiten</button>
       <button class="btn-p" data-action-click="__seq" data-args-click='[[["closeModal","mo-wo"],["openNewWO",${v.id}]]]'>+ Nieuw werkorder</button>
     </div>`;
-  document.getElementById('mo-wo').classList.remove('hidden');
+  window.openModal('mo-wo');
 }
 
 // Register globals

@@ -15,13 +15,33 @@ export function isValidEmailAddress(value) {
 // ── Formatters ──
 
 export function esc(s) {
-  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  // Ook enkele aanhalingstekens escapen: esc() wordt in attributen met
+  // enkele quotes gebruikt (data-args-*=, title=) en mag daar niet uit
+  // kunnen breken. 0 blijft zichtbaar (String(0 || '') was leeg).
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+/**
+ * Veilige CSV-cel: quote altijd, verdubbel quotes en neutraliseer
+ * spreadsheet-formules (cel die met = + - @ of tab/CR begint wordt door
+ * Excel/Sheets als formule uitgevoerd — CSV-injectie via bv. een
+ * omschrijving die een klant/leverancier heeft aangeleverd).
+ */
+export function csvCell(v) {
+  let s = String(v ?? '');
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return '"' + s.replace(/"/g, '""') + '"';
 }
 
 export function fmtDate(d) {
   if (!d) return '—';
-  const dt = new Date(d);
-  if (isNaN(dt)) return String(d).substring(0, 10);
+  // Datum-only strings als lokale datum parsen: new Date('2026-01-01')
+  // is UTC-middernacht en kan in andere tijdzones een dag verschuiven.
+  const dm = String(d).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const dt = dm ? new Date(+dm[1], +dm[2] - 1, +dm[3]) : new Date(d);
+  // Ongeldige datum: escapen, want fmtDate-output gaat via innerHTML.
+  if (isNaN(dt)) return esc(String(d).substring(0, 10));
   const m = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
   return `${dt.getDate()} ${m[dt.getMonth()]} ${dt.getFullYear()}`;
 }
@@ -112,7 +132,7 @@ export function invStatusBadge(s) {
     'geannuleerd': ['inv-concept', 'Geannuleerd'],
   };
   const [cls, label] = map[s] || ['inv-concept', s || '—'];
-  return `<span class="badge ${cls}">${label}</span>`;
+  return `<span class="badge ${cls}">${esc(label)}</span>`;
 }
 
 // ── Kanban Column Definitions ──
@@ -150,9 +170,38 @@ export const WO_STATUS_SEQUENCE = [
   'BETAALD', 'GEANNULEERD', 'VERVALLEN',
 ];
 
+// Leesbaar label voor elke statuscode (NL-flow + Engelse legacy-codes).
+// Eén bron voor badge, status-select en bevestigingsdialogen, zodat een
+// onbekende/legacy status nooit als kale code of verkeerde optie toont.
+const WO_STATUS_LABELS = {
+  NIEUW: 'Nieuw', INGEPLANT: 'Ingepland', DIAGNOSE: 'Diagnose',
+  OFFERTE_MAKEN: 'Offerte Maken', WACHT_GOEDKEURING: 'Wacht Goedkeuring',
+  BESTELLEN: 'Bestellen', WACHT_ONDERDELEN: 'Wacht Onderdelen',
+  ONDERDELEN_ONTVANGEN: 'Onderdelen Ontvangen', ONDERDELEN_BIJ_BESTELLEN: 'Bijbestellen',
+  WERKEN_GESTART: 'Werken Gestart', WERKEN_IN_PAUZE: 'Werken in Pauze',
+  BIJKOMENDE_DIAGNOSE: 'Bijkomende Diagnose', VERDER_WERKEN: 'Verder Werken',
+  AFGEWERKT: 'Afgewerkt', KWALITEITSCONTROLE: 'Kwaliteitscontrole',
+  KLAAR: 'Klaar', AFGELEVERD: 'Afgeleverd',
+  GEFACTUREERD: 'Gefactureerd', BETAALD: 'Betaald',
+  VERVALLEN: 'Vervallen', GEANNULEERD: 'Geannuleerd',
+  OPEN: 'Ontvangen', IN_PROGRESS: 'In Behandeling',
+  WAITING_PARTS: 'Wacht Onderdelen', WAITING_APPROVAL: 'Wacht Goedkeuring',
+  COMPLETED: 'Klaar', INVOICED: 'Gefactureerd', CANCELLED: 'Geannuleerd',
+};
+export function woStatusLabel(code) {
+  return WO_STATUS_LABELS[code] || code || '—';
+}
+
 export function woStatusLevel(code) {
   const i = WO_STATUS_SEQUENCE.indexOf(code);
-  return i >= 0 ? i : 50;
+  if (i >= 0) return i;
+  // Engelse legacy-codes op dezelfde flow-as zetten, anders lijkt elke
+  // overgang van/naar OPEN e.d. een sprong van 50 stappen.
+  const legacy = { OPEN: 'NIEUW', WAITING_APPROVAL: 'WACHT_GOEDKEURING',
+    IN_PROGRESS: 'WERKEN_GESTART', WAITING_PARTS: 'WACHT_ONDERDELEN',
+    COMPLETED: 'KLAAR', INVOICED: 'GEFACTUREERD', CANCELLED: 'GEANNULEERD' };
+  const j = WO_STATUS_SEQUENCE.indexOf(legacy[code]);
+  return j >= 0 ? j : 50;
 }
 
 // Utility class per status voor de status-select in de werkorder-detail
@@ -198,3 +247,5 @@ window.invStatusBadge = invStatusBadge;
 window.initials = initials;
 window.avatarColor = avatarColor;
 window.isValidEmailAddress = isValidEmailAddress;
+window.woStatusLabel = woStatusLabel;
+window.csvCell = csvCell;

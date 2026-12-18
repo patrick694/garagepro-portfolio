@@ -12,9 +12,14 @@ import { apiFetchRaw } from './api.js';
 // ── Navigation ──
 
 export function show(mod, el) {
-  document.querySelectorAll('.module').forEach(m => m.classList.remove('active'));
   const target = document.getElementById(mod);
-  if (target) target.classList.add('active');
+  if (!target || !target.classList.contains('module')) {
+    console.error(`[ui] Onbekende module: ${mod}`);
+    return;
+  }
+  document.querySelectorAll('.module').forEach(m => m.classList.remove('active'));
+  target.classList.add('active');
+  document.getElementById('content')?.scrollTo({ top: 0 });
   document.querySelectorAll('#nav .nav-item').forEach(n => {
     n.classList.remove('active');
     n.removeAttribute('aria-current');
@@ -48,18 +53,32 @@ let _lastFocused = null;
 export function openModal(id) {
   const el = document.getElementById(id);
   if (!el) return;
-  _lastFocused = document.activeElement;
+  if (el.classList.contains('hidden') || !el.classList.contains('open')) {
+    _lastFocused = document.activeElement;
+  }
   el.classList.remove('hidden');
   el.classList.add('open');
-  // Toegankelijkheid: dialoog-semantiek + focus naar eerste veld/knop,
-  // zodat toetsenbord- en schermlezergebruikers in de modal landen.
-  const box = el.querySelector('.modal-box') || el;
+  associateLabels(el);
+  focusModal(id);
+}
+
+/**
+ * Zet focus in een (net geopende of opnieuw gerenderde) modal.
+ * Voorkeur: eerste tekstveld van een formulier; anders de dialoog zelf.
+ * Bewust geen select/checkbox/statusknop: pijltjestoetsen of spatie
+ * zouden dan per ongeluk een status wijzigen.
+ */
+export function focusModal(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const box = el.querySelector('.modal-box') || el.firstElementChild || el;
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-modal', 'true');
+  if (!box.hasAttribute('tabindex')) box.setAttribute('tabindex', '-1');
   const first = box.querySelector(
-    'input:not([type="hidden"]), select, textarea, button:not(.modal-close)'
+    'input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([readonly]), textarea'
   );
-  if (first) first.focus();
+  (first || box).focus();
 }
 
 export function closeModal(id) {
@@ -67,9 +86,35 @@ export function closeModal(id) {
   if (!el) return;
   el.classList.add('hidden');
   el.classList.remove('open');
-  if (_lastFocused && typeof _lastFocused.focus === 'function') _lastFocused.focus();
+  if (_lastFocused && document.contains(_lastFocused)
+      && typeof _lastFocused.focus === 'function') _lastFocused.focus();
   _lastFocused = null;
 }
+
+function topOpenModal() {
+  const modals = [...document.querySelectorAll('.modal-bg.open, [id^="mo-"].open')]
+    .filter(el => !el.classList.contains('hidden'));
+  return modals[modals.length - 1] || null;
+}
+
+// Focus-trap: Tab blijft binnen de bovenste open modal.
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Tab') return;
+  const modal = topOpenModal();
+  if (!modal) return;
+  const focusables = [...modal.querySelectorAll(
+    'a[href], button:not([disabled]), input:not([type="hidden"]):not([disabled]), ' +
+    'select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+  )].filter(el => el.offsetParent !== null || el === document.activeElement);
+  if (!focusables.length) { e.preventDefault(); return; }
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  if (e.shiftKey && (document.activeElement === first || !modal.contains(document.activeElement))) {
+    e.preventDefault(); last.focus();
+  } else if (!e.shiftKey && (document.activeElement === last || !modal.contains(document.activeElement))) {
+    e.preventDefault(); first.focus();
+  }
+});
 
 import { registerAction } from './actions.js';
 
@@ -85,20 +130,28 @@ registerAction('__searchNav', (type, id) => {
 });
 
 let _gsTimer = null;
+let _gsSeq = 0;
 
 export function globalSearch(q) {
   const drop = document.getElementById('gs-drop');
   q = q.trim();
+  const seq = ++_gsSeq;
   if (q.length < 2) { drop.style.display = 'none'; return; }
   clearTimeout(_gsTimer);
   _gsTimer = setTimeout(async () => {
+    if (seq !== _gsSeq) return;
     drop.style.display = 'block';
     drop.innerHTML = '<div class="u384">Zoeken…</div>';
     try {
       const r = await apiFetchRaw(`${API}/search/quick?q=${encodeURIComponent(q)}`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
-      const j = await r.json();
+      const j = await r.json().catch(() => ({}));
+      if (seq !== _gsSeq) return; // verouderd antwoord: nieuwere zoekopdracht loopt
+      if (!r.ok) {
+        drop.innerHTML = '<div class="u385">Zoeken mislukt — probeer opnieuw</div>';
+        return;
+      }
       const res = j.data?.results || j.results || [];
       if (!res.length && (!j.data || !Object.keys(j.data).length)) {
         drop.innerHTML = '<div class="u138">Geen resultaten</div>';
@@ -109,17 +162,20 @@ export function globalSearch(q) {
       );
       const iconMap = { customer: '👤', customers: '👤', vehicle: '🚗', vehicles: '🚗', workorder: '🔧', workorders: '🔧', invoice: '🧾', invoices: '🧾' };
       drop.innerHTML = items.slice(0, 12).map(it => {
-        const type = it._type || it.type || '';
+        const type = String(it._type || it.type || '');
         const icon = iconMap[type] || '🔍';
         const label = it.label || it.name || it.description || it.invoice_number || it.license_plate || it.plate || `#${it.id}`;
         const sub = it.email || it.customer_name || it.status || '';
-        return `<div class="u376" data-action-mousedown="__searchNav" data-args-mousedown='["${type}",${it.id}]' data-action-mouseover="__hoverStyle" data-args-mouseover='["#2a2a2a",null]' data-action-mouseout="__hoverStyle" data-args-mouseout='["",null]'>
+        // type/id komen uit de API: nooit ruw in een attribuut interpoleren.
+        const args = esc(JSON.stringify([type, Number(it.id) || 0]));
+        return `<div class="u376 gs-item" tabindex="0" role="option" data-action-click="__searchNav" data-args-click='${args}' data-action-mouseover="__hoverStyle" data-args-mouseover='["#2a2a2a",null]' data-action-mouseout="__hoverStyle" data-args-mouseout='["",null]'>
           <span class="u322">${icon}</span>
           <div><div class="u318">${esc(String(label).substring(0, 45))}</div>${sub ? `<div class="u57">${esc(String(sub).substring(0, 40))}</div>` : ''}</div>
         </div>`;
       }).join('') || '<div class="u138">Geen resultaten</div>';
     } catch (e) {
-      drop.innerHTML = '<div class="u385">Zoekfout: ' + esc(e.message) + '</div>';
+      if (seq !== _gsSeq) return;
+      drop.innerHTML = '<div class="u385">Zoeken mislukt — controleer je verbinding</div>';
     }
   }, 280);
 }
@@ -129,8 +185,8 @@ export function globalSearch(q) {
 // ESC to close modals
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
-  const modals = [...document.querySelectorAll('.modal-bg:not(.hidden), [id^="mo-"]:not(.hidden)')
-    .values()].filter(el => !el.classList.contains('hidden') && el.id !== 'login-overlay');
+  const modals = [...document.querySelectorAll('[id^="mo-"]:not(.hidden)')]
+    .filter(el => el.classList.contains('open') || !el.classList.contains('modal-bg'));
   if (modals.length) closeModal(modals[modals.length - 1].id);
 });
 
@@ -155,7 +211,33 @@ document.addEventListener('click', e => {
 
 // Nav-items en tabs zijn divs met onclick: maak ze focusbaar en
 // bedienbaar met Enter/Spatie; sluitknoppen krijgen een aria-label.
+/**
+ * Koppel zichtbare labels aan hun veld (label[for]) en geef zoek-/
+ * filtervelden zonder label een aria-label uit hun placeholder.
+ * De HTML heeft 168 labels maar vrijwel geen for-attributen; dit herstelt
+ * schermlezer- en klik-op-label-gedrag zonder 1300 regels HTML te herschrijven.
+ */
+export function associateLabels(root = document) {
+  root.querySelectorAll('label').forEach(label => {
+    if (label.htmlFor || label.querySelector('input, select, textarea')) return;
+    const wrap = label.parentElement;
+    let control = wrap ? wrap.querySelector(':scope > input, :scope > select, :scope > textarea') : null;
+    if (!control && label.nextElementSibling
+        && label.nextElementSibling.matches('input, select, textarea')) {
+      control = label.nextElementSibling;
+    }
+    if (control && control.id) label.htmlFor = control.id;
+  });
+  root.querySelectorAll('input[placeholder], select, textarea[placeholder]').forEach(el => {
+    if (el.getAttribute('aria-label') || el.getAttribute('aria-labelledby')) return;
+    if (el.id && root.querySelector(`label[for="${CSS.escape(el.id)}"]`)) return;
+    const hint = el.getAttribute('placeholder') || el.getAttribute('title');
+    if (hint) el.setAttribute('aria-label', hint);
+  });
+}
+
 function initAccessibility() {
+  associateLabels(document);
   document.querySelectorAll('#nav .nav-item').forEach(n => {
     n.setAttribute('tabindex', '0');
     n.setAttribute('role', 'button');
@@ -174,14 +256,40 @@ initAccessibility();
 document.addEventListener('keydown', e => {
   if (e.key !== 'Enter' && e.key !== ' ') return;
   const el = e.target;
-  if (el.classList?.contains('nav-item') || el.classList?.contains('tab')) {
+  if (el.classList?.contains('nav-item') || el.classList?.contains('tab')
+      || el.classList?.contains('gs-item')) {
     e.preventDefault();
     el.click();
   }
 });
 
+// Centrale melding bij mislukte leesrequests (api.js dispatcht dit event):
+// zonder toast ziet een serverfout eruit als "geen data". Getrottled,
+// want een refresh doet 16 requests tegelijk.
+let _toastTimer = null;
+let _lastToast = 0;
+window.addEventListener('gp:api-read-error', () => {
+  if (!document.getElementById('login-overlay')?.classList.contains('hidden')) return;
+  if (Date.now() - _lastToast < 10_000) return;
+  _lastToast = Date.now();
+  let toast = document.getElementById('gp-toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'gp-toast';
+    toast.className = 'gp-toast';
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
+    document.body.appendChild(toast);
+  }
+  toast.textContent = '⚠ Gegevens laden mislukt — controleer je verbinding of probeer het zo opnieuw.';
+  toast.classList.add('show');
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => toast.classList.remove('show'), 6000);
+});
+
 // ── Register globals ──
 window.show = show;
 window.openModal = openModal;
+window.focusModal = focusModal;
 window.closeModal = closeModal;
 window.globalSearch = globalSearch;

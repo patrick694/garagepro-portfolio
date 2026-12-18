@@ -22,6 +22,42 @@
 
 const registry = new Map();
 
+// Allowlist van acties die via data-action-* aangeroepen mogen worden.
+// Zonder deze lijst is elk window-global bereikbaar vanuit een
+// data-attribuut (bv. de actie "eval" met args), wat een
+// CSP-bypass gadget is zodra ergens HTML-injectie mogelijk is.
+// Nieuwe knop met nieuwe actie? Voeg de naam hier toe (gesorteerd).
+// Geregistreerde acties (registerAction, namen met __) mogen altijd.
+const ALLOWED_ACTIONS = new Set([
+  '__backdropClose', '__blurHide', '__focusScroll', '__hide', '__hoverStyle', '__print',
+  '__removeReadonly', '__searchNav', '__seq', '__setValue', '__showEl', '__stop', '__uppercase',
+  'bestelOnderdelenFromWO', 'brugChangeStatus', 'brugFilterWO', 'brugGoS0', 'brugGoS1', 'brugGoS2',
+  'brugPause', 'brugSelectBrug', 'brugSelectEmp', 'brugSelectWO', 'brugStart', 'brugStop',
+  'clearSignature', 'closeModal', 'connectGoogle', 'createInvoiceFromWO', 'deletePlanItem',
+  'doLogin', 'doLogout', 'downloadBackup', 'downloadFactuurPdf', 'exportKasboekCODA',
+  'exportRegisterCSV', 'exportTijdCSV', 'filterBestellingen', 'filterFacturen', 'filterKlanten',
+  'filterLeveranciers', 'filterVoertuigen', 'filterVoertuigenBrandstof', 'filterVoorraad',
+  'filterWO', 'filterWOStatus', 'globalSearch', 'logout', 'markUitEigenVoorraad', 'navigate',
+  'nfactCalcTotal', 'nieuweOntvangst', 'nklToggleType', 'nwoLoadVoertuigen', 'openBestelling',
+  'openCarHotelSpot', 'openCarpassSettings', 'openCodaSettings', 'openDivSettings',
+  'openEditGebruiker', 'openEditKlant', 'openEditLeverancier', 'openFactuurDetail',
+  'openNewAfspraak', 'openNewArtikel', 'openNewBestelling', 'openNewCarHotel', 'openNewContract',
+  'openNewFactuur', 'openNewGebruiker', 'openNewKlant', 'openNewLeverancier', 'openNewMedewerker',
+  'openNewReservering', 'openNewTijdregistratie', 'openNewVlootvoertuig', 'openNewVoertuig',
+  'openNewWO', 'openPeppolSettings', 'openPersDetail', 'openPlanDetail', 'openSepaySettings',
+  'openWO', 'planWeekOffset', 'renderInstEmail', 'renderInstFacturatie', 'renderInstProfiel',
+  'saveCarpassSettings', 'saveCodaSettings', 'saveDivSettings', 'saveGebruiker',
+  'saveInstFacturatie', 'saveInstProfiel', 'saveKasboekEntry', 'saveKlant', 'saveNewAfspraak',
+  'saveNewArtikel', 'saveNewBestelling', 'saveNewCarHotel', 'saveNewContract', 'saveNewFactuur',
+  'saveNewLeverancier', 'saveNewMedewerker', 'saveNewReservering', 'saveNewTijdregistratie',
+  'saveNewVlootvoertuig', 'saveNewVoertuig', 'saveNewWO', 'saveOntvangst', 'savePeppolSettings',
+  'savePlanEdit', 'saveSepaySettings', 'saveWoLijn', 'sendFactuurEmail', 'sendInstTestEmail',
+  'show', 'showForgotPassword', 'showInstTab', 'showKlant', 'showKlantTab', 'showLeverancier',
+  'showLogin', 'submitSignature', 'swPause', 'swStart', 'swStop', 'testIntegration',
+  'toggleVCStatus', 'toggleWOView', 'toggleWoLineForm', 'triggerAutomation', 'updateBestStatus',
+  'updateFactuurStatus', 'updateWOStatus', 'vtOpenDetail', 'wlTypeChange'
+]);
+
 export function registerAction(name, fn) {
   registry.set(name, fn);
 }
@@ -37,6 +73,14 @@ function resolveArg(arg, el, event) {
 }
 
 function runAction(name, args, el, event) {
+  if (!registry.has(name) && !ALLOWED_ACTIONS.has(name)) {
+    console.error(`[actions] Actie niet toegestaan: ${name}`);
+    return;
+  }
+  if (!Array.isArray(args)) {
+    console.error(`[actions] Args geen array voor ${name}`);
+    return;
+  }
   const resolved = args.map(a => resolveArg(a, el, event));
   const fn = registry.get(name) || window[name];
   if (typeof fn !== 'function') {
@@ -48,7 +92,10 @@ function runAction(name, args, el, event) {
 
 // Ingebouwde acties voor de oude niet-aanroep inline handlers.
 registerAction('__seq', function (steps) {
-  for (const [name, ...args] of steps) {
+  if (!Array.isArray(steps)) return;
+  for (const step of steps) {
+    if (!Array.isArray(step) || typeof step[0] !== 'string') continue;
+    const [name, ...args] = step;
     runAction(name, name === '__stop' ? [window.event] : args, this, window.event);
     if (window.event && window.event.cancelBubble) break;
   }
@@ -102,7 +149,12 @@ for (const type of EVENTS) {
         const raw = el.dataset[`args${type[0].toUpperCase()}${type.slice(1)}`];
         if (raw) {
           try { args = JSON.parse(raw); } catch (e) {
+            // Niet alsnog uitvoeren met lege args: een actie als
+            // deletePlanItem(undefined) of save*(undefined) is erger
+            // dan een knop die zichtbaar niets doet + console-fout.
             console.error(`[actions] Ongeldige args voor ${name}: ${raw}`, e);
+            el = el.parentElement;
+            continue;
           }
         }
         runAction(name, args, el, event);

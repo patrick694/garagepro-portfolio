@@ -140,7 +140,7 @@ export async function openNewAfspraak(preDate) {
   document.getElementById('nplan-err').style.display = 'none';
   document.getElementById('nplan-save-btn').disabled = false;
   document.getElementById('nplan-save-btn').textContent = 'Afspraak aanmaken';
-  document.getElementById('mo-new-plan').classList.remove('hidden');
+  window.openModal('mo-new-plan');
 
   let personeel = DATA.personeel || [];
   if (personeel.length === 0) {
@@ -252,9 +252,9 @@ export async function openPlanDetail(id) {
       <div class="sec u47">Bewerken</div>
       <div class="u16">
         <div><label class="lbl">Titel</label><input class="inp" id="pe-title" value="${esc(p.title||'')}"></div>
-        <div><label class="lbl">Datum</label><input class="inp" type="date" id="pe-datum" value="${p.start_date||p.date||''}"></div>
-        <div><label class="lbl">Start</label><input class="inp" type="time" id="pe-start" value="${p.start_time||''}"></div>
-        <div><label class="lbl">Eind</label><input class="inp" type="time" id="pe-eind" value="${p.end_time||''}"></div>
+        <div><label class="lbl">Datum</label><input class="inp" type="date" id="pe-datum" value="${esc(p.start_date||p.date||'')}"></div>
+        <div><label class="lbl">Start</label><input class="inp" type="time" id="pe-start" value="${esc(String(p.start_time||'').slice(0,5))}"></div>
+        <div><label class="lbl">Eind</label><input class="inp" type="time" id="pe-eind" value="${esc(String(p.end_time||'').slice(0,5))}"></div>
         <div class="u1"><label class="lbl">Omschrijving</label><textarea class="inp" id="pe-desc" rows="2">${esc(p.description||'')}</textarea></div>
       </div>
       <div id="pe-err" class="u97"></div>
@@ -268,7 +268,7 @@ export async function openPlanDetail(id) {
       <button class="btn-g u183" data-action-click="deletePlanItem" data-args-click='[${p.id}]'>Verwijderen</button>
       <button class="btn-p" data-action-click="__showEl" data-args-click='["plan-edit-form"]'>Bewerken</button>
     </div>`;
-  document.getElementById('mo-wo').classList.remove('hidden');
+  window.openModal('mo-wo');
 }
 
 export async function savePlanEdit(id) {
@@ -276,7 +276,12 @@ export async function savePlanEdit(id) {
   const btn = document.getElementById('pe-save-btn');
   errEl.style.display = 'none';
   const title = document.getElementById('pe-title').value.trim();
-  if (!title) { errEl.textContent = 'Titel is verplicht'; errEl.style.display = 'block'; return; }
+  if (!title) { errEl.textContent = 'Titel is verplicht'; errEl.style.display = 'block'; document.getElementById('pe-title').focus(); return; }
+  const peDatum = document.getElementById('pe-datum').value;
+  const peStart = document.getElementById('pe-start').value;
+  const peEind  = document.getElementById('pe-eind').value;
+  if (!peDatum) { errEl.textContent = 'Datum is verplicht'; errEl.style.display = 'block'; document.getElementById('pe-datum').focus(); return; }
+  if (peStart && peEind && peEind <= peStart) { errEl.textContent = 'Eindtijd moet na starttijd liggen'; errEl.style.display = 'block'; document.getElementById('pe-eind').focus(); return; }
   const payload = {
     title,
     date: document.getElementById('pe-datum').value || undefined,
@@ -310,8 +315,11 @@ export async function savePlanEdit(id) {
   }
 }
 
+let _deletingPlan = false;
 export async function deletePlanItem(id) {
-  if (!confirm('Afspraak verwijderen?')) return;
+  if (_deletingPlan) return;
+  if (!confirm('Afspraak verwijderen? Dit kan niet ongedaan worden gemaakt.')) return;
+  _deletingPlan = true;
   try {
     const r = await apiFetchRaw(`${API}/planning/${id}`, {
       method: 'DELETE',
@@ -322,7 +330,8 @@ export async function deletePlanItem(id) {
       renderPlanning();
       window.closeModal('mo-wo');
     } else { const j = await r.json().catch(() => ({})); alert('Fout bij verwijderen: ' + (j.error?.message || r.status)); }
-  } catch(e) { alert('Verbindingsfout: ' + e.message); }
+  } catch(e) { alert('Verbindingsfout — probeer opnieuw'); }
+  finally { _deletingPlan = false; }
 }
 
 // Register globals

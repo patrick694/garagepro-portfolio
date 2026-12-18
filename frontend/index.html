@@ -19,15 +19,15 @@
       <div class="u59">GaragePro</div>
       <div class="u311">Aanmelden bij beheerderspaneel</div>
     </div>
-    <div id="login-err" class="login-err"></div>
-    <form data-action-submit="doLogin" data-prevent="1" autocomplete="on">
+    <div id="login-err" class="login-err" role="alert"></div>
+    <form data-action-submit="doLogin" data-prevent="1" autocomplete="on" novalidate>
     <div class="u39">
-      <label class="lbl">E-mailadres</label>
-      <input id="login-user" class="inp" type="email" placeholder="info@garagepro.local" autocomplete="email">
+      <label class="lbl" for="login-user">E-mailadres</label>
+      <input id="login-user" class="inp" type="email" required placeholder="info@garagepro.local" autocomplete="email">
     </div>
     <div class="u358">
-      <label class="lbl">Wachtwoord</label>
-      <input id="login-pass" class="inp" type="password" placeholder="••••••••" autocomplete="current-password">
+      <label class="lbl" for="login-pass">Wachtwoord</label>
+      <input id="login-pass" class="inp" type="password" required placeholder="••••••••" autocomplete="current-password">
     </div>
     <button type="submit" id="login-btn" class="btn-p u425">Aanmelden</button>
     </form>
@@ -104,8 +104,8 @@
   <header class="u355">
     <div class="u403">
       <svg viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" width="14" height="14" class="u402"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-      <input class="inp u372" id="gs-input" type="search" name="gs-q" autocomplete="off" autocapitalize="off" spellcheck="false" readonly data-action-focus="__removeReadonly" placeholder="Zoek klant, kenteken, werkorder…" data-action-input="globalSearch" data-args-input='[{"$value":1}]' data-action-blur="__blurHide" data-args-blur='["gs-drop", 200]' autocomplete="off">
-      <div id="gs-drop" class="u266"></div>
+      <input class="inp u372" id="gs-input" type="search" name="gs-q" autocomplete="off" autocapitalize="off" spellcheck="false" readonly data-action-focus="__removeReadonly" placeholder="Zoek klant, kenteken, werkorder…" data-action-input="globalSearch" data-args-input='[{"$value":1}]' data-action-blur="__blurHide" data-args-blur='["gs-drop", 200]' aria-label="Zoek klant, kenteken of werkorder" aria-controls="gs-drop">
+      <div id="gs-drop" class="u266" role="listbox" aria-label="Zoekresultaten"></div>
     </div>
     <div id="keuring-alert" class="u262">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/></svg>
@@ -678,7 +678,7 @@
       <span class="u37">🚗 DIV Instellingen</span>
       <button class="modal-close" data-action-click="closeModal" data-args-click='["mo-div-settings"]'>✕</button>
     </div>
-    <div class="u300">WebDIV portaal — <a href="https://webdiv.mobilit.fgov.be" target="_blank" class="u198">webdiv.mobilit.fgov.be</a></div>
+    <div class="u300">WebDIV portaal — <a href="https://webdiv.mobilit.fgov.be" target="_blank" rel="noopener noreferrer" class="u198">webdiv.mobilit.fgov.be</a></div>
     <div class="u100">
       <div>
         <label class="lbl">KBO-nummer (10 cijfers)</label>
@@ -807,7 +807,7 @@
 </div>
 
 <!-- ══════ MODAAL: NIEUW ARTIKEL (VOORRAAD) ══════ -->
-<div id="mo-new-artikel" class="hidden u13" data-action-click="__backdropClose" data-args-click='["mo-new-artikel"]'>
+<div id="mo-new-artikel" class="hidden u13">
   <div class="u50">
     <button data-action-click="closeModal" data-args-click='["mo-new-artikel"]' class="u10">✕</button>
     <div class="sec u21">+ Nieuw Artikel</div>
@@ -832,7 +832,7 @@
 </div>
 
 <!-- ══════ MODAAL: NIEUWE BESTELLING ══════ -->
-<div id="mo-new-bestelling" class="hidden u13" data-action-click="__backdropClose" data-args-click='["mo-new-bestelling"]'>
+<div id="mo-new-bestelling" class="hidden u13">
   <div class="u66">
     <button data-action-click="closeModal" data-args-click='["mo-new-bestelling"]' class="u10">✕</button>
     <div class="sec u21">+ Nieuwe Bestelling</div>
@@ -851,7 +851,7 @@
 </div>
 
 <!-- ══════ MODAAL: CAR HOTEL INNAME ══════ -->
-<div id="mo-new-carhotel" class="hidden u13" data-action-click="__backdropClose" data-args-click='["mo-new-carhotel"]'>
+<div id="mo-new-carhotel" class="hidden u13">
   <div class="u158">
     <button data-action-click="closeModal" data-args-click='["mo-new-carhotel"]' class="u10">✕</button>
     <div class="sec u21">+ Car Hotel Inname</div>
@@ -881,7 +881,7 @@
 </div>
 
 <!-- ══════ MODAAL: NIEUWE RESERVERING (VERVANGWAGEN) ══════ -->
-<div id="mo-new-reservering" class="modal-bg" data-action-click="__backdropClose" data-args-click='["mo-new-reservering"]'>
+<div id="mo-new-reservering" class="modal-bg">
   <div class="modal-box u133">
     <div class="modal-hdr"><span>Vervangwagen uitlenen</span><button class="modal-close" data-action-click="closeModal" data-args-click='["mo-new-reservering"]'>✕</button></div>
     <div class="u40">
@@ -910,7 +910,7 @@
 </div>
 
 <!-- ══════ MODAAL: NIEUW CONTRACT ══════ -->
-<div id="mo-new-contract" class="modal-bg" data-action-click="__backdropClose" data-args-click='["mo-new-contract"]'>
+<div id="mo-new-contract" class="modal-bg">
   <div class="modal-box u369">
     <div class="modal-hdr"><span>Nieuw contract</span><button class="modal-close" data-action-click="closeModal" data-args-click='["mo-new-contract"]'>✕</button></div>
     <div class="u40">
@@ -963,7 +963,7 @@
 </div>
 
 <!-- ══════ MODAAL: NIEUWE LEVERANCIER ══════ -->
-<div id="mo-new-leverancier" class="modal-bg" data-action-click="__backdropClose" data-args-click='["mo-new-leverancier"]'>
+<div id="mo-new-leverancier" class="modal-bg">
   <div class="modal-box u134">
     <div class="modal-hdr"><span>Leverancier toevoegen</span><button class="modal-close" data-action-click="closeModal" data-args-click='["mo-new-leverancier"]'>✕</button></div>
     <div class="u40">
@@ -1009,10 +1009,10 @@
 </div>
 
 <!-- ══════ MODAAL: NIEUWE GEBRUIKER ══════ -->
-<div id="mo-new-gebruiker" class="modal-bg" data-action-click="__backdropClose" data-args-click='["mo-new-gebruiker"]'>
+<div id="mo-new-gebruiker" class="modal-bg">
   <div class="modal-box u368">
     <div class="modal-hdr"><span>Gebruiker toevoegen</span><button class="modal-close" data-action-click="closeModal" data-args-click='["mo-new-gebruiker"]'>✕</button></div>
-    <form data-action-submit="saveGebruiker" data-prevent="1" autocomplete="off" class="u40">
+    <form data-action-submit="saveGebruiker" data-prevent="1" autocomplete="off" class="u40" novalidate>
       <div><label class="lbl">Naam *</label><input id="ngb-name" class="inp" placeholder="Volledige naam"></div>
       <div><label class="lbl">E-mail *</label><input id="ngb-email" class="inp" type="email" placeholder="medewerker@garage.be"></div>
       <div><label class="lbl">Tijdelijk wachtwoord *</label><input id="ngb-pass" class="inp" type="password" placeholder="Min. 8 tekens"></div>
@@ -1038,7 +1038,7 @@
 </div>
 
 <!-- ══════ MODAAL: NIEUW VOERTUIG ══════ -->
-<div id="mo-new-vt" class="modal-bg" data-action-click="__backdropClose" data-args-click='["mo-new-vt"]'>
+<div id="mo-new-vt" class="modal-bg">
   <div class="modal-box u134">
     <div class="modal-hdr"><span>Voertuig toevoegen</span><button class="modal-close" data-action-click="closeModal" data-args-click='["mo-new-vt"]'>✕</button></div>
     <div class="u40">
@@ -1079,7 +1079,7 @@
 </div>
 
 <!-- ══════ MODAAL: NIEUW WERKORDER ══════ -->
-<div id="mo-new-wo" class="hidden u13" data-action-click="__backdropClose" data-args-click='["mo-new-wo"]'>
+<div id="mo-new-wo" class="hidden u13">
   <div class="u50">
     <button data-action-click="closeModal" data-args-click='["mo-new-wo"]' class="u10">✕</button>
     <div class="sec u21">+ Nieuw Werkorder</div>
@@ -1104,7 +1104,7 @@
 </div>
 
 <!-- ══════ MODAAL: KLANT AANMAKEN / BEWERKEN ══════ -->
-<div id="mo-new-klant" class="hidden u13" data-action-click="__backdropClose" data-args-click='["mo-new-klant"]'>
+<div id="mo-new-klant" class="hidden u13">
   <div class="u50">
     <button data-action-click="closeModal" data-args-click='["mo-new-klant"]' class="u10">✕</button>
     <div class="sec u21" id="nkl-title">Nieuwe Klant</div>
@@ -1133,7 +1133,7 @@
 </div>
 
 <!-- ══════ MODAAL: NIEUWE FACTUUR ══════ -->
-<div id="mo-new-fact" class="hidden u13" data-action-click="__backdropClose" data-args-click='["mo-new-fact"]'>
+<div id="mo-new-fact" class="hidden u13">
   <div class="u50">
     <button data-action-click="closeModal" data-args-click='["mo-new-fact"]' class="u10">✕</button>
     <div class="sec u21">+ Nieuwe Factuur</div>
@@ -1158,7 +1158,7 @@
 </div>
 
 <!-- ══════ MODAAL: NIEUWE TIJDREGISTRATIE ══════ -->
-<div id="mo-new-tijd" class="hidden u13" data-action-click="__backdropClose" data-args-click='["mo-new-tijd"]'>
+<div id="mo-new-tijd" class="hidden u13">
   <div class="u157">
     <button data-action-click="closeModal" data-args-click='["mo-new-tijd"]' class="u10">✕</button>
     <div class="sec u21">+ Tijdregistratie</div>
@@ -1179,7 +1179,7 @@
 </div>
 
 <!-- ══════ MODAAL: NIEUWE MEDEWERKER ══════ -->
-<div id="mo-new-medewerker" class="hidden u13" data-action-click="__backdropClose" data-args-click='["mo-new-medewerker"]'>
+<div id="mo-new-medewerker" class="hidden u13">
   <div class="u91">
     <button data-action-click="closeModal" data-args-click='["mo-new-medewerker"]' class="u10">✕</button>
     <div class="sec u21">+ Nieuwe Medewerker</div>
@@ -1200,7 +1200,7 @@
 </div>
 
 <!-- ══════ MODAAL: NIEUW VLOOTVOERTUIG ══════ -->
-<div id="mo-new-vlootvoertuig" class="hidden u13" data-action-click="__backdropClose" data-args-click='["mo-new-vlootvoertuig"]'>
+<div id="mo-new-vlootvoertuig" class="hidden u13">
   <div class="u91">
     <button data-action-click="closeModal" data-args-click='["mo-new-vlootvoertuig"]' class="u10">✕</button>
     <div class="sec u21">+ Vlootvoertuig toevoegen</div>
@@ -1246,7 +1246,7 @@
   </div>
 </div>
 
-<div id="mo-new-plan" class="hidden u13" data-action-click="__backdropClose" data-args-click='["mo-new-plan"]'>
+<div id="mo-new-plan" class="hidden u13">
   <div class="u66">
     <button data-action-click="closeModal" data-args-click='["mo-new-plan"]' class="u10">✕</button>
     <div class="sec u21">+ Nieuwe Afspraak</div>
@@ -1283,7 +1283,7 @@
 
 
 <!-- MODAAL: GARAGEREGISTER ONTVANGST -->
-<div id="mo-new-register" class="modal-bg" data-action-click="__backdropClose" data-args-click='["mo-new-register"]'>
+<div id="mo-new-register" class="modal-bg">
   <div class="modal-box u133">
     <div class="modal-hdr"><span>Ontvangst registreren</span><button class="modal-close" data-action-click="closeModal" data-args-click='["mo-new-register"]'>✕</button></div>
     <div class="u40">

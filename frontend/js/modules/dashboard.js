@@ -39,7 +39,7 @@ export function renderDashboard() {
 
   document.getElementById('kpi-klanten').textContent = allKlanten.length;
 
-  const openFact = allFacturen.filter(f => ['concept','open','verstuurd','vervallen'].includes(f.payment_status));
+  const openFact = allFacturen.filter(f => ['concept','open','verstuurd','vervallen','deels_betaald'].includes(f.payment_status));
   const openTotal = openFact.reduce((s,f) => s + parseFloat(f.total_amount||f.total||0), 0);
   document.getElementById('kpi-facturen').textContent = openFact.length;
   document.getElementById('kpi-facturen-sub').textContent = `${fmtEur(openTotal)} openstaand`;
@@ -50,7 +50,8 @@ export function renderDashboard() {
 
   // Nav badge for active WOs
   const badge = document.getElementById('nav-wo-badge');
-  if (activeWO.length > 0) { badge.textContent = activeWO.length; badge.style.display = 'inline'; }
+  badge.textContent = activeWO.length;
+  badge.style.display = activeWO.length > 0 ? 'inline' : 'none';
 
   // WO table in dashboard (last 8)
   const recent = [...allWO].sort((a,b) => new Date(b.created_at||0)-new Date(a.created_at||0)).slice(0,8);
@@ -65,7 +66,7 @@ export function renderDashboard() {
     </tr>`).join('') : '<tr><td colspan="6" class="u7">Geen werkorders gevonden</td></tr>';
 
   // Open invoices in dashboard (max 5)
-  const dashFact = allFacturen.filter(f => ['concept','open','verstuurd','vervallen'].includes(f.payment_status)).slice(0,5);
+  const dashFact = allFacturen.filter(f => ['concept','open','verstuurd','vervallen','deels_betaald'].includes(f.payment_status)).slice(0,5);
   document.getElementById('dash-facturen-list').innerHTML = dashFact.length ? dashFact.map(f => {
     const daysOpen = f.due_date ? Math.round((new Date()-new Date(f.due_date))/86400000) : 0;
     const isOverdue = daysOpen > 0;

@@ -5,9 +5,14 @@
 const API_BASE = '/api/v1/portal';
 
 // ── State ──────────────────────────────────────────────────────
+function storedCustomer() {
+    try { return JSON.parse(localStorage.getItem('portal_customer') || 'null'); }
+    catch (_) { localStorage.removeItem('portal_customer'); return null; }
+}
+
 let state = {
     token: localStorage.getItem('portal_token') || null,
-    customer: JSON.parse(localStorage.getItem('portal_customer') || 'null'),
+    customer: storedCustomer(),
     currentPage: 'dashboard',
     authView: 'login',  // 'login' | 'forgot' | 'reset'
     resetToken: null,
@@ -35,21 +40,28 @@ async function api(endpoint, options = {}) {
     if (state.token) headers['Authorization'] = `Bearer ${state.token}`;
 
     try {
-        const res = await fetch(url, { ...options, headers });
-        const json = await res.json();
+        const res = await fetch(url, {
+            ...options, headers,
+            signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout
+                ? AbortSignal.timeout(30_000) : undefined,
+        });
+        const json = await res.json().catch(() => null);
 
         if (res.status === 401) {
+            state.error = 'Uw sessie is verlopen — log opnieuw in.';
             logout();
             return null;
         }
 
         if (!res.ok) {
-            throw new Error(json.error?.message || 'Er is een fout opgetreden');
+            throw new Error(json?.error?.message || 'Er is een fout opgetreden');
         }
 
-        return json.data;
+        return json?.data ?? null;
     } catch (e) {
-        state.error = e.message;
+        state.error = (e?.name === 'TimeoutError' || e?.name === 'AbortError')
+            ? 'De server reageert niet — probeer opnieuw.'
+            : (e?.message || 'Er is een fout opgetreden');
         render();
         return null;
     }
@@ -67,10 +79,10 @@ async function login(email, password) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ email, password })
         });
-        const json = await res.json();
+        const json = await res.json().catch(() => null);
 
-        if (!res.ok) {
-            state.error = json.error?.message || 'Inloggen mislukt';
+        if (!res.ok || !json?.data?.token) {
+            state.error = json?.error?.message || 'Inloggen mislukt';
             state.loading = false;
             render();
             return;
@@ -112,13 +124,11 @@ async function forgotPassword(email) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ email })
         });
-        const json = await res.json();
-
-        if (!res.ok) {
-            state.error = json.error?.message || 'Er is een fout opgetreden';
-        } else {
-            state.authView = 'forgot-success';
-        }
+        await res.json().catch(() => null);
+        // Altijd dezelfde uitkomst tonen, ook als het adres onbekend is:
+        // anders verklapt de foutmelding welke e-mails een account hebben.
+        // (Server moet dit ook generiek beantwoorden; zie contractnotitie.)
+        state.authView = 'forgot-success';
     } catch (e) {
         state.error = 'Kan geen verbinding maken met de server';
     }
@@ -199,7 +209,7 @@ async function loadInvoices() {
 async function loadInvoiceDetail(id) {
     state.loading = true;
     render();
-    const data = await api(`/invoices/${id}`);
+    const data = await api(`/invoices/${encodeURIComponent(id)}`);
     if (data) state.data.currentInvoice = data.invoice;
     state.loading = false;
     render();
@@ -217,7 +227,7 @@ async function loadQuotes() {
 async function loadQuoteDetail(id) {
     state.loading = true;
     render();
-    const data = await api(`/quotes/${id}`);
+    const data = await api(`/quotes/${encodeURIComponent(id)}`);
     if (data) state.data.currentQuote = data.quote;
     state.loading = false;
     render();
@@ -294,13 +304,13 @@ function renderLogin() {
 
                 <form id="loginForm" class="space-y-4">
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">E-mailadres</label>
+                        <label class="block text-sm font-medium text-gray-700 mb-1" for="loginEmail">E-mailadres</label>
                         <input type="email" id="loginEmail" required autocomplete="email"
                             class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
                             placeholder="uw@email.be">
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Wachtwoord</label>
+                        <label class="block text-sm font-medium text-gray-700 mb-1" for="loginPassword">Wachtwoord</label>
                         <input type="password" id="loginPassword" required autocomplete="current-password"
                             class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
                             placeholder="••••••••">
@@ -340,7 +350,7 @@ function renderForgotPassword() {
 
                 <form id="forgotForm" class="space-y-4">
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">E-mailadres</label>
+                        <label class="block text-sm font-medium text-gray-700 mb-1" for="forgotEmail">E-mailadres</label>
                         <input type="email" id="forgotEmail" required autocomplete="email"
                             class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
                             placeholder="uw@email.be">
@@ -405,14 +415,14 @@ function renderResetPassword() {
 
                 <form id="resetForm" class="space-y-4">
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Nieuw wachtwoord</label>
-                        <input type="password" id="resetPassword" required minlength="8"
+                        <label class="block text-sm font-medium text-gray-700 mb-1" for="resetPassword">Nieuw wachtwoord</label>
+                        <input type="password" id="resetPassword" required minlength="8" autocomplete="new-password"
                             class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
                             placeholder="Minimaal 8 tekens">
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Wachtwoord bevestigen</label>
-                        <input type="password" id="resetPasswordConfirm" required minlength="8"
+                        <label class="block text-sm font-medium text-gray-700 mb-1" for="resetPasswordConfirm">Wachtwoord bevestigen</label>
+                        <input type="password" id="resetPasswordConfirm" required minlength="8" autocomplete="new-password"
                             class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
                             placeholder="Herhaal wachtwoord">
                     </div>
@@ -527,7 +537,7 @@ function renderPage() {
 
 function renderDashboard() {
     const d = state.data.dashboard;
-    if (!d) return '';
+    if (!d) return emptyState('Dashboard kon niet geladen worden.', 'dashboard');
     const inv = d.invoices || {};
     const q = d.quotes || {};
     return `<div class="fade-in">
@@ -562,6 +572,14 @@ function renderDashboard() {
                 </div>
             </div>
         </div>
+    </div>`;
+}
+
+function emptyState(message, page) {
+    return `<div class="bg-white rounded-xl border border-gray-200 p-8 text-center fade-in">
+        <p class="text-gray-600 mb-4">${escHtml(message)}</p>
+        <button data-action-click="navigate" data-args-click='["${page}"]'
+            class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium">Opnieuw proberen</button>
     </div>`;
 }
 
@@ -607,7 +625,7 @@ function renderInvoices() {
 
 function renderInvoiceDetail() {
     const inv = state.data.currentInvoice;
-    if (!inv) return '';
+    if (!inv) return emptyState('Factuur niet gevonden of kon niet geladen worden.', 'invoices');
     return `<div class="fade-in">
         <button data-action-click="navigate" data-args-click='["invoices"]' class="text-sm text-blue-600 hover:text-blue-800 mb-4 inline-flex items-center gap-1">← Terug naar facturen</button>
         <div class="bg-white rounded-xl border border-gray-200 p-6">
@@ -634,9 +652,9 @@ function renderInvoiceDetail() {
                     ${inv.lines.map(l => `
                     <tr>
                         <td class="px-4 py-2 text-sm">${escHtml(l.description)}</td>
-                        <td class="px-4 py-2 text-sm text-right">${l.quantity}</td>
+                        <td class="px-4 py-2 text-sm text-right">${escHtml(l.quantity)}</td>
                         <td class="px-4 py-2 text-sm text-right">€ ${fmt(l.unit_price)}</td>
-                        <td class="px-4 py-2 text-sm text-right">${l.vat_rate}%</td>
+                        <td class="px-4 py-2 text-sm text-right">${escHtml(l.vat_rate)}%</td>
                         <td class="px-4 py-2 text-sm text-right font-medium">€ ${fmt(l.line_total)}</td>
                     </tr>`).join('')}
                 </tbody>
@@ -685,7 +703,7 @@ function renderQuotes() {
 
 function renderQuoteDetail() {
     const q = state.data.currentQuote;
-    if (!q) return '';
+    if (!q) return emptyState('Offerte niet gevonden of kon niet geladen worden.', 'quotes');
 
     const needsSignature = q.signature_requested && !q.signature_received_at;
     const isSigned = !!q.signature?.signed_at;
@@ -722,9 +740,9 @@ function renderQuoteDetail() {
                     ${q.lines.map(l => `
                     <tr>
                         <td class="px-4 py-2 text-sm">${escHtml(l.description)}</td>
-                        <td class="px-4 py-2 text-sm text-right">${l.quantity}</td>
+                        <td class="px-4 py-2 text-sm text-right">${escHtml(l.quantity)}</td>
                         <td class="px-4 py-2 text-sm text-right">€ ${fmt(l.unit_price)}</td>
-                        <td class="px-4 py-2 text-sm text-right">${l.vat_rate}%</td>
+                        <td class="px-4 py-2 text-sm text-right">${escHtml(l.vat_rate)}%</td>
                         <td class="px-4 py-2 text-sm text-right font-medium">€ ${fmt(l.line_total)}</td>
                     </tr>`).join('')}
                 </tbody>
@@ -754,7 +772,7 @@ function renderQuoteDetail() {
             <p class="text-sm text-gray-600 mb-4">Door deze offerte te ondertekenen gaat u akkoord met de bovenstaande werkzaamheden en prijzen. Uw digitale handtekening is juridisch bindend.</p>
 
             <div class="mb-4">
-                <label class="block text-sm font-medium text-gray-700 mb-1">Uw volledige naam</label>
+                <label class="block text-sm font-medium text-gray-700 mb-1" for="signerName">Uw volledige naam</label>
                 <input type="text" id="signerName" required
                     class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
                     placeholder="Volledige naam">
@@ -786,7 +804,7 @@ function renderQuoteDetail() {
 
 function renderProfile() {
     const p = state.data.profile;
-    if (!p) return '';
+    if (!p) return emptyState('Uw gegevens konden niet geladen worden.', 'profile');
     return `<div class="fade-in">
         <h2 class="text-2xl font-bold text-gray-900 mb-6">Mijn gegevens</h2>
         <div class="bg-white rounded-xl border border-gray-200 p-6">
@@ -806,12 +824,12 @@ function renderProfile() {
             <h3 class="font-semibold text-gray-900 mb-4">Wachtwoord wijzigen</h3>
             <form id="changePasswordForm" class="space-y-4 max-w-md">
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Huidig wachtwoord</label>
-                    <input type="password" id="currentPassword" required class="w-full px-4 py-2 border border-gray-300 rounded-lg">
+                    <label class="block text-sm font-medium text-gray-700 mb-1" for="currentPassword">Huidig wachtwoord</label>
+                    <input type="password" id="currentPassword" required autocomplete="current-password" class="w-full px-4 py-2 border border-gray-300 rounded-lg">
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Nieuw wachtwoord</label>
-                    <input type="password" id="newPassword" required minlength="8" class="w-full px-4 py-2 border border-gray-300 rounded-lg">
+                    <label class="block text-sm font-medium text-gray-700 mb-1" for="newPassword">Nieuw wachtwoord</label>
+                    <input type="password" id="newPassword" required minlength="8" autocomplete="new-password" class="w-full px-4 py-2 border border-gray-300 rounded-lg">
                 </div>
                 <button type="submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium">Opslaan</button>
             </form>
@@ -827,9 +845,13 @@ function profileField(label, value) {
 }
 
 // ── Helpers ─────────────────────────────────────────────────────
-function escHtml(str) { const d = document.createElement('div'); d.textContent = str || ''; return d.innerHTML; }
-function fmt(n) { return parseFloat(n || 0).toFixed(2).replace('.', ','); }
-function fmtDate(d) { if (!d) return '-'; const p = d.split('-'); return `${p[2]}/${p[1]}/${p[0]}`; }
+function escHtml(str) { const d = document.createElement('div'); d.textContent = str ?? ''; return d.innerHTML; }
+function fmt(n) { const v = parseFloat(n); return (Number.isNaN(v) ? 0 : v).toFixed(2).replace('.', ','); }
+function fmtDate(d) {
+    if (!d) return '-';
+    const p = String(d).slice(0, 10).split('-');
+    return p.length === 3 && p[2] ? `${p[2]}/${p[1]}/${p[0]}` : escHtml(String(d).slice(0, 10));
+}
 function fmtDateTime(d) { if (!d) return '-'; return new Date(d).toLocaleString('nl-BE'); }
 
 function statusBadge(status) {
@@ -840,7 +862,7 @@ function statusBadge(status) {
         'vervallen': 'bg-red-100 text-red-700'
     };
     const labels = { 'concept': 'Concept', 'verstuurd': 'Verstuurd', 'betaald': 'Betaald', 'vervallen': 'Vervallen' };
-    return `<span class="inline-flex text-xs font-medium px-2.5 py-0.5 rounded-full ${map[status] || 'bg-gray-100 text-gray-700'}">${labels[status] || status}</span>`;
+    return `<span class="inline-flex text-xs font-medium px-2.5 py-0.5 rounded-full ${map[status] || 'bg-gray-100 text-gray-700'}">${escHtml(labels[status] || status || '-')}</span>`;
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -922,7 +944,7 @@ async function submitSignature(quoteId) {
     btn.disabled = true;
     btn.innerHTML = '<div class="w-5 h-5 border-2 border-white border-t-transparent rounded-full spinner"></div> Bezig...';
 
-    const data = await api(`/quotes/${quoteId}/sign`, {
+    const data = await api(`/quotes/${encodeURIComponent(quoteId)}/sign`, {
         method: 'POST',
         body: JSON.stringify({ signature_data: signatureData, signer_name: signerName })
     });
@@ -983,6 +1005,15 @@ function attachEvents() {
     if (pwForm) {
         pwForm.onsubmit = async e => {
             e.preventDefault();
+            const btn = pwForm.querySelector('button[type="submit"]');
+            if (btn?.disabled) return;
+            const newPw = document.getElementById('newPassword').value;
+            if (newPw.length < 8) {
+                state.error = 'Nieuw wachtwoord moet minimaal 8 tekens bevatten.';
+                render();
+                return;
+            }
+            if (btn) { btn.disabled = true; btn.textContent = 'Bezig...'; }
             const data = await api('/change-password', {
                 method: 'POST',
                 body: JSON.stringify({
@@ -992,9 +1023,13 @@ function attachEvents() {
             });
             if (data) {
                 alert('Wachtwoord succesvol gewijzigd.');
-                document.getElementById('currentPassword').value = '';
-                document.getElementById('newPassword').value = '';
+                const cur = document.getElementById('currentPassword');
+                const nw = document.getElementById('newPassword');
+                if (cur) cur.value = '';
+                if (nw) nw.value = '';
             }
+            const btn2 = document.querySelector('#changePasswordForm button[type="submit"]');
+            if (btn2) { btn2.disabled = false; btn2.textContent = 'Opslaan'; }
         };
     }
 }

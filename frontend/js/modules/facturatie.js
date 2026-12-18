@@ -40,7 +40,7 @@ export async function openFactuurDetail(id) {
   const mo  = document.getElementById('mo-fact-detail');
   const fdEl = document.getElementById('fd-content');
   fdEl.innerHTML = '<div class="u42"><div class="spin u30"></div>Laden\u2026</div>';
-  mo.classList.remove('hidden');
+  window.openModal('mo-fact-detail');
   try {
     const [fr, lr] = await Promise.all([
       apiFetchRaw(`${API}/invoices/${id}`,                              {headers:{Authorization:`Bearer ${token}`}}),
@@ -109,11 +109,13 @@ export async function openFactuurDetail(id) {
         <button class="btn-p" data-action-click="downloadFactuurPdf" data-args-click='[${f.id},{"$event":1}]'>PDF downloaden</button>
       </div>`;
   } catch(e) {
-    document.getElementById('fd-content').innerHTML = `<div class="u70">Fout: ${e.message}</div>`;
+    document.getElementById('fd-content').innerHTML = `<div class="u70">Fout: ${esc(e.message)}</div>`;
   }
 }
 
 export async function updateFactuurStatus(id, status) {
+  const btns = document.querySelectorAll('#fd-content button');
+  btns.forEach(b => { b.disabled = true; });
   try {
     const r = await apiFetchRaw(`${API}/invoices/${id}`, {
       method: 'PUT',
@@ -128,8 +130,12 @@ export async function updateFactuurStatus(id, status) {
       openFactuurDetail(id);
     } else {
       alert('Fout: ' + apiErrorMessage(j, 'Kon status niet wijzigen'));
+      btns.forEach(b => { b.disabled = false; });
     }
-  } catch(e) { alert('Verbindingsfout: ' + e.message); }
+  } catch(e) {
+    alert('Verbindingsfout — probeer opnieuw');
+    btns.forEach(b => { b.disabled = false; });
+  }
 }
 
 export async function downloadFactuurPdf(id, e) {
@@ -190,7 +196,7 @@ export function openNewFactuur(preKlantId, preWoId) {
   document.getElementById('nfact-err').style.display = 'none';
   document.getElementById('nfact-save-btn').disabled = false;
   document.getElementById('nfact-save-btn').textContent = 'Factuur aanmaken';
-  document.getElementById('mo-new-fact').classList.remove('hidden');
+  window.openModal('mo-new-fact');
 }
 
 export function nfactCalcTotal() {
@@ -216,6 +222,7 @@ export async function saveNewFactuur() {
   const excl  = parseFloat(document.getElementById('nfact-excl').value) || 0;
   const btw   = parseFloat(document.getElementById('nfact-btw').value)  || 0;
   if (excl < 0 || btw < 0) { errEl.textContent = 'Bedragen mogen niet negatief zijn'; errEl.style.display = 'block'; return; }
+  if (!(excl > 0)) { errEl.textContent = 'Bedrag excl. BTW moet groter dan 0 zijn'; errEl.style.display = 'block'; document.getElementById('nfact-excl').focus(); return; }
   if (issueDate && dueDate && dueDate < issueDate) { errEl.textContent = 'Vervaldatum moet gelijk of na factuurdatum liggen'; errEl.style.display = 'block'; return; }
   const total = excl + btw;
 
