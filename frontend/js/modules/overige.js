@@ -500,7 +500,7 @@ export function openBestelling(id) {
       <div><div class="lbl">Besteldatum</div>${fmtDate(b.ordered_at||b.order_date||b.date)}</div>
       <div><div class="lbl">Verwachte levering</div>${fmtDate(b.expected_delivery)}</div>
       <div><div class="lbl">Totaal</div><strong>${fmtEur(b.total_price||b.total||b.total_amount)}</strong></div>
-      <div><div class="lbl">Referentie</div>${esc(b.reference||'\u2014')}</div>
+      <div><div class="lbl">Referentie</div>${esc(b.supplier_reference||b.reference||'\u2014')}</div>
       ${b.notes ? `<div style="grid-column:span 2"><div class="lbl">Notities</div>${esc(b.notes)}</div>` : ''}
     </div>
     <div class="lbl" style="margin-bottom:8px">Status wijzigen</div>

@@ -148,14 +148,22 @@ status workflow, all 20 modules seeded with fictional demo data, and a
 verified end-to-end flow (customer -> vehicle -> work order -> invoice
 -> payment).
 
-Quality gates on every push (PHP 8.2 + 8.3): 151 PHPUnit tests,
-PHPStan level 5 with zero errors (no baseline), PSR-12 code style.
+Quality gates on every push (PHP 8.2 + 8.3): 156 PHPUnit tests,
+PHPStan level 6 with zero errors (no baseline; iterable value types
+exempted), PSR-12 code style.
+
+Latest release: **v1.0.3** — after a full audit, security (portal-token
+isolation, permission checks, trusted proxies, encrypted credentials,
+hashed portal tokens), UI create/edit alignment with the DB enums, and
+logic guards (no double invoicing, idempotent CODA/stock, atomic status
+transitions) were fixed and verified end to end.
 
 - [x] Richer demo dataset (all modules)
 - [x] CI running tests, PHPStan and PHPCS on every push
 - [x] Screenshots
 - [x] Short demo walkthrough
-- [ ] PHPStan level 6 (typed array docblocks)
+- [x] PHPStan level 6 (iterable value types exempted)
+- [x] Full audit fixes (security, UI contract, logic guards) — v1.0.1–v1.0.3
 - [ ] Live demo deployment
 
 ## License

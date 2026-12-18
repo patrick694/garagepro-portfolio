@@ -779,7 +779,7 @@ CiomXPrKbr6nkxHM1EMuP47kCBf/LsQP
         }
     }
 
-    private function logRequest(string $method, string $endpoint, $requestData, $responseData, int $httpCode): void
+    private function logRequest(string $method, string $endpoint, mixed $requestData, mixed $responseData, int $httpCode): void
     {
         // __DIR__ = .../src/Services, logs = .../logs (two levels up + /logs)
         $logDir = dirname(__DIR__, 2) . '/logs';
