@@ -10,7 +10,7 @@ namespace GaragePro\Validators;
 class OrderValidator extends BaseValidator
 {
     private const STATUSES = [
-        'CONCEPT', 'BESTELD', 'DEELS_GELEVERD', 'GELEVERD', 'AFGEHANDELD', 'GEANNULEERD',
+        'CONCEPT', 'ORDERED', 'CONFIRMED', 'SHIPPED', 'PARTIALLY_DELIVERED', 'DELIVERED', 'CANCELLED',
     ];
 
     protected function validateData(array $data): void

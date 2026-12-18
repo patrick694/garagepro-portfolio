@@ -574,11 +574,11 @@
     <div style="display:flex;gap:8px">
       <select class="inp" style="width:auto;font-size:12px" onchange="filterBestellingen(this.value)">
         <option value="">Alle statussen</option>
-        <option value="draft">Aangevraagd</option>
-        <option value="ordered">Besteld</option>
-        <option value="partial">Gedeeltelijk</option>
-        <option value="received">Ontvangen</option>
-        <option value="cancelled">Geannuleerd</option>
+        <option value="CONCEPT">Aangevraagd</option>
+        <option value="ORDERED">Besteld</option>
+        <option value="PARTIALLY_DELIVERED">Gedeeltelijk</option>
+        <option value="DELIVERED">Ontvangen</option>
+        <option value="CANCELLED">Geannuleerd</option>
       </select>
       <button class="btn-p" onclick="openNewBestelling()">+ Bestelling</button>
     </div>
@@ -844,7 +844,7 @@
       <div><label class="lbl">Leverancier *</label><select class="inp" id="nbes-lev" title="Leverancier"><option value="">— Selecteer —</option></select></div>
       <div><label class="lbl">Gekoppeld werkorder</label><select class="inp" id="nbes-wo" title="Gekoppeld werkorder"><option value="">— Optioneel —</option></select></div>
       <div><label class="lbl">Verwachte levering</label><input class="inp" type="date" id="nbes-datum" title="Verwachte levering"></div>
-      <div><label class="lbl">Status</label><select class="inp" id="nbes-status" title="Status"><option value="draft">Aangevraagd</option><option value="ordered">Besteld</option></select></div>
+      <div><label class="lbl">Status</label><select class="inp" id="nbes-status" title="Status"><option value="CONCEPT">Aangevraagd</option><option value="ORDERED">Besteld</option></select></div>
       <div style="grid-column:span 2"><label class="lbl">Notities</label><textarea class="inp" id="nbes-note" rows="2" style="resize:vertical" placeholder="Interne notitie of instructies…"></textarea></div>
     </div>
     <div id="nbes-err" style="color:#ef4444;font-size:13px;margin-bottom:10px;display:none"></div>
@@ -928,15 +928,15 @@
           <label class="lbl">Type</label>
           <select id="ncon-type" class="inp">
             <option value="onderhoud">Onderhoud</option>
-            <option value="keuring">Keuring</option>
-            <option value="garantie">Garantie</option>
-            <option value="overig">Overig</option>
+            <option value="verhuur">Verhuur</option>
+            <option value="stalling">Stalling</option>
+            <option value="fleet">Fleet</option>
           </select>
         </div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <div><label class="lbl">Startdatum *</label><input id="ncon-start" class="inp" type="date"></div>
-        <div><label class="lbl">Einddatum</label><input id="ncon-end" class="inp" type="date"></div>
+        <div><label class="lbl">Einddatum *</label><input id="ncon-end" class="inp" type="date"></div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <div><label class="lbl">Bedrag (€)</label><input id="ncon-amount" class="inp" type="number" step="0.01" placeholder="0.00"></div>
@@ -944,9 +944,8 @@
           <label class="lbl">Frequentie</label>
           <select id="ncon-freq" class="inp">
             <option value="maandelijks">Maandelijks</option>
-            <option value="kwartaal">Per kwartaal</option>
+            <option value="driemaandelijks">Per kwartaal</option>
             <option value="jaarlijks">Jaarlijks</option>
-            <option value="eenmalig">Eenmalig</option>
           </select>
         </div>
       </div>

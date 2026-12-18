@@ -736,7 +736,7 @@ CREATE TABLE `orders` (
   `total_price` decimal(10,2) DEFAULT 0.00,
   `currency` varchar(3) DEFAULT 'EUR',
   `vat_percentage` decimal(5,2) DEFAULT 21.00,
-  `status` enum('CONCEPT','ORDERED','CONFIRMED','SHIPPED','DELIVERED','CANCELLED') DEFAULT 'CONCEPT',
+  `status` enum('CONCEPT','ORDERED','CONFIRMED','SHIPPED','PARTIALLY_DELIVERED','DELIVERED','CANCELLED') DEFAULT 'CONCEPT',
   `expected_delivery` date DEFAULT NULL,
   `actual_delivery_date` date DEFAULT NULL,
   `ordered_at` timestamp NULL DEFAULT NULL COMMENT 'Moment van bestellen',

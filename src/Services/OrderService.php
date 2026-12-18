@@ -28,19 +28,13 @@ class OrderService extends Service
 
     /** Toegestane statusovergangen */
     private const STATUS_TRANSITIONS = [
-        // Primaire DB-codes (wat effectief in de DB staat)
-        'CONCEPT'          => ['ORDERED', 'BESTELD', 'DEELS_GELEVERD', 'DELIVERED', 'CANCELLED', 'GEANNULEERD'],
-        'ORDERED'          => ['DELIVERED', 'GELEVERD', 'DEELS_GELEVERD', 'PARTIALLY_DELIVERED', 'CANCELLED', 'GEANNULEERD', 'CONCEPT'],
-        'DELIVERED'        => ['COMPLETED', 'AFGEHANDELD', 'CANCELLED', 'GEANNULEERD', 'ORDERED'],
-        'PARTIALLY_DELIVERED' => ['DELIVERED', 'GELEVERD', 'CANCELLED', 'GEANNULEERD'],
-        // Legacy Nederlandse codes
-        'BESTELD'          => ['GELEVERD', 'DELIVERED', 'DEELS_GELEVERD', 'GEANNULEERD', 'CANCELLED', 'CONCEPT'],
-        'DEELS_GELEVERD'   => ['GELEVERD', 'DELIVERED', 'GEANNULEERD', 'CANCELLED'],
-        'GELEVERD'         => ['AFGEHANDELD', 'COMPLETED', 'GEANNULEERD', 'CANCELLED'],
-        'AFGEHANDELD'      => ['ORDERED', 'GELEVERD'],
-        'COMPLETED'        => ['ORDERED', 'DELIVERED'],
-        'GEANNULEERD'      => ['CONCEPT', 'ORDERED'],
-        'CANCELLED'        => ['CONCEPT', 'ORDERED'],
+        'CONCEPT'             => ['ORDERED', 'CANCELLED'],
+        'ORDERED'             => ['CONFIRMED', 'SHIPPED', 'PARTIALLY_DELIVERED', 'DELIVERED', 'CANCELLED', 'CONCEPT'],
+        'CONFIRMED'           => ['SHIPPED', 'PARTIALLY_DELIVERED', 'DELIVERED', 'CANCELLED'],
+        'SHIPPED'             => ['PARTIALLY_DELIVERED', 'DELIVERED', 'CANCELLED'],
+        'PARTIALLY_DELIVERED' => ['DELIVERED', 'CANCELLED'],
+        'DELIVERED'           => ['CANCELLED'],
+        'CANCELLED'           => ['CONCEPT'],
     ];
 
     public function __construct(
@@ -251,7 +245,7 @@ class OrderService extends Service
             throw new ResourceNotFoundException('Bestelling niet gevonden');
         }
 
-        if (!in_array($order['status'], ['BESTELD', 'DEELS_GELEVERD'], true)) {
+        if (!in_array($order['status'], ['ORDERED', 'CONFIRMED', 'SHIPPED', 'PARTIALLY_DELIVERED'], true)) {
             throw new ValidationException('Kan alleen items ontvangen voor bestelde bestellingen');
         }
 
@@ -277,7 +271,7 @@ class OrderService extends Service
         // Automatische statusovergang
         if ($allReceived) {
             $this->updateOrderStatus($orderId, 'GELEVERD', $changedBy, 'Alle items ontvangen');
-        } elseif ($anyReceived && $order['status'] === 'BESTELD') {
+        } elseif ($anyReceived && in_array($order['status'], ['ORDERED', 'CONFIRMED', 'SHIPPED'], true)) {
             $this->updateOrderStatus($orderId, 'DEELS_GELEVERD', $changedBy, 'Deels ontvangen');
         }
 
@@ -403,7 +397,7 @@ class OrderService extends Service
             throw new ResourceNotFoundException('Bestelling niet gevonden');
         }
 
-        $allowedStatuses = ['ORDERED', 'BESTELD', 'PARTIALLY_DELIVERED', 'DEELS_GELEVERD'];
+        $allowedStatuses = ['ORDERED', 'CONFIRMED', 'SHIPPED', 'PARTIALLY_DELIVERED'];
         if (!in_array($order['status'], $allowedStatuses, true)) {
             throw new ValidationException(
                 "Ontvangst alleen mogelijk voor bestelde orders. Huidige status: {$order['status']}"
@@ -466,7 +460,7 @@ class OrderService extends Service
         // Order-status bijwerken
         if ($allReceived) {
             $this->updateOrderStatus($orderId, 'DELIVERED', $changedBy, 'Alle items ontvangen via bulk-ontvangst');
-        } elseif ($anyReceived && in_array($order['status'], ['ORDERED', 'BESTELD'], true)) {
+        } elseif ($anyReceived && in_array($order['status'], ['ORDERED', 'CONFIRMED', 'SHIPPED'], true)) {
             $this->updateOrderStatus($orderId, 'PARTIALLY_DELIVERED', $changedBy, 'Deels ontvangen via bulk-ontvangst');
         }
 

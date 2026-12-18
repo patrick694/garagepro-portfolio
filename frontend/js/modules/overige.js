@@ -403,8 +403,8 @@ export function renderBestellingen(list) {
   const open = best.filter(b => !['DELIVERED','CANCELLED','AFGEHANDELD','COMPLETED','GEANNULEERD','received','cancelled'].includes(b.status));
   document.getElementById('best-subtitle').textContent = `${best.length} bestellingen \u00b7 ${open.length} openstaand`;
 
-  const statusMap = {CONCEPT:'Aangevraagd',ORDERED:'Besteld',PARTIALLY_DELIVERED:'Gedeeltelijk',DEELS_GELEVERD:'Gedeeltelijk',DELIVERED:'Ontvangen',GELEVERD:'Ontvangen',CANCELLED:'Geannuleerd',GEANNULEERD:'Geannuleerd',AFGEHANDELD:'Afgehandeld',COMPLETED:'Afgehandeld',draft:'Aangevraagd',ordered:'Besteld',partial:'Gedeeltelijk',received:'Ontvangen',cancelled:'Geannuleerd'};
-  const statusStyle = {CONCEPT:'background:#fef9e7;color:#92400e',ORDERED:'background:#ede9fe;color:#4c1d95',PARTIALLY_DELIVERED:'background:#fef3c7;color:#78350f',DEELS_GELEVERD:'background:#fef3c7;color:#78350f',DELIVERED:'background:#f0fdf4;color:#14532d',GELEVERD:'background:#f0fdf4;color:#14532d',CANCELLED:'background:#fef2f2;color:#991b1b',GEANNULEERD:'background:#fef2f2;color:#991b1b',AFGEHANDELD:'background:#e0f2fe;color:#0369a1',COMPLETED:'background:#e0f2fe;color:#0369a1',draft:'background:#fef9e7;color:#92400e',ordered:'background:#ede9fe;color:#4c1d95',partial:'background:#fef3c7;color:#78350f',received:'background:#f0fdf4;color:#14532d',cancelled:'background:#fef2f2;color:#991b1b'};
+  const statusMap = {CONCEPT:'Aangevraagd',ORDERED:'Besteld',PARTIALLY_DELIVERED:'Gedeeltelijk',PARTIALLY_DELIVERED:'Gedeeltelijk',DELIVERED:'Ontvangen',GELEVERD:'Ontvangen',CANCELLED:'Geannuleerd',GEANNULEERD:'Geannuleerd',AFGEHANDELD:'Afgehandeld',COMPLETED:'Afgehandeld',draft:'Aangevraagd',ordered:'Besteld',partial:'Gedeeltelijk',received:'Ontvangen',cancelled:'Geannuleerd'};
+  const statusStyle = {CONCEPT:'background:#fef9e7;color:#92400e',ORDERED:'background:#ede9fe;color:#4c1d95',PARTIALLY_DELIVERED:'background:#fef3c7;color:#78350f',PARTIALLY_DELIVERED:'background:#fef3c7;color:#78350f',DELIVERED:'background:#f0fdf4;color:#14532d',GELEVERD:'background:#f0fdf4;color:#14532d',CANCELLED:'background:#fef2f2;color:#991b1b',GEANNULEERD:'background:#fef2f2;color:#991b1b',AFGEHANDELD:'background:#e0f2fe;color:#0369a1',COMPLETED:'background:#e0f2fe;color:#0369a1',draft:'background:#fef9e7;color:#92400e',ordered:'background:#ede9fe;color:#4c1d95',partial:'background:#fef3c7;color:#78350f',received:'background:#f0fdf4;color:#14532d',cancelled:'background:#fef2f2;color:#991b1b'};
 
   document.getElementById('best-tbody').innerHTML = best.length ? best.map(b => {
     const st = b.status || 'draft';
@@ -430,7 +430,7 @@ export function openNewBestelling() {
   document.getElementById('nbes-wo').innerHTML = '<option value="">\u2014 Optioneel \u2014</option>' +
     allWO.slice(0,100).map(w => `<option value="${w.id}">#${w.id} ${esc((w.description||'').substring(0,30))}</option>`).join('');
   document.getElementById('nbes-datum').value  = '';
-  document.getElementById('nbes-status').value = 'draft';
+  document.getElementById('nbes-status').value = 'CONCEPT';
   document.getElementById('nbes-note').value   = '';
   document.getElementById('nbes-err').style.display = 'none';
   document.getElementById('nbes-btn').disabled = false;
@@ -485,8 +485,8 @@ export async function saveNewBestelling() {
 export function openBestelling(id) {
   const b = (allBestellingen||[]).find(x => x.id == id);
   if (!b) return;
-  const statusMap = {CONCEPT:'Aangevraagd',ORDERED:'Besteld',DEELS_GELEVERD:'Gedeeltelijk',DELIVERED:'Ontvangen',CANCELLED:'Geannuleerd'};
-  const statusStyle = {CONCEPT:'background:#fef9e7;color:#92400e',ORDERED:'background:#ede9fe;color:#4c1d95',DEELS_GELEVERD:'background:#fef3c7;color:#78350f',DELIVERED:'background:#f0fdf4;color:#14532d',CANCELLED:'background:#fef2f2;color:#991b1b'};
+  const statusMap = {CONCEPT:'Aangevraagd',ORDERED:'Besteld',PARTIALLY_DELIVERED:'Gedeeltelijk',DELIVERED:'Ontvangen',CANCELLED:'Geannuleerd'};
+  const statusStyle = {CONCEPT:'background:#fef9e7;color:#92400e',ORDERED:'background:#ede9fe;color:#4c1d95',PARTIALLY_DELIVERED:'background:#fef3c7;color:#78350f',DELIVERED:'background:#f0fdf4;color:#14532d',CANCELLED:'background:#fef2f2;color:#991b1b'};
   const mo = document.getElementById('mo-bestelling-detail');
   document.getElementById('mbd-content').innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px">
@@ -824,6 +824,7 @@ export async function saveNewContract() {
   const amountRaw   = document.getElementById('ncon-amount').value;
   if (!customer_id) { errEl.textContent = 'Selecteer een klant';       errEl.style.display = 'block'; return; }
   if (!start_date)  { errEl.textContent = 'Startdatum is verplicht';   errEl.style.display = 'block'; return; }
+  if (!end_date)    { errEl.textContent = 'Einddatum is verplicht';    errEl.style.display = 'block'; return; }
   if (end_date && end_date < start_date) { errEl.textContent = 'Einddatum moet gelijk of na startdatum liggen'; errEl.style.display = 'block'; return; }
   if (amountRaw && parseFloat(amountRaw) < 0) { errEl.textContent = 'Bedrag mag niet negatief zijn'; errEl.style.display = 'block'; return; }
 
