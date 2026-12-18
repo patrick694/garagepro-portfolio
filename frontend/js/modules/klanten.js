@@ -186,7 +186,7 @@ export function openEditKlant(id) {
 }
 
 export function nklToggleType() {
-  const isBedrijf = document.getElementById('nkl-type').value === 'bedrijf';
+  const isBedrijf = document.getElementById('nkl-type').value === 'zakelijk';
   document.getElementById('nkl-row-vat').style.display = isBedrijf ? '' : 'none';
 }
 

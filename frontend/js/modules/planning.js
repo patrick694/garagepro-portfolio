@@ -179,6 +179,7 @@ export async function saveNewAfspraak() {
   const eind  = document.getElementById('nplan-eind').value;
   if (!title) { errEl.textContent = 'Titel is verplicht'; errEl.style.display = 'block'; return; }
   if (!datum) { errEl.textContent = 'Datum is verplicht'; errEl.style.display = 'block'; return; }
+  if (!document.getElementById('nplan-emp').value) { errEl.textContent = 'Medewerker is verplicht'; errEl.style.display = 'block'; return; }
   if (start && eind && eind <= start) { errEl.textContent = 'Eindtijd moet na starttijd liggen'; errEl.style.display = 'block'; return; }
 
   const empId = document.getElementById('nplan-emp').value;
@@ -186,7 +187,7 @@ export async function saveNewAfspraak() {
 
   const payload = {
     title,
-    start_date: datum,
+    date: datum,
     start_time: start || undefined,
     end_time:   eind  || undefined,
     color:      document.getElementById('nplan-color').value || '#3b82f6',
@@ -276,7 +277,7 @@ export async function savePlanEdit(id) {
   if (!title) { errEl.textContent = 'Titel is verplicht'; errEl.style.display = 'block'; return; }
   const payload = {
     title,
-    start_date: document.getElementById('pe-datum').value || undefined,
+    date: document.getElementById('pe-datum').value || undefined,
     start_time: document.getElementById('pe-start').value || undefined,
     end_time:   document.getElementById('pe-eind').value  || undefined,
     description: document.getElementById('pe-desc').value.trim() || undefined,

@@ -35,15 +35,10 @@ export async function addLaborLine(workorderId, durationH, employeeName) {
 }
 
 const BRUG_STATUSES = [
-  {code:'WERKEN_GESTART',      label:'Aan het werk',        color:'#16a34a'},
-  {code:'WERKEN_IN_PAUZE',     label:'In pauze',            color:'#f59e0b'},
-  {code:'VERDER_WERKEN',       label:'Verdergaan',          color:'#1d4ed8'},
-  {code:'BIJKOMENDE_DIAGNOSE', label:'Extra diagnose',      color:'#7c3aed'},
-  {code:'KWALITEITSCONTROLE',  label:'Kwaliteitscontrole',  color:'#0891b2'},
-  {code:'AFGEWERKT',           label:'Afgewerkt',           color:'#047857'},
-  {code:'WACHT_ONDERDELEN',    label:'Wacht onderdelen',    color:'#dc2626'},
-  {code:'WACHT_GOEDKEURING',   label:'Wacht goedkeuring',   color:'#d97706'},
-  {code:'KLAAR',               label:'Klaar voor klant',    color:'#0f766e'},
+  {code:'IN_PROGRESS',      label:'Aan het werk',     color:'#16a34a'},
+  {code:'WAITING_PARTS',    label:'Wacht onderdelen', color:'#dc2626'},
+  {code:'WAITING_APPROVAL', label:'Wacht goedkeuring',color:'#d97706'},
+  {code:'COMPLETED',        label:'Klaar',            color:'#0f766e'},
 ];
 
 let brugNr = 0;
@@ -194,7 +189,8 @@ export async function brugChangeStatus(code) {
   if (!brugWO) return;
   document.querySelectorAll('.brug-status-btn').forEach(b => { b.disabled = true; });
   const { updateWOStatus } = await import('./werkorders.js');
-  await updateWOStatus(brugWO.id, code);
+  const ok = await updateWOStatus(brugWO.id, code);
+  if (!ok) { brugRefreshStatusGrid(); return; }
   brugWO.status = code;
   const ws = WO_STATUSES.find(s=>s.code===code)||{label:code,color:'#888'};
   const badge = document.getElementById('brug-status-badge');

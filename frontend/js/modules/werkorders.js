@@ -297,11 +297,11 @@ export async function saveNewWO() {
     priority: document.getElementById('nwo-prioriteit').value,
     assigned_to: document.getElementById('nwo-monteur').value || null,
     planned_date: document.getElementById('nwo-datum').value || null,
-    expected_completion: document.getElementById('nwo-klaar').value || null,
+    estimated_completion_date: document.getElementById('nwo-klaar').value || null,
     km_in: document.getElementById('nwo-km').value ? parseInt(document.getElementById('nwo-km').value) : null,
     estimated_hours: document.getElementById('nwo-uren').value ? parseFloat(document.getElementById('nwo-uren').value) : null,
     notes: document.getElementById('nwo-note').value || null,
-    status: 'NIEUW',
+    status: 'OPEN',
   };
   try {
     const r = await fetch(`${API}/workorders`, {
@@ -338,10 +338,10 @@ export async function updateWOStatus(id, newStatus, withWarning = false) {
       const labelOf = s => (WO_STATUSES.find(x=>x.code===s)||{label:s}).label;
       if (newLvl < curLvl) {
         const ok = confirm(`⚠️ Handmatige correctie — Terug in de flow\n\nVan: ${labelOf(wo.status)}\nNaar: ${labelOf(newStatus)}\n\nJe gaat terug in de workflow. Dit is toegestaan als de situatie het vereist.\nKlik OK om te bevestigen.`);
-        if (!ok) { const sel = document.getElementById('wo-status-sel-'+id); if (sel) sel.value = wo.status; return; }
+        if (!ok) { const sel = document.getElementById('wo-status-sel-'+id); if (sel) sel.value = wo.status; return false; }
       } else if (newLvl - curLvl > 3) {
         const ok = confirm(`⚠️ Statussprong — ${newLvl - curLvl - 1} stap(pen) overgeslagen\n\nVan: ${labelOf(wo.status)}\nNaar: ${labelOf(newStatus)}\n\nWeet je zeker dat je deze stappen wilt overslaan?\nKlik OK om te bevestigen.`);
-        if (!ok) { const sel = document.getElementById('wo-status-sel-'+id); if (sel) sel.value = wo.status; return; }
+        if (!ok) { const sel = document.getElementById('wo-status-sel-'+id); if (sel) sel.value = wo.status; return false; }
       }
     }
   }
@@ -360,9 +360,10 @@ export async function updateWOStatus(id, newStatus, withWarning = false) {
       const statusCard = document.querySelector('#mo-wo-content .wo-status-card');
       if (statusCard) statusCard.innerHTML = woStatusBadge(newStatus);
     } else {
-      alert('Fout: kon status niet wijzigen (' + (j.message||r.status) + ')');
+      alert('Fout: kon status niet wijzigen (' + (j.message||r.status) + ')'); return false;
     }
-  } catch(e) { console.error('Status update failed', e); alert('Verbindingsfout bij statuswijziging'); }
+  } catch(e) { console.error('Status update failed', e); alert('Verbindingsfout bij statuswijziging'); return false; }
+  return true;
 }
 
 export async function markUitEigenVoorraad(lineId, checkboxEl) {

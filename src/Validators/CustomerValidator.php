@@ -6,7 +6,7 @@ namespace GaragePro\Validators;
 
 class CustomerValidator extends BaseValidator
 {
-    private const TYPES = ['particulier', 'bedrijf'];
+    private const TYPES = ['particulier', 'zakelijk'];
 
     protected function validateData(array $data): void
     {
