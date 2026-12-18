@@ -216,7 +216,7 @@ class Router
             $response = new Response();
             return $response->notFound($e->getMessage());
         } catch (\Exception $e) {
-            $handlerName = is_string($handler) ? $handler : 'callable';
+            $handlerName = $handler;
             $this->logger->error('Handler execution failed', [
                 'error' => $e->getMessage(),
                 'handler' => $handlerName,

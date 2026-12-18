@@ -20,7 +20,7 @@ final class SendPeppolJob extends AbstractJob
         $service = new PeppolService();
         $result  = $service->sendInvoice($this->invoiceId);
 
-        if (!($result['success'] ?? false)) {
+        if (!$result['success']) {
             throw new \RuntimeException(
                 'Peppol verzending mislukt: ' . ($result['error'] ?? 'onbekende fout')
             );

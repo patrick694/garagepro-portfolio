@@ -481,7 +481,7 @@ class OrderService extends Service
                     $systemUser,
                     'Onderdelen ontvangen — automatische statuswissel'
                 );
-                $workorderUpdated = ($result['success'] ?? false);
+                $workorderUpdated = true;
             } catch (\Throwable $e) {
                 $this->logWarning('receiveItems: werkorder-statuswissel mislukt', [
                     'workorder_id' => $order['workorder_id'],

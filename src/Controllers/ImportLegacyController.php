@@ -79,10 +79,10 @@ class ImportLegacyController extends Controller
                 $this->getLogger()->error('LEGACY import script fout', [
                     'type'      => $type,
                     'exit_code' => $exitCode,
-                    'output'    => substr($output ?? '', 0, 500),
+                    'output'    => substr($output, 0, 500),
                     'error'     => $error,
                 ]);
-                return $this->error('Import script fout', 'IMPORT_ERROR', ['raw' => substr($output ?? '', 0, 500)], 500);
+                return $this->error('Import script fout', 'IMPORT_ERROR', ['raw' => substr($output, 0, 500)], 500);
             }
 
             return $this->success($result);
