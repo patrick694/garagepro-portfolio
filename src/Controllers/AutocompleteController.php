@@ -8,6 +8,7 @@ use GaragePro\Core\Controller;
 use GaragePro\Core\Database;
 use GaragePro\Core\Response;
 use GaragePro\Utils\SecurityHelper;
+use GaragePro\Utils\Vin;
 
 /**
  * AutocompleteController
@@ -83,7 +84,9 @@ class AutocompleteController extends Controller
             $stmt = $this->db()->prepare(
                 "SELECT v.id,
                         v.license_plate,
-                        CONCAT(v.make, ' ', v.model, ' (', v.license_plate, ')') AS label,
+                        CONCAT(v.make, ' ', v.model, ' (', v.license_plate, ')',
+                               CASE WHEN v.vin IS NOT NULL AND v.vin <> ''
+                                    THEN CONCAT(' — VIN ', v.vin) ELSE '' END) AS label,
                         v.vin,
                         v.customer_id,
                         COALESCE(NULLIF(c.company_name,''), CONCAT(COALESCE(c.first_name,''), ' ', c.name)) AS customer_name
@@ -95,7 +98,11 @@ class AutocompleteController extends Controller
                   LIMIT ?"
             );
             $stmt->execute([$like, $like, $like, $like, self::MAX_RESULTS]);
-            return $this->success($stmt->fetchAll(\PDO::FETCH_ASSOC));
+            $rows = array_map(
+                static fn(array $row): array => Vin::decorate($row),
+                $stmt->fetchAll(\PDO::FETCH_ASSOC)
+            );
+            return $this->success($rows);
         } catch (\GaragePro\Exceptions\AuthenticationException $e) {
             return $this->error($e->getMessage(), 'AUTH_ERROR', [], 401);
         } catch (\GaragePro\Exceptions\AuthorizationException $e) {

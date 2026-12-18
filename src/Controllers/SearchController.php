@@ -82,12 +82,16 @@ class SearchController extends Controller
         $like = '%' . SecurityHelper::escapeSqlLike($query) . '%';
         $queryInt = is_numeric($query) ? (int)$query : 0;
 
-        $sql = "SELECT id, workorder_number, customer_name, vehicle_info, status, 'werkorder' as result_type
-                FROM workorders
-                WHERE id = ? OR workorder_number LIKE ? OR customer_name LIKE ?
-                ORDER BY created_at DESC LIMIT ?";
+        // Ook op chassisnummer (deelstring) van het gekoppelde voertuig.
+        $sql = "SELECT w.id, w.workorder_number, w.customer_name, w.vehicle_info, w.status,
+                       v.vin, v.license_plate, 'werkorder' as result_type
+                FROM workorders w
+                LEFT JOIN vehicles v ON v.id = w.vehicle_id
+                WHERE w.id = ? OR w.workorder_number LIKE ? OR w.customer_name LIKE ?
+                   OR v.vin LIKE ? OR v.license_plate LIKE ?
+                ORDER BY w.created_at DESC LIMIT ?";
 
-        return Database::fetchAll($sql, [$queryInt, $like, $like, $limit]);
+        return Database::fetchAll($sql, [$queryInt, $like, $like, $like, $like, $limit]);
     }
 
     private function searchOrders(string $query, int $limit): array
@@ -108,13 +112,21 @@ class SearchController extends Controller
         $like = '%' . SecurityHelper::escapeSqlLike($query) . '%';
         $queryInt = is_numeric($query) ? (int)$query : 0;
 
-        $sql = "SELECT i.id, i.invoice_number, c.name AS customer_name, i.total AS total_amount, i.payment_status, 'factuur' as result_type
+        // Factuur vindbaar op chassisnummer: eigen vin-kolom of via
+        // het werkorder-voertuig.
+        $sql = "SELECT i.id, i.invoice_number, c.name AS customer_name, i.total AS total_amount,
+                       i.payment_status,
+                       COALESCE(i.vin, v.vin) AS vin, v.license_plate,
+                       'factuur' as result_type
                 FROM invoices i
                 LEFT JOIN customers c ON c.id = i.customer_id
+                LEFT JOIN workorders w ON w.id = i.workorder_id
+                LEFT JOIN vehicles v ON v.id = w.vehicle_id
                 WHERE i.id = ? OR i.invoice_number LIKE ? OR c.name LIKE ?
+                   OR i.vin LIKE ? OR v.vin LIKE ?
                 ORDER BY i.issue_date DESC LIMIT ?";
 
-        return Database::fetchAll($sql, [$queryInt, $like, $like, $limit]);
+        return Database::fetchAll($sql, [$queryInt, $like, $like, $like, $like, $limit]);
     }
 
     private function searchVehicles(string $query, int $limit): array
@@ -122,12 +134,15 @@ class SearchController extends Controller
         $like = '%' . SecurityHelper::escapeSqlLike($query) . '%';
         $queryInt = is_numeric($query) ? (int)$query : 0;
 
-        $sql = "SELECT v.id, v.license_plate, CONCAT(v.make, ' ', v.model) as vehicle_info, c.name as customer_name, 'voertuig' as result_type
+        $sql = "SELECT v.id, v.license_plate, v.vin, v.make, v.model,
+                       CONCAT(v.make, ' ', v.model) as vehicle_info,
+                       c.name as customer_name, 'voertuig' as result_type
                 FROM vehicles v LEFT JOIN customers c ON v.customer_id = c.id
                 WHERE v.id = ? OR v.license_plate LIKE ? OR v.vin LIKE ?
+                   OR v.make LIKE ? OR v.model LIKE ?
                 ORDER BY v.id DESC LIMIT ?";
 
-        return Database::fetchAll($sql, [$queryInt, $like, $like, $limit]);
+        return Database::fetchAll($sql, [$queryInt, $like, $like, $like, $like, $limit]);
     }
 
     public function quickSearch(): Response
@@ -164,7 +179,14 @@ class SearchController extends Controller
             }
 
             if ($this->can($role, 'vehicle')) {
-                $sql = "SELECT id, CONCAT(license_plate, ' — ', make, ' ', model) as label, 'vehicle' as type FROM vehicles WHERE id = ? OR license_plate LIKE ? OR make LIKE ? OR model LIKE ? OR vin LIKE ? LIMIT ?";
+                $sql = "SELECT id, license_plate, vin,
+                               CONCAT(license_plate, ' — ', make, ' ', model,
+                                      CASE WHEN vin IS NOT NULL AND vin <> ''
+                                           THEN CONCAT(' — VIN ', vin) ELSE '' END) as label,
+                               'vehicle' as type
+                        FROM vehicles
+                        WHERE id = ? OR license_plate LIKE ? OR make LIKE ? OR model LIKE ? OR vin LIKE ?
+                        LIMIT ?";
                 $results = array_merge($results, Database::fetchAll($sql, [$queryInt, $like, $like, $like, $like, $limit]));
             }
             return $this->success(['query' => $query, 'results' => array_slice($results, 0, 20)]);

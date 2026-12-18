@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace GaragePro\Tests\Unit;
 
+use GaragePro\Controllers\GarageRegisterController;
+use GaragePro\Services\CarPassService;
 use GaragePro\Utils\Vin;
 use GaragePro\Validators\FleetValidator;
 use GaragePro\Validators\VehicleValidator;
@@ -102,6 +104,63 @@ class VinChassisTest extends TestCase
         ]));
         self::assertTrue($v->validate($base)); // geen aankoopprijs, geen VIN nodig
         self::assertFalse($v->validateUpdate(['purchase_price' => 100, 'vin' => '']));
+    }
+
+    public function testRegisterRequiresValidChassis(): void
+    {
+        $base = ['date_in' => '2026-12-18', 'license_plate' => '1-ABC-101', 'code' => 1];
+        $errors = GarageRegisterController::validateEntry($base, true);
+        self::assertArrayHasKey('chassis_number', $errors);
+        $errors = GarageRegisterController::validateEntry(
+            $base + ['chassis_number' => 'DEMOVIN0000000101'],
+            true
+        );
+        self::assertArrayHasKey('chassis_number', $errors);
+        self::assertArrayHasKey('vin', $errors);
+        self::assertSame([], GarageRegisterController::validateEntry(
+            $base + ['chassis_number' => self::EU_VIN],
+            true
+        ));
+        // vin-alias wordt chassis_number, genormaliseerd.
+        $data = GarageRegisterController::normalizeVinAlias(['vin' => strtolower(self::EU_VIN)]);
+        self::assertSame(self::EU_VIN, $data['chassis_number']);
+        self::assertArrayNotHasKey('vin', $data);
+        $row = GarageRegisterController::decorateRow(['chassis_number' => self::EU_VIN]);
+        self::assertSame(self::EU_VIN, $row['vin']);
+        self::assertFalse($row['vin_check_digit_valid']);
+    }
+
+    public function testRegisterCsvContainsVin(): void
+    {
+        $csv = GarageRegisterController::toCsv([[
+            'sequence_number' => 1, 'entry_type' => 'entry', 'correction_of_id' => '',
+            'date_in' => '2026-12-18', 'date_out' => '', 'license_plate' => '1-ABC-101',
+            'chassis_number' => self::EU_VIN, 'vat_number_contractor' => '', 'code' => 1,
+            'invoice_number' => 'F-2026-0101', 'description' => 'Onderhoud',
+            'is_locked' => 1, 'locked_at' => '', 'created_at' => '',
+        ]]);
+        self::assertStringContainsString('chassis_number;vin;', $csv);
+        self::assertStringContainsString('"' . self::EU_VIN . '";"' . self::EU_VIN . '"', $csv);
+    }
+
+    public function testCarPassIdentificationVinPrimary(): void
+    {
+        $id = CarPassService::identification(strtolower(self::EU_VIN), '1-ABC-101');
+        self::assertTrue($id['ok']);
+        self::assertSame('vin', $id['identification']);
+        self::assertSame(['vin' => self::EU_VIN], $id['payload']);
+
+        $id = CarPassService::identification(null, '1-abc-101');
+        self::assertTrue($id['ok']);
+        self::assertSame(['licensePlate' => '1ABC101'], $id['payload']);
+
+        $id = CarPassService::identification('ONGELDIG', '1-ABC-101');
+        self::assertFalse($id['ok']);
+        self::assertStringContainsString('Corrigeer het chassisnummer', (string) $id['error']);
+
+        $id = CarPassService::identification(null, null);
+        self::assertFalse($id['ok']);
+        self::assertStringContainsString('geen chassisnummer', (string) $id['error']);
     }
 
     public function testMigrationV42Contract(): void

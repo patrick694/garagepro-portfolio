@@ -8,6 +8,7 @@ use GaragePro\Core\Database;
 use GaragePro\Utils\Crypto;
 use GaragePro\Core\Service;
 use GaragePro\Services\CarPassActivityMapper;
+use GaragePro\Utils\Vin;
 
 /**
  * CarPassService — Car-Pass REST API v3 integratie
@@ -108,6 +109,64 @@ class CarPassService extends Service
     // ────────────────────────────────────────────────────────────────────
 
     /**
+     * Voertuigidentificatie voor Car-Pass: chassisnummer (VIN) is
+     * primair, nummerplaat alleen als er geen VIN is. Een ingevuld
+     * maar ongeldig VIN wordt eerlijk geweigerd (geen stille
+     * terugval op de plaat en geen ongeldig nummer naar Car-Pass).
+     *
+     * @return array{ok: bool, error: ?string, identification: ?string,
+     *               vin: ?string, license_plate: ?string,
+     *               payload: array<string, string>}
+     */
+    public static function identification(?string $vin, ?string $licensePlate): array
+    {
+        $normalizedVin = Vin::normalize($vin);
+        $plate = strtoupper((string) preg_replace('/[\s\-]/', '', trim((string) $licensePlate)));
+        $plate = $plate === '' ? null : $plate;
+        if ($normalizedVin !== null) {
+            $vinError = Vin::errorMessage($normalizedVin);
+            if ($vinError !== null) {
+                return [
+                    'ok' => false,
+                    'error' => $vinError . '. Corrigeer het chassisnummer op het voertuig'
+                        . ' of verwijder het om op nummerplaat te melden bij Car-Pass.',
+                    'identification' => null,
+                    'vin' => $normalizedVin,
+                    'license_plate' => $plate,
+                    'payload' => [],
+                ];
+            }
+            return [
+                'ok' => true,
+                'error' => null,
+                'identification' => 'vin',
+                'vin' => $normalizedVin,
+                'license_plate' => $plate,
+                'payload' => ['vin' => $normalizedVin],
+            ];
+        }
+        if ($plate !== null) {
+            return [
+                'ok' => true,
+                'error' => null,
+                'identification' => 'license_plate',
+                'vin' => null,
+                'license_plate' => $plate,
+                'payload' => ['licensePlate' => $plate],
+            ];
+        }
+        return [
+            'ok' => false,
+            'error' => 'Voertuig heeft geen chassisnummer (VIN) of nummerplaat;'
+                . ' vul het chassisnummer in op het voertuig om bij Car-Pass te melden.',
+            'identification' => null,
+            'vin' => null,
+            'license_plate' => null,
+            'payload' => [],
+        ];
+    }
+
+    /**
      * Submit a new observation (km reading) for a workorder
      *
      * @param int $workorderId  Workorder ID
@@ -139,8 +198,16 @@ class CarPassService extends Service
             return ['success' => false, 'error' => 'Werkorder niet gevonden'];
         }
 
-        if (empty($workorder['vin']) && empty($workorder['license_plate'])) {
-            return ['success' => false, 'error' => 'Voertuig heeft geen chassisnummer of nummerplaat'];
+        $identification = self::identification(
+            $workorder['vin'] ?? null,
+            $workorder['license_plate'] ?? null
+        );
+        if (!$identification['ok']) {
+            return [
+                'success' => false,
+                'error' => $identification['error'],
+                'code' => 'VALIDATION_ERROR',
+            ];
         }
 
         // Priority: 1) override from request, 2) km_in from workorder, 3) vehicle mileage
@@ -180,14 +247,8 @@ class CarPassService extends Service
             'enteredOrganisation'    => $settings['entered_organisation'] ?: $settings['enterprise_number'],
         ];
 
-        // Prefer VIN, fallback to license plate
-        if (!empty($workorder['vin'])) {
-            $payload['vin'] = strtoupper(trim($workorder['vin']));
-        } else {
-            // Format license plate: remove spaces/dashes
-            $plate = preg_replace('/[\s\-]/', '', $workorder['license_plate']);
-            $payload['licensePlate'] = strtoupper($plate ?? '');
-        }
+        // Chassisnummer primair, nummerplaat alleen zonder VIN.
+        $payload = array_merge($payload, $identification['payload']);
 
         $queued = Database::fetchOne(
             "SELECT id, attempts FROM carpass_observations
@@ -213,7 +274,7 @@ class CarPassService extends Service
         $observationData = [
             'workorder_id'        => $workorderId,
             'vehicle_id'          => $workorder['vid'] ?? null,
-            'vin'                 => $workorder['vin'] ?? null,
+            'vin'                 => $identification['vin'],
             'license_plate'       => $workorder['license_plate'] ?? null,
             'odometer_reading'    => $mileage,
             'odometer_reading_date' => date('Y-m-d'),
@@ -527,13 +588,20 @@ class CarPassService extends Service
             'enteredOrganisation'    => $settings['entered_organisation'] ?: $settings['enterprise_number'],
         ];
 
-        if (!empty($correctionData['vin'])) {
-            $payload['vin'] = strtoupper(trim($correctionData['vin']));
-        } elseif (!empty($correctionData['licensePlate'])) {
-            $payload['licensePlate'] = strtoupper(
-                preg_replace('/[\s\-]/', '', $correctionData['licensePlate']) ?? ''
-            );
+        $identification = self::identification(
+            isset($correctionData['vin']) && is_scalar($correctionData['vin'])
+                ? (string) $correctionData['vin'] : null,
+            isset($correctionData['licensePlate']) && is_scalar($correctionData['licensePlate'])
+                ? (string) $correctionData['licensePlate'] : null
+        );
+        if (!$identification['ok']) {
+            return [
+                'success' => false,
+                'error' => $identification['error'],
+                'code' => 'VALIDATION_ERROR',
+            ];
         }
+        $payload = array_merge($payload, $identification['payload']);
 
         $response = $this->carpassRequest(
             'POST',
@@ -772,10 +840,14 @@ class CarPassService extends Service
         if (!$workorder) {
             return ['success' => false, 'error' => 'Werkorder niet gevonden', 'code' => 'NOT_FOUND'];
         }
-        if (empty($workorder['vin']) && empty($workorder['license_plate'])) {
+        $identification = self::identification(
+            $workorder['vin'] ?? null,
+            $workorder['license_plate'] ?? null
+        );
+        if (!$identification['ok']) {
             return [
                 'success' => false,
-                'error' => 'Voertuig heeft geen chassisnummer (VIN) of nummerplaat',
+                'error' => $identification['error'],
                 'code' => 'VALIDATION_ERROR',
             ];
         }
@@ -803,6 +875,9 @@ class CarPassService extends Service
                 'status' => (string) $latest['status'],
                 'observation_id' => (int) $latest['id'],
                 'duplicate' => true,
+                'vin' => $identification['vin'],
+                'license_plate' => $identification['license_plate'],
+                'identification' => $identification['identification'],
             ];
         }
         // Werkbeschrijving uit werkorder + lijnen, activiteiten gemapt.
@@ -828,22 +903,31 @@ class CarPassService extends Service
             $description = 'Onderhoud/herstelling uitgevoerd';
         }
         $activities = (new CarPassActivityMapper())->map($description);
+        // Payload zoals hij naar Car-Pass gaat (VIN primair), al bij
+        // het klaarzetten vastgelegd zodat zichtbaar is waarmee
+        // gemeld wordt.
+        $queuedPayload = array_merge([
+            'odometerReading' => $mileage,
+            'odometerReadingDate' => date('Y-m-d'),
+            'observationType' => 'REPAIR_MAINTENANCE_SERVICE',
+        ], $identification['payload']);
         Database::execute(
             "INSERT INTO carpass_observations
              (workorder_id, vehicle_id, vin, license_plate, odometer_reading,
               odometer_reading_date, observation_type, status, attempts,
-              queued_at, work_description, activities_json)
-             VALUES (?, ?, ?, ?, ?, ?, 'REPAIR_MAINTENANCE_SERVICE', 'queued', ?, NOW(), ?, ?)",
+              queued_at, work_description, activities_json, request_data)
+             VALUES (?, ?, ?, ?, ?, ?, 'REPAIR_MAINTENANCE_SERVICE', 'queued', ?, NOW(), ?, ?, ?)",
             [
                 $workorderId,
                 $workorder['vid'] ?? null,
-                $workorder['vin'] ?? null,
+                $identification['vin'],
                 $workorder['license_plate'] ?? null,
                 $mileage,
                 date('Y-m-d'),
                 $forceRetry && $latest ? (int) ($latest['attempts'] ?? 0) : 0,
                 mb_substr($description, 0, 1000),
                 json_encode($activities),
+                json_encode($queuedPayload),
             ]
         );
         $observationId = (int) Database::getInstance()->lastInsertId();
@@ -860,6 +944,11 @@ class CarPassService extends Service
             'duplicate' => false,
             'work_description' => mb_substr($description, 0, 1000),
             'activities' => $activities,
+            'vin' => $identification['vin'],
+            'license_plate' => $identification['license_plate'],
+            'identification' => $identification['identification'],
+            'vin_check_digit_valid' => $identification['vin'] !== null
+                ? Vin::checkDigitValid($identification['vin']) : null,
         ];
     }
 

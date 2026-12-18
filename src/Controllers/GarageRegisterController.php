@@ -8,6 +8,7 @@ use GaragePro\Core\Controller;
 use GaragePro\Core\Database;
 use GaragePro\Core\GenericRepository;
 use GaragePro\Core\Response;
+use GaragePro\Utils\Vin;
 
 /**
  * GarageRegisterController — Wettelijk verplicht immutable register
@@ -15,6 +16,9 @@ use GaragePro\Core\Response;
  * - Records kunnen NIET verwijderd worden
  * - Wijzigingen worden gelogd in garage_register_audit
  * - Vergrendelde records (is_locked=1) kunnen niet meer gewijzigd worden
+ * - Chassisnummer (chassis_number, alias vin) is verplicht en moet
+ *   een geldig ISO 3779-VIN zijn (422 zonder/met ongeldig nummer);
+ *   respons en export bevatten naast chassis_number ook vin.
  */
 class GarageRegisterController extends Controller
 {
@@ -33,6 +37,42 @@ class GarageRegisterController extends Controller
         $this->repo = new GenericRepository('garage_register', $this->allowedColumns, [
             'license_plate', 'chassis_number', 'invoice_number', 'description',
         ]);
+    }
+
+    /**
+     * Accepteer `vin` als alias van chassis_number en normaliseer
+     * (uppercase). chassis_number blijft de canonieke kolomnaam.
+     *
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
+     */
+    public static function normalizeVinAlias(array $data): array
+    {
+        if (empty($data['chassis_number']) && !empty($data['vin'])) {
+            $data['chassis_number'] = $data['vin'];
+        }
+        unset($data['vin']);
+        if (!empty($data['chassis_number']) && is_scalar($data['chassis_number'])) {
+            $data['chassis_number'] = Vin::normalize((string) $data['chassis_number']);
+        }
+        return $data;
+    }
+
+    /**
+     * Voeg vin-alias + controlecijfer-velden toe aan een registerrij.
+     *
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    public static function decorateRow(array $row): array
+    {
+        $row['vin'] = Vin::normalize(
+            is_scalar($row['chassis_number'] ?? null) ? (string) $row['chassis_number'] : null
+        );
+        $decorated = Vin::decorate(['vin' => $row['vin']]);
+        $row['vin_check_digit_valid'] = $decorated['vin_check_digit_valid'];
+        $row['vin_warning'] = $decorated['vin_warning'];
+        return $row;
     }
 
     /**
@@ -67,6 +107,19 @@ class GarageRegisterController extends Controller
             && (string) $data['date_out'] < (string) $data['date_in']
         ) {
             $errors['date_out'] = 'date_out mag niet voor date_in liggen';
+        }
+        // Wettelijke vermelding: chassisnummer verplicht + ISO 3779.
+        // (Bij update/correctie wordt de samengevoegde rij gevalideerd,
+        // dus een legacy-ongeldig nummer moet dan meteen rechtgezet worden.)
+        if (!empty($data['chassis_number'])) {
+            $vinError = Vin::errorMessage(
+                is_scalar($data['chassis_number']) ? (string) $data['chassis_number'] : null,
+                'Chassisnummer (VIN)'
+            );
+            if ($vinError !== null) {
+                $errors['chassis_number'] = $vinError;
+                $errors['vin'] = $vinError;
+            }
         }
         $maxLengths = [
             'license_plate' => 15,
@@ -115,11 +168,20 @@ class GarageRegisterController extends Controller
             }
 
             if ($this->getRequest()->getQuery('all') === '1') {
-                $items = $this->repo->findAll();
+                $items = array_map(
+                    static fn(array $row): array => self::decorateRow($row),
+                    $this->repo->findAll()
+                );
                 return $this->success(['items' => $items, 'total' => count($items)]);
             }
 
             $data = $this->repo->paginateFiltered($pagination['page'], $pagination['per_page'], $filters);
+            if (isset($data['items']) && is_array($data['items'])) {
+                $data['items'] = array_map(
+                    static fn(array $row): array => self::decorateRow($row),
+                    $data['items']
+                );
+            }
             return $this->success($data);
         } catch (\GaragePro\Exceptions\AuthorizationException $e) {
             throw $e;
@@ -143,7 +205,7 @@ class GarageRegisterController extends Controller
                 return $this->notFound('Garageregister entry niet gevonden');
             }
 
-            return $this->success($item);
+            return $this->success(self::decorateRow($item));
         } catch (\GaragePro\Exceptions\AuthorizationException $e) {
             throw $e;
         } catch (\Exception $e) {
@@ -159,9 +221,10 @@ class GarageRegisterController extends Controller
         try {
             $user = $this->requirePermission('garage_register', 'store');
             $data = $this->getRequest()->getJson();
-            if ($unknownError = $this->unknownFieldsError($data, $this->allowedColumns)) {
+            if ($unknownError = $this->unknownFieldsError($data, [...$this->allowedColumns, 'vin'])) {
                 return $unknownError;
             }
+            $data = self::normalizeVinAlias($data);
             if ($errors = self::validateEntry($data, true)) {
                 return $this->error('Validatie mislukt', 'VALIDATION_ERROR', $errors, 422);
             }
@@ -182,7 +245,12 @@ class GarageRegisterController extends Controller
 
             Database::commit();
 
-            return $this->success(['id' => $id, 'sequence_number' => $data['sequence_number']], 201);
+            return $this->success([
+                'id' => $id,
+                'sequence_number' => $data['sequence_number'],
+                'chassis_number' => $data['chassis_number'],
+                'vin' => $data['chassis_number'],
+            ], 201);
         } catch (\GaragePro\Exceptions\AuthorizationException $e) {
             throw $e;
         } catch (\Exception $e) {
@@ -200,9 +268,10 @@ class GarageRegisterController extends Controller
             $user = $this->requirePermission('garage_register', 'update');
             $id = (int)$this->getRequest()->getParam('id');
             $data = $this->getRequest()->getJson();
-            if ($unknownError = $this->unknownFieldsError($data, $this->allowedColumns)) {
+            if ($unknownError = $this->unknownFieldsError($data, [...$this->allowedColumns, 'vin'])) {
                 return $unknownError;
             }
+            $data = self::normalizeVinAlias($data);
 
             $existing = $this->repo->findById($id);
             if (!$existing) {
@@ -327,7 +396,7 @@ class GarageRegisterController extends Controller
             if (
                 $unknownError = $this->unknownFieldsError(
                     $data,
-                    [...$this->allowedColumns, 'reason']
+                    [...$this->allowedColumns, 'reason', 'vin']
                 )
             ) {
                 return $unknownError;
@@ -345,6 +414,7 @@ class GarageRegisterController extends Controller
             if (!$existing) {
                 return $this->notFound('Garageregister entry niet gevonden');
             }
+            $data = self::normalizeVinAlias($data);
             unset($data['reason'], $data['sequence_number'], $data['is_locked']);
             if ($errors = self::validateEntry(array_merge($existing, $data), false)) {
                 return $this->error('Validatie mislukt', 'VALIDATION_ERROR', $errors, 422);
@@ -413,8 +483,9 @@ class GarageRegisterController extends Controller
         if (!in_array($format, ['json', 'csv'], true)) {
             return $this->error('format moet json of csv zijn', 'VALIDATION_ERROR', [], 422);
         }
-        $items = Database::fetchAll(
-            'SELECT * FROM garage_register ORDER BY sequence_number ASC'
+        $items = array_map(
+            static fn(array $row): array => self::decorateRow($row),
+            Database::fetchAll('SELECT * FROM garage_register ORDER BY sequence_number ASC')
         );
         if ($format === 'csv') {
             return (new Response())->csv(self::toCsv($items), 'garageregister.csv');
@@ -448,12 +519,15 @@ class GarageRegisterController extends Controller
     {
         $columns = [
             'sequence_number', 'entry_type', 'correction_of_id', 'date_in',
-            'date_out', 'license_plate', 'chassis_number',
+            'date_out', 'license_plate', 'chassis_number', 'vin',
             'vat_number_contractor', 'code', 'invoice_number',
             'description', 'is_locked', 'locked_at', 'created_at',
         ];
         $csv = "\xEF\xBB\xBF" . implode(';', $columns) . "\r\n";
         foreach ($items as $item) {
+            // vin-alias ook in CSV, ook als de caller alleen
+            // chassis_number aanlevert.
+            $item['vin'] = $item['vin'] ?? ($item['chassis_number'] ?? '');
             $cells = [];
             foreach ($columns as $column) {
                 $cells[] = '"' . str_replace('"', '""', (string) ($item[$column] ?? '')) . '"';
