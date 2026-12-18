@@ -9,6 +9,7 @@ use GaragePro\Core\Request;
 use GaragePro\Core\Response;
 use GaragePro\Core\Auth;
 use GaragePro\Core\Database;
+use GaragePro\Services\RefreshTokenService;
 use GaragePro\Validators\UserValidator;
 
 /**
@@ -25,6 +26,49 @@ class UserController extends Controller
     {
         parent::__construct($request);
         $this->auth = new Auth();
+    }
+
+    /**
+     * Pure guard-beslissing (testbaar): null = toegestaan, anders
+     * de reden waarom demotie/deactivatie/verwijdering geblokkeerd is.
+     * Voorkomt dat de laatste actieve admin (of jezelf) het systeem
+     * zonder beheerder achterlaat.
+     */
+    public static function guardReason(
+        bool $isSelf,
+        string $targetRole,
+        bool $targetActive,
+        int $otherActiveAdmins,
+        ?string $newRole,
+        ?bool $newActive,
+        bool $deleting
+    ): ?string {
+        if ($deleting && $isSelf) {
+            return 'Je kunt je eigen account niet verwijderen';
+        }
+        $losesAdmin = $targetRole === 'admin' && $targetActive && (
+            $deleting
+            || ($newRole !== null && $newRole !== 'admin')
+            || $newActive === false
+        );
+        if ($losesAdmin && $isSelf) {
+            return 'Je kunt je eigen admin-rechten niet intrekken of jezelf deactiveren';
+        }
+        if ($losesAdmin && $otherActiveAdmins < 1) {
+            return 'De laatste actieve beheerder kan niet gedegradeerd, '
+                . 'gedeactiveerd of verwijderd worden';
+        }
+        return null;
+    }
+
+    private function otherActiveAdmins(int $excludeId): int
+    {
+        $row = Database::fetchOne(
+            "SELECT COUNT(*) AS c FROM users
+             WHERE role = 'admin' AND is_active = 1 AND id != ?",
+            [$excludeId]
+        );
+        return (int) ($row['c'] ?? 0);
     }
 
     /**
@@ -175,7 +219,7 @@ class UserController extends Controller
     public function update(): Response
     {
         try {
-            $this->requireRole('admin');
+            $actor = $this->requireRole('admin');
             $id = (int)$this->getRequest()->getParam('id');
 
             $db = Database::getInstance();
@@ -196,11 +240,25 @@ class UserController extends Controller
             }
 
             // Check of gebruiker bestaat
-            $checkStmt = $db->prepare('SELECT id, email FROM users WHERE id = :id LIMIT 1');
+            $checkStmt = $db->prepare(
+                'SELECT id, email, role, is_active FROM users WHERE id = :id LIMIT 1'
+            );
             $checkStmt->execute([':id' => $id]);
             $existingUser = $checkStmt->fetch(\PDO::FETCH_ASSOC);
             if (!$existingUser) {
                 return $this->notFound('Gebruiker niet gevonden');
+            }
+            $guard = self::guardReason(
+                (int) ($actor['user_id'] ?? 0) === $id,
+                (string) $existingUser['role'],
+                (bool) $existingUser['is_active'],
+                $this->otherActiveAdmins($id),
+                isset($data['role']) && is_string($data['role']) ? $data['role'] : null,
+                isset($data['is_active']) ? (bool) $data['is_active'] : null,
+                false
+            );
+            if ($guard !== null) {
+                return $this->error($guard, 'LAST_ADMIN', [], 403);
             }
 
             // Bescherm hoofdbeheerder: rol en status mogen niet gewijzigd worden
@@ -272,6 +330,17 @@ class UserController extends Controller
             $stmt = $db->prepare($sql);
             $stmt->execute($params);
 
+            // Wachtwoord-, rol- of activatiewijziging: bestaande
+            // refresh tokens intrekken zodat oude sessies niet met
+            // de oude rechten blijven doorvernieuwen.
+            $securityChanged = isset($params[':password_hash'])
+                || (isset($data['role']) && $data['role'] !== $existingUser['role'])
+                || (isset($data['is_active'])
+                    && (bool) $data['is_active'] !== (bool) $existingUser['is_active']);
+            if ($securityChanged) {
+                (new RefreshTokenService($db))->revokeAllForUser($id);
+            }
+
             $this->getLogger()->info('Gebruiker gewijzigd door admin', ['user_id' => $id]);
 
             return $this->success(['message' => 'Gebruiker bijgewerkt']);
@@ -296,12 +365,26 @@ class UserController extends Controller
 
             $db = Database::getInstance();
 
-            $checkStmt = $db->prepare('SELECT id, email FROM users WHERE id = :id LIMIT 1');
+            $checkStmt = $db->prepare(
+                'SELECT id, email, role, is_active FROM users WHERE id = :id LIMIT 1'
+            );
             $checkStmt->execute([':id' => $id]);
             $user = $checkStmt->fetch(\PDO::FETCH_ASSOC);
 
             if (!$user) {
                 return $this->notFound('Gebruiker niet gevonden');
+            }
+            $guard = self::guardReason(
+                (int) ($currentUser['user_id'] ?? 0) === $id,
+                (string) $user['role'],
+                (bool) $user['is_active'],
+                $this->otherActiveAdmins($id),
+                null,
+                null,
+                true
+            );
+            if ($guard !== null) {
+                return $this->error($guard, 'LAST_ADMIN', [], 403);
             }
 
             // Bescherm de hoofdbeheerder — Jordy mag nooit verwijderd worden
@@ -309,6 +392,7 @@ class UserController extends Controller
                 return $this->error('De hoofdbeheerder kan niet verwijderd worden', 'PROTECTED_USER', [], 403);
             }
 
+            (new RefreshTokenService($db))->revokeAllForUser($id);
             // Echt verwijderen uit de database
             $stmt = $db->prepare('DELETE FROM users WHERE id = :id');
             $stmt->execute([':id' => $id]);

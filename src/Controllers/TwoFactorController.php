@@ -73,7 +73,7 @@ class TwoFactorController extends Controller
     {
         $auth = $this->requireAuth();
         $userId = (int) $auth['user_id'];
-        [$allowed, , $retryAfter] = RateLimiter::check("2fa-enable:{$userId}", 10, 300);
+        [$allowed, , $retryAfter] = RateLimiter::check("2fa-enable:{$userId}", 10, 300, failClosed: true);
         if (!$allowed) {
             return $this->rateLimited($retryAfter);
         }
@@ -111,7 +111,7 @@ class TwoFactorController extends Controller
     {
         $auth = $this->requireAuth();
         $userId = (int) $auth['user_id'];
-        [$allowed, , $retryAfter] = RateLimiter::check("2fa-disable:{$userId}", 5, 300);
+        [$allowed, , $retryAfter] = RateLimiter::check("2fa-disable:{$userId}", 5, 300, failClosed: true);
         if (!$allowed) {
             return $this->rateLimited($retryAfter);
         }
@@ -156,7 +156,7 @@ class TwoFactorController extends Controller
     public function verify(): Response
     {
         $ip = SecurityHelper::getClientIp();
-        [$allowed, , $retryAfter] = RateLimiter::check("2fa-verify:{$ip}", 10, 300);
+        [$allowed, , $retryAfter] = RateLimiter::check("2fa-verify:{$ip}", 10, 300, failClosed: true);
         if (!$allowed) {
             return $this->rateLimited($retryAfter);
         }

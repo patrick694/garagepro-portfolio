@@ -73,25 +73,105 @@ class SecurityHelper
     }
 
     /**
-     * Get client IP address
+     * Get client IP address.
+     *
+     * X-Forwarded-For telt alleen als de directe peer (REMOTE_ADDR)
+     * een vertrouwde proxy is (TRUSTED_PROXIES: komma-lijst van IPs
+     * en/of CIDRs, bv. het docker-netwerk van de demo-sidecar).
+     * De keten wordt van rechts naar links afgelopen: vertrouwde
+     * hops worden overgeslagen, de eerste niet-vertrouwde hop is de
+     * client. Zo kan een client geen IP spoofen door zelf een
+     * XFF-header mee te sturen (die komt links van de echte hop).
      */
     public static function getClientIp(): string
     {
         $remote = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
-        $trusted = array_filter(array_map('trim', explode(',', $_ENV['TRUSTED_PROXIES'] ?? '')));
-        if (in_array($remote, $trusted, true)) {
-            if (!empty($_SERVER['HTTP_CF_CONNECTING_IP']) && self::isValidIp($_SERVER['HTTP_CF_CONNECTING_IP'])) {
-                return $_SERVER['HTTP_CF_CONNECTING_IP'];
-            }
-            if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-                $ips = explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']);
-                $first = trim($ips[0]);
-                if (self::isValidIp($first)) {
-                    return $first;
-                }
+        $trustedRaw = getenv('TRUSTED_PROXIES');
+        if ($trustedRaw === false || $trustedRaw === '') {
+            $trustedRaw = (string) ($_ENV['TRUSTED_PROXIES'] ?? '');
+        }
+        $trusted = array_values(array_filter(array_map('trim', explode(',', $trustedRaw))));
+        return self::resolveClientIp(
+            is_string($remote) ? $remote : '0.0.0.0',
+            isset($_SERVER['HTTP_X_FORWARDED_FOR']) && is_string($_SERVER['HTTP_X_FORWARDED_FOR'])
+                ? $_SERVER['HTTP_X_FORWARDED_FOR'] : null,
+            isset($_SERVER['HTTP_CF_CONNECTING_IP']) && is_string($_SERVER['HTTP_CF_CONNECTING_IP'])
+                ? $_SERVER['HTTP_CF_CONNECTING_IP'] : null,
+            $trusted
+        );
+    }
+
+    /**
+     * Pure client-IP-resolutie (testbaar).
+     *
+     * @param string[] $trusted IPs en/of CIDRs van vertrouwde proxies
+     */
+    public static function resolveClientIp(
+        string $remote,
+        ?string $forwardedFor,
+        ?string $cfConnectingIp,
+        array $trusted
+    ): string {
+        if (!self::isTrustedProxy($remote, $trusted)) {
+            return $remote;
+        }
+        if ($cfConnectingIp !== null && self::isValidIp($cfConnectingIp)) {
+            return $cfConnectingIp;
+        }
+        if ($forwardedFor === null || trim($forwardedFor) === '') {
+            return $remote;
+        }
+        $chain = array_map('trim', explode(',', $forwardedFor));
+        foreach ($chain as $hop) {
+            if (!self::isValidIp($hop)) {
+                return $remote; // kapotte/gespoofde keten: negeer XFF
             }
         }
-        return $remote;
+        $chain[] = $remote;
+        for ($i = count($chain) - 1; $i >= 0; $i--) {
+            if (!self::isTrustedProxy($chain[$i], $trusted)) {
+                return $chain[$i];
+            }
+        }
+        return $chain[0];
+    }
+
+    /** @param string[] $trusted */
+    public static function isTrustedProxy(string $ip, array $trusted): bool
+    {
+        foreach ($trusted as $entry) {
+            if ($entry === $ip) {
+                return true;
+            }
+            if (str_contains($entry, '/') && self::ipInCidr($ip, $entry)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static function ipInCidr(string $ip, string $cidr): bool
+    {
+        [$network, $prefix] = array_pad(explode('/', $cidr, 2), 2, '');
+        $ipBin = inet_pton($ip);
+        $netBin = inet_pton($network);
+        if ($ipBin === false || $netBin === false || strlen($ipBin) !== strlen($netBin)) {
+            return false;
+        }
+        $bits = (int) $prefix;
+        if ($bits < 0 || $bits > strlen($ipBin) * 8) {
+            return false;
+        }
+        $bytes = intdiv($bits, 8);
+        if ($bytes > 0 && substr($ipBin, 0, $bytes) !== substr($netBin, 0, $bytes)) {
+            return false;
+        }
+        $rest = $bits % 8;
+        if ($rest === 0) {
+            return true;
+        }
+        $mask = (0xFF << (8 - $rest)) & 0xFF;
+        return (ord($ipBin[$bytes]) & $mask) === (ord($netBin[$bytes]) & $mask);
     }
 
     /**
@@ -102,7 +182,8 @@ class SecurityHelper
      */
     public static function checkRateLimit(string $key, int $maxRequests = 60, int $window = 60): bool
     {
-        [$allowed] = RateLimiter::check($key, $maxRequests, $window);
+        // Alleen auth/portal-callers gebruiken deze helper: fail-closed.
+        [$allowed] = RateLimiter::check($key, $maxRequests, $window, failClosed: true);
         return $allowed;
     }
 

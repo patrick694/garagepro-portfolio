@@ -33,8 +33,12 @@ class RateLimiter
      * @return array{0: bool, 1: int, 2: int}
      *         [toegestaan, resterend, retry-after-seconden]
      */
-    public static function check(string $key, int $maxRequests = 60, int $windowSecs = 60): array
-    {
+    public static function check(
+        string $key,
+        int $maxRequests = 60,
+        int $windowSecs = 60,
+        bool $failClosed = false
+    ): array {
         try {
             $db = Database::getInstance();
 
@@ -72,16 +76,19 @@ class RateLimiter
             // Bereken hoelang nog wachten (voor Retry-After header)
             $retryAfter = 0;
             if (!$allowed && $data) {
-                $windowEnd  = strtotime($data['window_start']) + $windowSecs;
+                // window_start is DB-UTC (zie Database-conventie).
+                $windowEnd  = (int) strtotime($data['window_start'] . ' UTC') + $windowSecs;
                 $retryAfter = max(0, $windowEnd - time());
             }
 
             return [$allowed, $remaining, $retryAfter];
         } catch (\Throwable $e) {
-            // Bij DB-fout: request doorlaten (fail open — DB-storing mag
-            // gebruikers niet buitensluiten). Log wél de fout.
+            // Auth/portal/cron zijn fail-closed: zonder limiter is
+            // brute-force onbegrensd, dus weiger liever (429) dan
+            // open te vallen. Overige (publieke, niet-auth) checks
+            // blijven fail-open zodat een DB-storing geen DoS wordt.
             error_log('[RateLimiter] DB-fout: ' . $e->getMessage());
-            return [true, $maxRequests, 0];
+            return $failClosed ? [false, 0, $windowSecs] : [true, $maxRequests, 0];
         }
     }
 

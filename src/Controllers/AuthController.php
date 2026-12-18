@@ -33,7 +33,7 @@ class AuthController extends Controller
         try {
             // Rate limiting — max 5 pogingen per IP per 5 minuten (atomisch, DB-backed)
             $ip = \GaragePro\Utils\SecurityHelper::getClientIp();
-            [$allowed, , $retryAfter] = \GaragePro\Utils\RateLimiter::check("login:{$ip}", 5, 300);
+            [$allowed, , $retryAfter] = \GaragePro\Utils\RateLimiter::check("login:{$ip}", 5, 300, failClosed: true);
             if (!$allowed) {
                 $this->getLogger()->warning('Rate limit bereikt voor login', ['ip' => $ip]);
                 return $this->error(
@@ -69,7 +69,8 @@ class AuthController extends Controller
             [$allowedEmail, , $retryAfterEmail] = \GaragePro\Utils\RateLimiter::check(
                 'login-email:' . strtolower($email),
                 10,
-                300
+                300,
+                failClosed: true
             );
             if (!$allowedEmail) {
                 return $this->error(
@@ -273,7 +274,7 @@ class AuthController extends Controller
         try {
             // Rate limiting — max 20 verzoeken per IP per minuut
             $ip = \GaragePro\Utils\SecurityHelper::getClientIp();
-            [$allowed, , $retryAfter] = \GaragePro\Utils\RateLimiter::check("refresh:{$ip}", 20, 60);
+            [$allowed, , $retryAfter] = \GaragePro\Utils\RateLimiter::check("refresh:{$ip}", 20, 60, failClosed: true);
             if (!$allowed) {
                 return $this->error('Te veel verzoeken.', 'RATE_LIMITED', ['retry_after' => $retryAfter], 429)
                     ->setHeader('Retry-After', (string) $retryAfter);

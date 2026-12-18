@@ -120,6 +120,20 @@ class RefreshTokenService
         return true;
     }
 
+    /**
+     * Trek alle refresh tokens van een gebruiker in (wachtwoord-/
+     * rolwijziging, deactivatie, verwijdering): bestaande sessies
+     * kunnen daarna niet meer vernieuwd worden.
+     */
+    public function revokeAllForUser(int $userId): int
+    {
+        $stmt = $this->db->prepare(
+            'UPDATE refresh_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL'
+        );
+        $stmt->execute([$this->now(), $userId]);
+        return $stmt->rowCount();
+    }
+
     public function revokeFamily(string $familyId): void
     {
         $stmt = $this->db->prepare(

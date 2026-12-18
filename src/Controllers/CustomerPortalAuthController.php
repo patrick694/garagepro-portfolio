@@ -47,7 +47,8 @@ class CustomerPortalAuthController extends Controller
             [$allowedEmail] = \GaragePro\Utils\RateLimiter::check(
                 'portal_login-email:' . strtolower($email),
                 10,
-                300
+                300,
+                failClosed: true
             );
             if (!$allowedEmail) {
                 return $this->error('Te veel inlogpogingen. Probeer later opnieuw.', 'RATE_LIMITED', [], 429);

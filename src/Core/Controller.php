@@ -286,7 +286,7 @@ abstract class Controller
                 return true;
             }
             $ip = \GaragePro\Utils\SecurityHelper::getClientIp();
-            [$allowed] = \GaragePro\Utils\RateLimiter::check("cron-fail:{$ip}", 10, 300);
+            [$allowed] = \GaragePro\Utils\RateLimiter::check("cron-fail:{$ip}", 10, 300, failClosed: true);
             if (!$allowed) {
                 $this->logger->warning('Cron-key rate limit bereikt', ['ip' => $ip]);
                 return false;
