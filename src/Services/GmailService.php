@@ -127,7 +127,8 @@ class GmailService extends Service
         string $to,
         string $subject,
         string $body,
-        ?string $htmlBody = null
+        ?string $htmlBody = null,
+        array $attachments = []
     ): array {
         if (!$this->loadTokens($userId)) {
             return ['success' => false, 'error' => 'Google niet verbonden. Ga naar Instellingen → Integraties om Google opnieuw te koppelen.'];
@@ -144,7 +145,7 @@ class GmailService extends Service
             $fromEmail = $userRow['email'] ?? 'noreply@garagepro.local';
 
             // Build MIME message
-            $mime = $this->buildMimeMessage($fromEmail, $to, $subject, $body, $htmlBody);
+            $mime = $this->buildMimeMessage($fromEmail, $to, $subject, $body, $htmlBody, $attachments);
 
             // Encode for Gmail API
             $encodedMessage = rtrim(strtr(base64_encode($mime), '+/', '-_'), '=');
@@ -199,7 +200,8 @@ class GmailService extends Service
         string $to,
         string $subject,
         string $textBody,
-        ?string $htmlBody = null
+        ?string $htmlBody = null,
+        array $attachments = []
     ): string {
         $boundary = md5(uniqid((string)time()));
 
@@ -208,7 +210,27 @@ class GmailService extends Service
         $headers .= "Subject: =?UTF-8?B?" . base64_encode($subject) . "?=\r\n";
         $headers .= "MIME-Version: 1.0\r\n";
 
-        if ($htmlBody) {
+        if ($attachments) {
+            $mixed = md5(uniqid((string)time(), true));
+            $headers .= "Content-Type: multipart/mixed; boundary=\"{$mixed}\"\r\n";
+            $inner = $this->buildMimeMessage($from, $to, $subject, $textBody, $htmlBody);
+            $innerBody = substr($inner, strpos($inner, "\r\n\r\n") + 4);
+            $innerHeaders = substr($inner, 0, strpos($inner, "\r\n\r\n"));
+            $contentType = '';
+            foreach (explode("\r\n", $innerHeaders) as $line) {
+                if (stripos($line, 'Content-Type:') === 0) $contentType = $line;
+            }
+            $message = $headers . "\r\n";
+            $message .= "--{$mixed}\r\n{$contentType}\r\n\r\n{$innerBody}\r\n";
+            foreach ($attachments as $att) {
+                $message .= "--{$mixed}\r\n";
+                $message .= "Content-Type: " . ($att['mime'] ?? 'application/octet-stream') . "; name=\"" . ($att['filename'] ?? 'bijlage') . "\"\r\n";
+                $message .= "Content-Disposition: attachment; filename=\"" . ($att['filename'] ?? 'bijlage') . "\"\r\n";
+                $message .= "Content-Transfer-Encoding: base64\r\n\r\n";
+                $message .= chunk_split(base64_encode($att['content'] ?? '')) . "\r\n";
+            }
+            $message .= "--{$mixed}--";
+        } elseif ($htmlBody) {
             $headers .= "Content-Type: multipart/alternative; boundary=\"{$boundary}\"\r\n";
 
             $message = $headers . "\r\n";

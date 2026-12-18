@@ -101,11 +101,6 @@ parameters:
 			path: src/Services/CodaService.php
 
 		-
-			message: "#^Method GaragePro\\\\Services\\\\GmailService\\:\\:sendEmail\\(\\) invoked with 6 parameters, 4\\-5 required\\.$#"
-			count: 1
-			path: src/Services/InvoiceEmailService.php
-
-		-
 			message: "#^Method GaragePro\\\\Services\\\\InvoiceEmailService\\:\\:sendReminder\\(\\) should return array\\{success\\: bool, message\\: string\\} but returns array\\{success\\: bool, message_id\\?\\: string, error\\?\\: string\\}\\.$#"
 			count: 1
 			path: src/Services/InvoiceEmailService.php
