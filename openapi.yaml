@@ -10,6 +10,14 @@ info:
 
     Rollen: admin, monteur, receptie, boekhouding
 
+    Foutcontract: validatiefouten geven 422 met Nederlandstalige
+    meldingen (`error.details` per veld); ongeldige JSON in de
+    request-body geeft 400 (`INVALID_JSON`); een bestaand pad met een
+    verkeerde methode geeft 405 met een `Allow`-header; conflicten
+    (bv. dubbel e-mailadres) geven 409; te grote uploads 413;
+    niet-bestaande resources 404; ontbrekende/verlopen auth 401 en
+    onvoldoende rechten 403.
+
 servers:
   - url: http://127.0.0.1:8099/api/v1
     description: Lokale Docker-stack (demo op :8100)
@@ -149,6 +157,26 @@ components:
           schema: {$ref: "#/components/schemas/ApiError"}
     ValidationError:
       description: Ongeldige invoer (422)
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/ApiError"}
+    BadRequest:
+      description: Ongeldige JSON in de request-body (400, INVALID_JSON) of domeinfout
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/ApiError"}
+    MethodNotAllowed:
+      description: Pad bestaat, methode niet toegestaan (405, met Allow-header)
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/ApiError"}
+    Conflict:
+      description: Conflict, bv. dubbel e-mailadres of al ondertekend (409)
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/ApiError"}
+    PayloadTooLarge:
+      description: Upload of handtekening te groot (413)
       content:
         application/json:
           schema: {$ref: "#/components/schemas/ApiError"}

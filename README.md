@@ -180,7 +180,7 @@ status workflow, all 20 modules seeded with fictional demo data, and a
 verified end-to-end flow (customer -> vehicle -> work order -> invoice
 -> payment).
 
-Quality gates on every push (PHP 8.4 + 8.5): 286 PHPUnit tests,
+Quality gates on every push (PHP 8.4 + 8.5): 302 PHPUnit tests,
 PHPStan level 7 with zero errors over src, routes, bin, cron, public
 and tests (no baseline; iterable value types
 exempted), PSR-12 code style, composer audit, a gitleaks secrets scan
@@ -192,8 +192,12 @@ refresh serialization, accessibility fixes, data-integrity constraints
 on `main`: strict unknown-field rejection on all endpoints, the CSP
 tightened to `script-src 'self'; style-src 'self'` (inline handlers and
 styles removed, Chart.js/Tailwind vendored locally), a smaller Docker
-image, and faster static delivery (gzip for JS, ETag revalidation,
-lazy-loaded Chart.js: initial transfer 496 KB → 94 KB).
+image, faster static delivery (gzip for JS, ETag revalidation,
+lazy-loaded Chart.js: initial transfer 496 KB → 94 KB), backend
+validation hardening (one error contract: 422 validation with Dutch
+messages, 400 invalid JSON, 405/409/413 where they belong) and a
+frontend security/UX round (escaping, action allowlist, modal focus,
+mobile layout) covered by extra Playwright tests.
 
 - [x] Richer demo dataset (all modules)
 - [x] CI running tests, PHPStan and PHPCS on every push

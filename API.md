@@ -648,16 +648,21 @@ Webhook Event Types:
 
 ## 5. Error Responses
 
-### Validation Error (400 Bad Request)
+### Validation Error (422 Unprocessable Entity)
+
+Alle validatiefouten geven 422 (ook lege updates en array-queryparameters).
+Foutmeldingen zijn Nederlandstalig; `error.details` bevat per veld de melding.
+Alleen ongeldige JSON in de request-body geeft 400 (`INVALID_JSON`).
+
 ```json
 {
   "success": false,
   "error": {
     "code": "VALIDATION_ERROR",
-    "message": "Validation failed",
+    "message": "Validatie mislukt",
     "details": {
-      "email": ["Invalid email format"],
-      "name": ["Must be at least 2 characters"]
+      "email": ["Ongeldig emailadres"],
+      "name": ["Moet minstens 2 tekens bevatten"]
     }
   },
   "timestamp": "2026-02-12T10:30:00Z"
@@ -670,7 +675,7 @@ Webhook Event Types:
   "success": false,
   "error": {
     "code": "UNAUTHORIZED",
-    "message": "Missing authentication token"
+    "message": "Niet ingelogd of sessie verlopen"
   },
   "timestamp": "2026-02-12T10:30:00Z"
 }
@@ -682,7 +687,7 @@ Webhook Event Types:
   "success": false,
   "error": {
     "code": "FORBIDDEN",
-    "message": "Insufficient permissions"
+    "message": "Geen toegang tot deze actie"
   },
   "timestamp": "2026-02-12T10:30:00Z"
 }
@@ -694,7 +699,7 @@ Webhook Event Types:
   "success": false,
   "error": {
     "code": "NOT_FOUND",
-    "message": "Supplier not found"
+    "message": "Niet gevonden"
   },
   "timestamp": "2026-02-12T10:30:00Z"
 }
@@ -720,10 +725,14 @@ Webhook Event Types:
 |------|---------|
 | 200 | OK - Successful request |
 | 201 | Created - Resource created |
-| 400 | Bad Request - Invalid input |
-| 401 | Unauthorized - Auth required |
-| 403 | Forbidden - No permission |
-| 404 | Not Found - Resource missing |
+| 400 | Bad Request - Ongeldige JSON (`INVALID_JSON`) of domeinfout (bv. `INVALID_TRANSITION`) |
+| 401 | Unauthorized - Niet ingelogd of sessie verlopen |
+| 403 | Forbidden - Geen toegang tot deze actie |
+| 404 | Not Found - Resource bestaat niet |
+| 405 | Method Not Allowed - Pad bestaat, methode niet (met `Allow`-header) |
+| 409 | Conflict - Bv. dubbel e-mailadres of al ondertekende offerte |
+| 413 | Payload Too Large - Upload/handtekening te groot |
+| 422 | Unprocessable Entity - Validatiefout (details per veld in `error.details`) |
 | 500 | Internal Error - Server error |
 
 ---
