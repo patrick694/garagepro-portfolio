@@ -240,8 +240,7 @@ class InvoiceService extends Service
                 ]);
             }
 
-            $db->prepare("UPDATE workorders SET status = 'INVOICED' WHERE id = ? AND status = 'COMPLETED'")
-                ->execute([$workorderId]);
+            self::markWorkorderInvoiced($workorderId);
 
             $db->commit();
         } catch (\Throwable $e) {
@@ -261,6 +260,75 @@ class InvoiceService extends Service
             'invoice' => $invoice,
             'lines' => $lines,
         ];
+    }
+
+    /**
+     * Zet een werkorder op INVOICED. Dit is de ENIGE route naar die status:
+     * generieke statuswissels (WorkorderStatusService) weigeren INVOICED,
+     * zodat INVOICED altijd een actieve factuur impliceert. Draait mee in
+     * de transactie van de caller.
+     */
+    public static function markWorkorderInvoiced(int $workorderId): void
+    {
+        $stmt = Database::execute(
+            "UPDATE workorders SET status = 'INVOICED', updated_at = NOW() WHERE id = ? AND status = 'COMPLETED'",
+            [$workorderId]
+        );
+        if ($stmt->rowCount() > 0) {
+            self::logWorkorderStatus($workorderId, 'COMPLETED', 'INVOICED', 'Factuur aangemaakt');
+        }
+    }
+
+    /**
+     * Draai INVOICED terug naar COMPLETED als er geen actieve (niet-
+     * geannuleerde) factuur meer aan het werkorder hangt — na annuleren
+     * of verwijderen van de enige factuur is het werkorder zo opnieuw
+     * factureerbaar. Draait mee in de transactie van de caller; de
+     * annulering/verwijdering moet dus al gebeurd zijn.
+     */
+    public static function releaseWorkorderIfNoActiveInvoice(int $workorderId): void
+    {
+        $active = Database::fetchOne(
+            "SELECT COUNT(*) AS c FROM invoices WHERE workorder_id = ? AND payment_status <> 'geannuleerd'",
+            [$workorderId]
+        );
+        if ((int) ($active['c'] ?? 0) > 0) {
+            return;
+        }
+        $stmt = Database::execute(
+            "UPDATE workorders SET status = 'COMPLETED', updated_at = NOW() WHERE id = ? AND status = 'INVOICED'",
+            [$workorderId]
+        );
+        if ($stmt->rowCount() > 0) {
+            self::logWorkorderStatus(
+                $workorderId,
+                'INVOICED',
+                'COMPLETED',
+                'Factuur geannuleerd/verwijderd; werkorder opnieuw factureerbaar'
+            );
+        }
+    }
+
+    private static function logWorkorderStatus(
+        int $workorderId,
+        string $from,
+        string $to,
+        string $reason
+    ): void {
+        Database::execute(
+            'INSERT INTO workorder_status_history
+                (workorder_id, from_status, to_status, transition_type, reason, changed_by, changed_by_name, changed_by_role)
+             VALUES (?, ?, ?, ?, ?, 0, ?, ?)',
+            [
+                $workorderId,
+                $from,
+                $to,
+                $to === 'INVOICED' ? 'forward' : 'backward',
+                $reason,
+                'System',
+                'system',
+            ]
+        );
     }
 
     /**

@@ -45,6 +45,17 @@ class WorkorderStatusService
             return ['valid' => true, 'message' => 'Geen statuswijziging'];
         }
 
+        // INVOICED mag alleen via de factuurservice (InvoiceService::
+        // markWorkorderInvoiced), zodat de status altijd een actieve
+        // factuur impliceert en annuleren/verwijderen hem terugdraait.
+        if ($toStatus === 'INVOICED') {
+            return [
+                'valid' => false,
+                'message' => 'Gefactureerd kan alleen via het aanmaken van een factuur',
+                'allowed' => [],
+            ];
+        }
+
         $statusDef = $this->cache->getByCode($fromStatus);
 
         if (!$statusDef) {
@@ -175,7 +186,8 @@ class WorkorderStatusService
         $allStatuses       = $this->cache->getAll();
         $available         = array_values(array_filter(
             $allStatuses,
-            fn($s) => in_array($s['status_code'], $targetCodes)
+            // INVOICED niet aanbieden: alleen via factuur aanmaken.
+            fn($s) => in_array($s['status_code'], $targetCodes) && $s['status_code'] !== 'INVOICED'
         ));
         usort($available, fn($a, $b) => ($a['sort_order'] ?? 0) <=> ($b['sort_order'] ?? 0));
 

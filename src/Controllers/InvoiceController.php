@@ -259,6 +259,11 @@ class InvoiceController extends ResourceController
                         ]
                     );
                 }
+                // Handmatige factuur op een werkorder: WO meteen INVOICED
+                // (zelfde transactie), anders blijft hij factureerbaar.
+                if (!empty($data['workorder_id'])) {
+                    InvoiceService::markWorkorderInvoiced((int) $data['workorder_id']);
+                }
                 Database::commit();
             } catch (\Throwable $e) {
                 Database::rollback();
@@ -310,10 +315,22 @@ class InvoiceController extends ResourceController
             return $validationError;
         }
         try {
-            if (!empty($data)) {
-                $this->getRepo()->updateRecord($id, $data);
+            Database::beginTransaction();
+            try {
+                if (!empty($data)) {
+                    $this->getRepo()->updateRecord($id, $data);
+                }
+                $this->recalculateTotals($id);
+                // Annuleren van de enige factuur: werkorder terug naar
+                // COMPLETED, anders blijft het permanent onfactureerbaar.
+                if (($data['payment_status'] ?? null) === 'geannuleerd' && !empty($existing['workorder_id'])) {
+                    InvoiceService::releaseWorkorderIfNoActiveInvoice((int) $existing['workorder_id']);
+                }
+                Database::commit();
+            } catch (\Throwable $e) {
+                Database::rollback();
+                throw $e;
             }
-            $this->recalculateTotals($id);
             return $this->success(['id' => $id, 'message' => 'Factuur bijgewerkt']);
         } catch (\Exception $e) {
             return $this->handleInternalError('Factuur update error', $e);
@@ -331,7 +348,23 @@ class InvoiceController extends ResourceController
         if (($existing['payment_status'] ?? '') !== 'concept') {
             return $this->error('Alleen een conceptfactuur kan verwijderd worden; gebruik een creditnota', 'VALIDATION_ERROR', [], 422);
         }
-        $this->getRepo()->deleteRecord($id);
+        try {
+            Database::beginTransaction();
+            try {
+                $this->getRepo()->deleteRecord($id);
+                // Verwijderen van de enige factuur: werkorder terug naar
+                // COMPLETED (zelfde transactie als de delete).
+                if (!empty($existing['workorder_id'])) {
+                    InvoiceService::releaseWorkorderIfNoActiveInvoice((int) $existing['workorder_id']);
+                }
+                Database::commit();
+            } catch (\Throwable $e) {
+                Database::rollback();
+                throw $e;
+            }
+        } catch (\Exception $e) {
+            return $this->handleInternalError('Factuur destroy error', $e);
+        }
         return $this->success(['message' => 'Factuur verwijderd']);
     }
 

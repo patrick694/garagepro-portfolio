@@ -339,7 +339,10 @@ class CodaService
 
     public function manualMatch(int $txId, int $invoiceId, int $userId): array
     {
-        $tx = Database::fetchOne('SELECT id, amount FROM coda_transactions WHERE id = ?', [$txId]);
+        $tx = Database::fetchOne(
+            'SELECT id, amount, matched_invoice_id, is_reconciled FROM coda_transactions WHERE id = ?',
+            [$txId]
+        );
         if (!$tx) {
             throw new \RuntimeException('Transactie niet gevonden');
         }
@@ -350,7 +353,31 @@ class CodaService
         }
 
         $amountOk = abs(abs((float)$tx['amount']) - (float)$invoice['total']) < 0.01;
-        $this->setMatch($txId, $invoiceId, 'manual', $amountOk ? 100.0 : 50.0, $userId);
+        // Rematch van een al geboekte transactie: eerst ontboeken (met
+        // tegenboeking + status-herberekening van de oude factuur),
+        // anders blijft de oude factuur betaald en wordt de nieuwe nooit
+        // bijgewerkt (reconcile is idempotent op is_reconciled).
+        $ownTx = !Database::inTransaction();
+        if ($ownTx) {
+            Database::beginTransaction();
+        }
+        try {
+            if (
+                (int) ($tx['is_reconciled'] ?? 0) === 1
+                && (int) ($tx['matched_invoice_id'] ?? 0) !== $invoiceId
+            ) {
+                $this->unreconcileTransaction($txId);
+            }
+            $this->setMatch($txId, $invoiceId, 'manual', $amountOk ? 100.0 : 50.0, $userId);
+            if ($ownTx) {
+                Database::commit();
+            }
+        } catch (\Throwable $e) {
+            if ($ownTx) {
+                Database::rollback();
+            }
+            throw $e;
+        }
 
         return [
             'transaction_id' => $txId,
@@ -364,13 +391,29 @@ class CodaService
     public function unmatch(int $txId): void
     {
         $tx = Database::fetchOne('SELECT is_reconciled FROM coda_transactions WHERE id = ?', [$txId]);
-        if ($tx && (int)$tx['is_reconciled'] === 1) {
-            $this->unreconcileTransaction($txId);
+        // Ontboeken (incl. factuurstatus herberekenen) + match wissen in
+        // één transactie: nooit een gewiste match met betaalde factuur.
+        $ownTx = !Database::inTransaction();
+        if ($ownTx) {
+            Database::beginTransaction();
         }
-        Database::execute(
-            'UPDATE coda_transactions SET matched_invoice_id = NULL, match_type = ?, match_confidence = NULL, matched_at = NULL, matched_by = NULL WHERE id = ?',
-            ['none', $txId]
-        );
+        try {
+            if ($tx && (int)$tx['is_reconciled'] === 1) {
+                $this->unreconcileTransaction($txId);
+            }
+            Database::execute(
+                'UPDATE coda_transactions SET matched_invoice_id = NULL, match_type = ?, match_confidence = NULL, matched_at = NULL, matched_by = NULL WHERE id = ?',
+                ['none', $txId]
+            );
+            if ($ownTx) {
+                Database::commit();
+            }
+        } catch (\Throwable $e) {
+            if ($ownTx) {
+                Database::rollback();
+            }
+            throw $e;
+        }
     }
 
     // ═══ RECONCILIATIE ══════════════════════════════════════════════════
@@ -411,9 +454,9 @@ class CodaService
                 'UPDATE coda_transactions SET cashbook_entry_id = ? WHERE id = ?',
                 [$entryId, $txId]
             );
-            // Factuurstatus binnen dezelfde transactie bijwerken
+            // Factuurstatus binnen dezelfde transactie herberekenen
             if (!empty($tx['matched_invoice_id'])) {
-                $this->updateInvoicePaymentStatus((int) $tx['matched_invoice_id'], (float) $tx['amount'], $tx['transaction_date'] ?? null);
+                $this->recalculateInvoicePaymentStatus((int) $tx['matched_invoice_id']);
             }
             if ($ownTx) {
                 Database::commit();
@@ -450,7 +493,9 @@ class CodaService
                 [$txId]
             );
             if (!empty($tx['matched_invoice_id'])) {
-                $this->updateInvoicePaymentStatus((int)$tx['matched_invoice_id'], (float)$tx['amount'], $tx['transaction_date'] ?? null);
+                // Na het ontboeken telt deze transactie niet meer mee in
+                // de som: status + paid_date draaien mee terug.
+                $this->recalculateInvoicePaymentStatus((int)$tx['matched_invoice_id']);
             }
             if ($ownTx) {
                 Database::commit();
@@ -491,27 +536,79 @@ class CodaService
         return (int) Database::lastInsertId();
     }
 
-    private function updateInvoicePaymentStatus(int $invoiceId, float $amount, ?string $paidDate = null): void
+    /**
+     * Pure statusafleiding uit het totaal ontvangen bedrag.
+     * Betaald alleen bij (vrijwel) volledige betaling; deels bij een
+     * deelbetaling; bij nul ontvangen draait een eerder betaald/deels
+     * terug naar verstuurd/open (of vervallen als de termijn verstreken
+     * is). Concept/open/verstuurd/geannuleerd zonder betaling blijven.
+     */
+    public static function computePaymentStatus(
+        float $invoiceTotal,
+        float $totalPaid,
+        string $currentStatus,
+        ?string $sentDate,
+        ?string $dueDate,
+        ?string $today = null
+    ): string {
+        if ($currentStatus === 'geannuleerd') {
+            return $currentStatus;
+        }
+        if ($invoiceTotal > 0 && $totalPaid >= $invoiceTotal - 0.01) {
+            return 'betaald';
+        }
+        if ($totalPaid > 0.005) {
+            return 'deels_betaald';
+        }
+        if (in_array($currentStatus, ['betaald', 'deels_betaald', 'vervallen'], true)) {
+            $today ??= date('Y-m-d');
+            if ($sentDate !== null && $sentDate !== '' && $dueDate !== null && $dueDate !== '' && $dueDate < $today) {
+                return 'vervallen';
+            }
+            return ($sentDate !== null && $sentDate !== '') ? 'verstuurd' : 'open';
+        }
+        return $currentStatus;
+    }
+
+    /**
+     * Herbereken factuurstatus + paid_date uit de som van geboekte
+     * CODA-betalingen. Draait mee in de transactie van de caller
+     * (reconcile/unreconcile), zodat boeking en status atomair zijn.
+     * paid_date = laatste betaaldatum bij volledig betaald, anders NULL.
+     */
+    private function recalculateInvoicePaymentStatus(int $invoiceId): void
     {
-        $invoice = Database::fetchOne('SELECT id, total, payment_status FROM invoices WHERE id = ?', [$invoiceId]);
-        if (!$invoice) {
+        $invoice = Database::fetchOne(
+            'SELECT id, total, payment_status, sent_date, due_date FROM invoices WHERE id = ?',
+            [$invoiceId]
+        );
+        if (!$invoice || ($invoice['payment_status'] ?? '') === 'geannuleerd') {
             return;
         }
 
-        // Tel totaal ontvangen betalingen
         $paid = Database::fetchOne(
-            'SELECT COALESCE(SUM(ABS(amount)), 0) as total_paid FROM coda_transactions WHERE matched_invoice_id = ? AND is_reconciled = 1 AND amount > 0',
+            'SELECT COALESCE(SUM(amount), 0) AS total_paid, MAX(transaction_date) AS last_paid_date
+             FROM coda_transactions
+             WHERE matched_invoice_id = ? AND is_reconciled = 1 AND amount > 0',
             [$invoiceId]
         );
         $totalPaid = (float) ($paid['total_paid'] ?? 0);
 
-        $invoiceTotal = (float) $invoice['total'];
+        $status = self::computePaymentStatus(
+            (float) $invoice['total'],
+            $totalPaid,
+            (string) $invoice['payment_status'],
+            $invoice['sent_date'] ?? null,
+            $invoice['due_date'] ?? null
+        );
+        $paidDate = $status === 'betaald'
+            ? (($paid['last_paid_date'] ?? null) ?: date('Y-m-d'))
+            : null;
 
-        if ($totalPaid >= $invoiceTotal - 0.01) {
-            Database::execute("UPDATE invoices SET payment_status = 'betaald', paid_date = COALESCE(?, CURDATE()) WHERE id = ? AND payment_status != 'betaald'", [$paidDate, $invoiceId]);
-        } elseif ($totalPaid > 0) {
-            Database::execute("UPDATE invoices SET payment_status = 'deels_betaald' WHERE id = ? AND payment_status NOT IN ('betaald', 'deels_betaald')", [$invoiceId]);
-        }
+        Database::execute(
+            'UPDATE invoices SET payment_status = ?, paid_date = ? WHERE id = ?',
+            [$status, $paidDate, $invoiceId]
+        );
     }
 
     // ═══ BESTANDEN ══════════════════════════════════════════════════════
@@ -570,16 +667,30 @@ class CodaService
             throw new \RuntimeException('CODA bestand niet gevonden');
         }
 
-        // Kasboekboekingen blijven staan (immutable); eerst ontkoppelen via unreconcile
-        $reconciled = Database::fetchAll(
-            'SELECT id FROM coda_transactions WHERE coda_file_id = ? AND is_reconciled = 1',
-            [$id]
-        );
-        foreach ($reconciled as $row) {
-            $this->unreconcileTransaction((int)$row['id']);
+        // Kasboekboekingen blijven staan (immutable); eerst ontkoppelen via
+        // unreconcile (herberekent ook de factuurstatussen), alles atomair.
+        $ownTx = !Database::inTransaction();
+        if ($ownTx) {
+            Database::beginTransaction();
         }
-
-        Database::execute('DELETE FROM coda_files WHERE id = ?', [$id]);
+        try {
+            $reconciled = Database::fetchAll(
+                'SELECT id FROM coda_transactions WHERE coda_file_id = ? AND is_reconciled = 1',
+                [$id]
+            );
+            foreach ($reconciled as $row) {
+                $this->unreconcileTransaction((int)$row['id']);
+            }
+            Database::execute('DELETE FROM coda_files WHERE id = ?', [$id]);
+            if ($ownTx) {
+                Database::commit();
+            }
+        } catch (\Throwable $e) {
+            if ($ownTx) {
+                Database::rollback();
+            }
+            throw $e;
+        }
     }
 
     // ═══ TRANSACTIES ════════════════════════════════════════════════════
