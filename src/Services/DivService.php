@@ -30,8 +30,7 @@ class DivService
      */
     public function getSettings(): array
     {
-        $stmt = $this->db->query('SELECT * FROM div_settings WHERE id = 1');
-        $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+        $row = Database::fetchOne('SELECT * FROM div_settings WHERE id = 1');
 
         if (!$row) {
             $this->db->exec("INSERT IGNORE INTO div_settings (id, enterprise_number, is_active) VALUES (1, '', 0)");

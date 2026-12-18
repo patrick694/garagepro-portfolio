@@ -63,7 +63,7 @@ class Config
             // Generate a persistent random secret if none configured
             $secretFile = dirname(__DIR__, 2) . '/.jwt_secret';
             if (file_exists($secretFile)) {
-                $jwtSecret = trim(file_get_contents($secretFile));
+                $jwtSecret = trim((string) file_get_contents($secretFile));
             } else {
                 $jwtSecret = bin2hex(random_bytes(32));
                 @file_put_contents($secretFile, $jwtSecret);

@@ -109,7 +109,7 @@ class Database
      */
     public static function lastInsertId(): string
     {
-        return self::getInstance()->lastInsertId();
+        return (string) self::getInstance()->lastInsertId();
     }
 
     /**

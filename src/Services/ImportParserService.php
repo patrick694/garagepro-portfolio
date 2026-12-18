@@ -37,7 +37,7 @@ class ImportParserService
             return ['error' => 'pdftotext extractie mislukt', 'type' => 'pdf'];
         }
 
-        $text = file_get_contents($tmpFile);
+        $text = (string) file_get_contents($tmpFile);
         unlink($tmpFile);
 
         $result = ['type' => 'pdf', 'raw_text' => mb_substr($text, 0, 5000)];
@@ -49,7 +49,7 @@ class ImportParserService
      */
     public function parseXml(string $path): array
     {
-        $content = file_get_contents($path);
+        $content = (string) file_get_contents($path);
         if (str_contains($content, 'urn:oasis:names:specification:ubl') || str_contains($content, 'Invoice-2')) {
             return $this->parseUblXml($path);
         }
@@ -67,7 +67,8 @@ class ImportParserService
 
         $getVal = function (string $expr) use ($xpath): ?string {
             $nodes = $xpath->query($expr);
-            return ($nodes && $nodes->length > 0) ? trim($nodes->item(0)->textContent) : null;
+            $node = ($nodes && $nodes->length > 0) ? $nodes->item(0) : null;
+            return $node instanceof \DOMNode ? trim($node->textContent) : null;
         };
 
         $result = [
@@ -107,8 +108,12 @@ class ImportParserService
                 $lineXpath->registerNamespace('cac', 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
 
                 $getLineVal = function (string $expr) use ($lineXpath, $lineNode): ?string {
-                    $nodes = $lineXpath->query($expr, $lineNode);
-                    return ($nodes && $nodes->length > 0) ? trim($nodes->item(0)->textContent) : null;
+                    $nodes = $lineXpath->query(
+                        $expr,
+                        $lineNode instanceof \DOMNode ? $lineNode : null
+                    );
+                    $node = ($nodes && $nodes->length > 0) ? $nodes->item(0) : null;
+                    return $node instanceof \DOMNode ? trim($node->textContent) : null;
                 };
 
                 $amount = (float)($getLineVal('cbc:LineExtensionAmount') ?? 0);
@@ -141,7 +146,7 @@ class ImportParserService
      */
     public function parseHtml(string $path): array
     {
-        $content = file_get_contents($path);
+        $content = (string) file_get_contents($path);
         $text = html_entity_decode(strip_tags($content), ENT_QUOTES, 'UTF-8');
         $text = preg_replace('/\s+/', ' ', $text);
         $result = ['type' => 'html', 'raw_text' => mb_substr($text, 0, 5000)];

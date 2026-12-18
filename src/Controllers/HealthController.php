@@ -149,7 +149,7 @@ class HealthController extends Controller
     {
         try {
             $db  = Database::getInstance();
-            $row = $db->query("SELECT VERSION() AS v, DATABASE() AS db")->fetch(\PDO::FETCH_ASSOC);
+            $row = Database::fetchOne('SELECT VERSION() AS v, DATABASE() AS db');
             return [
                 'ok'      => true,
                 'version' => $row['v'] ?? null,
@@ -166,17 +166,19 @@ class HealthController extends Controller
             $db = Database::getInstance();
 
             // Controleer of de jobs-tabel bestaat
-            $tables = $db->query("SHOW TABLES LIKE 'jobs'")->fetchAll();
+            $tables = Database::fetchAll("SHOW TABLES LIKE 'jobs'");
             if (empty($tables)) {
                 return ['status' => 'warning', 'message' => 'jobs-tabel niet gevonden'];
             }
 
-            $pending = (int)$db->query("SELECT COUNT(*) FROM jobs WHERE status = 'pending'")->fetchColumn();
-            $failed  = (int)$db->query("SELECT COUNT(*) FROM failed_jobs")->fetchColumn();
-            $stuck   = (int)$db->query(
-                "SELECT COUNT(*) FROM jobs WHERE status = 'processing'
+            $pending = (int) (Database::fetchOne(
+                "SELECT COUNT(*) AS c FROM jobs WHERE status = 'pending'"
+            )['c'] ?? 0);
+            $failed  = (int) (Database::fetchOne('SELECT COUNT(*) AS c FROM failed_jobs')['c'] ?? 0);
+            $stuck   = (int) (Database::fetchOne(
+                "SELECT COUNT(*) AS c FROM jobs WHERE status = 'processing'
                  AND created_at < NOW() - INTERVAL 30 MINUTE"
-            )->fetchColumn();
+            )['c'] ?? 0);
 
             $status = 'ok';
             if ($failed > 10) {

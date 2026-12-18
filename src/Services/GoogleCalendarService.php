@@ -56,7 +56,7 @@ class GoogleCalendarService extends Service
     public function getAuthUrl(int $userId): string
     {
         // Build signed state to prevent CSRF attacks
-        $stateData = json_encode([
+        $stateData = (string) json_encode([
             'user_id' => $userId,
             'nonce' => bin2hex(random_bytes(16)),
             'ts' => time(),

@@ -92,6 +92,7 @@ class PeppolService extends Service
     /**
      * Get Storecove API base URL
      */
+    /** @return non-empty-string */
     private function getApiUrl(): string
     {
         $s = $this->getSettings();
@@ -433,7 +434,7 @@ class PeppolService extends Service
         if ($method === 'POST') {
             curl_setopt($ch, CURLOPT_POST, true);
             if ($body) {
-                curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($body));
+                curl_setopt($ch, CURLOPT_POSTFIELDS, (string) json_encode($body));
             }
         }
 
@@ -446,7 +447,7 @@ class PeppolService extends Service
             throw new \RuntimeException("Storecove API fout: {$curlError}");
         }
 
-        $response = json_decode($responseBody ?: '{}', true) ?: [];
+        $response = json_decode(is_string($responseBody) && $responseBody !== '' ? $responseBody : '{}', true) ?: [];
 
         if ($httpCode >= 400) {
             $errorMsg = $response['errors'][0] ?? $response['error'] ?? $response['message'] ?? "HTTP {$httpCode}";

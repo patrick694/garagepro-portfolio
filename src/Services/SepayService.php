@@ -142,7 +142,13 @@ CiomXPrKbr6nkxHM1EMuP47kCBf/LsQP
         ];
 
         $csr = openssl_csr_new($dn, $res);
+        if (!$csr instanceof \OpenSSLCertificateSigningRequest) {
+            throw new \RuntimeException('CSR genereren mislukt');
+        }
         $cert = openssl_csr_sign($csr, null, $res, 365 * 30); // 30 years
+        if ($cert === false) {
+            throw new \RuntimeException('Certificaat ondertekenen mislukt');
+        }
 
         $publicCert = '';
         openssl_x509_export($cert, $publicCert);
@@ -617,10 +623,12 @@ CiomXPrKbr6nkxHM1EMuP47kCBf/LsQP
         }
 
         if ($httpCode !== 200) {
-            throw new \RuntimeException("WECR fout (HTTP {$httpCode}): " . substr($response, 0, 500));
+            throw new \RuntimeException(
+                "WECR fout (HTTP {$httpCode}): " . substr((string) $response, 0, 500)
+            );
         }
 
-        return $response;
+        return (string) $response;
     }
 
     // ── XML Response Parsing ──────────────────────────────────────────

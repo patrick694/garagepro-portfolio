@@ -35,12 +35,10 @@ class UserController extends Controller
         try {
             $this->requireRole('admin');
 
-            $db = Database::getInstance();
-            $stmt = $db->query(
-                'SELECT id, email, name, role, is_active, last_login, created_at, updated_at 
+            $users = Database::fetchAll(
+                'SELECT id, email, name, role, is_active, last_login, created_at, updated_at
                  FROM users ORDER BY created_at DESC'
             );
-            $users = $stmt->fetchAll(\PDO::FETCH_ASSOC);
 
             // Cast types
             foreach ($users as &$u) {

@@ -93,6 +93,7 @@ class CarPassService extends Service
     /**
      * Get API base URL based on sandbox setting
      */
+    /** @return non-empty-string */
     private function getApiUrl(): string
     {
         $settings = $this->getSettings();
@@ -717,7 +718,7 @@ class CarPassService extends Service
         if ($method === 'POST') {
             curl_setopt($ch, CURLOPT_POST, true);
             if ($data !== null) {
-                curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($data));
+                curl_setopt($ch, CURLOPT_POSTFIELDS, (string) json_encode($data));
             }
         }
 

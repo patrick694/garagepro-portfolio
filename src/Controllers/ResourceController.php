@@ -278,6 +278,7 @@ abstract class ResourceController extends Controller
             return null;
         }
 
+        /** @var \GaragePro\Validators\BaseValidator $validator */
         $validator = new ($this->validatorClass)();
 
         $isValid = $isNew

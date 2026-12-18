@@ -175,6 +175,6 @@ class CarPassActivityMapper
     {
         $lower  = mb_strtolower($text);
         $parts  = preg_split('/[^a-z0-9]+/', $lower, -1, PREG_SPLIT_NO_EMPTY);
-        return array_values(array_filter($parts, fn($t) => strlen($t) >= 3));
+        return array_values(array_filter($parts ?: [], fn($t) => strlen($t) >= 3));
     }
 }

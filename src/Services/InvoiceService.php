@@ -189,7 +189,7 @@ class InvoiceService extends Service
         // (prefix uit instellingen), dus geen MAX(id)-race.
         $invoiceNumber = 'TMP-' . bin2hex(random_bytes(8));
         $today = date('Y-m-d');
-        $dueDate = date('Y-m-d', strtotime('+' . CompanySettings::paymentDays() . ' days'));
+        $dueDate = date('Y-m-d', (int) strtotime('+' . CompanySettings::paymentDays() . ' days'));
 
         $db->beginTransaction();
 

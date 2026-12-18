@@ -173,7 +173,7 @@ class JobQueue
     public static function retry(int $failedJobId): int
     {
         $db  = Database::getInstance();
-        $row = $db->query("SELECT * FROM failed_jobs WHERE id = {$failedJobId}")->fetch(\PDO::FETCH_ASSOC);
+        $row = Database::fetchOne("SELECT * FROM failed_jobs WHERE id = {$failedJobId}");
 
         if (!$row) {
             throw new \RuntimeException("Mislukte job #{$failedJobId} niet gevonden.");
@@ -197,12 +197,14 @@ class JobQueue
     {
         $db = Database::getInstance();
 
-        $pending = $db->query(
+        $pending = Database::fetchAll(
             "SELECT queue, COUNT(*) AS count FROM jobs WHERE status = 'pending' GROUP BY queue"
-        )->fetchAll(\PDO::FETCH_ASSOC);
+        );
 
-        $failed = (int) $db->query("SELECT COUNT(*) FROM failed_jobs")->fetchColumn();
-        $done   = (int) $db->query("SELECT COUNT(*) FROM jobs WHERE status = 'done'")->fetchColumn();
+        $failed = (int) (Database::fetchOne('SELECT COUNT(*) AS c FROM failed_jobs')['c'] ?? 0);
+        $done   = (int) (Database::fetchOne(
+            "SELECT COUNT(*) AS c FROM jobs WHERE status = 'done'"
+        )['c'] ?? 0);
 
         return [
             'pending_by_queue' => array_column($pending, 'count', 'queue'),
@@ -217,9 +219,9 @@ class JobQueue
      */
     public static function listFailed(int $limit = 50): array
     {
-        return Database::getInstance()->query(
+        return Database::fetchAll(
             "SELECT * FROM failed_jobs ORDER BY failed_at DESC LIMIT {$limit}"
-        )->fetchAll(\PDO::FETCH_ASSOC);
+        );
     }
 
     /**

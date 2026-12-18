@@ -21,7 +21,7 @@ class Request
     public function __construct()
     {
         $this->method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-        $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+        $path = (string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
         // Strip the /garagepro sub-path prefix added by Apache Alias
         $basePath = '/garagepro';
         if (str_starts_with($path, $basePath)) {
@@ -31,7 +31,7 @@ class Request
         $this->query = $_GET;
         $this->post = $_POST;
         $this->headers = $this->parseHeaders();
-        $this->body = file_get_contents('php://input');
+        $this->body = file_get_contents('php://input') ?: null;
     }
 
     public function getMethod(): string

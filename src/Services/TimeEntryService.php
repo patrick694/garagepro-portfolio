@@ -34,9 +34,9 @@ class TimeEntryService
             return $active;
         }
 
-        $wo = $this->db->query(
+        $wo = Database::fetchOne(
             "SELECT assigned_to, monteur_name, workorder_number FROM workorders WHERE id = {$workorderId} LIMIT 1"
-        )->fetch(\PDO::FETCH_ASSOC);
+        );
 
         if (!$wo) {
             error_log("[TimeEntryService] Werkorder #{$workorderId} niet gevonden");

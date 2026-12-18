@@ -65,7 +65,7 @@ class ImportIncomingController extends Controller
                         'filename' => $f,
                         'type'     => $ext,
                         'size'     => filesize($dir . '/' . $f),
-                        'modified' => date('Y-m-d H:i:s', filemtime($dir . '/' . $f)),
+                        'modified' => date('Y-m-d H:i:s', (int) filemtime($dir . '/' . $f)),
                         'subdir'   => $subdir,
                     ];
                 }

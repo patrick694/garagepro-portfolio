@@ -204,11 +204,11 @@ class AutomationService
                 try {
                     $oldEnd = $contract['end_date'];
                     $period = $this->frequencyToInterval($contract['frequency'] ?? 'jaarlijks');
-                    $newStart = date('Y-m-d', strtotime($oldEnd . ' +1 day'));
-                    $newEnd = date('Y-m-d', strtotime($oldEnd . " + {$period}"));
+                    $newStart = date('Y-m-d', (int) strtotime($oldEnd . ' +1 day'));
+                    $newEnd = date('Y-m-d', (int) strtotime($oldEnd . " + {$period}"));
                     while ($newEnd < date('Y-m-d')) {
-                        $newStart = date('Y-m-d', strtotime($newEnd . ' +1 day'));
-                        $newEnd = date('Y-m-d', strtotime($newEnd . " + {$period}"));
+                        $newStart = date('Y-m-d', (int) strtotime($newEnd . ' +1 day'));
+                        $newEnd = date('Y-m-d', (int) strtotime($newEnd . " + {$period}"));
                     }
 
                     Database::execute(

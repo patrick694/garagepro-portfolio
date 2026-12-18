@@ -242,7 +242,7 @@ class AuthController extends Controller
                 );
                 return $this->unauthorized('Ongeldig of verlopen token');
             }
-            if ($result['status'] !== 'ok') {
+            if ($result['status'] !== 'ok' || !isset($result['user_id'], $result['family_id'], $result['token'])) {
                 return $this->unauthorized('Ongeldig of verlopen token');
             }
 

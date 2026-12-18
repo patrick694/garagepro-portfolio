@@ -102,7 +102,7 @@ class NotificationController extends Controller
 
             if ($result['success']) {
                 return $this->success([
-                    'message' => $result['message'],
+                    'message' => $result['message'] ?? 'Verzonden',
                 ]);
             }
 

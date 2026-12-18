@@ -218,7 +218,7 @@ class GmailService extends Service
             $headers .= "Content-Type: multipart/mixed; boundary=\"{$mixed}\"\r\n";
             $inner = $this->buildMimeMessage($from, $to, $subject, $textBody, $htmlBody);
             $innerBody = substr($inner, strpos($inner, "\r\n\r\n") + 4);
-            $innerHeaders = substr($inner, 0, strpos($inner, "\r\n\r\n"));
+            $innerHeaders = substr($inner, 0, (int) strpos($inner, "\r\n\r\n"));
             $contentType = '';
             foreach (explode("\r\n", $innerHeaders) as $line) {
                 if (stripos($line, 'Content-Type:') === 0) {

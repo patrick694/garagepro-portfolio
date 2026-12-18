@@ -179,7 +179,7 @@ class InvoiceController extends ResourceController
         $data['type'] = $data['type'] ?? 'factuur';
         $data['issue_date'] = $data['issue_date'] ?? date('Y-m-d');
         $data['due_date'] = $data['due_date']
-            ?? date('Y-m-d', strtotime($data['issue_date'] . ' +' . CompanySettings::paymentDays() . ' days'));
+            ?? date('Y-m-d', (int) strtotime($data['issue_date'] . ' +' . CompanySettings::paymentDays() . ' days'));
 
         $totals = self::computeManualTotals(
             $lines,

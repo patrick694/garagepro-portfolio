@@ -62,6 +62,9 @@ class ReportingService
     public function exportToCSV(array $data): string
     {
         $output = fopen('php://temp', 'r+');
+        if ($output === false) {
+            return '';
+        }
 
         // UTF-8 BOM voor correcte Excel-weergave (Belgisch/Nederlands)
         fwrite($output, "\xEF\xBB\xBF");
@@ -94,7 +97,7 @@ class ReportingService
         $csv = stream_get_contents($output);
         fclose($output);
 
-        return $csv;
+        return (string) $csv;
     }
 
     // -------------------------------------------------------------------------
@@ -186,7 +189,7 @@ class ReportingService
             $key = date('Y-m-01', strtotime("-{$i} months"));
             $omzet6m[] = $byMonth[$key] ?? [
                 'maand' => $key,
-                'maand_label' => date('Y-m', strtotime($key)),
+                'maand_label' => date('Y-m', (int) strtotime($key)),
                 'aantal_facturen' => 0,
                 'omzet_ex_btw' => 0,
                 'btw_bedrag' => 0,

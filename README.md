@@ -177,8 +177,8 @@ status workflow, all 20 modules seeded with fictional demo data, and a
 verified end-to-end flow (customer -> vehicle -> work order -> invoice
 -> payment).
 
-Quality gates on every push (PHP 8.4 + 8.5): 215 PHPUnit 13 tests,
-PHPStan level 6 with zero errors (no baseline; iterable value types
+Quality gates on every push (PHP 8.4 + 8.5): 228 PHPUnit 13 tests,
+PHPStan level 7 with zero errors (no baseline; iterable value types
 exempted), PSR-12 code style, composer audit, a gitleaks secrets scan
 and a Docker boot test from an empty database (health, login, settings).
 
@@ -193,11 +193,15 @@ logic, frontend, docs and CI items.
 - [x] CI running tests, PHPStan and PHPCS on every push
 - [x] Screenshots
 - [x] Short demo walkthrough
-- [x] PHPStan level 6 (iterable value types exempted)
+- [x] PHPStan level 7 (iterable value types exempted)
 - [x] Full audit fixes (security, UI contract, logic guards) — v1.0.1–v1.0.4
 - [x] Second audit (v2) in six batches: migrations, CODA, CRUD guards, refresh flow, security, P2/P3 + CI docker-boot/gitleaks/audit
 - [x] Vertical-slice UI test of all modules; create/edit verified per module
 - [x] Live demo deployment (Tailscale Funnel, daily reset)
+- [x] Improvement round: complete/atomic backup-restore, multi-tab refresh
+  serialization, accessibility, CHECK constraints + index cleanup (v35),
+  full OpenAPI coverage (289 operations, generator + coverage test),
+  GET /auth/me + PATCH aliases, PHPStan level 7
 
 ## License
 
