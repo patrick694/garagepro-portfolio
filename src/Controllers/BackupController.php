@@ -10,23 +10,114 @@ use GaragePro\Core\Response;
 
 /**
  * BackupController — Full database backup/restore via API
+ *
+ * De backup bevat alle bedrijfs- en instellingstabellen. Bewust
+ * uitgesloten (credentials/sessies/techniek, nooit in een JSON-export):
+ * users, customer_portal_accounts, customer_portal_log,
+ * google_calendar_tokens, refresh_tokens, token_blacklist, rate_limits,
+ * jobs, failed_jobs, schema_migrations en backup_log. Geheime velden in
+ * meegeëxporteerde tabellen worden gemaskeerd (zie MASKED_FIELDS) en bij
+ * restore nooit als letterlijke '[masked]' teruggezet: de bestaande
+ * waarde in de database blijft dan behouden.
  */
 class BackupController extends Controller
 {
-    /**
-     * All tables to include in a full backup.
-     */
-    private array $tables = [
+    /** @var string[] Alle tabellen in een volledige backup. */
+    private const TABLES = [
         'customers', 'vehicles', 'workorders', 'workorder_lines',
-        'invoices', 'invoice_lines', 'suppliers', 'supplier_contacts', 'supplier_credentials',
+        'workorder_status_history', 'workorder_revisions', 'customer_approvals',
+        'invoices', 'invoice_lines', 'invoice_emails',
+        'suppliers', 'supplier_contacts', 'supplier_credentials',
         'orders', 'order_items', 'order_status_history',
         'stock_items', 'stock_movements',
         'employees', 'planning_items', 'time_entries',
         'replacement_vehicles', 'contracts', 'car_hotel_spots',
         'garage_register', 'garage_register_audit',
         'cashbook_entries', 'fleet_vehicles',
-        'notifications_log',
+        'notifications', 'notifications_log',
+        'coda_files', 'coda_statements', 'coda_transactions', 'coda_settings',
+        'carpass_activities', 'carpass_observations', 'carpass_settings',
+        'company_settings', 'status_definitions',
+        'peppol_settings', 'peppol_log',
+        'sepay_settings', 'sepay_transactions',
+        'div_settings',
+        'quote_portal_emails', 'quote_signatures',
     ];
+
+    /** @var array<string, string[]> Geheime velden per tabel: maskeren bij export. */
+    private const MASKED_FIELDS = [
+        'supplier_credentials' => ['api_key', 'password', 'auth_token'],
+        'peppol_settings' => ['api_key'],
+        'sepay_settings' => ['private_key'],
+        'div_settings' => ['webdiv_password'],
+        'carpass_settings' => ['password'],
+    ];
+
+    private const MASK = '[masked]';
+
+    /** @return string[] */
+    public static function tables(): array
+    {
+        return self::TABLES;
+    }
+
+    /** @return array<string, string[]> */
+    public static function maskedFields(): array
+    {
+        return self::MASKED_FIELDS;
+    }
+
+    /**
+     * Maskeer geheime velden in één exportrij. coda_settings is key/value:
+     * waarden waarvan de sleutel naar een geheim verwijst worden gemaskeerd.
+     *
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    public static function maskRow(string $table, array $row): array
+    {
+        foreach (self::MASKED_FIELDS[$table] ?? [] as $field) {
+            if (!empty($row[$field])) {
+                $row[$field] = self::MASK;
+            }
+        }
+        if ($table === 'coda_settings' && !empty($row['setting_value'])) {
+            $key = (string) ($row['setting_key'] ?? '');
+            if (preg_match('/pass|secret|token|api[_-]?key/i', $key) === 1) {
+                $row['setting_value'] = self::MASK;
+            }
+        }
+        return $row;
+    }
+
+    /**
+     * Maak één restore-rij veilig: alleen bestaande kolommen, en gemaskeerde
+     * waarden worden vervangen door de huidige databasewaarde (of weggelaten
+     * als die er niet is) zodat een restore nooit '[masked]' als credential
+     * opslaat en bestaande secrets niet wist.
+     *
+     * @param array<string, mixed> $row
+     * @param string[] $knownColumns
+     * @param array<string, mixed>|null $existingRow
+     * @return array<string, mixed>
+     */
+    public static function sanitizeRestoreRow(array $row, array $knownColumns, ?array $existingRow = null): array
+    {
+        $clean = [];
+        foreach ($row as $col => $value) {
+            if (!in_array($col, $knownColumns, true)) {
+                continue;
+            }
+            if ($value === self::MASK) {
+                if ($existingRow !== null && array_key_exists($col, $existingRow)) {
+                    $clean[$col] = $existingRow[$col];
+                }
+                continue;
+            }
+            $clean[$col] = $value;
+        }
+        return $clean;
+    }
 
     /**
      * GET /api/v1/backup — Full JSON dump of all tables
@@ -37,26 +128,22 @@ class BackupController extends Controller
             $user = $this->requireRole('admin');
 
             $backup = [
-                'version' => '3.0',
+                'version' => '3.1',
                 'created_at' => date('Y-m-d H:i:s'),
                 'created_by' => $user['name'] ?? $user['email'] ?? 'system',
+                'tables_included' => self::TABLES,
+                'note' => 'Gebruikers, sessies/tokens en portal-accounts zijn bewust '
+                    . 'uitgesloten; geheime velden zijn gemaskeerd.',
                 'tables' => [],
             ];
 
-            foreach ($this->tables as $table) {
+            foreach (self::TABLES as $table) {
                 try {
                     $rows = Database::fetchAll("SELECT * FROM {$table}");
-                    if ($table === 'supplier_credentials') {
-                        foreach ($rows as &$row) {
-                            foreach (['api_key', 'password', 'auth_token'] as $field) {
-                                if (!empty($row[$field])) {
-                                    $row[$field] = '[masked]';
-                                }
-                            }
-                        }
-                        unset($row);
-                    }
-                    $backup['tables'][$table] = $rows;
+                    $backup['tables'][$table] = array_map(
+                        fn (array $row): array => self::maskRow($table, $row),
+                        $rows
+                    );
                 } catch (\Exception $e) {
                     // Table might not exist yet
                     $backup['tables'][$table] = [];
@@ -67,7 +154,7 @@ class BackupController extends Controller
             try {
                 Database::execute(
                     "INSERT INTO backup_log (type, tables_included, created_by) VALUES (?, ?, ?)",
-                    ['full', implode(',', $this->tables), $backup['created_by']]
+                    ['full', implode(',', self::TABLES), $backup['created_by']]
                 );
             } catch (\Exception $e) {
                 // backup_log table might not exist
@@ -85,11 +172,14 @@ class BackupController extends Controller
      * Body: { "tables": { "customers": [...], "vehicles": [...], ... }, "mode": "replace"|"merge" }
      * - replace: truncate table first, then insert all
      * - merge: skip existing IDs, insert new ones
+     *
+     * Atomisch: faalt één tabel, dan rolt de volledige restore terug en
+     * blijft de database ongewijzigd (geen halve restore meer).
      */
     public function restore(): Response
     {
         try {
-            $user = $this->requireRole('admin');
+            $this->requireRole('admin');
             $data = $this->getRequest()->getJson();
 
             if (empty($data['tables']) || !is_array($data['tables'])) {
@@ -120,61 +210,106 @@ class BackupController extends Controller
                     }
                 }
             }
+
             $results = [];
+            $hasError = false;
 
             Database::beginTransaction();
+            try {
+                // Disable FK checks during restore
+                Database::execute("SET FOREIGN_KEY_CHECKS = 0");
 
-            // Disable FK checks during restore
-            Database::execute("SET FOREIGN_KEY_CHECKS = 0");
-
-            foreach ($data['tables'] as $table => $rows) {
-                if (!in_array($table, $this->tables)) {
-                    $results[$table] = ['status' => 'skipped', 'reason' => 'unknown table'];
-                    continue;
-                }
-
-                try {
-                    if ($mode === 'replace') {
-                        Database::execute("DELETE FROM {$table}");
+                foreach ($data['tables'] as $table => $rows) {
+                    if (!in_array($table, self::TABLES, true)) {
+                        $results[$table] = ['status' => 'skipped', 'reason' => 'unknown table'];
+                        continue;
                     }
 
-                    $inserted = 0;
-                    foreach ($rows as $row) {
-                        if (empty($row)) {
-                            continue;
+                    try {
+                        $knownColumns = $this->tableColumns($table);
+                        if ($knownColumns === []) {
+                            throw new \RuntimeException("Tabel {$table} bestaat niet");
                         }
 
-                        // Sanitize column names to prevent SQL injection
-                        $sanitizedColumns = [];
-                        foreach (array_keys($row) as $col) {
-                            if (!preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', $col)) {
-                                continue 2; // skip rows with invalid column names
+                        // Bestaande rijen bewaren om gemaskeerde secrets te behouden
+                        // (alleen nodig voor tabellen met gemaskeerde velden).
+                        $existingById = [];
+                        $hasMasked = isset(self::MASKED_FIELDS[$table]) || $table === 'coda_settings';
+                        if ($hasMasked && in_array('id', $knownColumns, true)) {
+                            foreach (Database::fetchAll("SELECT * FROM {$table}") as $existing) {
+                                $existingById[(string) $existing['id']] = $existing;
                             }
-                            $sanitizedColumns[] = "`{$col}`";
                         }
 
-                        $columns = implode(', ', $sanitizedColumns);
-                        $placeholders = implode(', ', array_fill(0, count($row), '?'));
-
-                        if ($mode === 'merge') {
-                            $sql = "INSERT IGNORE INTO {$table} ({$columns}) VALUES ({$placeholders})";
-                        } else {
-                            $sql = "INSERT INTO {$table} ({$columns}) VALUES ({$placeholders})";
+                        if ($mode === 'replace') {
+                            Database::execute("DELETE FROM {$table}");
                         }
 
-                        Database::execute($sql, array_values($row));
-                        $inserted++;
+                        $inserted = 0;
+                        foreach ($rows as $row) {
+                            if (empty($row)) {
+                                continue;
+                            }
+                            $existing = isset($row['id'])
+                                ? ($existingById[(string) $row['id']] ?? null)
+                                : null;
+                            $clean = self::sanitizeRestoreRow($row, $knownColumns, $existing);
+                            if ($clean === []) {
+                                continue;
+                            }
+
+                            $columns = implode(
+                                ', ',
+                                array_map(fn (string $col): string => "`{$col}`", array_keys($clean))
+                            );
+                            $placeholders = implode(', ', array_fill(0, count($clean), '?'));
+                            $verb = $mode === 'merge' ? 'INSERT IGNORE' : 'INSERT';
+
+                            Database::execute(
+                                "{$verb} INTO {$table} ({$columns}) VALUES ({$placeholders})",
+                                array_values($clean)
+                            );
+                            $inserted++;
+                        }
+
+                        $results[$table] = ['status' => 'ok', 'rows' => $inserted];
+                    } catch (\Exception $e) {
+                        $this->logger->error(
+                            'Restore table error',
+                            ['table' => $table, 'error' => $e->getMessage()]
+                        );
+                        $results[$table] = ['status' => 'error', 'message' => 'Import mislukt'];
+                        $hasError = true;
+                        break;
                     }
-
-                    $results[$table] = ['status' => 'ok', 'rows' => $inserted];
-                } catch (\Exception $e) {
-                    $this->logger->error('Restore table error', ['table' => $table, 'error' => $e->getMessage()]);
-                    $results[$table] = ['status' => 'error', 'message' => 'Import mislukt'];
                 }
-            }
 
-            Database::execute("SET FOREIGN_KEY_CHECKS = 1");
-            Database::commit();
+                Database::execute("SET FOREIGN_KEY_CHECKS = 1");
+
+                if ($hasError) {
+                    Database::rollback();
+                    return $this->error(
+                        'Restore mislukt — geen wijzigingen doorgevoerd',
+                        'RESTORE_FAILED',
+                        $results,
+                        422
+                    );
+                }
+
+                Database::commit();
+            } catch (\Throwable $e) {
+                try {
+                    Database::execute("SET FOREIGN_KEY_CHECKS = 1");
+                } catch (\Throwable) {
+                    // FK-checks herstellen mag de oorspronkelijke fout niet maskeren
+                }
+                try {
+                    Database::rollback();
+                } catch (\Throwable) {
+                    // idem
+                }
+                throw $e;
+            }
 
             return $this->success([
                 'message' => 'Restore voltooid',
@@ -189,6 +324,17 @@ class BackupController extends Controller
             }
             return $this->handleInternalError('Restore error', $e);
         }
+    }
+
+    /** @return string[] Kolomnamen van een tabel (leeg als ze niet bestaat). */
+    private function tableColumns(string $table): array
+    {
+        $rows = Database::fetchAll(
+            'SELECT COLUMN_NAME AS name FROM information_schema.COLUMNS '
+            . 'WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?',
+            [$table]
+        );
+        return array_map(fn (array $row): string => (string) $row['name'], $rows);
     }
 
     /**
