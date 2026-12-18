@@ -182,7 +182,7 @@ PHPStan level 6 with zero errors (no baseline; iterable value types
 exempted), PSR-12 code style, composer audit, a gitleaks secrets scan
 and a Docker boot test from an empty database (health, login, settings).
 
-Latest release: **v1.0.6** — JWT refresh-token rotation with reuse
+Latest release: **v1.0.7** — JWT refresh-token rotation with reuse
 detection, PHP 8.4, and the live demo. Since then a second full audit
 (v2) was worked through in six batches: migration path for existing
 databases, CODA import/reconciliation, guard bypasses in generic CRUD,

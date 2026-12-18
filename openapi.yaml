@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: GaragePro REST API
-  version: "1.0.6"
+  version: "1.0.7"
   description: |
     REST API voor het GaragePro garage-managementsysteem.
 
@@ -256,6 +256,22 @@ paths:
         "422": {$ref: "#/components/responses/ValidationError"}
 
   /customers/{id}:
+    put:
+      tags: [Klanten]
+      summary: Bijwerken (customers)
+      operationId: CustomerController_update_put
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
     parameters: [{$ref: "#/components/parameters/IdPath"}]
     get:
       tags: [Klanten]
@@ -292,6 +308,22 @@ paths:
         "422": {$ref: "#/components/responses/ValidationError"}
 
   /vehicles/{id}:
+    put:
+      tags: [Voertuigen]
+      summary: Bijwerken (vehicles)
+      operationId: VehicleController_update_put
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
     parameters: [{$ref: "#/components/parameters/IdPath"}]
     get:
       tags: [Voertuigen]
@@ -332,6 +364,22 @@ paths:
         "422": {$ref: "#/components/responses/ValidationError"}
 
   /workorders/{id}:
+    put:
+      tags: [Werkorders]
+      summary: Bijwerken (workorders)
+      operationId: WorkorderController_update_put
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
     parameters: [{$ref: "#/components/parameters/IdPath"}]
     get:
       tags: [Werkorders]
@@ -389,6 +437,22 @@ paths:
         "422": {$ref: "#/components/responses/ValidationError"}
 
   /stock/{id}:
+    put:
+      tags: [Voorraad]
+      summary: Bijwerken (stock)
+      operationId: StockController_update_put
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
     parameters: [{$ref: "#/components/parameters/IdPath"}]
     get:
       tags: [Magazijn]
@@ -425,6 +489,33 @@ paths:
         "422": {$ref: "#/components/responses/ValidationError"}
 
   /employees/{id}:
+    put:
+      tags: [Medewerkers]
+      summary: Bijwerken (employees)
+      operationId: EmployeeController_update_put
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+    delete:
+      tags: [Medewerkers]
+      summary: Verwijderen (employees)
+      operationId: EmployeeController_destroy_delete
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
     parameters: [{$ref: "#/components/parameters/IdPath"}]
     get:
       tags: [Medewerkers]
@@ -460,6 +551,22 @@ paths:
         "422": {$ref: "#/components/responses/ValidationError"}
 
   /time-entries/{id}:
+    put:
+      tags: [Tijdregistratie]
+      summary: Bijwerken (time-entries)
+      operationId: TimeEntryController_update_put
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
     parameters: [{$ref: "#/components/parameters/IdPath"}]
     get:
       tags: [Tijdregistratie]
@@ -640,3 +747,3287 @@ paths:
                     properties:
                       status: {type: string, example: ok}
                       timestamp: {type: string, format: date-time}
+
+  /app-notifications:
+    get:
+      tags: [Notificaties]
+      summary: Lijst ophalen (app-notifications)
+      operationId: InAppNotificationController_index_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /app-notifications/cleanup:
+    post:
+      tags: [Notificaties]
+      summary: Cleanup (app-notifications)
+      operationId: InAppNotificationController_cleanup_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /app-notifications/generate:
+    post:
+      tags: [Notificaties]
+      summary: Generate (app-notifications)
+      operationId: InAppNotificationController_generate_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /app-notifications/read-all:
+    post:
+      tags: [Notificaties]
+      summary: Mark all read (app-notifications)
+      operationId: InAppNotificationController_markAllRead_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /app-notifications/unread-count:
+    get:
+      tags: [Notificaties]
+      summary: Unread count (app-notifications)
+      operationId: InAppNotificationController_unreadCount_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /app-notifications/{id}:
+    delete:
+      tags: [Notificaties]
+      summary: Verwijderen (app-notifications)
+      operationId: InAppNotificationController_delete_delete
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /app-notifications/{id}/read:
+    post:
+      tags: [Notificaties]
+      summary: Mark read (app-notifications)
+      operationId: InAppNotificationController_markRead_post
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /auth/register:
+    post:
+      tags: [Authenticatie]
+      summary: Register (auth)
+      operationId: AuthController_register_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /autocomplete/customers:
+    get:
+      tags: [Autocomplete]
+      summary: Customers (autocomplete)
+      operationId: AutocompleteController_customers_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /autocomplete/employees:
+    get:
+      tags: [Autocomplete]
+      summary: Employees (autocomplete)
+      operationId: AutocompleteController_employees_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /autocomplete/products:
+    get:
+      tags: [Autocomplete]
+      summary: Products (autocomplete)
+      operationId: AutocompleteController_products_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /autocomplete/suppliers:
+    get:
+      tags: [Autocomplete]
+      summary: Suppliers (autocomplete)
+      operationId: AutocompleteController_suppliers_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /autocomplete/vehicles:
+    get:
+      tags: [Autocomplete]
+      summary: Vehicles (autocomplete)
+      operationId: AutocompleteController_vehicles_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /autocomplete/workorders:
+    get:
+      tags: [Autocomplete]
+      summary: Workorders (autocomplete)
+      operationId: AutocompleteController_workorders_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /automation/backup:
+    post:
+      tags: [Automatisering]
+      summary: Backup (automation)
+      operationId: AutomationController_backup_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /automation/cleanup:
+    post:
+      tags: [Automatisering]
+      summary: Cleanup (automation)
+      operationId: AutomationController_cleanup_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /automation/contract-expiry:
+    post:
+      tags: [Automatisering]
+      summary: Contract expiry (automation)
+      operationId: AutomationController_contractExpiry_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /automation/keuring-reminders:
+    post:
+      tags: [Automatisering]
+      summary: Keuring reminders (automation)
+      operationId: AutomationController_keuringReminders_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /automation/low-stock:
+    post:
+      tags: [Automatisering]
+      summary: Low stock (automation)
+      operationId: AutomationController_lowStock_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /automation/overdue-invoices:
+    post:
+      tags: [Automatisering]
+      summary: Overdue invoices (automation)
+      operationId: AutomationController_overdueInvoices_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /backup:
+    get:
+      tags: [Backup]
+      summary: Export (backup)
+      operationId: BackupController_export_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /backup/history:
+    get:
+      tags: [Backup]
+      summary: History (backup)
+      operationId: BackupController_history_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /car-hotel:
+    get:
+      tags: [Car hotel]
+      summary: Lijst ophalen (car-hotel)
+      operationId: CarHotelController_index_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+    post:
+      tags: [Car hotel]
+      summary: Aanmaken (car-hotel)
+      operationId: CarHotelController_store_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /car-hotel/{id}:
+    get:
+      tags: [Car hotel]
+      summary: Detail ophalen (car-hotel)
+      operationId: CarHotelController_show_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    put:
+      tags: [Car hotel]
+      summary: Bijwerken (car-hotel)
+      operationId: CarHotelController_update_put
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+    delete:
+      tags: [Car hotel]
+      summary: Verwijderen (car-hotel)
+      operationId: CarHotelController_destroy_delete
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /carpass/activities:
+    get:
+      tags: [CarPass]
+      summary: Activities (carpass)
+      operationId: CarPassController_activities_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /carpass/confirm/{guid}:
+    post:
+      tags: [CarPass]
+      summary: Confirm (carpass)
+      operationId: CarPassController_confirm_post
+      parameters:
+        - {name: guid, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /carpass/correction/{guid}:
+    post:
+      tags: [CarPass]
+      summary: Correction (carpass)
+      operationId: CarPassController_correction_post
+      parameters:
+        - {name: guid, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /carpass/description/{guid}:
+    post:
+      tags: [CarPass]
+      summary: Submit description (carpass)
+      operationId: CarPassController_submitDescription_post
+      parameters:
+        - {name: guid, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /carpass/observations/{id}:
+    get:
+      tags: [CarPass]
+      summary: Observations (carpass)
+      operationId: CarPassController_observations_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /carpass/settings:
+    get:
+      tags: [CarPass]
+      summary: Get settings (carpass)
+      operationId: CarPassController_getSettings_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+    put:
+      tags: [CarPass]
+      summary: Update settings (carpass)
+      operationId: CarPassController_updateSettings_put
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /carpass/status/{guid}:
+    get:
+      tags: [CarPass]
+      summary: Status (carpass)
+      operationId: CarPassController_status_get
+      parameters:
+        - {name: guid, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /carpass/submit/{id}:
+    post:
+      tags: [CarPass]
+      summary: Submit (carpass)
+      operationId: CarPassController_submit_post
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /carpass/test:
+    post:
+      tags: [CarPass]
+      summary: Test connection (carpass)
+      operationId: CarPassController_testConnection_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /carpass/vhr/{guid}:
+    get:
+      tags: [CarPass]
+      summary: Vehicle history (carpass)
+      operationId: CarPassController_vehicleHistory_get
+      parameters:
+        - {name: guid, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /cashbook:
+    get:
+      tags: [Kasboek]
+      summary: Lijst ophalen (cashbook)
+      operationId: CashbookController_index_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+    post:
+      tags: [Kasboek]
+      summary: Aanmaken (cashbook)
+      operationId: CashbookController_store_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /cashbook/{id}:
+    get:
+      tags: [Kasboek]
+      summary: Detail ophalen (cashbook)
+      operationId: CashbookController_show_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    put:
+      tags: [Kasboek]
+      summary: Bijwerken (cashbook)
+      operationId: CashbookController_update_put
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+    delete:
+      tags: [Kasboek]
+      summary: Verwijderen (cashbook)
+      operationId: CashbookController_destroy_delete
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /coda/export:
+    get:
+      tags: [CODA]
+      summary: Export (coda)
+      operationId: CodaController_export_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /coda/files:
+    get:
+      tags: [CODA]
+      summary: Files (coda)
+      operationId: CodaController_files_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /coda/files/{id}:
+    get:
+      tags: [CODA]
+      summary: File detail (coda)
+      operationId: CodaController_fileDetail_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    delete:
+      tags: [CODA]
+      summary: Delete file (coda)
+      operationId: CodaController_deleteFile_delete
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /coda/files/{id}/download:
+    get:
+      tags: [CODA]
+      summary: Download file (coda)
+      operationId: CodaController_downloadFile_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /coda/import:
+    post:
+      tags: [CODA]
+      summary: Import (coda)
+      operationId: CodaController_import_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /coda/settings:
+    get:
+      tags: [CODA]
+      summary: Get settings (coda)
+      operationId: CodaController_getSettings_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+    put:
+      tags: [CODA]
+      summary: Update settings (coda)
+      operationId: CodaController_updateSettings_put
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /coda/statements/{id}/reconcile:
+    post:
+      tags: [CODA]
+      summary: Reconcile (coda)
+      operationId: CodaController_reconcile_post
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /coda/statements/{id}/transactions:
+    get:
+      tags: [CODA]
+      summary: Statement transactions (coda)
+      operationId: CodaController_statementTransactions_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /coda/statements/{id}/unreconcile:
+    post:
+      tags: [CODA]
+      summary: Unreconcile (coda)
+      operationId: CodaController_unreconcile_post
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /coda/stats:
+    get:
+      tags: [CODA]
+      summary: Stats (coda)
+      operationId: CodaController_stats_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /coda/transactions:
+    get:
+      tags: [CODA]
+      summary: Transactions (coda)
+      operationId: CodaController_transactions_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /coda/transactions/unreconciled:
+    get:
+      tags: [CODA]
+      summary: Unreconciled (coda)
+      operationId: CodaController_unreconciled_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /coda/transactions/{id}/match:
+    post:
+      tags: [CODA]
+      summary: Match (coda)
+      operationId: CodaController_match_post
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /coda/transactions/{id}/unmatch:
+    post:
+      tags: [CODA]
+      summary: Unmatch (coda)
+      operationId: CodaController_unmatch_post
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /contracts:
+    get:
+      tags: [Contracten]
+      summary: Lijst ophalen (contracts)
+      operationId: ContractController_index_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+    post:
+      tags: [Contracten]
+      summary: Aanmaken (contracts)
+      operationId: ContractController_store_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /contracts/search:
+    get:
+      tags: [Contracten]
+      summary: Search (contracts)
+      operationId: ContractController_search_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /contracts/{id}:
+    get:
+      tags: [Contracten]
+      summary: Detail ophalen (contracts)
+      operationId: ContractController_show_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    put:
+      tags: [Contracten]
+      summary: Bijwerken (contracts)
+      operationId: ContractController_update_put
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+    delete:
+      tags: [Contracten]
+      summary: Verwijderen (contracts)
+      operationId: ContractController_destroy_delete
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /cross-reference/customer/{id}:
+    get:
+      tags: [Cross-reference]
+      summary: Customer (cross-reference)
+      operationId: CrossReferenceController_customer_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /cross-reference/dashboard:
+    get:
+      tags: [Cross-reference]
+      summary: Dashboard (cross-reference)
+      operationId: CrossReferenceController_dashboard_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /cross-reference/invoice/{id}:
+    get:
+      tags: [Cross-reference]
+      summary: Invoice (cross-reference)
+      operationId: CrossReferenceController_invoice_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /cross-reference/planning/{id}:
+    get:
+      tags: [Cross-reference]
+      summary: Planning (cross-reference)
+      operationId: CrossReferenceController_planning_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /cross-reference/search:
+    get:
+      tags: [Cross-reference]
+      summary: Search (cross-reference)
+      operationId: CrossReferenceController_search_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /cross-reference/vehicle/{id}:
+    get:
+      tags: [Cross-reference]
+      summary: Vehicle (cross-reference)
+      operationId: CrossReferenceController_vehicle_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /cross-reference/workorder/{id}:
+    get:
+      tags: [Cross-reference]
+      summary: Workorder (cross-reference)
+      operationId: CrossReferenceController_workorder_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /customers/search:
+    get:
+      tags: [Klanten]
+      summary: Search (customers)
+      operationId: CustomerController_search_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /customers/{id}/gdpr-erase:
+    post:
+      tags: [Klanten]
+      summary: Gdpr erase (customers)
+      operationId: CustomerController_gdprErase_post
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /customers/{id}/gdpr-export:
+    get:
+      tags: [Klanten]
+      summary: Gdpr export (customers)
+      operationId: CustomerController_gdprExport_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /div/settings:
+    get:
+      tags: [DIV]
+      summary: Get settings (div)
+      operationId: DivController_getSettings_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+    put:
+      tags: [DIV]
+      summary: Update settings (div)
+      operationId: DivController_updateSettings_put
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /div/test:
+    post:
+      tags: [DIV]
+      summary: Test connection (div)
+      operationId: DivController_testConnection_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /email/send:
+    post:
+      tags: [E-mail]
+      summary: Send (email)
+      operationId: EmailController_send_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /email/status:
+    get:
+      tags: [E-mail]
+      summary: Status (email)
+      operationId: EmailController_status_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /employees/search:
+    get:
+      tags: [Medewerkers]
+      summary: Search (employees)
+      operationId: EmployeeController_search_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /fleet:
+    get:
+      tags: [Vloot]
+      summary: Lijst ophalen (fleet)
+      operationId: FleetController_index_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+    post:
+      tags: [Vloot]
+      summary: Aanmaken (fleet)
+      operationId: FleetController_store_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /fleet/{id}:
+    get:
+      tags: [Vloot]
+      summary: Detail ophalen (fleet)
+      operationId: FleetController_show_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    put:
+      tags: [Vloot]
+      summary: Bijwerken (fleet)
+      operationId: FleetController_update_put
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+    delete:
+      tags: [Vloot]
+      summary: Verwijderen (fleet)
+      operationId: FleetController_destroy_delete
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /garage-register:
+    get:
+      tags: [Garageregister]
+      summary: Lijst ophalen (garage-register)
+      operationId: GarageRegisterController_index_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+    post:
+      tags: [Garageregister]
+      summary: Aanmaken (garage-register)
+      operationId: GarageRegisterController_store_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /garage-register/{id}:
+    get:
+      tags: [Garageregister]
+      summary: Detail ophalen (garage-register)
+      operationId: GarageRegisterController_show_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    put:
+      tags: [Garageregister]
+      summary: Bijwerken (garage-register)
+      operationId: GarageRegisterController_update_put
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+    delete:
+      tags: [Garageregister]
+      summary: Verwijderen (garage-register)
+      operationId: GarageRegisterController_destroy_delete
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /garage-register/{id}/audit:
+    get:
+      tags: [Garageregister]
+      summary: Get audit (garage-register)
+      operationId: GarageRegisterController_getAudit_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /garage-register/{id}/lock:
+    patch:
+      tags: [Garageregister]
+      summary: Lock (garage-register)
+      operationId: GarageRegisterController_lock_patch
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /google/auth:
+    get:
+      tags: [Google Calendar]
+      summary: Auth (google)
+      operationId: GoogleCalendarController_auth_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /google/callback:
+    get:
+      tags: [Google Calendar]
+      summary: Callback (google)
+      operationId: GoogleCalendarController_callback_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /google/disconnect:
+    delete:
+      tags: [Google Calendar]
+      summary: Disconnect (google)
+      operationId: GoogleCalendarController_disconnect_delete
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /google/import:
+    post:
+      tags: [Google Calendar]
+      summary: Import (google)
+      operationId: GoogleCalendarController_import_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /google/status:
+    get:
+      tags: [Google Calendar]
+      summary: Status (google)
+      operationId: GoogleCalendarController_status_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /google/sync:
+    post:
+      tags: [Google Calendar]
+      summary: Sync all (google)
+      operationId: GoogleCalendarController_syncAll_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /google/sync/{id}:
+    post:
+      tags: [Google Calendar]
+      summary: Sync one (google)
+      operationId: GoogleCalendarController_syncOne_post
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /import/backup-files:
+    get:
+      tags: [Import]
+      summary: Backup files (import)
+      operationId: ImportIncomingController_backupFiles_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /invoice-lines:
+    get:
+      tags: [Facturen]
+      summary: Lijst ophalen (invoice-lines)
+      operationId: InvoiceLineController_index_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+    post:
+      tags: [Facturen]
+      summary: Aanmaken (invoice-lines)
+      operationId: InvoiceLineController_store_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /invoice-lines/{id}:
+    put:
+      tags: [Facturen]
+      summary: Bijwerken (invoice-lines)
+      operationId: InvoiceLineController_update_put
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+    delete:
+      tags: [Facturen]
+      summary: Verwijderen (invoice-lines)
+      operationId: InvoiceLineController_destroy_delete
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /invoices:
+    get:
+      tags: [Facturen]
+      summary: Lijst ophalen (invoices)
+      operationId: InvoiceController_index_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+    post:
+      tags: [Facturen]
+      summary: Aanmaken (invoices)
+      operationId: InvoiceController_store_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /invoices/from-workorder/{wo_id}:
+    post:
+      tags: [Facturen]
+      summary: Create from work order (invoices)
+      operationId: InvoiceController_createFromWorkOrder_post
+      parameters:
+        - {name: wo_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /invoices/search:
+    get:
+      tags: [Facturen]
+      summary: Search (invoices)
+      operationId: InvoiceController_search_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /invoices/{id}:
+    get:
+      tags: [Facturen]
+      summary: Detail ophalen (invoices)
+      operationId: InvoiceController_show_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    put:
+      tags: [Facturen]
+      summary: Bijwerken (invoices)
+      operationId: InvoiceController_update_put
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+    delete:
+      tags: [Facturen]
+      summary: Verwijderen (invoices)
+      operationId: InvoiceController_destroy_delete
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /invoices/{id}/pdf:
+    get:
+      tags: [Facturen]
+      summary: Pdf (invoices)
+      operationId: InvoiceController_pdf_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /invoices/{id}/send:
+    post:
+      tags: [Facturen]
+      summary: Send email (invoices)
+      operationId: InvoiceController_sendEmail_post
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /jobs/work:
+    post:
+      tags: [Automatisering]
+      summary: Work (jobs)
+      operationId: JobWorkerController_work_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /jobs/work/{queue}:
+    post:
+      tags: [Automatisering]
+      summary: Work queue (jobs)
+      operationId: JobWorkerController_workQueue_post
+      parameters:
+        - {name: queue, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /migrations/mark-all:
+    post:
+      tags: [Migraties]
+      summary: Mark all (migrations)
+      operationId: MigrationController_markAll_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /migrations/run:
+    post:
+      tags: [Migraties]
+      summary: Run (migrations)
+      operationId: MigrationController_run_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /migrations/status:
+    get:
+      tags: [Migraties]
+      summary: Status (migrations)
+      operationId: MigrationController_status_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /notifications/history/{type}/{id}:
+    get:
+      tags: [Notificaties]
+      summary: History (notifications)
+      operationId: NotificationController_history_get
+      parameters:
+        - {name: type, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /notifications/log:
+    get:
+      tags: [Notificaties]
+      summary: Log (notifications)
+      operationId: NotificationController_log_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /notifications/process-reminders:
+    post:
+      tags: [Notificaties]
+      summary: Process reminders (notifications)
+      operationId: NotificationController_processReminders_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /notifications/werkorder-status:
+    post:
+      tags: [Notificaties]
+      summary: Werkorder status (notifications)
+      operationId: NotificationController_werkorderStatus_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /orders:
+    get:
+      tags: [Bestellingen]
+      summary: Lijst ophalen (orders)
+      operationId: OrderController_index_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+    post:
+      tags: [Bestellingen]
+      summary: Aanmaken (orders)
+      operationId: OrderController_store_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /orders/from-workorder/{id}:
+    post:
+      tags: [Bestellingen]
+      summary: Create from workorder (orders)
+      operationId: OrderController_createFromWorkorder_post
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /orders/{id}:
+    get:
+      tags: [Bestellingen]
+      summary: Detail ophalen (orders)
+      operationId: OrderController_show_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    put:
+      tags: [Bestellingen]
+      summary: Bijwerken (orders)
+      operationId: OrderController_update_put
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+    delete:
+      tags: [Bestellingen]
+      summary: Verwijderen (orders)
+      operationId: OrderController_destroy_delete
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /orders/{id}/items:
+    get:
+      tags: [Bestellingen]
+      summary: Get items (orders)
+      operationId: OrderController_getItems_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    post:
+      tags: [Bestellingen]
+      summary: Add item (orders)
+      operationId: OrderController_addItem_post
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /orders/{id}/items/{itemId}:
+    put:
+      tags: [Bestellingen]
+      summary: Update item (orders)
+      operationId: OrderController_updateItem_put
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+        - {name: itemId, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+    delete:
+      tags: [Bestellingen]
+      summary: Remove item (orders)
+      operationId: OrderController_removeItem_delete
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+        - {name: itemId, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /orders/{id}/receive:
+    post:
+      tags: [Bestellingen]
+      summary: Receive items (orders)
+      operationId: OrderController_receiveItems_post
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /orders/{id}/status:
+    patch:
+      tags: [Bestellingen]
+      summary: Update status (orders)
+      operationId: OrderController_updateStatus_patch
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /orders/{id}/status-history:
+    get:
+      tags: [Bestellingen]
+      summary: Status history (orders)
+      operationId: OrderController_statusHistory_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /peppol/log/{id}:
+    get:
+      tags: [Peppol]
+      summary: Log (peppol)
+      operationId: PeppolController_log_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /peppol/send/{id}:
+    post:
+      tags: [Peppol]
+      summary: Send (peppol)
+      operationId: PeppolController_send_post
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /peppol/settings:
+    get:
+      tags: [Peppol]
+      summary: Get settings (peppol)
+      operationId: PeppolController_getSettings_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+    put:
+      tags: [Peppol]
+      summary: Update settings (peppol)
+      operationId: PeppolController_updateSettings_put
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /peppol/status/{id}:
+    get:
+      tags: [Peppol]
+      summary: Status (peppol)
+      operationId: PeppolController_status_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /peppol/test:
+    post:
+      tags: [Peppol]
+      summary: Test connection (peppol)
+      operationId: PeppolController_testConnection_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /planning:
+    get:
+      tags: [Planning]
+      summary: Lijst ophalen (planning)
+      operationId: PlanningController_index_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+    post:
+      tags: [Planning]
+      summary: Aanmaken (planning)
+      operationId: PlanningController_store_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /planning/{id}:
+    get:
+      tags: [Planning]
+      summary: Detail ophalen (planning)
+      operationId: PlanningController_show_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    put:
+      tags: [Planning]
+      summary: Bijwerken (planning)
+      operationId: PlanningController_update_put
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+    delete:
+      tags: [Planning]
+      summary: Verwijderen (planning)
+      operationId: PlanningController_destroy_delete
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /portal-admin/accounts:
+    get:
+      tags: [Klantportaal beheer]
+      summary: Accounts (portal-admin)
+      operationId: CustomerPortalAdminController_accounts_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /portal-admin/accounts/{id}:
+    delete:
+      tags: [Klantportaal beheer]
+      summary: Deactivate account (portal-admin)
+      operationId: CustomerPortalAdminController_deactivateAccount_delete
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /portal-admin/invite:
+    post:
+      tags: [Klantportaal beheer]
+      summary: Invite (portal-admin)
+      operationId: CustomerPortalAdminController_invite_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /portal-admin/invoices/{id}/visibility:
+    patch:
+      tags: [Klantportaal beheer]
+      summary: Toggle visibility (portal-admin)
+      operationId: CustomerPortalAdminController_toggleVisibility_patch
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /portal-admin/log:
+    get:
+      tags: [Klantportaal beheer]
+      summary: Activity log (portal-admin)
+      operationId: CustomerPortalAdminController_activityLog_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /portal-admin/request-signature/{invoiceId}:
+    post:
+      tags: [Klantportaal beheer]
+      summary: Request signature (portal-admin)
+      operationId: CustomerPortalAdminController_requestSignature_post
+      parameters:
+        - {name: invoiceId, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /portal-admin/signatures/{invoiceId}:
+    get:
+      tags: [Klantportaal beheer]
+      summary: Get signature (portal-admin)
+      operationId: CustomerPortalAdminController_getSignature_get
+      parameters:
+        - {name: invoiceId, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /portal/auth/activate:
+    post:
+      tags: [Klantportaal]
+      summary: Activate (portal)
+      operationId: CustomerPortalAuthController_activate_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /portal/auth/forgot-password:
+    post:
+      tags: [Klantportaal]
+      summary: Forgot password (portal)
+      operationId: CustomerPortalAuthController_forgotPassword_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /portal/auth/login:
+    post:
+      tags: [Klantportaal]
+      summary: Login (portal)
+      operationId: CustomerPortalAuthController_login_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /portal/auth/reset-password:
+    post:
+      tags: [Klantportaal]
+      summary: Reset password (portal)
+      operationId: CustomerPortalAuthController_resetPassword_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /portal/change-password:
+    post:
+      tags: [Klantportaal]
+      summary: Change password (portal)
+      operationId: CustomerPortalController_changePassword_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /portal/dashboard:
+    get:
+      tags: [Klantportaal]
+      summary: Dashboard (portal)
+      operationId: CustomerPortalController_dashboard_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /portal/invoices:
+    get:
+      tags: [Klantportaal]
+      summary: Invoices (portal)
+      operationId: CustomerPortalController_invoices_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /portal/invoices/{id}:
+    get:
+      tags: [Klantportaal]
+      summary: Invoice detail (portal)
+      operationId: CustomerPortalController_invoiceDetail_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /portal/profile:
+    get:
+      tags: [Klantportaal]
+      summary: Profile (portal)
+      operationId: CustomerPortalController_profile_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /portal/quotes:
+    get:
+      tags: [Klantportaal]
+      summary: Quotes (portal)
+      operationId: CustomerPortalController_quotes_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /portal/quotes/{id}:
+    get:
+      tags: [Klantportaal]
+      summary: Quote detail (portal)
+      operationId: CustomerPortalController_quoteDetail_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /portal/quotes/{id}/sign:
+    post:
+      tags: [Klantportaal]
+      summary: Sign quote (portal)
+      operationId: CustomerPortalController_signQuote_post
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /replacement-vehicles:
+    get:
+      tags: [Leenwagens]
+      summary: Lijst ophalen (replacement-vehicles)
+      operationId: ReplacementVehicleController_index_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+    post:
+      tags: [Leenwagens]
+      summary: Aanmaken (replacement-vehicles)
+      operationId: ReplacementVehicleController_store_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /replacement-vehicles/{id}:
+    get:
+      tags: [Leenwagens]
+      summary: Detail ophalen (replacement-vehicles)
+      operationId: ReplacementVehicleController_show_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    put:
+      tags: [Leenwagens]
+      summary: Bijwerken (replacement-vehicles)
+      operationId: ReplacementVehicleController_update_put
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+    delete:
+      tags: [Leenwagens]
+      summary: Verwijderen (replacement-vehicles)
+      operationId: ReplacementVehicleController_destroy_delete
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /reports/dashboard:
+    get:
+      tags: [Rapporten]
+      summary: Dashboard (reports)
+      operationId: ReportController_dashboard_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /reports/monthly:
+    get:
+      tags: [Rapporten]
+      summary: Monthly (reports)
+      operationId: ReportController_monthly_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /restore:
+    post:
+      tags: [Backup]
+      summary: Restore (restore)
+      operationId: BackupController_restore_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /search:
+    get:
+      tags: [Zoeken]
+      summary: Search (search)
+      operationId: SearchController_search_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /search/quick:
+    get:
+      tags: [Zoeken]
+      summary: Quick search (search)
+      operationId: SearchController_quickSearch_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /sepay/cancel/{ref}:
+    post:
+      tags: [Sepay]
+      summary: Cancel payment (sepay)
+      operationId: SepayController_cancelPayment_post
+      parameters:
+        - {name: ref, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /sepay/generate-keys:
+    post:
+      tags: [Sepay]
+      summary: Generate keys (sepay)
+      operationId: SepayController_generateKeys_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /sepay/pay:
+    post:
+      tags: [Sepay]
+      summary: Start payment (sepay)
+      operationId: SepayController_startPayment_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /sepay/settings:
+    get:
+      tags: [Sepay]
+      summary: Get settings (sepay)
+      operationId: SepayController_getSettings_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+    put:
+      tags: [Sepay]
+      summary: Update settings (sepay)
+      operationId: SepayController_updateSettings_put
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /sepay/status/{ref}:
+    get:
+      tags: [Sepay]
+      summary: Get status (sepay)
+      operationId: SepayController_getStatus_get
+      parameters:
+        - {name: ref, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /sepay/test:
+    post:
+      tags: [Sepay]
+      summary: Test connection (sepay)
+      operationId: SepayController_testConnection_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /sepay/transactions:
+    get:
+      tags: [Sepay]
+      summary: Get transactions (sepay)
+      operationId: SepayController_getTransactions_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /settings:
+    get:
+      tags: [Instellingen]
+      summary: Get (settings)
+      operationId: SettingsController_get_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+    put:
+      tags: [Instellingen]
+      summary: Bijwerken (settings)
+      operationId: SettingsController_update_put
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /status-registry:
+    get:
+      tags: [Status registry]
+      summary: Registry (status-registry)
+      operationId: StatusController_registry_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /statuses:
+    get:
+      tags: [Statussen]
+      summary: Lijst ophalen (statuses)
+      operationId: StatusController_index_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /statuses/buttons/{workorder_id}:
+    get:
+      tags: [Statussen]
+      summary: Get status buttons (statuses)
+      operationId: StatusController_getStatusButtons_get
+      parameters:
+        - {name: workorder_id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /statuses/cache/clear:
+    post:
+      tags: [Statussen]
+      summary: Clear cache (statuses)
+      operationId: StatusController_clearCache_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /statuses/pipeline:
+    get:
+      tags: [Statussen]
+      summary: Get pipeline (statuses)
+      operationId: StatusController_getPipeline_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /statuses/transitions/{from_status}:
+    get:
+      tags: [Statussen]
+      summary: Get transitions (statuses)
+      operationId: StatusController_getTransitions_get
+      parameters:
+        - {name: from_status, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /statuses/{status_code}:
+    get:
+      tags: [Statussen]
+      summary: Detail ophalen (statuses)
+      operationId: StatusController_show_get
+      parameters:
+        - {name: status_code, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /stock/search:
+    get:
+      tags: [Voorraad]
+      summary: Search (stock)
+      operationId: StockController_search_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /suppliers:
+    get:
+      tags: [Leveranciers]
+      summary: Lijst ophalen (suppliers)
+      operationId: SupplierController_index_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+    post:
+      tags: [Leveranciers]
+      summary: Aanmaken (suppliers)
+      operationId: SupplierController_store_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /suppliers/categories:
+    get:
+      tags: [Leveranciers]
+      summary: Categories (suppliers)
+      operationId: SupplierController_categories_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /suppliers/search:
+    get:
+      tags: [Leveranciers]
+      summary: Search (suppliers)
+      operationId: SupplierController_search_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /suppliers/{id}:
+    get:
+      tags: [Leveranciers]
+      summary: Detail ophalen (suppliers)
+      operationId: SupplierController_show_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    put:
+      tags: [Leveranciers]
+      summary: Bijwerken (suppliers)
+      operationId: SupplierController_update_put
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+    delete:
+      tags: [Leveranciers]
+      summary: Verwijderen (suppliers)
+      operationId: SupplierController_destroy_delete
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /suppliers/{id}/contacts:
+    get:
+      tags: [Leveranciers]
+      summary: Get contacts (suppliers)
+      operationId: SupplierController_getContacts_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    post:
+      tags: [Leveranciers]
+      summary: Add contact (suppliers)
+      operationId: SupplierController_addContact_post
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /suppliers/{id}/contacts/{contactId}:
+    delete:
+      tags: [Leveranciers]
+      summary: Delete contact (suppliers)
+      operationId: SupplierController_deleteContact_delete
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+        - {name: contactId, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /suppliers/{id}/credentials:
+    get:
+      tags: [Leveranciers]
+      summary: Get credentials (suppliers)
+      operationId: SupplierController_getCredentials_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    put:
+      tags: [Leveranciers]
+      summary: Save credentials (suppliers)
+      operationId: SupplierController_saveCredentials_put
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /users:
+    get:
+      tags: [Gebruikers]
+      summary: Lijst ophalen (users)
+      operationId: UserController_index_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+    post:
+      tags: [Gebruikers]
+      summary: Aanmaken (users)
+      operationId: UserController_store_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /users/{id}:
+    get:
+      tags: [Gebruikers]
+      summary: Detail ophalen (users)
+      operationId: UserController_show_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    put:
+      tags: [Gebruikers]
+      summary: Bijwerken (users)
+      operationId: UserController_update_put
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+    delete:
+      tags: [Gebruikers]
+      summary: Verwijderen (users)
+      operationId: UserController_destroy_delete
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /vehicles/search:
+    get:
+      tags: [Voertuigen]
+      summary: Search (vehicles)
+      operationId: VehicleController_search_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /webhooks/supplier/{supplierId}:
+    post:
+      tags: [Webhooks]
+      summary: Handle supplier webhook (webhooks)
+      operationId: WebhookController_handleSupplierWebhook_post
+      parameters:
+        - {name: supplierId, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /workorder-costs/summary:
+    get:
+      tags: [Werkorders]
+      summary: Summary (workorder-costs)
+      operationId: WorkorderCostController_summary_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /workorder-costs/sync-all:
+    post:
+      tags: [Werkorders]
+      summary: Sync all (workorder-costs)
+      operationId: WorkorderCostController_syncAll_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /workorder-costs/{id}:
+    get:
+      tags: [Werkorders]
+      summary: Cost (workorder-costs)
+      operationId: WorkorderCostController_cost_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /workorder-costs/{id}/sync-time:
+    post:
+      tags: [Werkorders]
+      summary: Sync time (workorder-costs)
+      operationId: WorkorderCostController_syncTime_post
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /workorder-lines:
+    get:
+      tags: [Werkorders]
+      summary: Lijst ophalen (workorder-lines)
+      operationId: WorkorderLineController_index_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+    post:
+      tags: [Werkorders]
+      summary: Aanmaken (workorder-lines)
+      operationId: WorkorderLineController_store_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /workorder-lines/{id}:
+    put:
+      tags: [Werkorders]
+      summary: Bijwerken (workorder-lines)
+      operationId: WorkorderLineController_update_put
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+    delete:
+      tags: [Werkorders]
+      summary: Verwijderen (workorder-lines)
+      operationId: WorkorderLineController_destroy_delete
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /workorder-lines/{id}/from-stock:
+    post:
+      tags: [Werkorders]
+      summary: From stock (workorder-lines)
+      operationId: WorkorderLineController_fromStock_post
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /workorder-revisions:
+    get:
+      tags: [Werkorders]
+      summary: Lijst ophalen (workorder-revisions)
+      operationId: WorkorderRevisionController_index_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+    post:
+      tags: [Werkorders]
+      summary: Aanmaken (workorder-revisions)
+      operationId: WorkorderRevisionController_store_post
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /workorder-revisions/by-workorder/{workorder_id}:
+    get:
+      tags: [Werkorders]
+      summary: Get by workorder (workorder-revisions)
+      operationId: WorkorderRevisionController_getByWorkorder_get
+      parameters:
+        - {name: workorder_id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /workorder-revisions/{id}:
+    get:
+      tags: [Werkorders]
+      summary: Detail ophalen (workorder-revisions)
+      operationId: WorkorderRevisionController_show_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    put:
+      tags: [Werkorders]
+      summary: Bijwerken (workorder-revisions)
+      operationId: WorkorderRevisionController_update_put
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+    delete:
+      tags: [Werkorders]
+      summary: Verwijderen (workorder-revisions)
+      operationId: WorkorderRevisionController_destroy_delete
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /workorder-revisions/{id}/approve:
+    post:
+      tags: [Werkorders]
+      summary: Approve (workorder-revisions)
+      operationId: WorkorderRevisionController_approve_post
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /workorder-revisions/{id}/reject:
+    post:
+      tags: [Werkorders]
+      summary: Reject (workorder-revisions)
+      operationId: WorkorderRevisionController_reject_post
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /workorders/search:
+    get:
+      tags: [Werkorders]
+      summary: Search (workorders)
+      operationId: WorkorderController_search_get
+      parameters:
+        - {$ref: "#/components/parameters/PageQuery"}
+        - {$ref: "#/components/parameters/PerPageQuery"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+
+  /workorders/{id}/available-statuses:
+    get:
+      tags: [Werkorders]
+      summary: Get available statuses (workorders)
+      operationId: WorkorderController_getAvailableStatuses_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /workorders/{id}/change-status:
+    post:
+      tags: [Werkorders]
+      summary: Change status (workorders)
+      operationId: WorkorderController_changeStatus_post
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "201": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
+  /workorders/{id}/status-history:
+    get:
+      tags: [Werkorders]
+      summary: Get status history (workorders)
+      operationId: WorkorderController_getStatusHistory_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}

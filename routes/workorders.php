@@ -5,8 +5,10 @@ $router->get('/api/v1/workorders/search',  'WorkorderController@search');
 $router->post('/api/v1/workorders',        'WorkorderController@store');
 $router->get('/api/v1/workorders/{id}',    'WorkorderController@show');
 $router->put('/api/v1/workorders/{id}',    'WorkorderController@update');
+$router->patch('/api/v1/workorders/{id}', 'WorkorderController@update'); // PATCH-alias van PUT
 $router->delete('/api/v1/workorders/{id}', 'WorkorderController@destroy');
 $router->post('/api/v1/workorders/{id}/change-status',      'WorkorderController@changeStatus');
+$router->patch('/api/v1/workorders/{id}/status',            'WorkorderController@changeStatus'); // PATCH-alias
 $router->get('/api/v1/workorders/{id}/available-statuses',  'WorkorderController@getAvailableStatuses');
 $router->get('/api/v1/workorders/{id}/status-history',      'WorkorderController@getStatusHistory');
 $router->get('/api/v1/workorder-lines',          'WorkorderLineController@index');

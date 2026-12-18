@@ -4,5 +4,6 @@ $router->post('/api/v1/auth/login',   'AuthController@login');
 $router->post('/api/v1/auth/register','AuthController@register');
 $router->post('/api/v1/auth/refresh', 'AuthController@refresh');
 $router->post('/api/v1/auth/logout',  'AuthController@logout');
+$router->get('/api/v1/auth/me',       'AuthController@me');
 $router->get('/api/v1/search',        'SearchController@search');
 $router->get('/api/v1/search/quick',  'SearchController@quickSearch');

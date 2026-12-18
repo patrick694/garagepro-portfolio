@@ -279,6 +279,25 @@ class AuthController extends Controller
     }
 
     /**
+     * GET /api/v1/auth/me — Huidige gebruiker (vers uit de database,
+     * niet alleen uit het token, zodat rol/deactivatie actueel is).
+     */
+    public function me(): Response
+    {
+        $auth = $this->requireAuth();
+        $user = Database::fetchOne(
+            'SELECT id, email, name, role, is_active, created_at FROM users WHERE id = ? LIMIT 1',
+            [(int) ($auth['user_id'] ?? 0)]
+        );
+        if (!$user || !$user['is_active']) {
+            return $this->error('Gebruiker niet gevonden of gedeactiveerd', 'AUTH_ERROR', [], 401);
+        }
+        $user['id'] = (int) $user['id'];
+        $user['is_active'] = (bool) $user['is_active'];
+        return $this->success($user);
+    }
+
+    /**
      * Uitloggen
      */
     public function logout(): Response

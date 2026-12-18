@@ -5,11 +5,13 @@ $router->get('/api/v1/employees/search',   'EmployeeController@search');
 $router->post('/api/v1/employees',         'EmployeeController@store');
 $router->get('/api/v1/employees/{id}',     'EmployeeController@show');
 $router->put('/api/v1/employees/{id}',     'EmployeeController@update');
+$router->patch('/api/v1/employees/{id}', 'EmployeeController@update'); // PATCH-alias van PUT
 $router->delete('/api/v1/employees/{id}',  'EmployeeController@destroy');
 $router->get('/api/v1/time-entries',          'TimeEntryController@index');
 $router->post('/api/v1/time-entries',         'TimeEntryController@store');
 $router->get('/api/v1/time-entries/{id}',     'TimeEntryController@show');
 $router->put('/api/v1/time-entries/{id}',     'TimeEntryController@update');
+$router->patch('/api/v1/time-entries/{id}', 'TimeEntryController@update'); // PATCH-alias van PUT
 $router->delete('/api/v1/time-entries/{id}',  'TimeEntryController@destroy');
 $router->get('/api/v1/planning',          'PlanningController@index');
 $router->post('/api/v1/planning',         'PlanningController@store');
