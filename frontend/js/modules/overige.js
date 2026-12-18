@@ -654,7 +654,9 @@ export function renderVervangwagens() {
     const avail = v.status === 'available' || v.status === 'beschikbaar' || v.is_available;
     const statusBadge = avail
       ? '<span class="badge" style="background:#f0fdf4;color:#14532d">Beschikbaar</span>'
-      : '<span class="badge" style="background:#fef3c7;color:#92400e">In gebruik</span>';
+      : v.status === 'onderhoud'
+        ? '<span class="badge" style="background:#fef2f2;color:#991b1b">Onderhoud</span>'
+        : '<span class="badge" style="background:#fef3c7;color:#92400e">In gebruik</span>';
     return `<div class="card" style="padding:14px">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px">
         <div style="font-weight:700;font-size:14px;color:#e8e0cc">${esc(v.make||'')} ${esc(v.model||v.name||'')}</div>
