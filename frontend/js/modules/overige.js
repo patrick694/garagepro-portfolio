@@ -685,9 +685,9 @@ export async function toggleVCStatus(id, ev) {
   const btn = ev && ev.currentTarget;
   if (btn) { btn.disabled = true; btn.textContent = '\u2026'; }
   try {
-    const r = await fetch(`${API}/fleet/courtesy-cars/${id}`, {
+    const r = await fetch(`${API}/replacement-vehicles/${id}`, {
       method:'PUT', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
-      body: JSON.stringify({ status: newStatus, is_available: !isAvail }),
+      body: JSON.stringify({ status: newStatus }),
     });
     const j = await r.json();
     if (j.success || r.ok) {
@@ -703,15 +703,16 @@ export async function toggleVCStatus(id, ev) {
   }
 }
 
-export function openNewReservering() {
+export function openNewReservering(vehicleId) {
   const sel = document.getElementById('nrv-vehicle');
   sel.innerHTML = '<option value="">\u2014 Selecteer voertuig \u2014</option>';
-  (DATA.vervangwagens || []).filter(v => v.status !== 'inuse').forEach(v => {
+  (DATA.vervangwagens || []).filter(v => v.status === 'beschikbaar').forEach(v => {
     const opt = document.createElement('option');
     opt.value = v.id;
     opt.textContent = `${v.make||''} ${v.model||''} \u2014 ${v.license_plate||''}`.trim();
     sel.appendChild(opt);
   });
+  if (vehicleId) sel.value = vehicleId;
   document.getElementById('nrv-start').value    = new Date().toISOString().split('T')[0];
   document.getElementById('nrv-end').value      = '';
   document.getElementById('nrv-renter').value   = '';
@@ -740,7 +741,7 @@ export async function saveNewReservering() {
   if (rateRaw && parseFloat(rateRaw) < 0) { errEl.textContent = 'Dagprijs mag niet negatief zijn'; errEl.style.display = 'block'; return; }
 
   const payload = {
-    status:       'inuse',
+    status:       'verhuurd',
     renter,
     rental_start: document.getElementById('nrv-start').value   || undefined,
     rental_end:   document.getElementById('nrv-end').value     || undefined,
@@ -981,12 +982,14 @@ export function renderCarHotel() {
   }).join('');
 }
 
+let _editCarHotelId = null;
 export function openNewCarHotel() {
+  _editCarHotelId = null;
   ['nch-klant','nch-vrtg','nch-nr','nch-prijs'].forEach(id => {
     const el = document.getElementById(id); if (el) el.value = '';
   });
-  document.getElementById('nch-type').value   = 'winter';
-  document.getElementById('nch-status').value = 'occupied';
+  document.getElementById('nch-type').value   = 'binnen';
+  document.getElementById('nch-status').value = 'bezet';
   document.getElementById('nch-datum').value  = new Date().toISOString().slice(0,10);
   document.getElementById('nch-err').style.display = 'none';
   document.getElementById('nch-btn').disabled = false;
@@ -1001,6 +1004,7 @@ export async function saveNewCarHotel() {
   const klant    = document.getElementById('nch-klant').value.trim();
   const prijsRaw = document.getElementById('nch-prijs').value;
   if (!klant) { errEl.textContent = 'Klantnaam is verplicht'; errEl.style.display = 'block'; return; }
+  if (!document.getElementById('nch-nr').value.trim()) { errEl.textContent = 'Plaatsnummer is verplicht'; errEl.style.display = 'block'; return; }
   if (prijsRaw && parseFloat(prijsRaw) < 0) { errEl.textContent = 'Prijs mag niet negatief zijn'; errEl.style.display = 'block'; return; }
 
   const payload = {
@@ -1016,15 +1020,20 @@ export async function saveNewCarHotel() {
 
   btn.disabled = true; btn.textContent = 'Registreren\u2026';
   try {
-    const r = await fetch(`${API}/car-hotel`, {
-      method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
+    const r = await fetch(_editCarHotelId ? `${API}/car-hotel/${_editCarHotelId}` : `${API}/car-hotel`, {
+      method: _editCarHotelId ? 'PUT' : 'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
       body: JSON.stringify(payload),
     });
     const j = await r.json();
     if (j.success) {
       const saved = j.data || j.spot || {};
       if (!DATA.carhotel) DATA.carhotel = [];
-      DATA.carhotel.unshift({ id: saved.id || Date.now(), ...payload, ...saved });
+      if (_editCarHotelId) {
+        const idx = DATA.carhotel.findIndex(x => x.id == _editCarHotelId);
+        if (idx >= 0) DATA.carhotel[idx] = { ...DATA.carhotel[idx], ...payload, ...saved };
+      } else {
+        DATA.carhotel.unshift({ id: saved.id || Date.now(), ...payload, ...saved });
+      }
       renderCarHotel();
       window.closeModal('mo-new-carhotel');
     } else {
@@ -1042,8 +1051,11 @@ export function openCarHotelSpot(id, isVrij) {
   if (!s) return;
   if (isVrij) {
     openNewCarHotel();
-    const spotEl = document.getElementById('nch-spot');
-    if (spotEl) spotEl.value = s.number || '';
+    _editCarHotelId = s.id;
+    document.getElementById('nch-nr').value = s.number || '';
+    document.getElementById('nch-type').value = s.type || 'binnen';
+    document.getElementById('nch-status').value = 'bezet';
+    if (s.price) document.getElementById('nch-prijs').value = s.price;
   } else {
     const moEl = document.getElementById('mo-wo');
     document.getElementById('mo-wo-content').innerHTML = `
@@ -1115,12 +1127,14 @@ export function exportRegisterCSV() {
 export async function nieuweOntvangst() {
   const plate = prompt('Kenteken van ontvangen voertuig:');
   if (!plate) return;
+  const chassis = prompt('Chassisnummer (VIN):');
+  if (!chassis) return;
   const desc = prompt('Reden / omschrijving:') || '';
   try {
     const r = await fetch(`${API}/garage-register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-      body: JSON.stringify({ license_plate: plate.trim().toUpperCase(), description: desc, date_in: new Date().toISOString().slice(0, 10), code: 1 }),
+      body: JSON.stringify({ license_plate: plate.trim().toUpperCase(), chassis_number: chassis.trim().toUpperCase(), description: desc, date_in: new Date().toISOString().slice(0, 10), code: 1 }),
     });
     const j = await r.json();
     if (!j.success) throw new Error(j.error?.message || 'Aanmaken mislukt');
