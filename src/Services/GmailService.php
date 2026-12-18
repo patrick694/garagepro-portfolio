@@ -135,6 +135,9 @@ class GmailService extends Service
         ?string $htmlBody = null,
         array $attachments = []
     ): array {
+        if (\GaragePro\Config\DemoMode::enabled()) {
+            return ['success' => false, 'error' => 'Uitgaande mail is uitgeschakeld in de demo'];
+        }
         if (!$this->loadTokens($userId)) {
             return ['success' => false, 'error' => 'Google niet verbonden. Ga naar Instellingen → Integraties om Google opnieuw te koppelen.'];
         }

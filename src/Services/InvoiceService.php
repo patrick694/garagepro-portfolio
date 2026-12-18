@@ -345,6 +345,9 @@ class InvoiceService extends Service
      */
     public function sendEmail(int $invoiceId): array
     {
+        if (\GaragePro\Config\DemoMode::enabled()) {
+            throw new ValidationException('Uitgaande mail is uitgeschakeld in de demo');
+        }
         if ($invoiceId <= 0) {
             throw new ValidationException('Ongeldig factuur-ID');
         }

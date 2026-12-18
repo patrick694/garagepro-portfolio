@@ -76,7 +76,10 @@ class PublicPaymentController extends Controller
         }
         $link = $this->service()->create($invoiceId, (int) $auth['user_id'], $ttlDays);
         return $this->success([
-            'url' => '/betaal/' . $link['token'],
+            // Fragment-contract: token in #token= zodat het nooit in
+            // server-/proxy-logs of Referer belandt. De publieke API
+            // blijft GET /api/v1/public/payment/{token}.
+            'url' => '/betaal#token=' . $link['token'],
             'token' => $link['token'],
             'token_expires_at' => $link['expires_at'],
         ], 201);

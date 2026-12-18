@@ -29,6 +29,7 @@ services:
         condition: service_healthy
     environment:
       APP_ENV: ${APP_ENV:-development}
+      DEMO_MODE: ${DEMO_MODE:-false}
       APP_DEBUG: "false"
       APP_TIMEZONE: Europe/Brussels
       DB_HOST: db

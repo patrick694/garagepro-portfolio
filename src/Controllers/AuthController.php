@@ -357,6 +357,8 @@ class AuthController extends Controller
         $user['is_active'] = (bool) $user['is_active'];
         $user['two_factor_enabled'] = (new TwoFactorService(Database::getInstance()))
             ->isEnabled((int) $user['id']);
+        // Frontend-contract: toon demo-banner/verberg geblokkeerde acties.
+        $user['demo_mode'] = \GaragePro\Config\DemoMode::enabled();
         return $this->success($user);
     }
 

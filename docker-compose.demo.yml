@@ -38,6 +38,7 @@ services:
         condition: service_healthy
     environment:
       APP_ENV: production
+      DEMO_MODE: "true"
       APP_DEBUG: "false"
       APP_TIMEZONE: Europe/Brussels
       DB_HOST: db
@@ -49,7 +50,11 @@ services:
       JWT_ALGORITHM: HS256
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
       JWT_EXPIRATION: ${JWT_EXPIRATION:-3600}
-      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      # App is alleen via de Tailscale-sidecar (docker-netwerk,
+      # private ranges) en 127.0.0.1 bereikbaar: vertrouw die hops
+      # zodat X-Forwarded-For de echte client-IP geeft voor
+      # rate-limiting. Overschrijfbaar via .env.demo.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.16.0.0/12,10.0.0.0/8,192.168.0.0/16}
       MAIL_DRIVER: ${MAIL_DRIVER:-smtp}
       MAIL_HOST: ${MAIL_HOST:-}
       MAIL_PORT: ${MAIL_PORT:-587}

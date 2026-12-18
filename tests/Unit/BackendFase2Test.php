@@ -88,4 +88,43 @@ class BackendFase2Test extends TestCase
         );
         self::assertStringContainsString('revokeAllForUser', $src);
     }
+
+    public function testDemoModeGuard(): void
+    {
+        $b = \GaragePro\Config\DemoMode::blockedReason(...);
+        self::assertNotNull($b('POST', '/api/v1/users'));
+        self::assertNotNull($b('DELETE', '/api/v1/users/3'));
+        self::assertNull($b('GET', '/api/v1/users'));
+        self::assertNotNull($b('POST', '/api/v1/auth/2fa/enable'));
+        self::assertNull($b('POST', '/api/v1/auth/2fa/verify'), 'login-flow blijft werken');
+        self::assertNotNull($b('GET', '/api/v1/backup'));
+        self::assertNotNull($b('POST', '/api/v1/restore'));
+        self::assertNotNull($b('POST', '/api/v1/migrations/run'));
+        self::assertNull($b('GET', '/api/v1/migrations/status'));
+        self::assertNotNull($b('PUT', '/api/v1/settings', ['iban']));
+        self::assertNull($b('PUT', '/api/v1/settings', ['company_name']));
+        self::assertNotNull($b('PUT', '/api/v1/peppol/settings', ['api_key']));
+        self::assertNotNull($b('POST', '/api/v1/email/send'));
+        self::assertNotNull($b('POST', '/api/v1/invoices/5/send'));
+        // Normale flow blijft speelbaar.
+        self::assertNull($b('POST', '/api/v1/workorders'));
+        self::assertNull($b('POST', '/api/v1/invoices/from-workorder/5'));
+        self::assertNull($b('PUT', '/api/v1/customers/5', ['name']));
+        $me = (string) file_get_contents(
+            dirname(__DIR__, 2) . '/src/Controllers/AuthController.php'
+        );
+        self::assertStringContainsString("'demo_mode'", $me);
+        $demo = (string) file_get_contents(dirname(__DIR__, 2) . '/docker-compose.demo.yml');
+        self::assertStringContainsString('DEMO_MODE: "true"', $demo);
+        self::assertStringContainsString('172.16.0.0/12', $demo);
+    }
+
+    public function testPaymentLinkUsesFragment(): void
+    {
+        $src = (string) file_get_contents(
+            dirname(__DIR__, 2) . '/src/Controllers/PublicPaymentController.php'
+        );
+        self::assertStringContainsString("'/betaal#token='", $src);
+        self::assertStringNotContainsString("'/betaal/' .", $src);
+    }
 }

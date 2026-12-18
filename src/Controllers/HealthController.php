@@ -35,6 +35,7 @@ class HealthController extends Controller
         return $this->success([
             'status'    => 'ok',
             'timestamp' => date('c'),
+            'demo_mode' => \GaragePro\Config\DemoMode::enabled(),
         ]);
     }
 
