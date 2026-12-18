@@ -1255,6 +1255,10 @@ CREATE TABLE `vehicles` (
   `created_at` timestamp NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   `is_active` tinyint(1) DEFAULT 1,
+  `eerste_inschrijving` date DEFAULT NULL,
+  `keurings_datum` date DEFAULT NULL,
+  `verzekering` varchar(100) DEFAULT NULL,
+  `carpass_id` varchar(50) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_license_plate` (`license_plate`),
   KEY `idx_license_plate` (`license_plate`),
@@ -1654,3 +1658,6 @@ INSERT IGNORE INTO fleet_vehicles (id, make, model, license_plate, year, fuel_ty
 (101, 'Ford', 'Transit', '1-FLT-301', 2023, 'Diesel', 68200, 'actief', 'Bakkerij Voorbeeld BV', 32500.00, 280.00, 95.00, 110.00, 450.00),
 (102, 'Volkswagen', 'Caddy', '1-FLT-302', 2024, 'Diesel', 31400, 'actief', 'Bakkerij Voorbeeld BV', 28900.00, 210.00, 70.00, 95.00, 400.00),
 (103, 'Peugeot', 'Partner', '1-FLT-303', 2022, 'Diesel', 91700, 'onderhoud', 'Bakkerij Voorbeeld BV', 21400.00, 240.00, 120.00, 85.00, 300.00);
+
+-- Demo keuringsdatums
+UPDATE vehicles SET keurings_datum = DATE_ADD(CURDATE(), INTERVAL (id-100)*37 DAY) WHERE id BETWEEN 101 AND 107;
