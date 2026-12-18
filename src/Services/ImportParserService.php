@@ -147,7 +147,18 @@ class ImportParserService
     public function parseHtml(string $path): array
     {
         $content = (string) file_get_contents($path);
-        $text = html_entity_decode(strip_tags($content), ENT_QUOTES, 'UTF-8');
+        // Tags door een spatie vervangen i.p.v. strip_tags: anders plakt
+        // tekst van opeenvolgende elementen aan elkaar ('F-1Totaal').
+        $content = (string) preg_replace(
+            '#<(script|style)\b[^>]*>.*?</\1>#is',
+            ' ',
+            $content
+        );
+        $text = html_entity_decode(
+            (string) preg_replace('/<[^>]+>/', ' ', $content),
+            ENT_QUOTES,
+            'UTF-8'
+        );
         $text = preg_replace('/\s+/', ' ', $text);
         $result = ['type' => 'html', 'raw_text' => mb_substr($text, 0, 5000)];
         return array_merge($result, $this->extractInvoiceData($text));
@@ -160,7 +171,10 @@ class ImportParserService
     {
         $data = [];
 
-        if (preg_match('/(?:factuurnr?\.?|factuurnummer|invoice\s*(?:no|nr|number)?)[:\s.#]*([A-Za-z0-9\-\.\/\s]{3,30})/iu', $text, $m)) {
+        $numberPattern = '/(?:factuurnummer|factuur\s*nr\.?|factuur\s*nummer'
+            . '|invoice\s*(?:no\.?|nr\.?|number))\s*[:#.]?\s*'
+            . '([A-Za-z0-9][A-Za-z0-9\-\.\/]{2,29})/iu';
+        if (preg_match($numberPattern, $text, $m)) {
             $data['invoice_number'] = trim($m[1]);
         }
         if (preg_match('/(?:datum|date|factuurdatum)[:\s]*(\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4})/i', $text, $m)) {
@@ -175,13 +189,19 @@ class ImportParserService
                 $m[0]
             )));
         }
-        if (preg_match('/(?:totaal|total|bedrag\s*incl|te\s*betalen)[:\s]*[^\d]*([\d.,]+)/i', $text, $m)) {
+        $totalPattern = '/(?:\btotaal(?!\s*(?:excl|hors))|\btotal(?!\s*(?:excl|hors))'
+            . '|bedrag\s*incl|te\s*betalen)[:\s.]*[^\d\n]*(\d[\d.,]*)/iu';
+        if (preg_match($totalPattern, $text, $m)) {
             $data['total_amount'] = $this->parseAmount($m[1]);
         }
-        if (preg_match('/(?:excl|subtotaal|netto|hors\s*tva)[:\s]*[^\d]*([\d.,]+)/i', $text, $m)) {
+        if (preg_match('/(?:excl|subtotaal|netto|hors\s*tva)[:\s.]*[^\d\n]*(\d[\d.,]*)/iu', $text, $m)) {
             $data['subtotal'] = $this->parseAmount($m[1]);
         }
-        if (preg_match('/(?:btw|tva|vat)[:\s]*[^\d]*([\d.,]+)/i', $text, $m)) {
+        $vatPattern = '/(?<!excl\.\s)(?<!excl\s)(?<!excl\.)'
+            . '(?<!incl\.\s)(?<!incl\s)(?<!incl\.)'
+            . '(?:btw|tva|vat)(?!\s*-?\s*(?:nummer|nr\b|number))'
+            . '(?:\s*\(?\d+(?:[.,]\d+)?\s*%\)?)?[:\s]*[^\d\n]*(\d[\d.,]*)/iu';
+        if (preg_match($vatPattern, $text, $m)) {
             $data['vat_amount'] = $this->parseAmount($m[1]);
         }
         if (preg_match('/([A-Z]{2}\d{2}\s?\d{4}\s?\d{4}\s?\d{4}(?:\s?\d{4})?)/i', $text, $m)) {

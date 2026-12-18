@@ -128,14 +128,18 @@ export const WO_COLS = [
 
 // ── WO Status Definitions ──
 
+// color + cls per status: dezelfde kleuren als woStatusBadge hierboven
+// (cls = utility class met achtergrond + tekstkleur uit garagepro.css,
+// color = de tekstkleur daarvan). De werkbrug-badge gebruikt cls;
+// zonder deze velden bleef de badge kleurloos.
 export const WO_STATUSES = [
-  { code: 'OPEN', label: 'Ontvangen' },
-  { code: 'WAITING_APPROVAL', label: 'Wacht goedkeuring' },
-  { code: 'IN_PROGRESS', label: 'In behandeling' },
-  { code: 'WAITING_PARTS', label: 'Wacht onderdelen' },
-  { code: 'COMPLETED', label: 'Afgewerkt' },
-  { code: 'INVOICED', label: 'Gefactureerd' },
-  { code: 'CANCELLED', label: 'Geannuleerd' },
+  { code: 'OPEN', label: 'Ontvangen', color: '#1d4ed8', cls: 'u463' },
+  { code: 'WAITING_APPROVAL', label: 'Wacht goedkeuring', color: '#c2410c', cls: 'u492' },
+  { code: 'IN_PROGRESS', label: 'In behandeling', color: '#ca8a04', cls: 'u489' },
+  { code: 'WAITING_PARTS', label: 'Wacht onderdelen', color: '#a16207', cls: 'u491' },
+  { code: 'COMPLETED', label: 'Afgewerkt', color: '#15803d', cls: 'u471' },
+  { code: 'INVOICED', label: 'Gefactureerd', color: '#065f46', cls: 'u459' },
+  { code: 'CANCELLED', label: 'Geannuleerd', color: '#b91c1c', cls: 'u179' },
 ];
 
 export const WO_STATUS_SEQUENCE = [

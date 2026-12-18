@@ -144,7 +144,7 @@ export function brugRenderWOList(q) {
           <div class="u324">${esc(w.customer_name||'\u2014')}</div>
           <div class="u315">${esc(w.workorder_number||'#'+w.id)} &middot; ${esc((w.description||'').slice(0,60))}</div>
         </div>
-        <div class="${ws.cls || 'u504'}">${ws.label}</div>
+        <div class="u504 ${ws.cls || 'u508'}">${ws.label}</div>
       </div>
     </button>`;
   }).join('') : '<div class="u194">Geen werkorders gevonden</div>';
@@ -170,7 +170,7 @@ export function brugRenderS3() {
         <div class="u327">${esc(w.customer_name||'\u2014')}</div>
         <div class="u314">${esc(w.workorder_number||'#'+w.id)} &middot; ${esc((w.description||'').slice(0,80))}</div>
       </div>
-      <div id="brug-status-badge" class="${ws.cls || 'u505'}">${ws.label}</div>
+      <div id="brug-status-badge" class="u505 ${ws.cls || 'u509'}">${ws.label}</div>
     </div>`;
   document.getElementById('brug-emp-info').textContent = brugEmpName;
   const s3badge = document.getElementById('brug-s3-brugnr');
@@ -196,9 +196,9 @@ export async function brugChangeStatus(code) {
   const ok = await updateWOStatus(brugWO.id, code);
   if (!ok) { brugRefreshStatusGrid(); return; }
   brugWO.status = code;
-  const ws = WO_STATUSES.find(s=>s.code===code)||{label:code,color:'#888'};
+  const ws = WO_STATUSES.find(s=>s.code===code)||{label:code,cls:'u509'};
   const badge = document.getElementById('brug-status-badge');
-  if (badge) { badge.textContent = ws.label; badge.style.color = ws.color; badge.style.borderColor = ws.color+'55'; badge.style.background = ws.color+'22'; }
+  if (badge) { badge.textContent = ws.label; badge.className = 'u505 ' + (ws.cls || 'u509'); }
   brugRefreshStatusGrid();
 }
 
