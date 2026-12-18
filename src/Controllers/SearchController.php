@@ -96,10 +96,11 @@ class SearchController extends Controller
         $like = '%' . SecurityHelper::escapeSqlLike($query) . '%';
         $queryInt = is_numeric($query) ? (int)$query : 0;
         
-        $sql = "SELECT id, invoice_number, customer_name, total_amount, payment_status, 'factuur' as result_type
-                FROM invoices
-                WHERE id = ? OR invoice_number LIKE ? OR customer_name LIKE ?
-                ORDER BY issue_date DESC LIMIT ?";
+        $sql = "SELECT i.id, i.invoice_number, c.name AS customer_name, i.total AS total_amount, i.payment_status, 'factuur' as result_type
+                FROM invoices i
+                LEFT JOIN customers c ON c.id = i.customer_id
+                WHERE i.id = ? OR i.invoice_number LIKE ? OR c.name LIKE ?
+                ORDER BY i.issue_date DESC LIMIT ?";
         
         return Database::fetchAll($sql, [$queryInt, $like, $like, $limit]);
     }
