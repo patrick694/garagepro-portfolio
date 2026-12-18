@@ -180,7 +180,7 @@ verified end-to-end flow (customer -> vehicle -> work order -> invoice
 Quality gates on every push (PHP 8.4 + 8.5): 228 PHPUnit 13 tests,
 PHPStan level 7 with zero errors (no baseline; iterable value types
 exempted), PSR-12 code style, composer audit, a gitleaks secrets scan
-and a Docker boot test from an empty database (health, login, settings).
+a Docker boot test from an empty database (health, login, settings) and Playwright UI tests (login, module navigation, customer/workorder/invoice/planning/settings flows in e2e/).
 
 Latest release: **v1.0.7** — JWT refresh-token rotation with reuse
 detection, PHP 8.4, and the live demo. Since then a second full audit

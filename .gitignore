@@ -48,3 +48,10 @@ logs/
 !.env.example
 config/run-env/*.env
 COPILOT_MEMO.md
+
+# Playwright e2e
+e2e/node_modules/
+e2e/test-results/
+e2e/playwright-report/
+e2e/auth.json
+e2e/run.log

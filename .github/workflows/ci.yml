@@ -98,3 +98,56 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest \
             detect --source /repo --redact --exit-code 1
+
+  e2e:
+    name: Playwright UI-tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Stack bouwen en starten
+        run: |
+          cp .env.example .env
+          docker compose up -d --build
+
+      - name: Wachten op health
+        run: |
+          for i in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:8099/api/v1/health/ping >/dev/null; then break; fi
+            sleep 5
+          done
+          curl -sf http://127.0.0.1:8099/app/ >/dev/null
+
+      - name: Node instellen
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Playwright installeren
+        working-directory: e2e
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: UI-tests draaien
+        working-directory: e2e
+        run: npx playwright test
+
+      - name: Artifacts bij falen
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-artifacts
+          path: |
+            e2e/test-results/
+            e2e/playwright-report/
+          retention-days: 7
+
+      - name: Logs bij falen
+        if: failure()
+        run: docker compose logs --tail=100
+
+      - name: Opruimen
+        if: always()
+        run: docker compose down -v
