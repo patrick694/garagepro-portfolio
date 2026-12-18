@@ -10,6 +10,7 @@ use GaragePro\Repositories\Interfaces\OrderRepositoryInterface;
 use GaragePro\Services\OrderService;
 use GaragePro\Services\StockService;
 use GaragePro\Services\WorkorderStatusService;
+use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
 use PHPUnit\Framework\MockObject\MockObject;
 
@@ -30,6 +31,7 @@ if (!class_exists(\GaragePro\Services\StockService::class)) {
  *   B) receiveItems()         — ontvangst, stock-update, status-overgangen
  *   C) Bestaande logica       — status-overgang validatie, verwijder-beveiliging
  */
+#[AllowMockObjectsWithoutExpectations]
 class OrderServiceTest extends TestCase
 {
     // ── Fixtures ────────────────────────────────────────────────────────────

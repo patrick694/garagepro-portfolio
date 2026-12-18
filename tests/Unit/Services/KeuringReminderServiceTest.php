@@ -7,6 +7,7 @@ namespace GaragePro\Tests\Unit\Services;
 use GaragePro\Services\GmailService;
 use GaragePro\Services\KeuringReminderService;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 
@@ -18,6 +19,7 @@ use ReflectionClass;
  *  - processReminders()         → Anonieme subklasse die fetchDueVehicles()
  *                                 overschrijft + GmailService Mock
  */
+#[AllowMockObjectsWithoutExpectations]
 class KeuringReminderServiceTest extends TestCase
 {
     private KeuringReminderService $service;
