@@ -220,7 +220,9 @@ abstract class Controller
      */
     protected function handleInternalError(string $context, \Throwable $e): Response
     {
-        if ($e instanceof \GaragePro\Exceptions\AuthorizationException) { throw $e; }
+        if ($e instanceof \GaragePro\Exceptions\AuthorizationException) {
+            throw $e;
+        }
         $this->logger->error($context, [
             'error' => $e->getMessage(),
             'class' => get_class($e),

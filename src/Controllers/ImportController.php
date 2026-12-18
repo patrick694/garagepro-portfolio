@@ -17,7 +17,10 @@ use GaragePro\Services\ImportParserService;
  */
 class ImportController extends Controller
 {
-    private function uploadDir(): string { return dirname(__DIR__, 2) . '/uploads/invoices'; }
+    private function uploadDir(): string
+    {
+        return dirname(__DIR__, 2) . '/uploads/invoices';
+    }
     private const INCOMING_DIR   = '/path/to/data legacy/incoming';
     private const INCOMING_SUBDIRS = [
         'incoming-export-1771272922',
