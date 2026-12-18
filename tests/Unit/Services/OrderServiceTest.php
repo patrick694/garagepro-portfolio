@@ -111,6 +111,9 @@ class OrderServiceTest extends TestCase
             {
                 // Geen DB-aanroep in tests
             }
+            protected function beginTx(): void {}
+            protected function commitTx(): void {}
+            protected function rollbackTx(): void {}
         };
     }
 
@@ -123,7 +126,11 @@ class OrderServiceTest extends TestCase
         ?WorkorderStatusService $wos = null
     ): OrderService {
         $stock ??= $this->createMock(StockService::class);
-        return new OrderService($repo, $stock, $wos);
+        return new class($repo, $stock, $wos) extends OrderService {
+            protected function beginTx(): void {}
+            protected function commitTx(): void {}
+            protected function rollbackTx(): void {}
+        };
     }
 
     // =========================================================================

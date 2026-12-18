@@ -48,6 +48,10 @@ class OrderService extends Service
         $this->workorderStatusService = $workorderStatusService;
     }
 
+    protected function beginTx(): void { Database::beginTransaction(); }
+    protected function commitTx(): void { Database::commit(); }
+    protected function rollbackTx(): void { Database::rollback(); }
+
     // ── CRUD ────────────────────────────────────────────────────────────
 
     /**
@@ -417,7 +421,7 @@ class OrderService extends Service
 
         $receivedCount = 0;
 
-        Database::beginTransaction();
+        $this->beginTx();
         try {
         foreach ($receivedItems as $entry) {
             $itemId = (int)($entry['item_id'] ?? 0);
@@ -474,9 +478,9 @@ class OrderService extends Service
             $this->updateOrderStatus($orderId, 'PARTIALLY_DELIVERED', $changedBy, 'Deels ontvangen via bulk-ontvangst');
         }
 
-        Database::commit();
+        $this->commitTx();
         } catch (\Throwable $e) {
-            Database::rollback();
+            $this->rollbackTx();
             throw $e;
         }
 
