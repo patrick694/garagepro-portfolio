@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace GaragePro\Controllers;
 
+use GaragePro\Core\Controller;
 use GaragePro\Core\MigrationRunner;
 
 /**

@@ -1,0 +1,226 @@
+parameters:
+	ignoreErrors:
+		-
+			message: "#^Call to function in_array\\(\\) with arguments 'admin', array\\{\\}\\|array\\{0\\: 'boekhouding', 1\\?\\: 'receptie'\\}\\|array\\{0\\: 'receptie', 1\\?\\: 'boekhouding'\\}\\|array\\{0\\: 'receptie', 1\\?\\: 'monteur', 2\\?\\: 'boekhouding'\\} and true will always evaluate to false\\.$#"
+			count: 1
+			path: src/Config/Permissions.php
+
+		-
+			message: "#^Offset 'from' on array\\{success\\: true, message_id\\?\\: string, error\\?\\: string\\} on left side of \\?\\? does not exist\\.$#"
+			count: 1
+			path: src/Controllers/EmailController.php
+
+		-
+			message: "#^Offset 'needs_reauth' on array\\{success\\: false, message_id\\?\\: string, error\\?\\: string\\} in empty\\(\\) does not exist\\.$#"
+			count: 1
+			path: src/Controllers/EmailController.php
+
+		-
+			message: "#^Variable \\$output on left side of \\?\\? always exists and is not nullable\\.$#"
+			count: 2
+			path: src/Controllers/ImportLegacyController.php
+
+		-
+			message: "#^Match expression does not handle remaining value\\: string$#"
+			count: 1
+			path: src/Controllers/LinkController.php
+
+		-
+			message: "#^Expression on left side of \\?\\? is not nullable\\.$#"
+			count: 2
+			path: src/Controllers/WorkorderRevisionController.php
+
+		-
+			message: "#^Else branch is unreachable because ternary operator condition is always true\\.$#"
+			count: 1
+			path: src/Core/Router.php
+
+		-
+			message: "#^Offset 'customer_id' on array on left side of \\?\\? always exists and is not nullable\\.$#"
+			count: 1
+			path: src/Events/EventServiceProvider.php
+
+		-
+			message: "#^Missing parameter \\$html \\(string\\) in call to method GaragePro\\\\Services\\\\EmailService\\:\\:send\\(\\)\\.$#"
+			count: 1
+			path: src/Jobs/SendEmailJob.php
+
+		-
+			message: "#^Unknown parameter \\$attachments in call to method GaragePro\\\\Services\\\\EmailService\\:\\:send\\(\\)\\.$#"
+			count: 1
+			path: src/Jobs/SendEmailJob.php
+
+		-
+			message: "#^Unknown parameter \\$htmlBody in call to method GaragePro\\\\Services\\\\EmailService\\:\\:send\\(\\)\\.$#"
+			count: 1
+			path: src/Jobs/SendEmailJob.php
+
+		-
+			message: "#^Unknown parameter \\$replyTo in call to method GaragePro\\\\Services\\\\EmailService\\:\\:send\\(\\)\\.$#"
+			count: 1
+			path: src/Jobs/SendEmailJob.php
+
+		-
+			message: "#^Unknown parameter \\$textBody in call to method GaragePro\\\\Services\\\\EmailService\\:\\:send\\(\\)\\.$#"
+			count: 1
+			path: src/Jobs/SendEmailJob.php
+
+		-
+			message: "#^Unsafe usage of new static\\(\\)\\.$#"
+			count: 1
+			path: src/Jobs/SendEmailJob.php
+
+		-
+			message: "#^Offset 'error' on \\*NEVER\\* on left side of \\?\\? always exists and is not nullable\\.$#"
+			count: 1
+			path: src/Jobs/SendPeppolJob.php
+
+		-
+			message: "#^Offset 'success' on array\\{success\\: bool, document_id\\?\\: string, error\\?\\: string\\} on left side of \\?\\? always exists and is not nullable\\.$#"
+			count: 1
+			path: src/Jobs/SendPeppolJob.php
+
+		-
+			message: "#^Unsafe usage of new static\\(\\)\\.$#"
+			count: 1
+			path: src/Jobs/SendPeppolJob.php
+
+		-
+			message: "#^Call to an undefined method GaragePro\\\\Services\\\\CarPassService\\:\\:submit\\(\\)\\.$#"
+			count: 1
+			path: src/Jobs/SubmitCarPassJob.php
+
+		-
+			message: "#^Unsafe usage of new static\\(\\)\\.$#"
+			count: 1
+			path: src/Jobs/SubmitCarPassJob.php
+
+		-
+			message: "#^Class GaragePro\\\\Core\\\\Logger constructor invoked with 1 parameter, 0 required\\.$#"
+			count: 1
+			path: src/Services/AutomationService.php
+
+		-
+			message: "#^Parameter \\#1 \\$filename of function file_exists expects string, false given\\.$#"
+			count: 1
+			path: src/Services/AutomationService.php
+
+		-
+			message: "#^Parameter \\#1 \\$filename of function unlink expects string, false given\\.$#"
+			count: 1
+			path: src/Services/AutomationService.php
+
+		-
+			message: "#^Ternary operator condition is always true\\.$#"
+			count: 5
+			path: src/Services/AutomationService.php
+
+		-
+			message: "#^Variable \\$defaultsFile in isset\\(\\) always exists and is not nullable\\.$#"
+			count: 1
+			path: src/Services/AutomationService.php
+
+		-
+			message: "#^Comparison operation \"\\<\" between 1 and 1 is always false\\.$#"
+			count: 1
+			path: src/Services/CarPassActivityMapper.php
+
+		-
+			message: "#^Method GaragePro\\\\Services\\\\CarPassService\\:\\:_legacyMapWerkorderToActivity\\(\\) is unused\\.$#"
+			count: 1
+			path: src/Services/CarPassService.php
+
+		-
+			message: "#^Method GaragePro\\\\Services\\\\CodaService\\:\\:createCashbookEntry\\(\\) never returns null so it can be removed from the return type\\.$#"
+			count: 1
+			path: src/Services/CodaService.php
+
+		-
+			message: "#^Class GaragePro\\\\Core\\\\Logger constructor invoked with 1 parameter, 0 required\\.$#"
+			count: 1
+			path: src/Services/EmailService.php
+
+		-
+			message: "#^Call to method loadHtml\\(\\) on an unknown class Dompdf\\\\Dompdf\\.$#"
+			count: 1
+			path: src/Services/Invoice/InvoicePdfService.php
+
+		-
+			message: "#^Call to method output\\(\\) on an unknown class Dompdf\\\\Dompdf\\.$#"
+			count: 1
+			path: src/Services/Invoice/InvoicePdfService.php
+
+		-
+			message: "#^Call to method render\\(\\) on an unknown class Dompdf\\\\Dompdf\\.$#"
+			count: 1
+			path: src/Services/Invoice/InvoicePdfService.php
+
+		-
+			message: "#^Call to method set\\(\\) on an unknown class Dompdf\\\\Options\\.$#"
+			count: 4
+			path: src/Services/Invoice/InvoicePdfService.php
+
+		-
+			message: "#^Call to method setPaper\\(\\) on an unknown class Dompdf\\\\Dompdf\\.$#"
+			count: 1
+			path: src/Services/Invoice/InvoicePdfService.php
+
+		-
+			message: "#^Instantiated class Dompdf\\\\Dompdf not found\\.$#"
+			count: 1
+			path: src/Services/Invoice/InvoicePdfService.php
+
+		-
+			message: "#^Instantiated class Dompdf\\\\Options not found\\.$#"
+			count: 1
+			path: src/Services/Invoice/InvoicePdfService.php
+
+		-
+			message: "#^Method GaragePro\\\\Services\\\\GmailService\\:\\:sendEmail\\(\\) invoked with 6 parameters, 4\\-5 required\\.$#"
+			count: 1
+			path: src/Services/InvoiceEmailService.php
+
+		-
+			message: "#^Method GaragePro\\\\Services\\\\InvoiceEmailService\\:\\:sendReminder\\(\\) should return array\\{success\\: bool, message\\: string\\} but returns array\\{success\\: bool, message_id\\?\\: string, error\\?\\: string\\}\\.$#"
+			count: 1
+			path: src/Services/InvoiceEmailService.php
+
+		-
+			message: "#^Offset 'gmail_message_id' on array\\{success\\: bool, message_id\\?\\: string, error\\?\\: string\\} on left side of \\?\\? does not exist\\.$#"
+			count: 1
+			path: src/Services/InvoiceEmailService.php
+
+		-
+			message: "#^Method GaragePro\\\\Services\\\\NotificationService\\:\\:_legacyProcessKeuringReminders\\(\\) is unused\\.$#"
+			count: 1
+			path: src/Services/NotificationService.php
+
+		-
+			message: "#^Offset 'success' on array\\{old_status\\: string, new_status\\: string, notification\\: array\\|null\\} on left side of \\?\\? does not exist\\.$#"
+			count: 1
+			path: src/Services/OrderService.php
+
+		-
+			message: "#^Method GaragePro\\\\Services\\\\SepayService\\:\\:verifySignature\\(\\) is unused\\.$#"
+			count: 1
+			path: src/Services/SepayService.php
+
+		-
+			message: "#^Constant GaragePro\\\\Services\\\\WorkorderCostService\\:\\:VAT_RATE is unused\\.$#"
+			count: 1
+			path: src/Services/WorkorderCostService.php
+
+		-
+			message: "#^Method GaragePro\\\\Services\\\\WorkorderStatusService\\:\\:sendNotification\\(\\) never returns null so it can be removed from the return type\\.$#"
+			count: 1
+			path: src/Services/WorkorderStatusService.php
+
+		-
+			message: "#^Variable \\$message on left side of \\?\\? is never defined\\.$#"
+			count: 1
+			path: src/Validators/BaseValidator.php
+
+		-
+			message: "#^Comparison operation \"\\>\" between int\\<1, 16\\>\\|int\\<18, max\\> and 0 is always true\\.$#"
+			count: 1
+			path: src/Validators/VehicleValidator.php
