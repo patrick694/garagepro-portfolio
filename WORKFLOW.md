@@ -1,7 +1,7 @@
 # GARAGEPRO — Werkprocessen & Statusdiagrammen
 
 > **Procesbeschrijving** — Alle statusflows, werkprocessen en RBAC rollen.
-> Architectuur: zie `WHITEBOARD_MASTER.mmd` · Database: zie `ERD.md` + migrations
+> Architectuur: zie `docs/archive/diagrams/` (historisch) · Database: zie `ERD.md` + migrations
 
 ---
 

@@ -41,11 +41,7 @@ desktop.ini
 backups/
 logs/
 *.sql.gz
-*.bak
 *.bak.*
-.env
-.env.*
-!.env.example
 config/run-env/*.env
 COPILOT_MEMO.md
 

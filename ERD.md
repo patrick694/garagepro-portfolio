@@ -2,7 +2,7 @@
 
 > **Kern-model** — De 14 hoofdtabellen en hun relaties.
 > Volledig overzicht (56 tabellen): zie migraties in `database/` + deze ERD
-> Visueel diagram: zie `tools/diagrams/garage_structuur/WHITEBOARD_MASTER.mmd` blok 7
+> Visueel diagram: zie `docs/archive/diagrams/` (historische diagrammen)
 
 ---
 
@@ -132,4 +132,4 @@ WHERE table_schema='garagepro' AND referenced_table_name IS NOT NULL;
 
 ---
 
-**ERD — Februari 2026 · Referentie: migrations + WHITEBOARD_MASTER.mmd blok 7**
+**ERD — Februari 2026 · Referentie: migrations + historische diagrammen in `docs/archive/diagrams/`**

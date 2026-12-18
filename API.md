@@ -891,4 +891,4 @@ const createOrder = async (order: OrderRequest): Promise<void> => {
 ---
 
 **API Documentatie — Februari 2026 · Legacy endpoints worden gemigreerd naar /wp-json/garage/v1/**
-**Referentie: WHITEBOARD_MASTER.mmd blok 6 + ERD.md + migrations**
+**Referentie: historische diagrammen in `docs/archive/diagrams/` + ERD.md + migrations**
