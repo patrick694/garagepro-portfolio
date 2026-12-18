@@ -160,7 +160,7 @@ abstract class BaseValidator
         return true;
     }
 
-    protected function date(array $data, string $field, string $format = 'Y-m-d'): bool
+    protected function date(array $data, string $field, string $format = 'Y-m-d', ?string $message = null): bool
     {
         if (isset($data[$field])) {
             $parsed = \DateTime::createFromFormat($format, (string)$data[$field]);

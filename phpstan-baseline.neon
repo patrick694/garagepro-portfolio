@@ -51,11 +51,6 @@ parameters:
 			path: src/Services/OrderService.php
 
 		-
-			message: "#^Variable \\$message on left side of \\?\\? is never defined\\.$#"
-			count: 1
-			path: src/Validators/BaseValidator.php
-
-		-
 			message: "#^Comparison operation \"\\>\" between int\\<1, 16\\>\\|int\\<18, max\\> and 0 is always true\\.$#"
 			count: 1
 			path: src/Validators/VehicleValidator.php
