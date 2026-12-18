@@ -34,7 +34,7 @@ class WorkorderLineValidator extends BaseValidator
 
         if (isset($data['vat_percentage'])) {
             $this->numeric($data, 'vat_percentage');
-            $this->inArray($data, 'vat_percentage', array_map(fn($v) => (float) $v, self::VALID_VAT));
+            $this->inArray($data, 'vat_percentage', array_merge(self::VALID_VAT, array_map(fn($v) => (float) $v, self::VALID_VAT), array_map(fn($v) => (string) $v, self::VALID_VAT)));
         }
 
         if (isset($data['from_stock'])) {
@@ -70,7 +70,7 @@ class WorkorderLineValidator extends BaseValidator
 
         if (isset($data['vat_percentage'])) {
             $this->numeric($data, 'vat_percentage');
-            $this->inArray($data, 'vat_percentage', array_map(fn($v) => (float) $v, self::VALID_VAT));
+            $this->inArray($data, 'vat_percentage', array_merge(self::VALID_VAT, array_map(fn($v) => (float) $v, self::VALID_VAT), array_map(fn($v) => (string) $v, self::VALID_VAT)));
         }
 
         if (isset($data['from_stock'])) {
