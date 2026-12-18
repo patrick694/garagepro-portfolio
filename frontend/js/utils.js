@@ -103,6 +103,7 @@ export function invStatusBadge(s) {
   const map = {
     'concept': ['inv-concept', 'Concept'],
     'verstuurd': ['inv-open', 'Verstuurd'],
+    'open': ['inv-open', 'Open'],
     'betaald': ['inv-paid', 'Betaald'],
     'vervallen': ['inv-overdue', 'Vervallen'],
     'geannuleerd': ['inv-concept', 'Geannuleerd'],

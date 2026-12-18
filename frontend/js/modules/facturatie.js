@@ -13,7 +13,7 @@ export function renderFacturen(list) {
   const fact = list || allFacturen;
   const open = fact.filter(f => ['concept','verstuurd','vervallen'].includes(f.payment_status));
   const openTotal = open.reduce((s,f) => s + parseFloat(f.total_amount||f.total||0), 0);
-  document.getElementById('fact-subtitle').textContent = `${fact.length} facturen \xb7 Open: ${fmtEur(openTotal)}`;
+  document.getElementById('fact-subtitle').textContent = `${fact.length} ${fact.length === 1 ? 'factuur' : 'facturen'} \xb7 Open: ${fmtEur(openTotal)}`;
 
   document.getElementById('fact-tbody').innerHTML = fact.length ? fact.map(f => `
     <tr style="cursor:pointer" onclick="openFactuurDetail(${f.id})">

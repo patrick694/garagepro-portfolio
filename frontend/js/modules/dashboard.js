@@ -19,7 +19,7 @@ export function renderDashboard() {
 
   document.getElementById('kpi-klanten').textContent = allKlanten.length;
 
-  const openFact = allFacturen.filter(f => ['concept','verstuurd','vervallen'].includes(f.payment_status));
+  const openFact = allFacturen.filter(f => ['concept','open','verstuurd','vervallen'].includes(f.payment_status));
   const openTotal = openFact.reduce((s,f) => s + parseFloat(f.total_amount||f.total||0), 0);
   document.getElementById('kpi-facturen').textContent = openFact.length;
   document.getElementById('kpi-facturen-sub').textContent = `${fmtEur(openTotal)} openstaand`;
@@ -45,7 +45,7 @@ export function renderDashboard() {
     </tr>`).join('') : '<tr><td colspan="6" style="text-align:center;color:#555;padding:20px">Geen werkorders gevonden</td></tr>';
 
   // Open invoices in dashboard (max 5)
-  const dashFact = allFacturen.filter(f => ['concept','verstuurd','vervallen'].includes(f.payment_status)).slice(0,5);
+  const dashFact = allFacturen.filter(f => ['concept','open','verstuurd','vervallen'].includes(f.payment_status)).slice(0,5);
   document.getElementById('dash-facturen-list').innerHTML = dashFact.length ? dashFact.map(f => {
     const daysOpen = f.due_date ? Math.round((new Date()-new Date(f.due_date))/86400000) : 0;
     const isOverdue = daysOpen > 0;

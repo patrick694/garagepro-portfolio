@@ -11,7 +11,7 @@ import { esc, fmtDate, fmtEur, plateHTML, initials, woStatusBadge, invStatusBadg
 
 export function renderKlanten(list) {
   const klanten = list || allKlanten;
-  document.getElementById('klanten-subtitle').textContent = `${klanten.length} klanten`;
+  document.getElementById('klanten-subtitle').textContent = `${klanten.length} ${klanten.length === 1 ? 'klant' : 'klanten'}`;
   document.getElementById('klanten-list-header').textContent = `Klanten (${klanten.length})`;
 
   document.getElementById('klanten-list').innerHTML = klanten.slice(0,100).map((k,i) => `
