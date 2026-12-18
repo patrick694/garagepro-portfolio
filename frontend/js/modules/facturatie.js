@@ -26,7 +26,7 @@ export function renderFacturen(list) {
       <td>${invStatusBadge(f.payment_status)}</td>
       <td style="display:flex;gap:4px">
         <button class="btn-g" style="font-size:11px;padding:4px 8px" onclick="downloadFactuurPdf(${f.id},event)">PDF</button>
-        <button class="btn-g" style="font-size:11px;padding:4px 8px;background:#e0f2fe;color:#0369a1" onclick="sendFactuurEmail(${f.id},event)" title="Stuur factuur per e-mail">\u2709\ufe0f</button>
+        <button class="btn-g" style="font-size:11px;padding:4px 8px;background:#e0f2fe;color:#0369a1" onclick="sendFactuurEmail(${f.id},event)" title="Stuur factuur per e-mail">E-mail</button>
       </td>
     </tr>`).join('') : '<tr><td colspan="8" style="text-align:center;color:#555;padding:20px">Geen facturen</td></tr>';
 }
@@ -63,7 +63,7 @@ export async function openFactuurDetail(id) {
     const statusBtns = [
       {s:'betaald',      label:'\u2713 Betaald',      col:'#16a34a', bg:'#f0fdf4'},
       {s:'gedeeltelijk', label:'\xbd Gedeeltelijk',   col:'#b45309', bg:'#fffbeb'},
-      {s:'verstuurd',    label:'\u2709 Verstuurd',     col:'#1d4ed8', bg:'#eff6ff'},
+      {s:'verstuurd',    label:'Verstuurd',     col:'#1d4ed8', bg:'#eff6ff'},
       {s:'vervallen',    label:'\u26a0 Vervallen',     col:'#dc2626', bg:'#fef2f2'},
     ].map(x => `<button onclick="updateFactuurStatus(${f.id},'${x.s}')" style="font-size:11px;padding:4px 10px;border-radius:6px;border:1px solid ${x.col}33;background:${ps===x.s?x.bg:'transparent'};color:${x.col};cursor:pointer;font-weight:${ps===x.s?700:400}">${x.label}</button>`).join('');
 
@@ -105,7 +105,7 @@ export async function openFactuurDetail(id) {
       </div>
       <div style="display:flex;gap:8px;justify-content:flex-end">
         <button class="btn-g" onclick="closeModal('mo-fact-detail')">Sluiten</button>
-        <button class="btn-g" style="background:#e0f2fe;color:#0369a1" onclick="sendFactuurEmail(${f.id},event)">\u2709\ufe0f E-mail versturen</button>
+        <button class="btn-g" style="background:#e0f2fe;color:#0369a1" onclick="sendFactuurEmail(${f.id},event)">E-mail versturen</button>
         <button class="btn-p" onclick="downloadFactuurPdf(${f.id},event)">PDF downloaden</button>
       </div>`;
   } catch(e) {
@@ -158,7 +158,7 @@ export async function sendFactuurEmail(id, e) {
     const origText = btn?.textContent;
     if (btn) { btn.disabled = true; btn.textContent = 'Verzenden\u2026'; }
     const r = await apiFetch(`/invoices/${id}/send`, '', 'POST');
-    if (btn) { btn.disabled = false; btn.textContent = origText ?? '\u2709\ufe0f'; }
+    if (btn) { btn.disabled = false; btn.textContent = origText ?? 'E-mail'; }
     if (r?.success) {
       alert(r.data?.message ?? 'E-mail verstuurd!');
     } else {
