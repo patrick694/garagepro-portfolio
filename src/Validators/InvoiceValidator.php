@@ -28,8 +28,15 @@ class InvoiceValidator extends BaseValidator
             $this->minValue($data, 'vat_amount', 0);
         }
 
-        if (isset($data['total_amount'])) {
-            $this->numeric($data, 'total_amount');
+        if (isset($data['total'])) {
+            $this->numeric($data, 'total');
+            $this->minValue($data, 'total', 0);
+        }
+        if (isset($data['subtotal'])) {
+            $this->minValue($data, 'subtotal', 0);
+        }
+        if (!empty($data['issue_date']) && !empty($data['due_date']) && $data['due_date'] < $data['issue_date']) {
+            $this->addError('due_date', 'Vervaldatum voor factuurdatum');
         }
 
         if (isset($data['payment_status'])) {
@@ -79,8 +86,15 @@ class InvoiceValidator extends BaseValidator
             $this->minValue($data, 'vat_amount', 0);
         }
 
-        if (isset($data['total_amount'])) {
-            $this->numeric($data, 'total_amount');
+        if (isset($data['total'])) {
+            $this->numeric($data, 'total');
+            $this->minValue($data, 'total', 0);
+        }
+        if (isset($data['subtotal'])) {
+            $this->minValue($data, 'subtotal', 0);
+        }
+        if (!empty($data['issue_date']) && !empty($data['due_date']) && $data['due_date'] < $data['issue_date']) {
+            $this->addError('due_date', 'Vervaldatum voor factuurdatum');
         }
 
         if (!empty($data['issue_date'])) {

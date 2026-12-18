@@ -87,6 +87,8 @@ class GenericRepository extends Repository
                 foreach ($this->searchColumns as $_) {
                     $params[] = '%' . SecurityHelper::escapeSqlLike($val) . '%';
                 }
+            } elseif ($val === null) {
+                $where[] = $this->sanitizeColumn($col) . " IS NULL";
             } else {
                 $where[] = $this->sanitizeColumn($col) . " = ?";
                 $params[] = $val;

@@ -133,7 +133,6 @@ class SettingsController extends Controller
             if (empty($fields)) {
                 return $this->error('Geen geldige velden', 'NO_VALID_FIELDS', [], 400);
             }
-            $values[] = 1;
             Database::execute("UPDATE company_settings SET " . implode(', ', $fields) . " WHERE id = 1", $values);
             $sqlColumns = implode(', ', array_map(static fn(string $col): string => "`{$col}`", $existingColumns));
             $updated = Database::fetchOne("SELECT {$sqlColumns} FROM company_settings WHERE id = 1");

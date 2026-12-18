@@ -43,6 +43,10 @@ class WorkorderService extends Service
         }
 
         $data['status'] = 'OPEN';
+        if (isset($data['priority'])) {
+            $p = strtoupper((string) $data['priority']);
+            $data['priority'] = $p === 'NORMAL' ? 'MEDIUM' : $p;
+        }
         if (!empty($data['vehicle_id']) && !empty($data['customer_id'])) {
             $veh = Database::fetchOne('SELECT customer_id FROM vehicles WHERE id = ?', [(int)$data['vehicle_id']]);
             if ($veh && !empty($veh['customer_id']) && (int)$veh['customer_id'] !== (int)$data['customer_id']) {
@@ -54,7 +58,17 @@ class WorkorderService extends Service
             $data['workorder_number'] = $this->generateWorkorderNumber();
         }
 
-        $id = $this->repository->create($data);
+        $id = null;
+        for ($attempt = 0; $attempt < 3 && !$id; $attempt++) {
+            try {
+                $id = $this->repository->create($data);
+            } catch (\PDOException $e) {
+                if ($attempt === 2) {
+                    throw $e;
+                }
+                $data['workorder_number'] = $this->generateWorkorderNumber();
+            }
+        }
         if (!$id) {
             throw new \RuntimeException('Werkorder kon niet worden aangemaakt');
         }

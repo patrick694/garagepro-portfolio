@@ -34,6 +34,9 @@ class PlanningValidator extends BaseValidator
             }
         }
 
+        if (!empty($data['start_time']) && !empty($data['end_time']) && $data['end_time'] <= $data['start_time']) {
+            $this->addError('end_time', 'Eindtijd moet na starttijd liggen');
+        }
         if (isset($data['status'])) {
             $this->inArray($data, 'status', self::STATUSES);
         }
@@ -76,6 +79,9 @@ class PlanningValidator extends BaseValidator
             }
         }
 
+        if (!empty($data['start_time']) && !empty($data['end_time']) && $data['end_time'] <= $data['start_time']) {
+            $this->addError('end_time', 'Eindtijd moet na starttijd liggen');
+        }
         if (isset($data['status'])) {
             $this->inArray($data, 'status', self::STATUSES);
         }

@@ -181,9 +181,9 @@ class InvoiceService extends Service
         $vatTotal = 0.0;
 
         foreach ($workorderLines as $line) {
-            $lineExcl  = (float) $line['quantity'] * (float) $line['unit_price'];
+            $lineExcl  = round((float) $line['quantity'] * (float) $line['unit_price'], 2);
             $subtotal += $lineExcl;
-            $vatTotal += $lineExcl * (float) ($line['vat_percentage'] ?? 21.0) / 100;
+            $vatTotal += round($lineExcl * (float) ($line['vat_percentage'] ?? 21.0) / 100, 2);
         }
 
         $nextId = (int) $db->query('SELECT COALESCE(MAX(id), 0) + 1 FROM invoices')->fetchColumn();

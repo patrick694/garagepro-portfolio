@@ -58,6 +58,7 @@ class CashbookController extends ResourceController
                 return $this->success(['items' => $items, 'total' => count($items)]);
             }
 
+            $filters['deleted_at'] = null;
             $data = $this->getRepo()->paginateFiltered($pagination['page'], $pagination['per_page'], $filters);
             return $this->success($data);
         } catch (\GaragePro\Exceptions\AuthenticationException $e) {

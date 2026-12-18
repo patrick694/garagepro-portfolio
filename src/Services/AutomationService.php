@@ -204,11 +204,16 @@ class AutomationService
                 try {
                     $oldEnd = $contract['end_date'];
                     $period = $this->frequencyToInterval($contract['frequency'] ?? 'jaarlijks');
+                    $newStart = date('Y-m-d', strtotime($oldEnd . ' +1 day'));
                     $newEnd = date('Y-m-d', strtotime($oldEnd . " + {$period}"));
+                    while ($newEnd < date('Y-m-d')) {
+                        $newStart = date('Y-m-d', strtotime($newEnd . ' +1 day'));
+                        $newEnd = date('Y-m-d', strtotime($newEnd . " + {$period}"));
+                    }
 
                     Database::execute(
                         "UPDATE contracts SET start_date = ?, end_date = ?, warning_sent = 0, renewal_status = 'renewed', updated_at = NOW() WHERE id = ?",
-                        [$oldEnd, $newEnd, (int)$contract['id']]
+                        [$newStart, $newEnd, (int)$contract['id']]
                     );
                     $stats['renewed']++;
                     $stats['details'][] = [
@@ -222,6 +227,57 @@ class AutomationService
                         'contract' => $contract['contract_number'],
                         'error' => $e->getMessage()
                     ]);
+                }
+            }
+            // 2d) Auto-invoice: 1 factuur per periode, idempotent via last_auto_invoice_period
+            $stats['auto_invoiced'] = 0;
+            $due = Database::fetchAll(
+                "SELECT id, contract_number, customer_id, amount, frequency, last_auto_invoice_period
+                 FROM contracts
+                 WHERE status = 'actief' AND auto_invoice = 1 AND customer_id IS NOT NULL
+                   AND start_date <= CURDATE() AND end_date >= CURDATE()"
+            ) ?: [];
+            foreach ($due as $contract) {
+                $periodKey = match ($contract['frequency']) {
+                    'jaarlijks' => date('Y'),
+                    'driemaandelijks' => date('Y') . '-Q' . (int) ceil((int) date('n') / 3),
+                    default => date('Y-m'),
+                };
+                if (($contract['last_auto_invoice_period'] ?? null) === $periodKey) {
+                    continue;
+                }
+                try {
+                    $claim = Database::execute(
+                        "UPDATE contracts SET last_auto_invoice_period = ? WHERE id = ?
+                         AND (last_auto_invoice_period IS NULL OR last_auto_invoice_period <> ?)",
+                        [$periodKey, (int) $contract['id'], $periodKey]
+                    );
+                    if ($claim->rowCount() === 0) {
+                        continue;
+                    }
+                    $amount = round((float) $contract['amount'], 2);
+                    $vat = round($amount * 0.21, 2);
+                    Database::execute(
+                        "INSERT INTO invoices (invoice_number, type, customer_id, subtotal, vat_amount, total,
+                            payment_status, issue_date, due_date, notes, created_at, updated_at)
+                         VALUES (?, 'factuur', ?, ?, ?, ?, 'concept', CURDATE(), DATE_ADD(CURDATE(), INTERVAL 30 DAY), ?, NOW(), NOW())",
+                        ['TMP-' . bin2hex(random_bytes(6)), (int) $contract['customer_id'], $amount, $vat,
+                         $amount + $vat, 'Contract ' . $contract['contract_number'] . ' periode ' . $periodKey]
+                    );
+                    $invId = (int) Database::getInstance()->lastInsertId();
+                    Database::execute(
+                        'UPDATE invoices SET invoice_number = ? WHERE id = ?',
+                        [sprintf('%02d-%04d', (int) date('y'), $invId), $invId]
+                    );
+                    Database::execute(
+                        "INSERT INTO invoice_lines (invoice_id, description, quantity, unit_price, vat_percentage, created_at)
+                         VALUES (?, ?, 1, ?, 21, NOW())",
+                        [$invId, 'Contract ' . $contract['contract_number'] . ' (' . $periodKey . ')', $amount]
+                    );
+                    $stats['auto_invoiced']++;
+                } catch (\Exception $e) {
+                    $stats['errors']++;
+                    $this->logger->error('Contract auto-invoice mislukt', ['error' => $e->getMessage()]);
                 }
             }
         } catch (\Exception $e) {
