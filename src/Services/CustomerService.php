@@ -109,6 +109,8 @@ class CustomerService extends Service
                 'exported_at' => date('c'),
                 'data_controller' => 'GaragePro Demo',
                 'legal_basis' => 'GDPR Art. 20 — Right to data portability',
+                'legal_retention' => 'Factuurgegevens worden 10 jaar bewaard '
+                    . '(boekhoud-/btw-plicht) en vallen buiten anonimisering',
             ],
             'personal_data' => [
                 'type' => $customer['type'] ?? null,

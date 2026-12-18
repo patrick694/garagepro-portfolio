@@ -14,6 +14,9 @@ $router->post('/api/v1/workorders/{id}/change-status', 'WorkorderController@chan
 $router->patch('/api/v1/workorders/{id}/status', 'WorkorderController@changeStatus'); // PATCH-alias
 $router->get('/api/v1/workorders/{id}/available-statuses', 'WorkorderController@getAvailableStatuses');
 $router->get('/api/v1/workorders/{id}/status-history', 'WorkorderController@getStatusHistory');
+$router->post('/api/v1/workorders/{id}/notify-ready', 'WorkorderController@notifyReady');
+$router->get('/api/v1/workorders/{id}/payment-link', 'WorkorderController@paymentLink');
+$router->post('/api/v1/workorders/{id}/inspection', 'WorkorderController@inspection');
 $router->get('/api/v1/workorder-lines', 'WorkorderLineController@index');
 $router->post('/api/v1/workorder-lines', 'WorkorderLineController@store');
 $router->put('/api/v1/workorder-lines/{id}', 'WorkorderLineController@update');

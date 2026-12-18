@@ -62,6 +62,7 @@ class Permissions
         // ── Invoices ───────────────────────────────────────
         'invoice.*'            => ['receptie', 'boekhouding'],
         'invoice.destroy'      => ['boekhouding'],  // only accountant deletes
+        'invoice.archive_export' => ['boekhouding'],
 
         // ── Invoice lines ──────────────────────────────────
         'invoice_line.*'       => ['receptie', 'boekhouding'],
@@ -92,6 +93,8 @@ class Permissions
 
         // ── Garage Register ────────────────────────────────
         'garage_register.*'    => ['receptie'],
+        'garage_register.export' => ['receptie', 'boekhouding'],
+        'audit.*'              => [],             // admin only
 
         // ── Fleet ──────────────────────────────────────────
         'fleet.*'              => ['receptie'],

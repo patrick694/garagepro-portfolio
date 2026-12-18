@@ -18,6 +18,14 @@ use GaragePro\Services\PeppolService;
  *   POST   /api/v1/peppol/send/{id}      - Send invoice via Peppol
  *   GET    /api/v1/peppol/status/{id}    - Check delivery status
  *   GET    /api/v1/peppol/log/{id}       - Get transmission log
+ *   POST   /api/v1/peppol/validate/{id}  - EN16931-validatie (NL-fouten)
+ *   GET    /api/v1/peppol/ubl/{id}       - UBL BIS 3.0 XML (?format=xml)
+ *   POST   /api/v1/peppol/queue/{id}     - Verzending klaarzetten (queued)
+ *   POST   /api/v1/peppol/retry/{id}     - Mislukte verzending opnieuw
+ *   GET    /api/v1/peppol/lookup?vat=BE..- Peppol-first check btw-nummer
+ *   POST   /api/v1/peppol/incoming       - Inkomende UBL importeren (XML/JSON)
+ *   GET    /api/v1/peppol/incoming       - Inkomende facturen lijst
+ *   GET    /api/v1/peppol/incoming/{id}  - Inkomende factuur + UBL
  */
 class PeppolController extends Controller
 {
@@ -115,13 +123,24 @@ class PeppolController extends Controller
             return $this->error('Geen factuur ID opgegeven', 'VALIDATION_ERROR', [], 422);
         }
 
-        $result = $this->peppol->sendInvoice($invoiceId);
+        $outcome = $this->peppol->sendInvoice($invoiceId);
 
-        if ($result['success']) {
-            return $this->success($result);
+        if ($outcome['success']) {
+            return $this->success($outcome);
+        }
+        if (($outcome['code'] ?? '') === 'VALIDATION_ERROR') {
+            return $this->error(
+                (string) ($outcome['error'] ?? 'Peppol-validatie mislukt'),
+                'VALIDATION_ERROR',
+                ['errors' => $outcome['errors'] ?? []],
+                422
+            );
+        }
+        if (($outcome['code'] ?? '') === 'ALREADY_SENT') {
+            return $this->error((string) ($outcome['error'] ?? 'Al verstuurd'), 'ALREADY_SENT', [], 409);
         }
 
-        return $this->error($result['error'] ?? 'Verzending mislukt', 'PEPPOL_ERROR', [], 502);
+        return $this->error($outcome['error'] ?? 'Verzending mislukt', 'PEPPOL_ERROR', [], 502);
     }
 
     /**
@@ -137,13 +156,16 @@ class PeppolController extends Controller
             return $this->error('Geen factuur ID opgegeven', 'VALIDATION_ERROR', [], 422);
         }
 
-        $result = $this->peppol->checkStatus($invoiceId);
+        $outcome = $this->peppol->checkStatus($invoiceId);
 
-        if ($result['success']) {
-            return $this->success($result);
+        if ($outcome['success']) {
+            return $this->success($outcome);
+        }
+        if (($outcome['code'] ?? '') === 'NOT_FOUND') {
+            return $this->notFound('Factuur niet gevonden');
         }
 
-        return $this->error($result['error'] ?? 'Status ophalen mislukt', 'PEPPOL_ERROR', [], 502);
+        return $this->error($outcome['error'] ?? 'Status ophalen mislukt', 'PEPPOL_ERROR', [], 502);
     }
 
     /**
@@ -162,5 +184,147 @@ class PeppolController extends Controller
         $log = $this->peppol->getLog($invoiceId);
 
         return $this->success($log);
+    }
+
+    /** POST /api/v1/peppol/validate/{id} — EN16931-validatie zonder verzending. */
+    public function validate(): Response
+    {
+        $this->requirePermission('peppol', 'validate');
+        $invoiceId = (int) $this->request->getParam('id');
+        if (!$invoiceId) {
+            return $this->error('Geen factuur ID opgegeven', 'VALIDATION_ERROR', [], 422);
+        }
+        $outcome = $this->peppol->validateInvoice($invoiceId);
+        if (!$outcome['success']) {
+            return $this->notFound('Factuur niet gevonden');
+        }
+        return $this->success($outcome);
+    }
+
+    /** GET /api/v1/peppol/ubl/{id} — UBL XML als JSON, of rauw met ?format=xml. */
+    public function ubl(): Response
+    {
+        $this->requirePermission('peppol', 'ubl');
+        $invoiceId = (int) $this->request->getParam('id');
+        if (!$invoiceId) {
+            return $this->error('Geen factuur ID opgegeven', 'VALIDATION_ERROR', [], 422);
+        }
+        $outcome = $this->peppol->generateUbl($invoiceId);
+        if (!$outcome['success']) {
+            return $this->error(
+                'UBL kan niet gegenereerd worden: ' . implode('; ', $outcome['errors'] ?? []),
+                'VALIDATION_ERROR',
+                ['errors' => $outcome['errors'] ?? []],
+                422
+            );
+        }
+        if ($this->request->getQuery('format') === 'xml') {
+            $response = new Response($outcome['xml'] ?? '');
+            $response->setHeader('Content-Type', 'application/xml; charset=UTF-8');
+            $response->setHeader(
+                'Content-Disposition',
+                'attachment; filename="' . ($outcome['filename'] ?? 'peppol.xml') . '"'
+            );
+            return $response;
+        }
+        return $this->success(['xml' => $outcome['xml'] ?? '', 'filename' => $outcome['filename'] ?? null]);
+    }
+
+    /** POST /api/v1/peppol/queue/{id} — status queued + job. */
+    public function queue(): Response
+    {
+        return $this->queueOrRetry(false);
+    }
+
+    /** POST /api/v1/peppol/retry/{id} — alleen na failed. */
+    public function retry(): Response
+    {
+        return $this->queueOrRetry(true);
+    }
+
+    private function queueOrRetry(bool $isRetry): Response
+    {
+        $this->requirePermission('peppol', $isRetry ? 'retry' : 'queue');
+        $invoiceId = (int) $this->request->getParam('id');
+        if (!$invoiceId) {
+            return $this->error('Geen factuur ID opgegeven', 'VALIDATION_ERROR', [], 422);
+        }
+        $outcome = $this->peppol->queueInvoice($invoiceId, $isRetry);
+        if ($outcome['success']) {
+            return $this->success($outcome, 202);
+        }
+        return match ($outcome['code'] ?? '') {
+            'NOT_FOUND' => $this->notFound('Factuur niet gevonden'),
+            'ALREADY_SENT' => $this->error((string) ($outcome['error'] ?? 'Al verstuurd'), 'ALREADY_SENT', [], 409),
+            default => $this->error(
+                (string) ($outcome['error'] ?? 'Klaarzetten mislukt'),
+                'VALIDATION_ERROR',
+                ['errors' => $outcome['errors'] ?? []],
+                422
+            ),
+        };
+    }
+
+    /** GET /api/v1/peppol/lookup?vat=BE0123456749 — Peppol-first check. */
+    public function lookup(): Response
+    {
+        $this->requirePermission('peppol', 'lookup');
+        $vat = (string) ($this->request->getQuery('vat') ?? '');
+        if (trim($vat) === '') {
+            return $this->error('Queryparameter vat is verplicht', 'VALIDATION_ERROR', [], 422);
+        }
+        return $this->success($this->peppol->lookupParticipant($vat));
+    }
+
+    /**
+     * POST /api/v1/peppol/incoming — inkomende leveranciers-UBL.
+     * Body: ruwe XML (Content-Type application/xml) of JSON {"xml": "..."}.
+     * Idempotent op leverancier + factuurnummer (duplicate=true).
+     */
+    public function importIncoming(): Response
+    {
+        $this->requirePermission('peppol', 'importIncoming');
+        $body = (string) ($this->request->getBody() ?? '');
+        $xml = $body;
+        if (str_contains((string) ($this->request->getHeader('Content-Type') ?? ''), 'application/json')) {
+            $json = $this->request->getJson();
+            if ($unknownError = $this->unknownFieldsError($json, ['xml'])) {
+                return $unknownError;
+            }
+            $xml = (string) ($json['xml'] ?? '');
+        }
+        if (trim($xml) === '') {
+            return $this->error('Geen UBL XML ontvangen', 'VALIDATION_ERROR', [], 422);
+        }
+        $outcome = $this->peppol->importIncomingUbl($xml);
+        if (!$outcome['success']) {
+            return $this->error(
+                (string) ($outcome['error'] ?? 'Import mislukt'),
+                'VALIDATION_ERROR',
+                ['errors' => $outcome['errors'] ?? []],
+                422
+            );
+        }
+        return $this->success($outcome, ($outcome['duplicate'] ?? false) ? 200 : 201);
+    }
+
+    /** GET /api/v1/peppol/incoming — lijst inkomende facturen. */
+    public function listIncoming(): Response
+    {
+        $this->requirePermission('peppol', 'listIncoming');
+        $items = $this->peppol->listIncoming();
+        return $this->success(['items' => $items, 'total' => count($items)]);
+    }
+
+    /** GET /api/v1/peppol/incoming/{id} — detail incl. originele UBL. */
+    public function showIncoming(): Response
+    {
+        $this->requirePermission('peppol', 'showIncoming');
+        $id = (int) $this->request->getParam('id');
+        $item = $id ? $this->peppol->getIncoming($id) : null;
+        if ($item === null) {
+            return $this->notFound('Inkomende factuur niet gevonden');
+        }
+        return $this->success($item);
     }
 }

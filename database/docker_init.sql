@@ -938,7 +938,9 @@ INSERT IGNORE INTO `schema_migrations` (`filename`) VALUES
   ('migration_v35_data_integrity.sql'),
   ('migration_v36_coda_cashbook_unique.sql'),
   ('migration_v37_notifications_deleted_at.sql'),
-  ('migration_v38_status_definitions_collation.sql');
+  ('migration_v38_status_definitions_collation.sql'),
+  ('migration_v39_belgian_legislation.sql'),
+  ('migration_v40_workorder_inspections.sql');
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `sepay_transactions`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -1579,19 +1581,24 @@ INSERT INTO users (email, password_hash, name, role, is_active) VALUES ('admin@g
 -- shows a living workshop instead of empty screens.
 
 -- Singleton-instellingen (demo): zonder deze rij gaf GET /settings 404.
+-- Fictieve maar mod97-geldige btw/KBO/IBAN zodat Peppol-validatie,
+-- UBL-generatie en EPC-betaalpayload in de demo meteen werken.
 INSERT IGNORE INTO company_settings
   (id, company_name, legal_form, address, postal_code, city, phone, email,
+   vat_number, kbo_number, iban,
    default_vat_rate, payment_days, invoice_prefix, workorder_prefix, labor_rate)
 VALUES
   (1, 'GaragePro Demo', 'BV', 'Voorbeeldstraat 1', '9000', 'Gent',
-   '+32 9 000 00 00', 'info@garagepro.local', 21, 30, 'F-', 'WO-', 65.00);
+   '+32 9 000 00 00', 'info@garagepro.local',
+   'BE 0123.456.749', '0123.456.749', 'BE68 5390 0754 7034',
+   21, 30, 'F-', 'WO-', 65.00);
 
 INSERT IGNORE INTO customers (id, type, name, first_name, company_name, email, phone, address, city, postal_code, vat_number, gdpr_consent, last_visit) VALUES
 (101, 'particulier', 'Peeters', 'Jan', NULL, 'jan.peeters@example.be', '+32 470 00 00 01', 'Kerkstraat 12', 'Gent', '9000', NULL, 1, CURDATE() - INTERVAL 6 DAY),
 (102, 'particulier', 'Janssens', 'Marie', NULL, 'marie.janssens@example.be', '+32 470 00 00 02', 'Stationslaan 3', 'Aalst', '9300', NULL, 1, CURDATE() - INTERVAL 2 DAY),
-(103, 'zakelijk', 'Transport Demo BV', NULL, 'Transport Demo BV', 'fleet@transport-demo.example.be', '+32 9 000 00 03', 'Industriepark 8', 'Wetteren', '9230', 'BE 0000.000.103', 1, CURDATE() - INTERVAL 1 DAY),
+(103, 'zakelijk', 'Transport Demo BV', NULL, 'Transport Demo BV', 'fleet@transport-demo.example.be', '+32 9 000 00 03', 'Industriepark 8', 'Wetteren', '9230', 'BE 0000.010.391', 1, CURDATE() - INTERVAL 1 DAY),
 (104, 'particulier', 'De Smet', 'Koen', NULL, 'koen.desmet@example.be', '+32 470 00 00 04', 'Molenweg 45', 'Lokeren', '9160', NULL, 1, CURDATE() - INTERVAL 14 DAY),
-(105, 'zakelijk', 'Bakkerij Voorbeeld', NULL, 'Bakkerij Voorbeeld BV', 'info@bakkerij-voorbeeld.example.be', '+32 9 000 00 05', 'Markt 1', 'Dendermonde', '9200', 'BE 0000.000.105', 1, CURDATE() - INTERVAL 20 DAY),
+(105, 'zakelijk', 'Bakkerij Voorbeeld', NULL, 'Bakkerij Voorbeeld BV', 'info@bakkerij-voorbeeld.example.be', '+32 9 000 00 05', 'Markt 1', 'Dendermonde', '9200', 'BE 0000.010.589', 1, CURDATE() - INTERVAL 20 DAY),
 (106, 'particulier', 'Van Damme', 'Els', NULL, 'els.vandamme@example.be', '+32 470 00 00 06', 'Beukenlaan 7', 'Sint-Niklaas', '9100', NULL, 1, CURDATE() - INTERVAL 30 DAY);
 
 INSERT IGNORE INTO vehicles (id, customer_id, license_plate, vin, make, model, year, fuel_type, mileage, color) VALUES
@@ -1908,3 +1915,103 @@ ALTER TABLE notifications
 -- de status-history JOIN SQLSTATE 1267 en het endpoint altijd 500).
 ALTER TABLE status_definitions
   CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- v39: Belgische wetgeving (zie migration_v39_belgian_legislation.sql)
+-- v39: Belgische wetgeving — Peppol UBL BIS 3.0, wettelijke
+-- factuurvermeldingen, Car-Pass queue/retry, register-correcties.
+-- Idempotent (IF NOT EXISTS) zodat docker_init + migratie samenvallen.
+
+-- Factuur: datum dienst, gestructureerde mededeling, btw-regime,
+-- creditnota-verwijzing, Peppol statusopvolging, archief.
+ALTER TABLE invoices
+  ADD COLUMN IF NOT EXISTS service_date DATE NULL,
+  ADD COLUMN IF NOT EXISTS structured_reference VARCHAR(20) NULL,
+  ADD COLUMN IF NOT EXISTS vat_regime VARCHAR(30) NOT NULL DEFAULT 'standaard',
+  ADD COLUMN IF NOT EXISTS original_invoice_id INT NULL,
+  ADD COLUMN IF NOT EXISTS issued_at DATETIME NULL,
+  ADD COLUMN IF NOT EXISTS archive_hash CHAR(64) NULL,
+  ADD COLUMN IF NOT EXISTS peppol_attempts INT NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS peppol_queued_at DATETIME NULL,
+  ADD COLUMN IF NOT EXISTS peppol_last_attempt_at DATETIME NULL;
+ALTER TABLE invoices
+  ADD INDEX IF NOT EXISTS idx_invoices_original (original_invoice_id),
+  ADD INDEX IF NOT EXISTS idx_invoices_peppol_status (peppol_status);
+
+-- Klant Peppol-endpoint (0208 ondernemingsnummer of expliciet id).
+ALTER TABLE customers
+  ADD COLUMN IF NOT EXISTS peppol_id VARCHAR(100) NULL;
+
+-- Access Point keuze: 'storecove' (betaald, bestaand) of 'mock'
+-- (demo/test zonder account). Default blijft storecove zodat
+-- bestaande installaties niets merken.
+ALTER TABLE peppol_settings
+  ADD COLUMN IF NOT EXISTS access_point VARCHAR(20) NOT NULL DEFAULT 'storecove';
+
+-- Inkomende leveranciersfacturen via UBL-import.
+-- Idempotent op (supplier_key, invoice_number): dezelfde UBL opnieuw
+-- importeren geeft de bestaande rij terug, geen duplicaat.
+CREATE TABLE IF NOT EXISTS incoming_invoices (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  supplier_key VARCHAR(60) NOT NULL,
+  supplier_name VARCHAR(255) NOT NULL DEFAULT '',
+  supplier_vat VARCHAR(50) NULL,
+  invoice_number VARCHAR(100) NOT NULL,
+  type VARCHAR(20) NOT NULL DEFAULT 'factuur',
+  issue_date DATE NULL,
+  due_date DATE NULL,
+  currency VARCHAR(3) NOT NULL DEFAULT 'EUR',
+  payment_reference VARCHAR(100) NULL,
+  iban VARCHAR(50) NULL,
+  subtotal DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  vat_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  total DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  lines_json LONGTEXT NULL,
+  ubl_xml LONGTEXT NULL,
+  ubl_hash CHAR(64) NULL,
+  status VARCHAR(30) NOT NULL DEFAULT 'ontvangen',
+  source VARCHAR(30) NOT NULL DEFAULT 'ubl_import',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_incoming_supplier_number (supplier_key, invoice_number),
+  KEY idx_incoming_status (status),
+  KEY idx_incoming_issue_date (issue_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Car-Pass: queue/retry + werkbeschrijving bewaren bij klaarzetten.
+ALTER TABLE carpass_observations
+  ADD COLUMN IF NOT EXISTS attempts INT NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS queued_at DATETIME NULL,
+  ADD COLUMN IF NOT EXISTS last_attempt_at DATETIME NULL,
+  ADD COLUMN IF NOT EXISTS work_description TEXT NULL,
+  ADD COLUMN IF NOT EXISTS activities_json LONGTEXT NULL;
+ALTER TABLE carpass_settings
+  ADD COLUMN IF NOT EXISTS mock_mode TINYINT(1) NOT NULL DEFAULT 0;
+
+-- Garageregister: correctie via tegenboeking i.p.v. wijzigen.
+ALTER TABLE garage_register
+  ADD COLUMN IF NOT EXISTS entry_type VARCHAR(20) NOT NULL DEFAULT 'entry',
+  ADD COLUMN IF NOT EXISTS correction_of_id INT NULL,
+  ADD COLUMN IF NOT EXISTS locked_at DATETIME NULL;
+ALTER TABLE garage_register_audit
+  MODIFY action ENUM('created','updated','locked','unlocked','correction') NOT NULL;
+
+-- v40: digitale inspectie (zie migration_v40_workorder_inspections.sql)
+-- v40: digitale inspectie per werkbon (checklist + notitie + foto's).
+-- Foto's staan als bestand in uploads/inspections/; photos_json bewaart
+-- alleen de (onvoorspelbare) bestandsnamen. Idempotent zodat
+-- docker_init + migratie samenvallen.
+CREATE TABLE IF NOT EXISTS workorder_inspections (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  workorder_id INT NOT NULL,
+  items_json LONGTEXT NOT NULL,
+  notes TEXT NULL,
+  photos_json LONGTEXT NULL,
+  approval_status VARCHAR(20) NOT NULL DEFAULT 'pending',
+  created_by INT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_inspections_workorder (workorder_id),
+  KEY idx_inspections_approval (approval_status),
+  CONSTRAINT fk_inspections_workorder FOREIGN KEY (workorder_id)
+    REFERENCES workorders (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -1,11 +1,38 @@
 # GARAGEPRO — REST API Documentatie
 
-> Standalone PHP API (geen WordPress): 289 routes over 18 route-bestanden
+> Standalone PHP API (geen WordPress): 310 routes over 18 route-bestanden
 > in `routes/`, allemaal onder `/api/v1/`. Auth: JWT Bearer (1u access +
 > roterende refresh tokens), RBAC via `src/Config/Permissions.php`.
-> Database: MariaDB, schema + migraties v3–v37 in `database/`.
+> Database: MariaDB, schema + migraties v3–v40 in `database/`.
 > Machineleesbaar: `openapi.yaml` dekt alle routes (bewaakt door
 > `OpenApiCoverageTest`; genereer met `tools/generate_openapi.py`).
+
+---
+
+## Belgische wetgeving + werkbon-sync (v39/v40)
+
+Volledig contract: `docs/BELGISCHE_WETGEVING.md`. Samenvatting:
+
+- Peppol: `POST /peppol/validate|queue|retry|send/{invoiceId}`,
+  `GET /peppol/ubl|status/{invoiceId}`, `GET /peppol/lookup?vat=BE…`,
+  `POST|GET /peppol/incoming`, `GET /peppol/incoming/{id}`.
+  Statussen: `queued | sent | delivered | failed`.
+- Factuur wettelijk: `GET /invoices/{id}/legal` (tax_breakdown,
+  legal_mentions, structured_reference, epc_payload, archive),
+  `POST /invoices/{id}/credit-note`, `GET /invoices/archive-export`.
+- Car-Pass: `GET /carpass/standard-terms`,
+  `POST /carpass/queue|retry/{workorderId}` (optionele body
+  `{mileage, work_description}`), `GET /carpass/workorder-status/{workorderId}`.
+- Garageregister: `POST /garage-register/{id}/correction`,
+  `GET /garage-register/export`.
+- Audit: `GET /audit-log?limit=100` (admin; `per_page` is alias van `limit`).
+- Werkbon-sync: `POST /workorders/{id}/notify-ready` (alleen
+  COMPLETED/INVOICED; zonder e-mailkanaal `queued:false` + reden,
+  poging wordt gelogd), `GET /workorders/{id}/payment-link`
+  (portaal-loginlink naar laatste factuur; 422 zonder factuur of
+  actief portaalaccount), `POST /workorders/{id}/inspection`
+  (multipart `items` JSON, `notes`, `photos[]`; extra werk zet de
+  werkbon op WAITING_APPROVAL, migratie v40).
 
 ---
 
@@ -38,25 +65,26 @@ kan structureel aan hooguit één CODA-transactie hangen
 
 ## OVERZICHT ALLE ROUTE-BESTANDEN
 
-| Bestand | Module | # Routes (circa) |
+| Bestand | Module | # Routes |
 |---|---|---|
-| `routes/auth.php` | Authenticatie | 5 |
-| `routes/customers.php` | Klanten | 15 |
-| `routes/vehicles.php` | Voertuigen | 15 |
-| `routes/workorders.php` | Werkorders + Revisies | 30 |
-| `routes/invoices.php` | Facturatie | 20 |
-| `routes/suppliers.php` | Leveranciers | 15 |
-| `routes/stock.php` | Voorraad | 10 |
-| `routes/employees.php` | Personeel + Tijdregistratie | 15 |
-| `routes/fleet.php` | Fleet + Car Hotel | 10 |
-| `routes/integrations.php` | Google Calendar, Sepay, Peppol | 15 |
-| `routes/coda.php` | CODA bankimport | 10 |
-| `routes/automation.php` | Automatiseringsregels | 10 |
-| `routes/portal.php` | Klantenportaal | 10 |
-| `routes/import.php` | Data import | 5 |
+| `routes/auth.php` | Authenticatie | 7 |
+| `routes/customers.php` | Klanten | 9 |
+| `routes/vehicles.php` | Voertuigen | 12 |
+| `routes/workorders.php` | Werkorders + Revisies | 31 |
+| `routes/invoices.php` | Facturatie | 16 |
+| `routes/suppliers.php` | Leveranciers | 26 |
+| `routes/stock.php` | Voorraad | 7 |
+| `routes/employees.php` | Personeel + Tijdregistratie | 18 |
+| `routes/fleet.php` | Fleet + Car Hotel | 30 |
+| `routes/integrations.php` | Google Calendar, Sepay, Peppol | 68 |
+| `routes/coda.php` | CODA bankimport | 16 |
+| `routes/automation.php` | Automatiseringsregels | 16 |
+| `routes/portal.php` | Klantenportaal | 19 |
+| `routes/import.php` | Data import | 7 |
 | `routes/users.php` | Gebruikersbeheer | 10 |
-| `routes/status.php` | Status definities | 5 |
+| `routes/status.php` | Status definities | 13 |
 | `routes/migrations.php` | Schema migraties | 3 |
+| `routes/reports.php` | Rapporten | 2 |
 
 ### Migratie naar WordPress REST API
 

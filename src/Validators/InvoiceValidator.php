@@ -8,6 +8,7 @@ class InvoiceValidator extends BaseValidator
 {
     private const TYPES = ['factuur', 'offerte', 'creditnota'];
     private const PAYMENT_STATUSES = ['concept', 'open', 'verstuurd', 'deels_betaald', 'betaald', 'vervallen', 'geannuleerd'];
+    private const VAT_REGIMES = ['standaard', 'margeregeling', 'vrijgesteld', 'verlegging', 'intracommunautair'];
 
     protected function validateData(array $data): void
     {
@@ -63,6 +64,28 @@ class InvoiceValidator extends BaseValidator
             $this->integer($data, 'workorder_id');
         }
 
+
+        if (isset($data['vat_regime'])) {
+            $this->inArray($data, 'vat_regime', self::VAT_REGIMES);
+        }
+        if (!empty($data['service_date'])) {
+            $this->date($data, 'service_date');
+        }
+        if (isset($data['original_invoice_id'])) {
+            $this->integer($data, 'original_invoice_id');
+            $this->minValue($data, 'original_invoice_id', 1);
+        }
+
+        if (isset($data['vat_regime'])) {
+            $this->inArray($data, 'vat_regime', self::VAT_REGIMES);
+        }
+        if (!empty($data['service_date'])) {
+            $this->date($data, 'service_date');
+        }
+        if (isset($data['original_invoice_id'])) {
+            $this->integer($data, 'original_invoice_id');
+            $this->minValue($data, 'original_invoice_id', 1);
+        }
         $this->maxLength($data, 'customer_name', 255);
         $this->maxLength($data, 'notes', 5000);
     }

@@ -38,7 +38,7 @@ class BackupController extends Controller
         'coda_files', 'coda_statements', 'coda_transactions', 'coda_settings',
         'carpass_activities', 'carpass_observations', 'carpass_settings',
         'company_settings', 'status_definitions',
-        'peppol_settings', 'peppol_log',
+        'peppol_settings', 'peppol_log', 'incoming_invoices',
         'sepay_settings', 'sepay_transactions',
         'div_settings',
         'quote_portal_emails', 'quote_signatures',

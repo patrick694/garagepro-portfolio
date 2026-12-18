@@ -26,12 +26,21 @@ class InvoiceDataProvider
         if (!empty($invoice['customer_id'])) {
             $invoice['customer'] = Database::fetchOne(
                 "SELECT id, name, first_name, company_name, email, phone,
-                        address, city, postal_code, vat_number, type
+                        address, city, postal_code, country, vat_number, type
                  FROM customers WHERE id = ?",
                 [(int)$invoice['customer_id']]
             );
         }
         $invoice['customer'] = $invoice['customer'] ?? [];
+        // Datum dienst: expliciet veld, anders afrondingsdatum werkorder.
+        if (empty($invoice['service_date']) && !empty($invoice['workorder_id'])) {
+            $wo = Database::fetchOne(
+                'SELECT completed_date, actual_completion_date FROM workorders WHERE id = ?',
+                [(int) $invoice['workorder_id']]
+            );
+            $invoice['service_date'] = $wo['completed_date']
+                ?? $wo['actual_completion_date'] ?? null;
+        }
 
         $invoice['lines'] = Database::fetchAll(
             "SELECT description, quantity, unit_price, vat_percentage, vat_amount, total
@@ -56,7 +65,9 @@ class InvoiceDataProvider
                     'tel'        => $row['phone']        ?? '',
                     'email'      => $row['email']        ?? '',
                     'btw'        => $row['vat_number']   ?? '',
+                    'kbo'        => $row['kbo_number']   ?? '',
                     'iban'       => $row['iban']         ?? '',
+                    'bic'        => $row['bic']          ?? '',
                     'website'    => $row['website']      ?? '',
                     'logo_url'   => $row['logo_url']     ?? '',
                 ];
@@ -64,7 +75,7 @@ class InvoiceDataProvider
                 $this->bedrijf = [
                     'naam' => '', 'rechtsvorm' => '', 'adres' => '',
                     'postcode' => '', 'stad' => '', 'tel' => '',
-                    'email' => '', 'btw' => '', 'iban' => '',
+                    'email' => '', 'btw' => '', 'kbo' => '', 'iban' => '', 'bic' => '',
                     'website' => '', 'logo_url' => '',
                 ];
             }

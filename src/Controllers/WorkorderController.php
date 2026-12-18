@@ -7,7 +7,9 @@ namespace GaragePro\Controllers;
 use GaragePro\Core\Response;
 use GaragePro\Exceptions\ResourceNotFoundException;
 use GaragePro\Exceptions\ValidationException;
+use GaragePro\Services\NotificationService;
 use GaragePro\Services\WorkorderService;
+use GaragePro\Services\WorkorderSyncService;
 use GaragePro\Services\WorkorderStatusService;
 use GaragePro\Validators\WorkorderValidator;
 
@@ -292,6 +294,302 @@ class WorkorderController extends ResourceController
             return $this->error($e->getMessage(), 'AUTH_ERROR', [], 401);
         } catch (\Exception $e) {
             return $this->handleInternalError('Get status history error', $e);
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // POST /api/v1/workorders/{id}/notify-ready
+    // -------------------------------------------------------------------------
+
+    /**
+     * "Auto klaar"-bericht naar de klant. Alleen bij COMPLETED/INVOICED.
+     * Zonder klant-e-mail of werkend e-mailkanaal: 200 met
+     * queued=false + reden (geen vals succes), poging wordt gelogd.
+     */
+    public function notifyReady(): Response
+    {
+        try {
+            $this->requirePermission('workorder', 'update');
+            $id = (int) $this->getRequest()->getParam('id');
+            if ($unknownError = $this->unknownFieldsError($this->getRequest()->getJson(), [])) {
+                return $unknownError;
+            }
+            $wo = \GaragePro\Core\Database::fetchOne(
+                'SELECT w.id, w.workorder_number, w.status, c.email AS cust_email
+                 FROM workorders w LEFT JOIN customers c ON c.id = w.customer_id
+                 WHERE w.id = ?',
+                [$id]
+            );
+            if (!$wo) {
+                return $this->notFound('Werkorder niet gevonden');
+            }
+            if (!WorkorderSyncService::canNotifyReady((string) $wo['status'])) {
+                return $this->error(
+                    'Bericht "auto klaar" kan alleen bij een afgeronde of gefactureerde werkbon '
+                    . '(huidige status: ' . $wo['status'] . ')',
+                    'VALIDATION_ERROR',
+                    ['status' => $wo['status'], 'allowed_statuses' => WorkorderSyncService::READY_STATUSES],
+                    422
+                );
+            }
+            $sync = new WorkorderSyncService();
+            $email = trim((string) ($wo['cust_email'] ?? ''));
+            if ($email === '') {
+                $reason = 'Klant heeft geen e-mailadres — bericht niet verstuurd.';
+                $logId = $sync->logReadyNotificationFailed($id, '', $reason);
+                return $this->success([
+                    'queued' => false,
+                    'sent' => false,
+                    'channel' => 'email',
+                    'reason' => 'no_customer_email',
+                    'message' => $reason,
+                    'notification_id' => $logId,
+                ]);
+            }
+            // Bestaand mechanisme: status-e-mail via Gmail; logt zelf
+            // naar notifications_log (PENDING -> SENT/FAILED).
+            $result = (new NotificationService())->sendWerkorderStatusEmail(
+                $id,
+                (string) $wo['status']
+            );
+            if (!$result['success']) {
+                $reason = (string) ($result['error'] ?? 'E-mailkanaal niet beschikbaar');
+                return $this->success([
+                    'queued' => false,
+                    'sent' => false,
+                    'channel' => 'email',
+                    'reason' => 'email_not_configured',
+                    'message' => 'Bericht niet verstuurd: ' . $reason,
+                ]);
+            }
+            return $this->success([
+                'queued' => true,
+                'sent' => true,
+                'channel' => 'email',
+                'message' => $result['message'] ?? 'Bericht "auto klaar" verstuurd naar de klant.',
+            ]);
+        } catch (\GaragePro\Exceptions\AuthenticationException $e) {
+            return $this->error($e->getMessage(), 'AUTH_ERROR', [], 401);
+        } catch (\Exception $e) {
+            return $this->handleInternalError('Notify ready error', $e);
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // GET /api/v1/workorders/{id}/payment-link
+    // -------------------------------------------------------------------------
+
+    /**
+     * Portaal-loginlink naar de laatste factuur van de werkbon.
+     * Geen factuur of geen actief portaalaccount -> 422 met reden.
+     * De factuur wordt portal_visible=1 gezet zodat de link werkt;
+     * er wordt geen publiek betaaltoken aangemaakt (bestaat niet).
+     */
+    public function paymentLink(): Response
+    {
+        try {
+            $this->requirePermission('workorder', 'show');
+            $id = (int) $this->getRequest()->getParam('id');
+            $wo = \GaragePro\Core\Database::fetchOne(
+                'SELECT id, customer_id FROM workorders WHERE id = ?',
+                [$id]
+            );
+            if (!$wo) {
+                return $this->notFound('Werkorder niet gevonden');
+            }
+            $invoice = \GaragePro\Core\Database::fetchOne(
+                "SELECT id, invoice_number, payment_status, total, portal_visible
+                 FROM invoices
+                 WHERE workorder_id = ? AND type = 'factuur' AND deleted_at IS NULL
+                 ORDER BY id DESC LIMIT 1",
+                [$id]
+            );
+            $portal = \GaragePro\Core\Database::fetchOne(
+                'SELECT id, is_active FROM customer_portal_accounts WHERE customer_id = ? LIMIT 1',
+                [(int) $wo['customer_id']]
+            );
+            $decision = WorkorderSyncService::paymentLinkDecision($invoice, $portal);
+            if (!$decision['ok']) {
+                return $this->error(
+                    (string) $decision['message'],
+                    'VALIDATION_ERROR',
+                    ['reason' => $decision['reason']],
+                    422
+                );
+            }
+            $madeVisible = empty($invoice['portal_visible']);
+            if ($madeVisible) {
+                \GaragePro\Core\Database::execute(
+                    'UPDATE invoices SET portal_visible = 1 WHERE id = ?',
+                    [(int) $invoice['id']]
+                );
+            }
+            $appUrl = (string) ($_ENV['APP_URL'] ?? 'http://127.0.0.1:8099');
+            $link = WorkorderSyncService::portalInvoiceLink($appUrl, (int) $invoice['id']);
+            return $this->success([
+                'payment_link' => $link,
+                'portal_url' => $link,
+                'invoice_id' => (int) $invoice['id'],
+                'invoice_number' => $invoice['invoice_number'],
+                'payment_status' => $invoice['payment_status'],
+                'total' => (float) $invoice['total'],
+                'portal_visible' => true,
+                'made_visible' => $madeVisible,
+                'requires_login' => true,
+            ]);
+        } catch (\GaragePro\Exceptions\AuthenticationException $e) {
+            return $this->error($e->getMessage(), 'AUTH_ERROR', [], 401);
+        } catch (\Exception $e) {
+            return $this->handleInternalError('Payment link error', $e);
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // POST /api/v1/workorders/{id}/inspection
+    // -------------------------------------------------------------------------
+
+    /**
+     * Digitale inspectie: multipart items (JSON), notes, photos[].
+     * JSON-body met items-array wordt ook aanvaard (zonder foto's).
+     * Extra werk/aandachtspunten -> WAITING_APPROVAL als de transitie
+     * dat toelaat; anders blijft de status en meldt de response dat.
+     */
+    public function inspection(): Response
+    {
+        try {
+            $user = $this->requirePermission('workorder', 'update');
+            $id = (int) $this->getRequest()->getParam('id');
+            $wo = \GaragePro\Core\Database::fetchOne(
+                'SELECT id, status FROM workorders WHERE id = ?',
+                [$id]
+            );
+            if (!$wo) {
+                return $this->notFound('Werkorder niet gevonden');
+            }
+            if (in_array((string) $wo['status'], ['COMPLETED', 'INVOICED', 'CANCELLED'], true)) {
+                return $this->error(
+                    'Inspectie kan niet meer bij een werkbon met status ' . $wo['status'],
+                    'VALIDATION_ERROR',
+                    ['status' => $wo['status']],
+                    422
+                );
+            }
+
+            $isMultipart = str_contains(
+                (string) ($this->getRequest()->getHeader('Content-Type') ?? ''),
+                'multipart/form-data'
+            );
+            if ($isMultipart) {
+                if ($unknownError = $this->unknownFieldsError($_POST, ['items', 'notes'])) {
+                    return $unknownError;
+                }
+                if ($unknownError = $this->unknownFieldsError($_FILES, ['photos'])) {
+                    return $unknownError;
+                }
+                $rawItems = $_POST['items'] ?? null;
+                $notes = $_POST['notes'] ?? '';
+            } else {
+                $data = $this->getRequest()->getJson();
+                if ($unknownError = $this->unknownFieldsError($data, ['items', 'notes'])) {
+                    return $unknownError;
+                }
+                $rawItems = $data['items'] ?? null;
+                $notes = $data['notes'] ?? '';
+            }
+            if (!is_string($notes) || mb_strlen($notes) > 2000) {
+                return $this->error('notes moet tekst zijn (max 2000 tekens)', 'VALIDATION_ERROR', [], 422);
+            }
+            $notes = trim($notes);
+
+            $parsed = WorkorderSyncService::parseInspectionItems($rawItems);
+            if ($parsed['errors'] !== []) {
+                return $this->error(
+                    implode('; ', $parsed['errors']),
+                    'VALIDATION_ERROR',
+                    ['errors' => $parsed['errors']],
+                    422
+                );
+            }
+            $items = $parsed['items'];
+            $needsApproval = WorkorderSyncService::needsApproval($items, $notes);
+            if (!$needsApproval) {
+                return $this->error(
+                    'Markeer minstens één punt als aandacht/actie of vul extra werk in',
+                    'VALIDATION_ERROR',
+                    [],
+                    422
+                );
+            }
+
+            $uploads = $isMultipart
+                ? WorkorderSyncService::normalizePhotoUploads($_FILES['photos'] ?? null)
+                : [];
+            if (count($uploads) > WorkorderSyncService::MAX_PHOTOS) {
+                return $this->error(
+                    'Te veel foto\'s (max ' . WorkorderSyncService::MAX_PHOTOS . ')',
+                    'VALIDATION_ERROR',
+                    [],
+                    422
+                );
+            }
+            $photos = [];
+            foreach ($uploads as $upload) {
+                $check = WorkorderSyncService::validatePhoto($upload);
+                if ($check['error'] !== null) {
+                    return $this->error($check['error'], 'VALIDATION_ERROR', [], 422);
+                }
+                if (!is_uploaded_file((string) $upload['tmp_name'])) {
+                    return $this->error('Ongeldige foto-upload', 'VALIDATION_ERROR', [], 422);
+                }
+                $photos[] = [
+                    'tmp_name' => (string) $upload['tmp_name'],
+                    'ext' => (string) $check['ext'],
+                    'original_name' => (string) $upload['name'],
+                ];
+            }
+
+            $stored = (new WorkorderSyncService())->storeInspection(
+                $id,
+                $items,
+                $notes,
+                $photos,
+                isset($user['user_id']) ? (int) $user['user_id'] : null,
+                $needsApproval
+            );
+
+            $statusChanged = false;
+            $statusNote = null;
+            if ((string) $wo['status'] !== 'WAITING_APPROVAL') {
+                try {
+                    $this->getStatusService()->change(
+                        $id,
+                        'WAITING_APPROVAL',
+                        $user,
+                        'Digitale inspectie: goedkeuring extra werk gevraagd'
+                    );
+                    $statusChanged = true;
+                } catch (\InvalidArgumentException $e) {
+                    $statusNote = 'Inspectie opgeslagen, maar status kon niet naar '
+                        . '"Wacht goedkeuring": ' . $e->getMessage();
+                }
+            }
+
+            return $this->success([
+                'inspection_id' => $stored['id'],
+                'workorder_id' => $id,
+                'items' => $items,
+                'notes' => $notes,
+                'photos' => $stored['photos'],
+                'approval_status' => 'pending',
+                'workorder_status' => $statusChanged ? 'WAITING_APPROVAL' : $wo['status'],
+                'status_changed' => $statusChanged,
+                'message' => $statusNote
+                    ?? 'Inspectie opgeslagen en goedkeuring gevraagd aan de klant.',
+            ], 201);
+        } catch (\GaragePro\Exceptions\AuthenticationException $e) {
+            return $this->error($e->getMessage(), 'AUTH_ERROR', [], 401);
+        } catch (\Exception $e) {
+            return $this->handleInternalError('Inspection error', $e);
         }
     }
 }

@@ -24,6 +24,7 @@ class GarageRegisterController extends Controller
         'sequence_number', 'date_in', 'date_out', 'license_plate',
         'chassis_number', 'vat_number_contractor', 'code',
         'invoice_number', 'description', 'is_locked',
+        'entry_type', 'correction_of_id',
     ];
 
     public function __construct(?\GaragePro\Core\Request $request = null)
@@ -100,11 +101,11 @@ class GarageRegisterController extends Controller
                 return $unknownError;
             }
 
-            // Auto-assign next sequence number if not provided
-            if (empty($data['sequence_number'])) {
-                $max = Database::fetchOne("SELECT MAX(sequence_number) as max_seq FROM garage_register");
-                $data['sequence_number'] = ($max['max_seq'] ?? 0) + 1;
-            }
+            // Doorlopende nummering is server-side: een client-nummer
+            // wordt genegeerd zodat er nooit gaten/dubbels ontstaan.
+            $max = Database::fetchOne("SELECT MAX(sequence_number) as max_seq FROM garage_register");
+            $data['sequence_number'] = ((int) ($max['max_seq'] ?? 0)) + 1;
+            $data['entry_type'] = 'entry';
 
             Database::beginTransaction();
 
@@ -143,8 +144,14 @@ class GarageRegisterController extends Controller
             }
 
             if ($existing['is_locked']) {
-                return $this->error('Dit record is vergrendeld en kan niet meer gewijzigd worden', 'LOCKED', [], 403);
+                return $this->error(
+                    'Dit record is afgesloten en onwijzigbaar; corrigeer via een tegenboeking',
+                    'LOCKED',
+                    [],
+                    403
+                );
             }
+            unset($data['sequence_number'], $data['entry_type'], $data['correction_of_id']);
 
             Database::beginTransaction();
 
@@ -180,7 +187,10 @@ class GarageRegisterController extends Controller
 
             Database::beginTransaction();
 
-            $this->repo->updateRecord($id, ['is_locked' => 1]);
+            Database::execute(
+                'UPDATE garage_register SET is_locked = 1, locked_at = NOW() WHERE id = ?',
+                [$id]
+            );
             $this->audit($id, 'locked', $user['name'] ?? $user['email'] ?? 'system', $existing, ['is_locked' => 1]);
 
             Database::commit();
@@ -227,6 +237,155 @@ class GarageRegisterController extends Controller
             [],
             403
         );
+    }
+
+
+    /**
+     * POST /api/v1/garage-register/{id}/correction
+     * Correctie via tegenboeking: nieuwe doorlopend genummerde entry
+     * die naar het origineel verwijst; het origineel blijft staan.
+     * Body: te corrigeren velden + verplichte "reason".
+     */
+    public function correction(): Response
+    {
+        try {
+            $user = $this->requirePermission('garage_register', 'store');
+            $id = (int) $this->getRequest()->getParam('id');
+            $data = $this->getRequest()->getJson();
+            if (
+                $unknownError = $this->unknownFieldsError(
+                    $data,
+                    [...$this->allowedColumns, 'reason']
+                )
+            ) {
+                return $unknownError;
+            }
+            $reason = trim((string) ($data['reason'] ?? ''));
+            if ($reason === '') {
+                return $this->error(
+                    'Reden voor de correctie (reason) is verplicht',
+                    'VALIDATION_ERROR',
+                    [],
+                    422
+                );
+            }
+            $existing = $this->repo->findById($id);
+            if (!$existing) {
+                return $this->notFound('Garageregister entry niet gevonden');
+            }
+            unset($data['reason'], $data['sequence_number'], $data['is_locked']);
+            $entry = [
+                'date_in' => $data['date_in'] ?? $existing['date_in'],
+                'date_out' => $data['date_out'] ?? $existing['date_out'],
+                'license_plate' => $data['license_plate'] ?? $existing['license_plate'],
+                'chassis_number' => $data['chassis_number'] ?? $existing['chassis_number'],
+                'vat_number_contractor' => $data['vat_number_contractor']
+                    ?? $existing['vat_number_contractor'],
+                'code' => $data['code'] ?? $existing['code'],
+                'invoice_number' => $data['invoice_number'] ?? $existing['invoice_number'],
+                'description' => trim(
+                    'Correctie op #' . $existing['sequence_number'] . ': ' . $reason
+                    . (isset($data['description']) ? ' — ' . $data['description'] : '')
+                ),
+                'entry_type' => 'correction',
+                'correction_of_id' => $id,
+                'is_locked' => 1,
+            ];
+            Database::beginTransaction();
+            try {
+                $max = Database::fetchOne(
+                    'SELECT MAX(sequence_number) as max_seq FROM garage_register'
+                );
+                $entry['sequence_number'] = ((int) ($max['max_seq'] ?? 0)) + 1;
+                $newId = $this->repo->create($entry);
+                Database::execute(
+                    'UPDATE garage_register SET locked_at = NOW() WHERE id = ?',
+                    [$newId]
+                );
+                $this->audit(
+                    $newId,
+                    'correction',
+                    $user['name'] ?? $user['email'] ?? 'system',
+                    $existing,
+                    $entry
+                );
+                Database::commit();
+            } catch (\Throwable $e) {
+                Database::rollback();
+                throw $e;
+            }
+            return $this->success([
+                'id' => $newId,
+                'sequence_number' => $entry['sequence_number'],
+                'correction_of_id' => $id,
+                'entry_type' => 'correction',
+            ], 201);
+        } catch (\GaragePro\Exceptions\AuthorizationException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            return $this->handleInternalError('GarageRegister correction error', $e);
+        }
+    }
+
+    /**
+     * GET /api/v1/garage-register/export?format=json|csv
+     * Volledige export in volgnummer-volgorde + nummeringscontrole.
+     */
+    public function export(): Response
+    {
+        $this->requirePermission('garage_register', 'export');
+        $format = (string) ($this->getRequest()->getQuery('format') ?? 'json');
+        if (!in_array($format, ['json', 'csv'], true)) {
+            return $this->error('format moet json of csv zijn', 'VALIDATION_ERROR', [], 422);
+        }
+        $items = Database::fetchAll(
+            'SELECT * FROM garage_register ORDER BY sequence_number ASC'
+        );
+        if ($format === 'csv') {
+            return (new Response())->csv(self::toCsv($items), 'garageregister.csv');
+        }
+        $sequences = array_map(
+            static fn(array $row): int => (int) $row['sequence_number'],
+            $items
+        );
+        $gaps = [];
+        if ($sequences !== []) {
+            $present = array_flip($sequences);
+            for ($i = min($sequences); $i <= max($sequences); $i++) {
+                if (!isset($present[$i])) {
+                    $gaps[] = $i;
+                }
+            }
+        }
+        return $this->success([
+            'items' => $items,
+            'total' => count($items),
+            'numbering' => ['gaps' => $gaps, 'continuous' => $gaps === []],
+        ]);
+    }
+
+    /**
+     * CSV-export (puur, testbaar): puntkomma, UTF-8 BOM voor Excel.
+     *
+     * @param array<int, array<string, mixed>> $items
+     */
+    public static function toCsv(array $items): string
+    {
+        $columns = [
+            'sequence_number', 'entry_type', 'correction_of_id', 'date_in',
+            'date_out', 'license_plate', 'chassis_number',
+            'vat_number_contractor', 'code', 'invoice_number',
+            'description', 'is_locked', 'locked_at', 'created_at',
+        ];
+        $csv = "\xEF\xBB\xBF" . implode(';', $columns) . "\r\n";
+        foreach ($items as $item) {
+            $cells = [];
+            foreach ($columns as $column) {
+                $cells[] = '"' . str_replace('"', '""', (string) ($item[$column] ?? '')) . '"';
+            }
+            $csv .= implode(';', $cells) . "\r\n";
+        }
+        return $csv;
     }
 
     /**

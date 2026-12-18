@@ -65,6 +65,8 @@ class MigrationRunner
         'migration_v35_data_integrity.sql' => ['constraint', 'workorder_lines', 'chk_wol_quantity'],
         'migration_v36_coda_cashbook_unique.sql' => ['index', 'coda_transactions', 'uq_coda_cashbook_entry'],
         'migration_v37_notifications_deleted_at.sql' => ['column', 'notifications', 'deleted_at'],
+        'migration_v39_belgian_legislation.sql' => ['table', 'incoming_invoices', ''],
+        'migration_v40_workorder_inspections.sql' => ['table', 'workorder_inspections', ''],
     ];
 
     public function __construct(?Logger $logger = null, ?string $migrationsDir = null)

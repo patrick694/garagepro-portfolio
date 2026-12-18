@@ -175,6 +175,11 @@ class WorkorderStatusService
         // 5. Notificatie (nooit fataal)
         $notification = $this->sendNotification($workorderId, $newStatus, $oldStatus);
 
+        // 5b. Car-Pass automatisch klaarzetten bij afronden (nooit fataal).
+        if ($newStatus === 'COMPLETED' && $oldStatus !== 'COMPLETED') {
+            (new CarPassService())->queueIfAutoEnabled($workorderId);
+        }
+
         // 6. Timer-orchestrator (nooit fataal — blokkeert statuswijziging nooit)
         try {
             (new \GaragePro\Services\BridgeTimeOrchestrator())->handleStatusChange($workorderId, $newStatus);

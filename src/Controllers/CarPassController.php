@@ -253,4 +253,99 @@ class CarPassController extends Controller
 
         return $this->error($result['error'] ?? 'VHR ophalen mislukt', 'VHR_ERROR', [], 502);
     }
+
+    /** GET /api/v1/carpass/standard-terms — standaardtermen werkbeschrijving. */
+    public function standardTerms(): Response
+    {
+        $this->requirePermission('carpass', 'standardTerms');
+        return $this->success($this->carpass->standardTerms());
+    }
+
+    /**
+     * POST /api/v1/carpass/queue/{id} — klaarzetten (queued + job).
+     * Optionele body: {mileage, work_description} vanuit de werkbon-UI;
+     * zonder body bouwt de service km/beschrijving uit werkbon+lijnen.
+     */
+    public function queue(int $id): Response
+    {
+        $this->requirePermission('carpass', 'queue');
+        $body = $this->queueBody();
+        if ($body instanceof Response) {
+            return $body;
+        }
+        $outcome = $this->carpass->queueForWorkorder($id, false, $body['mileage'], $body['work_description']);
+        if ($outcome['success']) {
+            return $this->success($outcome, 202);
+        }
+        return $this->queueError($outcome);
+    }
+
+    /** POST /api/v1/carpass/retry/{id} — opnieuw na failed/issue. */
+    public function retry(int $id): Response
+    {
+        $this->requirePermission('carpass', 'retry');
+        $body = $this->queueBody();
+        if ($body instanceof Response) {
+            return $body;
+        }
+        $outcome = $this->carpass->retryForWorkorder($id, $body['mileage'], $body['work_description']);
+        if ($outcome['success']) {
+            return $this->success($outcome, 202);
+        }
+        return $this->queueError($outcome);
+    }
+
+    /** GET /api/v1/carpass/workorder-status/{id} — laatste status. */
+    public function workorderStatus(int $id): Response
+    {
+        $this->requirePermission('carpass', 'workorderStatus');
+        return $this->success($this->carpass->workorderStatus($id));
+    }
+
+    /**
+     * Valideer de optionele queue/retry-body.
+     *
+     * @return array{mileage: ?int, work_description: ?string}|Response
+     */
+    private function queueBody(): array|Response
+    {
+        $body = $this->request->getJson();
+        if ($unknownError = $this->unknownFieldsError($body, ['mileage', 'work_description'])) {
+            return $unknownError;
+        }
+        $mileage = null;
+        if (array_key_exists('mileage', $body) && $body['mileage'] !== null) {
+            if (!is_numeric($body['mileage']) || (int) $body['mileage'] <= 0) {
+                return $this->error('mileage moet een positief getal zijn', 'VALIDATION_ERROR', [], 422);
+            }
+            $mileage = (int) $body['mileage'];
+        }
+        $description = null;
+        if (array_key_exists('work_description', $body) && $body['work_description'] !== null) {
+            if (!is_string($body['work_description']) || mb_strlen($body['work_description']) > 1000) {
+                return $this->error(
+                    'work_description moet tekst zijn (max 1000 tekens)',
+                    'VALIDATION_ERROR',
+                    [],
+                    422
+                );
+            }
+            $description = trim($body['work_description']) ?: null;
+        }
+        return ['mileage' => $mileage, 'work_description' => $description];
+    }
+
+    /** @param array<string, mixed> $outcome */
+    private function queueError(array $outcome): Response
+    {
+        if (($outcome['code'] ?? '') === 'NOT_FOUND') {
+            return $this->notFound('Werkorder niet gevonden');
+        }
+        return $this->error(
+            (string) ($outcome['error'] ?? 'Klaarzetten mislukt'),
+            'VALIDATION_ERROR',
+            [],
+            422
+        );
+    }
 }

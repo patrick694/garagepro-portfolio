@@ -85,6 +85,10 @@ class Request
         if (str_contains($contentType, 'multipart/form-data')) {
             return false;
         }
+        // UBL-import stuurt ruwe XML (Peppol incoming).
+        if (str_contains($contentType, 'xml')) {
+            return false;
+        }
         $decoded = json_decode($this->body, true);
         if (json_last_error() !== JSON_ERROR_NONE || !is_array($decoded)) {
             return true;
@@ -187,6 +191,15 @@ class Request
                 $header = str_replace('HTTP_', '', $key);
                 $headers[$header] = $value;
             }
+        }
+        // Content-Type/Length staan in $_SERVER zonder HTTP_-prefix;
+        // zonder deze regels ziet getHeader('Content-Type') altijd null
+        // (breekt o.a. UBL-import en multipart-detectie).
+        if (!empty($_SERVER['CONTENT_TYPE'])) {
+            $headers['CONTENT_TYPE'] = $_SERVER['CONTENT_TYPE'];
+        }
+        if (!empty($_SERVER['CONTENT_LENGTH'])) {
+            $headers['CONTENT_LENGTH'] = $_SERVER['CONTENT_LENGTH'];
         }
         // Apache may strip Authorization; check fallbacks
         if (empty($headers['AUTHORIZATION'])) {

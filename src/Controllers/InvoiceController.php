@@ -11,6 +11,7 @@ use GaragePro\Core\Database;
 use GaragePro\Services\Invoice\InvoiceDataProvider;
 use GaragePro\Services\Invoice\InvoiceEmailRenderer;
 use GaragePro\Services\Invoice\InvoicePdfService;
+use GaragePro\Services\BelgianInvoice;
 use GaragePro\Services\CompanySettings;
 use GaragePro\Services\CodaService;
 use GaragePro\Services\InvoiceService;
@@ -29,6 +30,7 @@ class InvoiceController extends ResourceController
         'subtotal', 'vat_amount', 'total', 'payment_status', 'payment_type',
         'issue_date', 'due_date', 'paid_date', 'sent_date',
         'notes', 'tracked_status',
+        'service_date', 'vat_regime', 'original_invoice_id',
     ];
 
     private ?InvoiceService $invoiceService = null;
@@ -240,8 +242,12 @@ class InvoiceController extends ResourceController
                 $data['invoice_number'] = 'TMP-' . bin2hex(random_bytes(8));
                 $id = (int) $this->getRepo()->create($data);
                 Database::execute(
-                    'UPDATE invoices SET invoice_number = ? WHERE id = ?',
-                    [CompanySettings::invoiceNumber($id), $id]
+                    'UPDATE invoices SET invoice_number = ?, structured_reference = ? WHERE id = ?',
+                    [
+                        CompanySettings::invoiceNumber($id),
+                        BelgianInvoice::structuredReference($id),
+                        $id,
+                    ]
                 );
                 foreach ($lines ?? [] as $line) {
                     Database::execute(
@@ -322,9 +328,36 @@ class InvoiceController extends ResourceController
                 );
             }
         } elseif ($from !== 'concept') {
-            // Verstuurde/open factuur: factuurdatum en verzenddatum liggen
-            // vast; betaaldatum alleen via de overgang naar betaald.
-            unset($data['issue_date']);
+            // Uitgegeven factuur is onwijzigbaar (10-jaar archief):
+            // alleen betaalstatus/notities/betaalmethode mogen nog.
+            // Correctie loopt via een creditnota, nooit via herschrijven.
+            // Ongewijzigde velden meesturen (frontend stuurt vaak het
+            // hele object) is geen wijziging; alleen echte verschillen
+            // met de uitgegeven factuur worden geweigerd.
+            $blocked = [];
+            foreach ($data as $field => $value) {
+                if (
+                    in_array(
+                        $field,
+                        ['payment_status', 'notes', 'payment_type', 'paid_date', 'sent_date'],
+                        true
+                    )
+                ) {
+                    continue;
+                }
+                if ((string) ($value ?? '') !== (string) ($existing[$field] ?? '')) {
+                    $blocked[] = $field;
+                }
+            }
+            if ($blocked !== []) {
+                return $this->error(
+                    'Een uitgegeven factuur is onwijzigbaar (velden: '
+                    . implode(', ', $blocked) . '); gebruik een creditnota voor correcties',
+                    'INVOICE_IMMUTABLE',
+                    [],
+                    422
+                );
+            }
             if ($to !== 'verstuurd' || $from === 'verstuurd') {
                 unset($data['sent_date']);
             }
@@ -355,6 +388,28 @@ class InvoiceController extends ResourceController
                     $this->getRepo()->updateRecord($id, $data);
                 }
                 $this->recalculateTotals($id);
+                if ($from === 'concept' && in_array($to, ['open', 'verstuurd', 'betaald'], true)) {
+                    $issued = $this->getRepo()->findById($id) ?? $existing;
+                    $reference = (string) ($issued['structured_reference'] ?? '');
+                    if ($reference === '') {
+                        $reference = BelgianInvoice::structuredReference($id);
+                    }
+                    $hash = hash('sha256', (string) json_encode([
+                        $issued['invoice_number'] ?? '',
+                        $issued['customer_id'] ?? '',
+                        $issued['issue_date'] ?? '',
+                        $issued['subtotal'] ?? '',
+                        $issued['vat_amount'] ?? '',
+                        $issued['total'] ?? '',
+                        $reference,
+                    ]));
+                    Database::execute(
+                        'UPDATE invoices SET issued_at = COALESCE(issued_at, NOW()),'
+                        . ' structured_reference = ?, archive_hash = COALESCE(archive_hash, ?)'
+                        . ' WHERE id = ?',
+                        [$reference, $hash, $id]
+                    );
+                }
                 // Handmatig op betaald zetten boekt ook in het kasboek
                 // (CODA-boekingen doen dat al; zonder dit ontbreekt de
                 // ontvangst in het kasboek). Alleen het restbedrag:
@@ -531,5 +586,278 @@ class InvoiceController extends ResourceController
         } catch (\Exception $e) {
             return $this->handleInternalError('sendEmail error', $e);
         }
+    }
+
+    // ── Belgische wettelijke vermeldingen / archief / creditnota ──────
+
+    /**
+     * GET /api/v1/invoices/{id}/legal
+     * Alle Belgische verplichte vermeldingen + OGM + EPC-payload +
+     * btw-uitsplitsing per tarief + nummeringscontrole + archiefinfo.
+     */
+    public function legal(): Response
+    {
+        $this->requirePermission('invoice', 'show');
+        $id = (int) $this->getRequest()->getParam('id');
+        $provider = new InvoiceDataProvider();
+        $invoice = $provider->loadInvoiceData($id);
+        if (!$invoice) {
+            return $this->notFound('Factuur niet gevonden');
+        }
+        return $this->success(self::legalData($invoice, $provider->getBedrijf()));
+    }
+
+    /**
+     * Pure opbouw van de wettelijke factuurdata (testbaar zonder DB).
+     *
+     * @param array<string, mixed> $invoice incl. customer + lines
+     * @param array<string, mixed> $bedrijf InvoiceDataProvider::getBedrijf()
+     * @return array<string, mixed>
+     */
+    public static function legalData(array $invoice, array $bedrijf): array
+    {
+        $customer = $invoice['customer'] ?? [];
+        $lines = $invoice['lines'] ?? [];
+        $regime = (string) ($invoice['vat_regime'] ?? 'standaard');
+        $reference = (string) ($invoice['structured_reference'] ?? '');
+        if ($reference === '' && !empty($invoice['id'])) {
+            $reference = BelgianInvoice::structuredReference((int) $invoice['id']);
+        }
+        $issueDate = (string) ($invoice['issue_date'] ?? '');
+        $dueDate = (string) ($invoice['due_date'] ?? '');
+        $paymentDays = ($issueDate !== '' && $dueDate !== '')
+            ? max(0, (int) (new \DateTimeImmutable($issueDate))->diff(new \DateTimeImmutable($dueDate))->days)
+            : null;
+        $total = (float) ($invoice['total'] ?? 0);
+        $epc = BelgianInvoice::epcPayload(
+            (string) ($bedrijf['naam'] ?? ''),
+            (string) ($bedrijf['iban'] ?? ''),
+            $total,
+            $reference,
+            (string) ($bedrijf['bic'] ?? '')
+        );
+        $customerName = ($customer['company_name'] ?? '')
+            ?: trim(($customer['first_name'] ?? '') . ' ' . ($customer['name'] ?? ''));
+        return [
+            'invoice_id' => (int) ($invoice['id'] ?? 0),
+            'invoice_number' => $invoice['invoice_number'] ?? null,
+            'type' => $invoice['type'] ?? 'factuur',
+            'payment_status' => $invoice['payment_status'] ?? null,
+            'immutable' => ($invoice['payment_status'] ?? 'concept') !== 'concept',
+            'issue_date' => $issueDate ?: null,
+            'service_date' => $invoice['service_date'] ?? null,
+            'due_date' => $dueDate ?: null,
+            'payment_days' => $paymentDays,
+            'supplier' => [
+                'name' => $bedrijf['naam'] ?? '',
+                'legal_form' => $bedrijf['rechtsvorm'] ?? '',
+                'address' => $bedrijf['adres'] ?? '',
+                'postal_code' => $bedrijf['postcode'] ?? '',
+                'city' => $bedrijf['stad'] ?? '',
+                'vat_number' => $bedrijf['btw'] ?? '',
+                'enterprise_number' => BelgianInvoice::enterpriseNumber(
+                    (string) ($bedrijf['kbo'] ?? $bedrijf['btw'] ?? '')
+                ),
+                'iban' => $bedrijf['iban'] ?? '',
+                'bic' => $bedrijf['bic'] ?? '',
+            ],
+            'customer' => [
+                'name' => $customerName,
+                'address' => $customer['address'] ?? '',
+                'postal_code' => $customer['postal_code'] ?? '',
+                'city' => $customer['city'] ?? '',
+                'country' => $customer['country'] ?? 'België',
+                'vat_number' => $customer['vat_number'] ?? null,
+            ],
+            'lines' => array_map(static fn(array $line): array => [
+                'description' => $line['description'] ?? '',
+                'quantity' => (float) ($line['quantity'] ?? 1),
+                'unit_price_excl_vat' => (float) ($line['unit_price'] ?? 0),
+                'vat_percentage' => (float) ($line['vat_percentage'] ?? 21),
+                'line_excl_vat' => round(
+                    (float) ($line['quantity'] ?? 1) * (float) ($line['unit_price'] ?? 0),
+                    2
+                ),
+            ], $lines),
+            'tax_breakdown' => BelgianInvoice::taxBreakdown($lines, $regime),
+            'subtotal_excl_vat' => (float) ($invoice['subtotal'] ?? 0),
+            'vat_amount' => (float) ($invoice['vat_amount'] ?? 0),
+            'total_incl_vat' => $total,
+            'vat_regime' => $regime,
+            'legal_mentions' => BelgianInvoice::legalMentions($regime),
+            'structured_reference' => $reference,
+            'epc_payload' => $epc['payload'] !== '' ? $epc['payload'] : null,
+            'epc_errors' => $epc['errors'],
+            'original_invoice_id' => isset($invoice['original_invoice_id'])
+                ? (int) $invoice['original_invoice_id'] : null,
+            'peppol_status' => \GaragePro\Services\PeppolService::normalizeStatus(
+                $invoice['peppol_status'] ?? null
+            ),
+            'archive' => [
+                'retain_until' => $issueDate !== '' ? BelgianInvoice::retainUntil($issueDate) : null,
+                'archive_hash' => $invoice['archive_hash'] ?? null,
+                'issued_at' => $invoice['issued_at'] ?? null,
+            ],
+        ];
+    }
+
+    /**
+     * GET /api/v1/invoices/archive-export?year=2026&format=json|csv
+     * 10-jaar archief-export van uitgegeven facturen (geen concepten).
+     */
+    public function archiveExport(): Response
+    {
+        $this->requirePermission('invoice', 'archive_export');
+        $year = (int) ($this->getRequest()->getQuery('year') ?? date('Y'));
+        if ($year < 2000 || $year > 2100) {
+            return $this->error('Ongeldig jaar', 'VALIDATION_ERROR', [], 422);
+        }
+        $format = (string) ($this->getRequest()->getQuery('format') ?? 'json');
+        if (!in_array($format, ['json', 'csv'], true)) {
+            return $this->error('format moet json of csv zijn', 'VALIDATION_ERROR', [], 422);
+        }
+        $invoices = Database::fetchAll(
+            "SELECT i.*, c.name AS customer_name, c.company_name AS customer_company,
+                    c.vat_number AS customer_vat
+             FROM invoices i
+             LEFT JOIN customers c ON c.id = i.customer_id
+             WHERE YEAR(i.issue_date) = ? AND i.payment_status <> 'concept'
+               AND i.deleted_at IS NULL
+             ORDER BY i.invoice_number ASC",
+            [$year]
+        );
+        $numbers = array_column($invoices, 'invoice_number');
+        $numbering = BelgianInvoice::numberingCheck(array_map('strval', $numbers));
+        if ($format === 'csv') {
+            $rows = [[
+                'invoice_number', 'type', 'issue_date', 'service_date', 'due_date',
+                'customer', 'customer_vat', 'subtotal_excl_vat', 'vat_amount',
+                'total_incl_vat', 'vat_regime', 'structured_reference',
+                'payment_status', 'peppol_status', 'archive_hash', 'retain_until',
+            ]];
+            foreach ($invoices as $inv) {
+                $rows[] = [
+                    $inv['invoice_number'], $inv['type'], $inv['issue_date'],
+                    $inv['service_date'] ?? '', $inv['due_date'],
+                    ($inv['customer_company'] ?: $inv['customer_name'] ?? ''),
+                    $inv['customer_vat'] ?? '', $inv['subtotal'], $inv['vat_amount'],
+                    $inv['total'], $inv['vat_regime'] ?? 'standaard',
+                    $inv['structured_reference'] ?? '', $inv['payment_status'],
+                    $inv['peppol_status'] ?? '', $inv['archive_hash'] ?? '',
+                    BelgianInvoice::retainUntil((string) $inv['issue_date']),
+                ];
+            }
+            $csv = "\xEF\xBB\xBF";
+            foreach ($rows as $row) {
+                $csv .= implode(';', array_map(
+                    static fn($v): string => '"' . str_replace('"', '""', (string) $v) . '"',
+                    $row
+                )) . "\r\n";
+            }
+            return (new Response())->csv($csv, "factuurarchief-{$year}.csv");
+        }
+        $items = [];
+        foreach ($invoices as $inv) {
+            $inv['lines'] = Database::fetchAll(
+                'SELECT description, quantity, unit_price, vat_percentage
+                 FROM invoice_lines WHERE invoice_id = ? ORDER BY id',
+                [(int) $inv['id']]
+            );
+            $inv['retain_until'] = BelgianInvoice::retainUntil((string) $inv['issue_date']);
+            $items[] = $inv;
+        }
+        return $this->success([
+            'year' => $year,
+            'count' => count($items),
+            'numbering' => $numbering,
+            'invoices' => $items,
+        ]);
+    }
+
+    /**
+     * POST /api/v1/invoices/{id}/credit-note
+     * Maakt een concept-creditnota gekoppeld aan de originele factuur,
+     * met dezelfde lijnen (positieve bedragen, type creditnota).
+     */
+    public function creditNote(): Response
+    {
+        $this->requirePermission('invoice', 'store');
+        $id = (int) $this->getRequest()->getParam('id');
+        $original = $this->getRepo()->findById($id);
+        if (!$original) {
+            return $this->notFound('Factuur niet gevonden');
+        }
+        if (
+            ($original['type'] ?? '') !== 'factuur'
+            || in_array($original['payment_status'] ?? '', ['concept', 'geannuleerd'], true)
+        ) {
+            return $this->error(
+                'Alleen een uitgegeven factuur kan gecrediteerd worden',
+                'VALIDATION_ERROR',
+                [],
+                422
+            );
+        }
+        $lines = Database::fetchAll(
+            'SELECT description, quantity, unit_price, vat_percentage
+             FROM invoice_lines WHERE invoice_id = ? ORDER BY id',
+            [$id]
+        );
+        try {
+            Database::beginTransaction();
+            try {
+                $today = date('Y-m-d');
+                Database::execute(
+                    'INSERT INTO invoices
+                        (invoice_number, type, customer_id, workorder_id, subtotal,
+                         vat_amount, total, payment_status, issue_date, due_date,
+                         service_date, vat_regime, original_invoice_id, notes)
+                     VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    [
+                        'TMP-' . bin2hex(random_bytes(8)),
+                        'creditnota',
+                        $original['customer_id'],
+                        $original['subtotal'],
+                        $original['vat_amount'],
+                        $original['total'],
+                        'concept',
+                        $today,
+                        $today,
+                        $original['service_date'] ?? null,
+                        $original['vat_regime'] ?? 'standaard',
+                        $id,
+                        'Creditnota bij factuur ' . $original['invoice_number'],
+                    ]
+                );
+                $creditId = (int) Database::getInstance()->lastInsertId();
+                Database::execute(
+                    'UPDATE invoices SET invoice_number = ?, structured_reference = ? WHERE id = ?',
+                    [
+                        CompanySettings::invoiceNumber($creditId),
+                        BelgianInvoice::structuredReference($creditId),
+                        $creditId,
+                    ]
+                );
+                foreach ($lines as $line) {
+                    Database::execute(
+                        'INSERT INTO invoice_lines
+                            (invoice_id, description, quantity, unit_price, vat_percentage)
+                         VALUES (?, ?, ?, ?, ?)',
+                        [
+                            $creditId, $line['description'], $line['quantity'],
+                            $line['unit_price'], $line['vat_percentage'],
+                        ]
+                    );
+                }
+                Database::commit();
+            } catch (\Throwable $e) {
+                Database::rollback();
+                throw $e;
+            }
+        } catch (\Exception $e) {
+            return $this->handleInternalError('Creditnota aanmaken mislukt', $e);
+        }
+        $item = $this->getInvoiceService()->findByIdWithRelations($creditId);
+        return $this->success($item ?? ['id' => $creditId], 201);
     }
 }

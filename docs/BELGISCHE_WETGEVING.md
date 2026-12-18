@@ -1,0 +1,178 @@
+# Belgische wetgeving — backend contract (v39)
+
+Peppol UBL BIS Billing 3.0, wettelijke factuurvermeldingen, Car-Pass
+queue/retry en garageregister. Alle responses gebruiken de bestaande
+envelop: `{success, data, timestamp}` of
+`{success:false, error:{code, message, details}, timestamp}`.
+
+## Configuratie (geen betaald account nodig voor demo)
+
+- Peppol: `PUT /api/v1/peppol/settings` met `access_point: "mock"` +
+  `is_active: 1` = Mock Access Point (deterministisch, geen netwerk).
+  `access_point: "storecove"` (default) = bestaande Storecove-integratie;
+  de UBL wordt dan óók gegenereerd/gevalideerd/gelogd, Storecove ontvangt
+  de bestaande JSON-submission. Een echt Access Point blijft vereist voor
+  productie-Peppol; er zijn geen credentials in de repo.
+- Car-Pass: `PUT /api/v1/carpass/settings` met `mock_mode: 1` +
+  `is_active: 1` simuleert observatie + werkbeschrijving.
+  `auto_submit: 1` zet bij afronden van een werkbon (COMPLETED)
+  automatisch een observatie klaar.
+
+## Peppol
+
+Statuswaarden overal: `queued | sent | delivered | failed`
+(legacy `pending`→`queued`, `error`→`failed` worden genormaliseerd).
+
+| Endpoint | Beschrijving |
+|---|---|
+| `POST /api/v1/peppol/validate/{invoiceId}` | EN16931-validatie zonder verzending → `{valid, errors[], status}` |
+| `GET /api/v1/peppol/ubl/{invoiceId}` | `{xml, filename}`; `?format=xml` = download `application/xml` |
+| `POST /api/v1/peppol/queue/{invoiceId}` | 202 `{status:"queued", job_id}`; worker verstuurt |
+| `POST /api/v1/peppol/retry/{invoiceId}` | Alleen na `failed`, anders 422 |
+| `POST /api/v1/peppol/send/{invoiceId}` | Direct versturen (bestaand) |
+| `GET /api/v1/peppol/status/{invoiceId}` | `{status, document_id, attempts, error, queued_at, sent_at, delivered_at}` |
+| `GET /api/v1/peppol/lookup?vat=BE0123456749` | Peppol-first check |
+| `POST /api/v1/peppol/incoming` | Inkomende leveranciers-UBL importeren |
+| `GET /api/v1/peppol/incoming` | `{items[], total}` |
+| `GET /api/v1/peppol/incoming/{id}` | Detail incl. `ubl_xml` |
+
+UBL: Invoice type 380 / CreditNote type 381, CustomizationID BIS 3.0,
+EndpointID `schemeID="0208"` met ondernemingsnummer, btw-uitsplitsing
+per tarief (`TaxSubtotal`), gestructureerde mededeling als
+`PaymentReference`/`PaymentID` (12 cijfers), datum dienst als
+`InvoicePeriod`, creditnota verwijst via `BillingReference`.
+
+Fouten: validatie → **422** `VALIDATION_ERROR` met
+`details.errors[]` (NL, bv. "Klant heeft geen btw-nummer: Peppol
+e-facturatie is alleen voor B2B"); al verstuurd → **409**
+`ALREADY_SENT`; Access Point-fout → **502** `PEPPOL_ERROR` en
+status wordt `failed` (retry mogelijk). Conceptfacturen kunnen niet
+verstuurd worden.
+
+Lookup-response: `{vat_number, format_valid, enterprise_number,
+endpoint_scheme:"0208", endpoint_id, registered:null, source,
+access_point, errors[]}`. `registered` is `null` omdat een echte
+SMP-lookup een Access Point vereist; formaat + mod97-checksum worden
+altijd gecontroleerd.
+
+Inkomend: body is ruwe XML (`Content-Type: application/xml`) of JSON
+`{"xml": "..."}`. Response 201 `{duplicate:false, incoming:{...}}`;
+dezelfde leverancier + factuurnummer opnieuw → 200
+`{duplicate:true, incoming:{...}}` (idempotent). Ongeldige/XXE-XML →
+422 met `details.errors[]`. Incoming-velden: `id, supplier_name,
+supplier_vat, invoice_number, type, issue_date, due_date, currency,
+payment_reference, iban, subtotal, vat_amount, total, status
+("ontvangen"), lines[{description, quantity, unit_price,
+vat_percentage, line_amount}], created_at`.
+
+## Factuur wettelijk
+
+Nieuwe factuurvelden (POST/PUT `/api/v1/invoices`, alleen concept
+wijzigbaar): `service_date` (datum dienst), `vat_regime`
+(`standaard|margeregeling|vrijgesteld|verlegging|intracommunautair`),
+`original_invoice_id` (creditnota). Server zet
+`structured_reference` (+++xxx/xxxx/xxxxx+++, mod97) bij aanmaak en
+`issued_at` + `archive_hash` bij uitgifte.
+
+- `GET /api/v1/invoices/{id}/legal` → leverancier/klant (naam, adres,
+  btw, ondernemingsnummer), lijnen excl. btw, `tax_breakdown[]`
+  (`rate, taxable, vat, category`), totalen, `legal_mentions[]`,
+  `structured_reference`, `epc_payload` (EPC069-12; geen QR-library in
+  composer, frontend rendert de QR uit de payload) + `epc_errors[]`,
+  `payment_days`, `immutable`, `peppol_status`,
+  `archive{retain_until (10 jaar), archive_hash, issued_at}`.
+- Uitgegeven factuur (niet-concept) is **onwijzigbaar**: alleen
+  `payment_status`, `notes`, `payment_type` (+ betaaldatum via
+  overgang) mogen nog; andere velden → 422 `INVOICE_IMMUTABLE`.
+  Correctie via creditnota.
+- `POST /api/v1/invoices/{id}/credit-note` → 201 concept-creditnota
+  met gekopieerde lijnen en `original_invoice_id`. Alleen op een
+  uitgegeven factuur.
+- `GET /api/v1/invoices/archive-export?year=2026&format=json|csv`
+  (boekhouding/admin) → uitgegeven facturen + `numbering{series,
+  count, gaps[], duplicates[]}`; CSV is download met `;` + BOM.
+- PDF bevat: datum dienst, maatstaf + btw per tarief, totaal incl.
+  btw, gestructureerde mededeling, betaaltermijn, EPC-payload en
+  regime-vermeldingen (marge/vrijstelling/verlegging).
+
+## Car-Pass
+
+Statuswaarden: `queued | submitted | processed | issue | failed |
+rejected | confirmed` (op werkorder én observatie).
+
+| Endpoint | Beschrijving |
+|---|---|
+| `GET /api/v1/carpass/standard-terms` | `{activities[{main_activity, sub_activity, label_nl}], templates[]}` |
+| `POST /api/v1/carpass/queue/{workorderId}` | 202 klaarzetten; idempotent (`duplicate:true`) |
+| `POST /api/v1/carpass/retry/{workorderId}` | Alleen na `failed/issue/rejected` |
+| `GET /api/v1/carpass/workorder-status/{workorderId}` | `{status, observation{id, request_guid, vin, license_plate, odometer_reading, attempts, queued_at, last_attempt_at, description_sent, work_description, activities[], error}}` |
+| `POST /api/v1/carpass/submit/{id}` | Direct versturen (bestaand; hergebruikt queued-rij) |
+| `POST /api/v1/carpass/description/{guid}` | Werkbeschrijving; activiteit wordt gevalideerd tegen standaardtermen |
+
+Klaarzetten bouwt de werkbeschrijving uit werkorder + lijnen en mapt
+activiteiten automatisch. VIN heeft voorrang, anders nummerplaat.
+Ontbrekende km-stand/VIN+plaat → 422 `VALIDATION_ERROR`.
+
+## Garageregister
+
+- `POST /api/v1/garage-register` — volgnummer is server-side
+  doorlopend (client-nummer wordt genegeerd).
+- Afgesloten (`is_locked=1`) entries zijn onwijzigbaar: PUT → 403
+  `LOCKED`, DELETE → 403 `NOT_ALLOWED` (bestaand).
+- `POST /api/v1/garage-register/{id}/correction` met verplichte
+  `reason` + te corrigeren velden → 201 tegenboeking
+  `{id, sequence_number, correction_of_id, entry_type:"correction"}`
+  (zelf meteen afgesloten, audit `correction`).
+- `GET /api/v1/garage-register/export?format=json|csv` → JSON met
+  `numbering{gaps[], continuous}` of CSV-download.
+
+## GDPR + audit
+
+Bestaand: `GET /api/v1/customers/{id}/gdpr-export` en
+`POST /api/v1/customers/{id}/gdpr-erase` (admin). Anonimisering laat
+factuurdata staan (10-jaar bewaarplicht, vermeld in de export als
+`legal_retention`).
+
+Nieuw: `GET /api/v1/audit-log?source=all|garage_register|peppol|
+invoice_email&limit=100` (admin) → genormaliseerde
+`{items[{source, id, entity_id, action, actor, created_at}], total}`.
+
+Niet gedaan (bewust): 2FA TOTP — raakt de volledige auth-flow en
+hoort in een aparte ronde; echte SMP-lookup en QR-afbeelding vereisen
+een Access Point resp. een QR-library (payload is er wel).
+
+## Werkbon-sync (integratie frontend/backend, v40)
+
+- `POST /api/v1/workorders/{id}/notify-ready` — "auto klaar"-e-mail,
+  alleen bij `COMPLETED`/`INVOICED` (anders 422). Via het bestaande
+  Gmail-statusmechanisme (`NotificationService`), gelogd in
+  `notifications_log`. Zonder klant-e-mail of werkend kanaal:
+  200 `{queued:false, sent:false, reason, message}` — geen vals succes.
+  Gelukt: `{queued:true, sent:true, channel:"email", message}`.
+- `GET /api/v1/workorders/{id}/payment-link` — portaal-loginlink naar
+  de laatste factuur van de werkbon:
+  `{payment_link, portal_url, invoice_id, invoice_number,
+  payment_status, total, portal_visible:true, made_visible,
+  requires_login:true}`. Er bestaat geen publiek betaaltoken;
+  invite/reset-tokens worden niet hergebruikt. De factuur wordt
+  `portal_visible=1` gezet zodat de link werkt. Geen factuur of geen
+  actief portaalaccount → 422 met `details.reason`
+  (`no_invoice` | `no_portal_account`).
+- `POST /api/v1/workorders/{id}/inspection` — multipart `items`
+  (JSON-lijst `[{item, result: ok|aandacht|actie}]`), `notes`,
+  `photos[]` (jpg/png/webp/gif, max 10 foto's × 10 MB, MIME-check,
+  opslag `uploads/inspections/`). JSON-body met items-array mag ook.
+  Bewaard in `workorder_inspections` (migratie v40). Extra werk
+  (aandacht/actie of notitie) is verplicht en zet de werkbon op
+  `WAITING_APPROVAL` als de transitie dat toelaat; response 201 met
+  `inspection_id, approval_status:"pending", workorder_status,
+  status_changed, message`. Bij COMPLETED/INVOICED/CANCELLED → 422.
+- Car-Pass queue/retry aanvaarden nu een optionele body
+  `{mileage, work_description}` (werkbon-UI: km uit + werkenbeschrijving);
+  zonder body bouwt de service beide uit werkbon + lijnen.
+- Audit-log: `per_page` is alias van `limit`.
+- Frontend factuurdetail haalt `GET /invoices/{id}/legal` op en merget
+  `structured_reference`→`structured_communication`, `epc_payload`,
+  `tax_breakdown`→`vat_breakdown`, `legal_mentions` en `archive`;
+  Peppol-versturen blijft `POST /peppol/send/{id}` (status `sent`),
+  retry is `POST /peppol/retry/{id}` (status `queued`).
