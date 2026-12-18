@@ -149,7 +149,7 @@ class LinkController extends Controller
     {
         try {
             $this->requirePermission('workorder', 'index');
-            if (!in_array($type, self::ALLOWED_TYPES)) {
+            if (!in_array($type, self::ALLOWED_TYPES, true)) {
                 return $this->error('Ongeldig type: ' . $type, 'VALIDATION_ERROR', [], 400);
             }
 
