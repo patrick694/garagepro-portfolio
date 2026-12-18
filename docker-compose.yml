@@ -48,9 +48,9 @@ services:
       API_BASE_URL: "https://garagepro.local/api/v1"
       FRONTEND_URL: "https://garagepro.local"
       APP_URL: "https://garagepro.local"
-      GOOGLE_PROJECT_ID: "garagepro-487414"
-      GOOGLE_PROJECT_NUMBER: "1068389135817"
-      GOOGLE_CLIENT_ID: "1068389135817-adf6pabcaudgrfrde0on68j6iech3tb3.apps.googleusercontent.com"
+      GOOGLE_PROJECT_ID: ${GOOGLE_PROJECT_ID:-}
+      GOOGLE_PROJECT_NUMBER: ${GOOGLE_PROJECT_NUMBER:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
       GOOGLE_REDIRECT_URI: "https://garagepro.local/garagepro/api/v1/google/callback"
     healthcheck:
