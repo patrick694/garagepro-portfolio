@@ -16,7 +16,7 @@ class OrderValidator extends BaseValidator
     protected function validateData(array $data): void
     {
         // supplier_id is optioneel bij automatisch aanmaken vanuit werkorder (kan null zijn)
-        if (isset($data['supplier_id']) && $data['supplier_id'] !== null) {
+        if (isset($data['supplier_id'])) {
             $this->numeric($data, 'supplier_id');
         }
 

@@ -159,7 +159,7 @@ class KeuringReminderService extends Service
             LIMIT 1
         ", [$vehicleId, '%' . $keuringsDatum . '%']);
 
-        return $row !== null && $row !== false;
+        return $row !== null;
     }
 
     /**
@@ -182,7 +182,7 @@ class KeuringReminderService extends Service
             LIMIT 1
         ", [$vehicleId]);
 
-        return $row !== null && $row !== false;
+        return $row !== null;
     }
 
     // ── Private helpers ───────────────────────────────────────────────
