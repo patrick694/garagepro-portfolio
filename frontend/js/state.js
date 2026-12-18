@@ -40,3 +40,30 @@ export function setAllKlanten(val) { allKlanten = val; }
 export function setAllFacturen(val) { allFacturen = val; }
 export function setAllLeveranciers(val) { allLeveranciers = val; }
 export function setAllBestellingen(val) { allBestellingen = val; }
+
+// ── Uurtarief: één bron (server-instellingen > localStorage > 60) ──
+// parseFloat, geen parseInt: 62.50 mag geen 62 worden. Modules lezen
+// altijd via getLaborRate(), zodat een server-update direct geldt
+// zonder reload (de oude per-module `let LABOR_RATE` bleef stale).
+let _laborRate = parseFloat(localStorage.getItem('gp_labor_rate'));
+if (!Number.isFinite(_laborRate) || _laborRate < 0) _laborRate = 60;
+export function getLaborRate() { return _laborRate; }
+export function setLaborRate(val) {
+  const r = parseFloat(val);
+  if (!Number.isFinite(r) || r < 0) return _laborRate;
+  _laborRate = r;
+  try { localStorage.setItem('gp_labor_rate', String(r)); } catch (_) {}
+  window.LABOR_RATE = r;
+  return r;
+}
+window.LABOR_RATE = _laborRate;
+window.getLaborRate = getLaborRate;
+
+// ── Demo-modus (tolerant contract: demo_mode boolean van de server) ──
+export let demoMode = false;
+export function setDemoMode(val) {
+  demoMode = val === true;
+  window.dispatchEvent(new CustomEvent('gp:demo-mode', { detail: { demoMode } }));
+  return demoMode;
+}
+export function isDemoMode() { return demoMode; }

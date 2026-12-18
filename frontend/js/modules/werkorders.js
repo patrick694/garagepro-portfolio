@@ -5,7 +5,7 @@
  * @module modules/werkorders
  */
 
-import { API, token, allWO, allKlanten, allFacturen, allBestellingen, DATA, setAllWO } from '../state.js';
+import { API, token, allWO, allKlanten, allFacturen, allBestellingen, DATA, setAllWO, getLaborRate } from '../state.js';
 import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage, fetchAll } from '../api.js';
 import { esc, fmtDate, fmtEur, plateHTML, woStatusBadge, woStatusLabel, invStatusBadge, WO_COLS, WO_STATUSES, WO_STATUS_SEQUENCE, woStatusLevel, WO_STATUS_SELECT_CLASS, vinOf, vinHTML, compatibleVinsOf } from '../utils.js';
 import { beErrorMessage, copyText, guardStart, guardEnd, pick, carpassBadge, carpassStatusOf, vinServerError } from './wetgeving.js';
@@ -24,7 +24,6 @@ function plateOfWo(wo) {
   return v?.license_plate || wo?.license_plate || wo?.vehicle_info || '—';
 }
 let woView = 'kanban';
-let LABOR_RATE = parseInt(localStorage.getItem('gp_labor_rate')||'60',10) || 60;
 const LABOR_VAT = 21;
 
 export function renderWerkorders(list) {
@@ -221,7 +220,7 @@ export function toggleWoLineForm(woId) {
   if (hidden) {
     document.getElementById('wl-desc').value  = '';
     document.getElementById('wl-qty').value   = '1';
-    document.getElementById('wl-price').value = LABOR_RATE;
+    document.getElementById('wl-price').value = getLaborRate();
     document.getElementById('wl-type').value  = 'arbeid';
     resetWlStock();
     document.getElementById('wl-err').style.display = 'none';
@@ -1067,8 +1066,7 @@ export function registerFromWO(woId) {
   });
 }
 
-// Export LABOR_RATE for werkbrug
-export { LABOR_RATE, LABOR_VAT };
+export { LABOR_VAT };
 
 // Register globals
 window.renderWerkorders = renderWerkorders;
@@ -1096,7 +1094,7 @@ window.wlTypeChange = function (select) {
   } else {
     resetWlStock();
     if (select.value === 'arbeid') {
-      price.value = LABOR_RATE;
+      price.value = getLaborRate();
       desc.placeholder = 'Arbeidsuren';
     } else {
       price.value = '';
@@ -1114,4 +1112,3 @@ window.wlStandaardTerm = wlStandaardTerm;
 window.woAutoKlaar = woAutoKlaar;
 window.woBetaallinkKopieer = woBetaallinkKopieer;
 window.inspectieGoedkeuring = inspectieGoedkeuring;
-window.LABOR_RATE = LABOR_RATE;

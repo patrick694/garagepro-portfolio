@@ -8,7 +8,7 @@
 import {
   token, DATA, allWO, allKlanten, allFacturen, allLeveranciers, allBestellingen,
   setAllWO, setAllKlanten, setAllFacturen,
-  setAllLeveranciers, setAllBestellingen,
+  setAllLeveranciers, setAllBestellingen, setLaborRate, setDemoMode,
 } from './state.js';
 import { apiFetchMeta, fetchAll, fetchAllVehicles } from './api.js';
 import './actions.js'; // data-action-* event delegation (CSP zonder unsafe-inline)
@@ -170,11 +170,10 @@ export async function refreshData(force = false) {
   // Uurtarief uit de server-instellingen (niet alleen localStorage).
   try {
     const s = await apiFetchMeta('settings');
-    const rate = parseFloat(s?.data?.labor_rate);
-    if (!Number.isNaN(rate) && rate > 0) {
-      localStorage.setItem('gp_labor_rate', rate);
-      window.LABOR_RATE = rate;
-    }
+    if (s?.data?.labor_rate !== undefined) setLaborRate(s.data.labor_rate);
+    // Tolerant demo-contract: alleen zetten als de server het stuurt.
+    const dm = s?.data?.demo_mode ?? s?.demo_mode;
+    if (typeof dm === 'boolean') setDemoMode(dm);
   } catch (e) { /* settings optioneel */ }
 
   // Extract items array from various API response shapes

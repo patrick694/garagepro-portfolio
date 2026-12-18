@@ -6,14 +6,13 @@
  * @module modules/instellingen
  */
 
-import { API, token, DATA } from '../state.js';
+import { API, token, DATA, getLaborRate, setLaborRate } from '../state.js';
 import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
 import { esc, fmtDate, isValidEmailAddress } from '../utils.js';
 import { t } from '../i18n.js';
 
 let instInitialized = false;
 let _editGebId = null;
-let LABOR_RATE = parseInt(localStorage.getItem('gp_labor_rate')||'60',10) || 60;
 
 export function initInstellingen() {
   if (!instInitialized) {
@@ -54,6 +53,7 @@ async function renderInstProfiel() {
   el.innerHTML = `<div class="u42"><div class="spin u30"></div>${esc(t('common.loading'))}</div>`;
   const r = await apiFetchMeta('settings');
   const s = r.data || {};
+  if (s.labor_rate !== undefined) setLaborRate(s.labor_rate);
   el.innerHTML = `
     <div class="sec u48">${esc(t('settings.tabProfile'))}</div>
     <div class="u108">
@@ -70,7 +70,7 @@ async function renderInstProfiel() {
       <div><label class="lbl" for="isp-iban">${esc(t('settings.iban'))}</label><input class="inp" id="isp-iban" value="${esc(s.iban||'')}"></div>
       <div><label class="lbl" for="isp-erkn">${esc(t('settings.recognition'))}</label><input class="inp" id="isp-erkn" value="${esc(s.erkenning||'')}"></div>
       <div><label class="lbl" for="isp-bruggen">${esc(t('settings.nrLifts'))}</label><input class="inp" type="number" min="1" max="20" id="isp-bruggen" value="${esc(localStorage.getItem('gp_nr_bruggen')||'2')}"></div>
-      <div><label class="lbl" for="isp-uurtarief">${esc(t('settings.laborRate'))}</label><input class="inp" type="number" min="0" step="0.01" id="isp-uurtarief" value="${esc(String(s.labor_rate ?? localStorage.getItem('gp_labor_rate') ?? 60))}"></div>
+      <div><label class="lbl" for="isp-uurtarief">${esc(t('settings.laborRate'))}</label><input class="inp" type="number" min="0" step="0.01" id="isp-uurtarief" value="${esc(String(s.labor_rate ?? getLaborRate()))}"></div>
       <div class="u1"><label class="lbl" for="isp-footer">${esc(t('settings.invoiceFooter'))}</label>
         <textarea class="inp u18" id="isp-footer" rows="2">${esc(s.invoice_footer||'')}</textarea>
       </div>
@@ -93,11 +93,7 @@ export function saveWerkplaatsSettings() {
   }
   if (tariefEl) {
     const r = parseFloat(tariefEl.value);
-    if (!Number.isNaN(r) && r >= 0) {
-      localStorage.setItem('gp_labor_rate', r);
-      LABOR_RATE = r;
-      window.LABOR_RATE = r;
-    }
+    if (!Number.isNaN(r) && r >= 0) setLaborRate(r);
   }
 }
 

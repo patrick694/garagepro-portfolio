@@ -7,7 +7,7 @@
 
 import { API, token, allWO, DATA } from '../state.js';
 import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
-import { esc, fmtDate } from '../utils.js';
+import { esc, fmtDate, todayISO } from '../utils.js';
 import { doLogout } from '../auth.js';
 import { t, currentLang } from '../i18n.js';
 
@@ -275,7 +275,7 @@ export async function openNewAfspraak(preDate, prefill) {
   const empSel = document.getElementById('nplan-emp');
   empSel.innerHTML = '<option value="">Laden\u2026</option>';
   document.getElementById('nplan-title').value = prefill?.title || '';
-  document.getElementById('nplan-datum').value = preDate || new Date().toISOString().slice(0,10);
+  document.getElementById('nplan-datum').value = preDate || todayISO();
   document.getElementById('nplan-start').value = '08:00';
   document.getElementById('nplan-eind').value  = '09:00';
   document.getElementById('nplan-color').value = '#3b82f6';
@@ -543,7 +543,7 @@ export async function loadOnlineBookings(force = false) {
       return;
     }
     const items = Array.isArray(j.data?.items) ? j.data.items : [];
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayISO();
     const pending = items.filter(b => b.status === 'pending');
     const confirmed = items.filter(b => b.status === 'confirmed' && String(b.date || '') >= today);
     const shown = [...pending, ...confirmed].slice(0, 20);

@@ -5,12 +5,11 @@
  * @module modules/werkbrug
  */
 
-import { API, token, allWO, DATA } from '../state.js';
+import { API, token, allWO, DATA, getLaborRate } from '../state.js';
 import { apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
 import { esc, WO_STATUSES } from '../utils.js';
 import { t } from '../i18n.js';
 
-let LABOR_RATE = parseInt(localStorage.getItem('gp_labor_rate')||'60',10) || 60;
 const LABOR_VAT = 21;
 
 function getNrBruggen() { return Math.max(1, parseInt(localStorage.getItem('gp_nr_bruggen')||'2',10)||2); }
@@ -28,7 +27,7 @@ export async function addLaborLine(workorderId, durationH, employeeName) {
         type:           'arbeid',
         description:    desc,
         quantity:       parseFloat(durationH.toFixed(4)),
-        unit_price:     LABOR_RATE,
+        unit_price:     getLaborRate(),
         vat_percentage: LABOR_VAT,
       }),
     });
@@ -363,7 +362,7 @@ export function brugReset() {
   document.getElementById('brug-err').style.display = 'none';
 }
 
-export { LABOR_RATE, LABOR_VAT, BRUG_STATUSES, getNrBruggen };
+export { LABOR_VAT, BRUG_STATUSES, getNrBruggen };
 
 // Register globals
 window.brugInit = brugInit;

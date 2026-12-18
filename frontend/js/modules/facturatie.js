@@ -7,7 +7,7 @@
 
 import { API, token, allWO, allKlanten, allFacturen, DATA } from '../state.js';
 import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
-import { esc, fmtDate, fmtEur, invStatusBadge, vinOf, vinHTML } from '../utils.js';
+import { esc, fmtDate, fmtEur, invStatusBadge, vinOf, vinHTML, todayISO } from '../utils.js';
 import {
   beErrorMessage, downloadResponseBlob, guardStart, guardEnd, pick,
   peppolBadge, peppolStatusOf,
@@ -163,7 +163,7 @@ export async function openFactuurDetail(id) {
           <select id="fd-pay-type" class="inp u4">${payTypes.map(([v, label]) =>
             `<option value="${v}"${(f.payment_type || 'overschrijving') === v ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select></div>
         <div class="gp-pay-field"><div class="u36">${esc(t('inv.paymentDate'))}</div>
-          <input id="fd-paid-date" class="inp u4" type="date" value="${esc(f.paid_date || new Date().toISOString().slice(0, 10))}"></div>
+          <input id="fd-paid-date" class="inp u4" type="date" value="${esc(f.paid_date || todayISO())}"></div>
       </div>` : '';
 
     fdEl.innerHTML = `
@@ -304,7 +304,7 @@ export function openNewFactuur(preKlantId, preWoId) {
 
   document.getElementById('nfact-type').value = 'factuur';
   document.getElementById('nfact-status').value = 'concept';
-  document.getElementById('nfact-datum').value = new Date().toISOString().slice(0,10);
+  document.getElementById('nfact-datum').value = todayISO();
   document.getElementById('nfact-verval').value = '';
   document.getElementById('nfact-excl').value = '';
   document.getElementById('nfact-btw').value = '';

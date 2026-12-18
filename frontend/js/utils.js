@@ -36,6 +36,17 @@ export function csvCell(v) {
   return '"' + s.replace(/"/g, '""') + '"';
 }
 
+/** Lokale datum als YYYY-MM-DD (geen UTC-verschuiving rond middernacht). */
+export function todayISO(date = new Date()) {
+  const d = date instanceof Date ? date : new Date(date);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+/** Afkap-melding zoals klanten: alleen als er echt afgekapt wordt. */
+export function truncatedNote(shown, total) {
+  return total > shown
+    ? `<div class="u69" role="note">${esc(t('common.truncated', { shown, count: total }))}</div>` : '';
+}
+
 export function fmtDate(d) {
   if (!d) return '—';
   // Datum-only strings als lokale datum parsen: new Date('2026-01-01')
@@ -257,6 +268,7 @@ window.avatarColor = avatarColor;
 window.isValidEmailAddress = isValidEmailAddress;
 window.woStatusLabel = woStatusLabel;
 window.csvCell = csvCell;
+window.todayISO = todayISO;
 
 // ── Belgische nummerplaat ──
 // Normalisatie voor vergelijking (alleen letters/cijfers, hoofdletters)

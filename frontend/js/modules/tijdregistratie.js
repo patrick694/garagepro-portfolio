@@ -7,7 +7,7 @@
 
 import { API, token, allWO, DATA } from '../state.js';
 import { apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
-import { esc, fmtDate, csvCell } from '../utils.js';
+import { esc, fmtDate, csvCell, todayISO } from '../utils.js';
 import { addLaborLine } from './werkbrug.js';
 import { t } from '../i18n.js';
 
@@ -252,7 +252,7 @@ export function swReset() {
 }
 
 export async function openNewTijdregistratie() {
-  document.getElementById('ntijd-datum').value = new Date().toISOString().slice(0,10);
+  document.getElementById('ntijd-datum').value = todayISO();
   document.getElementById('ntijd-start').value = '09:00';
   document.getElementById('ntijd-eind').value = '10:00';
   document.getElementById('ntijd-desc').value = '';
@@ -352,7 +352,7 @@ export function exportTijdCSV() {
   const blob = new Blob(['\ufeff'+csv], {type:'text/csv;charset=utf-8'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = url; a.download = `tijdregistratie-${new Date().toISOString().slice(0,10)}.csv`;
+  a.href = url; a.download = `tijdregistratie-${todayISO()}.csv`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 3000);
 }

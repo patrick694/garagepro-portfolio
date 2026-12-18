@@ -17,8 +17,7 @@ import { apiFetch, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, network
 import {
   esc, fmtDate, fmtEur, plateHTML,
   initials, avatarColor, isValidEmailAddress, invStatusBadge, csvCell,
-  normalizeVin, isValidVin, vinOf, vinHTML, compatibleVinsOf,
-} from '../utils.js';
+  normalizeVin, isValidVin, vinOf, vinHTML, compatibleVinsOf, todayISO } from '../utils.js';
 import { beErrorMessage, downloadResponseBlob, guardStart, guardEnd, pick, vinServerError } from './wetgeving.js';
 import { t } from '../i18n.js';
 
@@ -30,7 +29,7 @@ let _editLevId = null;
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 export function renderKasboek() {
   const kd = document.getElementById('kas-datum');
-  if (kd && !kd.value) kd.value = new Date().toISOString().slice(0, 10);
+  if (kd && !kd.value) kd.value = todayISO();
   const kas = DATA.kas || [];
   const inkomsten = kas.filter(k => ['in','income','ontvangst','credit'].includes((k.transaction_type||k.type||'').toLowerCase()));
   const uitgaven  = kas.filter(k => ['out','uit','expense','uitgave','debit'].includes((k.transaction_type||k.type||'').toLowerCase()));
@@ -68,7 +67,7 @@ export async function saveKasboekEntry() {
   if (!bedrag || bedrag <= 0) { errEl.textContent = t('cash.invalidAmount'); errEl.style.display = 'block'; return; }
   if (!omschr) { errEl.textContent = t('cash.descRequired'); errEl.style.display = 'block'; return; }
 
-  const datum = document.getElementById('kas-datum').value || new Date().toISOString().slice(0,10);
+  const datum = document.getElementById('kas-datum').value || todayISO();
   const payload = {
     date:        datum,
     type:        document.getElementById('kas-type').value,
@@ -513,7 +512,7 @@ export async function saveNewBestelling() {
       allBestellingen.unshift({
         id: saved.id || Date.now(), order_number: saved.order_number || ('#' + (saved.id || '')),
         supplier_name: lev ? lev.name : '', supplier_id: levId, status: payload.status,
-        expected_delivery: payload.expected_delivery, ordered_at: new Date().toISOString().slice(0,10), ...saved,
+        expected_delivery: payload.expected_delivery, ordered_at: todayISO(), ...saved,
       });
       renderBestellingen();
       window.closeModal('mo-new-bestelling');
@@ -1185,7 +1184,7 @@ export function openNewCarHotel() {
   });
   document.getElementById('nch-type').value   = 'binnen';
   document.getElementById('nch-status').value = 'bezet';
-  document.getElementById('nch-datum').value  = new Date().toISOString().slice(0,10);
+  document.getElementById('nch-datum').value  = todayISO();
   document.getElementById('nch-err').style.display = 'none';
   document.getElementById('nch-btn').disabled = false;
   document.getElementById('nch-btn').textContent = 'Inname registreren';
@@ -1370,7 +1369,7 @@ export async function saveOntvangst() {
   const btn = document.querySelector('#mo-new-register [data-action-click="saveOntvangst"]');
   if (btn?.disabled) return;
   if (btn) btn.disabled = true;
-  const payload = { license_plate: plate, chassis_number: chassis, description: desc, date_in: new Date().toISOString().slice(0, 10), code: 1 };
+  const payload = { license_plate: plate, chassis_number: chassis, description: desc, date_in: todayISO(), code: 1 };
   try {
     const r = await apiFetchRaw(`${API}/garage-register`, {
       method: 'POST',
