@@ -71,7 +71,8 @@ class UblInvoiceBuilder
         if ($reference !== '' && !BelgianInvoice::isValidStructuredReference($reference)) {
             $errors[] = 'Gestructureerde mededeling is ongeldig (mod97-controle mislukt)';
         }
-        if (!empty($invoice['vin'])
+        if (
+            !empty($invoice['vin'])
             && ($vinError = Vin::errorMessage($invoice['vin'])) !== null
         ) {
             $errors[] = $vinError;

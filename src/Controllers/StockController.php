@@ -88,7 +88,8 @@ class StockController extends ResourceController
                     422
                 );
             }
-            if (strlen($normalized) === Vin::LENGTH
+            if (
+                strlen($normalized) === Vin::LENGTH
                 && ($vinError = Vin::errorMessage($normalized)) !== null
             ) {
                 return $this->error(

@@ -12,6 +12,7 @@ use GaragePro\Services\Invoice\InvoicePdfService;
 use GaragePro\Services\Peppol\UblInvoiceBuilder;
 use GaragePro\Validators\InvoiceValidator;
 use GaragePro\Services\CarPassService;
+use GaragePro\Services\CodaService;
 use GaragePro\Utils\Vin;
 use GaragePro\Validators\FleetValidator;
 use GaragePro\Validators\VehicleValidator;
@@ -263,6 +264,20 @@ class VinChassisTest extends TestCase
 
         $invoice['vin'] = 'ONGELDIG';
         self::assertNotSame([], $builder->validate($invoice, $lines, $supplier, $customer));
+    }
+
+    public function testCodaVinReferenceIsExactAndUniqueOnly(): void
+    {
+        self::assertSame(
+            self::EU_VIN,
+            CodaService::vinFromCommunication('Betaling voertuig ' . self::EU_VIN)
+        );
+        self::assertNull(CodaService::vinFromCommunication('Betaling F-2026-0101'));
+        self::assertNull(CodaService::vinFromCommunication('Deel WVWZZZ1KZAW'));
+        self::assertSame(101, CodaService::selectUniqueVinInvoice([101]));
+        self::assertSame(101, CodaService::selectUniqueVinInvoice([101, 101]));
+        self::assertNull(CodaService::selectUniqueVinInvoice([]));
+        self::assertNull(CodaService::selectUniqueVinInvoice([101, 102]));
     }
 
     public function testMigrationV42Contract(): void

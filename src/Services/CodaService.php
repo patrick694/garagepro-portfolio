@@ -6,6 +6,7 @@ namespace GaragePro\Services;
 
 use GaragePro\Core\Database;
 use GaragePro\Utils\SecurityHelper;
+use GaragePro\Utils\Vin;
 
 /**
  * CodaService — Business logic voor CODA bankimport
@@ -13,6 +14,10 @@ use GaragePro\Utils\SecurityHelper;
  * Verwerking van Belgische CODA bankafschriften:
  * - Import en opslag van CODA bestanden
  * - Automatische matching via OGM, referentie en bedrag
+ * - Chassisnummer alleen als referentie: een exact geldig VIN in
+ *   de mededeling matcht alleen bij precies één openstaande
+ *   factuur van dat voertuig. CODA is een bankafschrift, geen
+ *   voertuigregister; er wordt geen koppeling verzonnen.
  * - Reconciliatie met kasboek
  * - Conform Belgische bewaarplicht (7 jaar)
  */
@@ -257,6 +262,16 @@ class CodaService
             }
         }
 
+        // 2b. Chassisnummer-referentie (90%): exact geldig VIN in
+        // de mededeling + precies één openstaande factuur.
+        if (!empty($tx['communication']) && $this->getSetting('reference_match_enabled', '1') === '1') {
+            $invoiceId = $this->matchByVinReference($tx['communication']);
+            if ($invoiceId) {
+                $this->setMatch($txId, $invoiceId, 'reference', 90.0, $userId);
+                return true;
+            }
+        }
+
         // 3. Bedrag matching (85%)
         if ($tx['amount'] > 0 && $this->getSetting('amount_match_enabled', '1') === '1') {
             $days = (int) $this->getSetting('amount_match_days', '5');
@@ -323,6 +338,44 @@ class CodaService
         }
 
         return null;
+    }
+
+    /** Exact, formaat-geldig chassisnummer in een mededeling. */
+    public static function vinFromCommunication(string $communication): ?string
+    {
+        return Vin::extractFromText($communication);
+    }
+
+    /**
+     * Alleen matchen als er precies één kandidaat is: een voertuig
+     * kan over de jaren meerdere facturen hebben, dus bij meerdere
+     * openstaande facturen met hetzelfde VIN wordt er niet gegokt.
+     *
+     * @param int[] $invoiceIds
+     */
+    public static function selectUniqueVinInvoice(array $invoiceIds): ?int
+    {
+        $unique = array_values(array_unique(array_map('intval', $invoiceIds)));
+        return count($unique) === 1 ? $unique[0] : null;
+    }
+
+    private function matchByVinReference(string $communication): ?int
+    {
+        $vin = self::vinFromCommunication($communication);
+        if ($vin === null) {
+            return null;
+        }
+        $rows = Database::fetchAll(
+            "SELECT i.id FROM invoices i
+             LEFT JOIN workorders w ON w.id = i.workorder_id
+             LEFT JOIN vehicles v ON v.id = w.vehicle_id
+             WHERE i.type = 'factuur'
+               AND i.payment_status IN ('open', 'verstuurd', 'vervallen', 'deels_betaald')
+               AND (UPPER(i.vin) = ? OR UPPER(v.vin) = ?)
+             ORDER BY i.id LIMIT 3",
+            [$vin, $vin]
+        );
+        return self::selectUniqueVinInvoice(array_column($rows, 'id'));
     }
 
     private function matchByAmount(float $amount, string $date, int $dayRange): ?int
