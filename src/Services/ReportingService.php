@@ -75,7 +75,7 @@ class ReportingService
             'Omzet incl. BTW (EUR)',
             'Gem. doorlooptijd (uren)',
             'Totaal gewerkte uren',
-        ], separator: ';');
+        ], separator: ';', escape: '');
 
         foreach ($data as $row) {
             fputcsv($output, [
@@ -87,7 +87,7 @@ class ReportingService
                 $row['omzet_incl_btw']       ?? '0.00',
                 $row['avg_doorlooptijd_uren'] ?? '',
                 $row['totaal_gewerkte_uren'] ?? '0.00',
-            ], separator: ';');
+            ], separator: ';', escape: '');
         }
 
         rewind($output);
