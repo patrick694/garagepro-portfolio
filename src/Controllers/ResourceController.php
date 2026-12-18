@@ -177,6 +177,9 @@ abstract class ResourceController extends Controller
             if (!$existing) {
                 return $this->notFound("{$this->entityName} niet gevonden");
             }
+            if ($data === []) {
+                return $this->error('Geen velden om bij te werken', 'VALIDATION_ERROR', [], 422);
+            }
 
             if ($guard = $this->beforeUpdate($id, $data, $existing)) {
                 return $guard;
@@ -231,7 +234,7 @@ abstract class ResourceController extends Controller
             $this->requirePermission($this->getResourceName(), 'search');
             $query = $this->getRequest()->getQuery('q', '');
 
-            if (mb_strlen($query) < 2) {
+            if (!is_string($query) || mb_strlen($query) < 2) {
                 return $this->error('Zoektekst moet minimaal 2 tekens zijn', 'VALIDATION_ERROR', [], 422);
             }
 

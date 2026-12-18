@@ -32,10 +32,10 @@ class UserValidator extends BaseValidator
 
         if (!empty($data['password'])) {
             $this->minLength($data, 'password', 8, 'Wachtwoord moet minstens 8 tekens bevatten');
-            if (!preg_match('/[A-Z]/', $data['password'])) {
+            if (!is_string($data['password']) || !preg_match('/[A-Z]/', $data['password'])) {
                 $this->addError('password', 'Wachtwoord moet minstens 1 hoofdletter bevatten');
             }
-            if (!preg_match('/[0-9]/', $data['password'])) {
+            if (!is_string($data['password']) || !preg_match('/[0-9]/', $data['password'])) {
                 $this->addError('password', 'Wachtwoord moet minstens 1 cijfer bevatten');
             }
         }

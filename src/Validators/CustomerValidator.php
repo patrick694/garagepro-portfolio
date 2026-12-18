@@ -28,7 +28,7 @@ class CustomerValidator extends BaseValidator
 
         if (!empty($data['vat_number'])) {
             $this->maxLength($data, 'vat_number', 20);
-            if (!preg_match('/^[A-Z]{2}[0-9A-Z\.\-]{2,18}$/', strtoupper(str_replace(' ', '', $data['vat_number'])))) {
+            if (!preg_match('/^[A-Z]{2}[0-9A-Z\.\-]{2,18}$/', strtoupper(str_replace(' ', '', is_string($data['vat_number']) ? $data['vat_number'] : '')))) {
                 $this->addError('vat_number', 'Ongeldig BTW-nummer formaat');
             }
         }
@@ -67,7 +67,7 @@ class CustomerValidator extends BaseValidator
 
         if (!empty($data['vat_number'])) {
             $this->maxLength($data, 'vat_number', 20);
-            if (!preg_match('/^[A-Z]{2}[0-9A-Z\.\-]{2,18}$/', strtoupper(str_replace(' ', '', $data['vat_number'])))) {
+            if (!preg_match('/^[A-Z]{2}[0-9A-Z\.\-]{2,18}$/', strtoupper(str_replace(' ', '', is_string($data['vat_number']) ? $data['vat_number'] : '')))) {
                 $this->addError('vat_number', 'Ongeldig BTW-nummer formaat');
             }
         }

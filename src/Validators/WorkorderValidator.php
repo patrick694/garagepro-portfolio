@@ -43,13 +43,17 @@ class WorkorderValidator extends BaseValidator
         if (isset($data['customer_id'])) {
             $this->integer($data, 'customer_id');
             $this->minValue($data, 'customer_id', 1);
-            $this->validateForeignKey('customers', (int)$data['customer_id'], 'customer_id');
+            if (is_int($data['customer_id']) || (is_string($data['customer_id']) && ctype_digit($data['customer_id']))) {
+                $this->validateForeignKey('customers', (int)$data['customer_id'], 'customer_id');
+            }
         }
 
         if (isset($data['vehicle_id'])) {
             $this->integer($data, 'vehicle_id');
             $this->minValue($data, 'vehicle_id', 1);
-            $this->validateForeignKey('vehicles', (int)$data['vehicle_id'], 'vehicle_id');
+            if (is_int($data['vehicle_id']) || (is_string($data['vehicle_id']) && ctype_digit($data['vehicle_id']))) {
+                $this->validateForeignKey('vehicles', (int)$data['vehicle_id'], 'vehicle_id');
+            }
         }
 
         // ── Omschrijving ──────────────────────────────────────────────────
@@ -68,7 +72,9 @@ class WorkorderValidator extends BaseValidator
         // (validateStatusTransition). Hier controleren we alleen de vormgeving.
         if (isset($data['status'])) {
             $this->maxLength($data, 'status', 50);
-            $this->validateStatusExists($data['status']);
+            if (is_string($data['status'])) {
+                $this->validateStatusExists($data['status']);
+            }
         }
 
         // ── Uren en kosten ────────────────────────────────────────────────
@@ -98,7 +104,10 @@ class WorkorderValidator extends BaseValidator
         }
 
         // km_out mag niet kleiner zijn dan km_in
-        if (isset($data['km_in']) && isset($data['km_out'])) {
+        if (
+            isset($data['km_in']) && isset($data['km_out'])
+            && is_numeric($data['km_in']) && is_numeric($data['km_out'])
+        ) {
             if ((int)$data['km_out'] > 0 && (int)$data['km_out'] < (int)$data['km_in']) {
                 $this->addError('km_out', 'Kilometerstand bij uitrij mag niet kleiner zijn dan bij inrij');
             }

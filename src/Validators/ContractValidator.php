@@ -53,7 +53,7 @@ class ContractValidator extends BaseValidator
         $this->maxLength($data, 'renewal_status', 50);
 
         // Validate end_date >= start_date
-        if (!empty($data['start_date']) && !empty($data['end_date'])) {
+        if (is_string($data['start_date'] ?? null) && is_string($data['end_date'] ?? null)) {
             if ($data['end_date'] < $data['start_date']) {
                 $this->addError('end_date', 'Einddatum moet na startdatum liggen');
             }
@@ -110,7 +110,7 @@ class ContractValidator extends BaseValidator
 
         $this->maxLength($data, 'renewal_status', 50);
 
-        if (!empty($data['start_date']) && !empty($data['end_date'])) {
+        if (is_string($data['start_date'] ?? null) && is_string($data['end_date'] ?? null)) {
             if ($data['end_date'] < $data['start_date']) {
                 $this->addError('end_date', 'Einddatum moet na startdatum liggen');
             }

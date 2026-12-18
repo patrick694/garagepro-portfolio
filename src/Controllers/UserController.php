@@ -207,10 +207,10 @@ class UserController extends Controller
             $protectedEmails = ['info@garagepro.local'];
             if (in_array(strtolower($existingUser['email']), $protectedEmails)) {
                 if (isset($data['role']) && $data['role'] !== 'admin') {
-                    return $this->error('De rol van de hoofdbeheerder kan niet gewijzigd worden', 'PROTECTED_USER', [], 400);
+                    return $this->error('De rol van de hoofdbeheerder kan niet gewijzigd worden', 'PROTECTED_USER', [], 403);
                 }
                 if (isset($data['is_active']) && !$data['is_active']) {
-                    return $this->error('De hoofdbeheerder kan niet gedeactiveerd worden', 'PROTECTED_USER', [], 400);
+                    return $this->error('De hoofdbeheerder kan niet gedeactiveerd worden', 'PROTECTED_USER', [], 403);
                 }
             }
 
@@ -225,7 +225,7 @@ class UserController extends Controller
             if (isset($data['email'])) {
                 $email = trim($data['email']);
                 if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                    return $this->error('Ongeldig email adres', 'VALIDATION_ERROR', [], 400);
+                    return $this->error('Ongeldig email adres', 'VALIDATION_ERROR', [], 422);
                 }
                 // Check voor duplicaat
                 $dupStmt = $db->prepare('SELECT id FROM users WHERE email = :email AND id != :uid LIMIT 1');
@@ -239,7 +239,7 @@ class UserController extends Controller
             if (isset($data['role'])) {
                 $allowedRoles = ['admin', 'monteur', 'receptie', 'boekhouding'];
                 if (!in_array($data['role'], $allowedRoles)) {
-                    return $this->error('Ongeldige rol', 'VALIDATION_ERROR', [], 400);
+                    return $this->error('Ongeldige rol', 'VALIDATION_ERROR', [], 422);
                 }
                 $fields[] = 'role = :role';
                 $params[':role'] = $data['role'];
@@ -251,20 +251,20 @@ class UserController extends Controller
             if (isset($data['password']) && !empty($data['password'])) {
                 $pw = $data['password'];
                 if (strlen($pw) < 8) {
-                    return $this->error('Wachtwoord moet minstens 8 tekens bevatten', 'VALIDATION_ERROR', [], 400);
+                    return $this->error('Wachtwoord moet minstens 8 tekens bevatten', 'VALIDATION_ERROR', [], 422);
                 }
                 if (!preg_match('/[A-Z]/', $pw)) {
-                    return $this->error('Wachtwoord moet minstens 1 hoofdletter bevatten', 'VALIDATION_ERROR', [], 400);
+                    return $this->error('Wachtwoord moet minstens 1 hoofdletter bevatten', 'VALIDATION_ERROR', [], 422);
                 }
                 if (!preg_match('/[0-9]/', $pw)) {
-                    return $this->error('Wachtwoord moet minstens 1 cijfer bevatten', 'VALIDATION_ERROR', [], 400);
+                    return $this->error('Wachtwoord moet minstens 1 cijfer bevatten', 'VALIDATION_ERROR', [], 422);
                 }
                 $fields[] = 'password_hash = :password_hash';
                 $params[':password_hash'] = $this->auth->hashPassword($pw);
             }
 
             if (empty($fields)) {
-                return $this->error('Geen velden om te wijzigen', 'VALIDATION_ERROR', [], 400);
+                return $this->error('Geen velden om te wijzigen', 'VALIDATION_ERROR', [], 422);
             }
 
             $fields[] = 'updated_at = NOW()';
@@ -306,7 +306,7 @@ class UserController extends Controller
 
             // Bescherm de hoofdbeheerder — Jordy mag nooit verwijderd worden
             if (strtolower($user['email']) === 'info@garagepro.local') {
-                return $this->error('De hoofdbeheerder kan niet verwijderd worden', 'PROTECTED_USER', [], 400);
+                return $this->error('De hoofdbeheerder kan niet verwijderd worden', 'PROTECTED_USER', [], 403);
             }
 
             // Echt verwijderen uit de database

@@ -92,6 +92,12 @@ class TimeEntryController extends ResourceController
                 return $this->error('Validatie mislukt', 'VALIDATION_ERROR', $validator->getErrors(), 422);
             }
 
+            if (!$this->getRepo()->findById($id)) {
+                return $this->notFound("{$this->entityName} niet gevonden");
+            }
+            if ($data === []) {
+                return $this->error('Geen velden om bij te werken', 'VALIDATION_ERROR', [], 422);
+            }
             $this->getRepo()->updateRecord($id, $data);
             return $this->success(['id' => $id]);
         } catch (\GaragePro\Exceptions\AuthenticationException $e) {

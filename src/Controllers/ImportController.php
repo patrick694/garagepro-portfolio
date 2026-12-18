@@ -57,7 +57,7 @@ class ImportController extends Controller
             }
 
             if (empty($_FILES['file'])) {
-                return $this->error('Geen bestand geüpload', 'VALIDATION_ERROR', [], 400);
+                return $this->error('Geen bestand geüpload', 'VALIDATION_ERROR', [], 422);
             }
 
             $file = $_FILES['file'];
@@ -73,8 +73,11 @@ class ImportController extends Controller
             if ($file['error'] !== UPLOAD_ERR_OK) {
                 return $this->error('Upload fout: code ' . $file['error'], 'UPLOAD_ERROR', [], 400);
             }
-            if ($file['size'] <= 0 || $file['size'] > self::MAX_UPLOAD_SIZE) {
-                return $this->error('Bestand leeg of te groot (max 20 MB)', 'VALIDATION_ERROR', [], 400);
+            if ($file['size'] <= 0) {
+                return $this->error('Bestand is leeg', 'VALIDATION_ERROR', [], 422);
+            }
+            if ($file['size'] > self::MAX_UPLOAD_SIZE) {
+                return $this->error('Bestand te groot (max 20 MB)', 'FILE_TOO_LARGE', [], 413);
             }
             if (!is_uploaded_file($file['tmp_name'])) {
                 return $this->error('Ongeldige upload', 'VALIDATION_ERROR', [], 422);
@@ -83,7 +86,7 @@ class ImportController extends Controller
             $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
             $allowedExts = ['pdf', 'xml'];
             if (!in_array($ext, $allowedExts, true)) {
-                return $this->error('Ongeldig bestandstype. Toegestaan: ' . implode(', ', $allowedExts), 'VALIDATION_ERROR', [], 400);
+                return $this->error('Ongeldig bestandstype. Toegestaan: ' . implode(', ', $allowedExts), 'VALIDATION_ERROR', [], 422);
             }
 
             $finfo    = finfo_open(FILEINFO_MIME_TYPE);
@@ -100,7 +103,7 @@ class ImportController extends Controller
 
             if (!is_string($mimeType) || !in_array($mimeType, $allowedMimeByExt[$ext], true)) {
                 $this->getLogger()->warning('Ongeldig MIME type', ['file' => $file['name'], 'mime' => $mimeType]);
-                return $this->error('Bestand heeft ongeldig formaat', 'VALIDATION_ERROR', [], 400);
+                return $this->error('Bestand heeft ongeldig formaat', 'VALIDATION_ERROR', [], 422);
             }
 
             if (!is_dir($this->uploadDir())) {
@@ -150,7 +153,7 @@ class ImportController extends Controller
             $filename = basename($filename);
             if ($filename !== $data['filename'] || str_contains($filename, '..') || str_contains($filename, '/')) {
                 $this->getLogger()->warning('Path traversal poging', ['filename' => $data['filename']]);
-                return $this->error('Ongeldige bestandsnaam', 'VALIDATION_ERROR', [], 400);
+                return $this->error('Ongeldige bestandsnaam', 'VALIDATION_ERROR', [], 422);
             }
 
             $path = null;

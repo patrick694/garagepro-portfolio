@@ -47,11 +47,16 @@ class AuthController extends Controller
             if ($unknownError = $this->unknownFieldsError($data, ['email', 'password'])) {
                 return $unknownError;
             }
-            $email = $data['email'] ?? null;
-            $password = $data['password'] ?? null;
+            // Type-controle: een array/bool als email of wachtwoord gaf
+            // een PDO-/TypeError (500/422 zonder uitleg) i.p.v. validatie.
+            if (!is_string($data['email'] ?? null) || !is_string($data['password'] ?? null)) {
+                return $this->error('Email en wachtwoord zijn verplicht', 'VALIDATION_ERROR', [], 422);
+            }
+            $email = trim($data['email']);
+            $password = $data['password'];
 
-            if (!$email || !$password) {
-                return $this->error('Email en wachtwoord zijn verplicht', 'VALIDATION_ERROR', [], 400);
+            if ($email === '' || $password === '') {
+                return $this->error('Email en wachtwoord zijn verplicht', 'VALIDATION_ERROR', [], 422);
             }
 
             // Zoek gebruiker in database
@@ -60,9 +65,18 @@ class AuthController extends Controller
             $stmt->execute([':email' => $email]);
             $user = $stmt->fetch(\PDO::FETCH_ASSOC);
 
-            [$allowedEmail] = \GaragePro\Utils\RateLimiter::check('login-email:' . strtolower((string) $email), 10, 300);
+            [$allowedEmail, , $retryAfterEmail] = \GaragePro\Utils\RateLimiter::check(
+                'login-email:' . strtolower($email),
+                10,
+                300
+            );
             if (!$allowedEmail) {
-                return $this->error('Te veel inlogpogingen. Probeer later opnieuw.', 'RATE_LIMITED', [], 429);
+                return $this->error(
+                    'Te veel inlogpogingen. Probeer later opnieuw.',
+                    'RATE_LIMITED',
+                    ['retry_after' => $retryAfterEmail],
+                    429
+                )->setHeader('Retry-After', (string) $retryAfterEmail);
             }
             // Dummy-hash verify bij onbekend/inactief: uniforme fout + timing
             $hash = $user['password_hash'] ?? '$2y$12$usesomesillystringfore7hnbRJHxXVLeakoG8K30oukPsA.ztMG';
@@ -72,10 +86,13 @@ class AuthController extends Controller
                 return $this->error('Ongeldige inloggegevens', 'AUTH_ERROR', [], 401);
             }
 
-            // Update last_login + reset rate limit teller na succesvolle login
+            // Update last_login + reset rate limit tellers na succesvolle
+            // login. Ook de per-email teller: anders sluit een legitieme
+            // gebruiker zichzelf buiten na 10 geslaagde logins in 5 min.
             $updateStmt = $db->prepare('UPDATE users SET last_login = NOW() WHERE id = :id');
             $updateStmt->execute([':id' => $user['id']]);
             \GaragePro\Utils\RateLimiter::reset("login:{$ip}");
+            \GaragePro\Utils\RateLimiter::reset('login-email:' . strtolower($email));
 
             // Genereer JWT token
             $payload = [
@@ -124,10 +141,13 @@ class AuthController extends Controller
             if ($unknownError = $this->unknownFieldsError($data, ['email', 'password', 'name', 'role'])) {
                 return $unknownError;
             }
-            $email = $data['email'] ?? null;
-            $password = $data['password'] ?? null;
-            $name = $data['name'] ?? null;
-            $role = $data['role'] ?? 'monteur';
+            $email = is_string($data['email'] ?? null) ? trim($data['email']) : null;
+            $password = is_string($data['password'] ?? null) ? $data['password'] : null;
+            $name = is_string($data['name'] ?? null) ? trim($data['name']) : null;
+            $role = is_string($data['role'] ?? null) ? $data['role'] : 'monteur';
+            if (array_key_exists('role', $data) && !is_string($data['role'])) {
+                $role = '';
+            }
 
             // Validatie
             $errors = [];
@@ -151,6 +171,12 @@ class AuthController extends Controller
             }
             if ($email && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 $errors[] = 'Ongeldig email adres';
+            }
+            if ($name && mb_strlen($name) > 100) {
+                $errors[] = 'Naam mag maximaal 100 tekens bevatten';
+            }
+            if ($email && mb_strlen($email) > 255) {
+                $errors[] = 'Email mag maximaal 255 tekens bevatten';
             }
 
             $allowedRoles = ['admin', 'monteur', 'receptie', 'boekhouding'];
@@ -207,7 +233,10 @@ class AuthController extends Controller
                     'role' => $role,
                 ],
             ], 201);
-        } catch (\GaragePro\Exceptions\AuthorizationException $e) {
+        } catch (
+            \GaragePro\Exceptions\AuthorizationException
+            | \GaragePro\Exceptions\AuthenticationException $e
+        ) {
             throw $e;
         } catch (\Exception $e) {
             $this->getLogger()->error('Registratie fout', ['error' => $e->getMessage()]);

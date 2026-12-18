@@ -134,31 +134,70 @@ class Router
             }
         }
 
-        foreach ($this->routes as $route) {
-            if ($route['method'] !== $method) {
-                continue;
-            }
-
-            $matches = [];
-            if (preg_match($route['pattern'], $path, $matches)) {
-                array_shift($matches); // Remove full match
-
-                $request->setParams(
-                    array_combine(
-                        $this->getParamNames($route['path']),
-                        $matches
-                    ) ?: []
-                );
-
-                $response = $this->callHandler($route['handler'], $request);
-                $this->logger->request($response->getStatusCode(), RequestContext::durationMs());
-                return $response;
-            }
+        // Centrale invoercontrole ná auth (geen info-lek naar
+        // ongeauthenticeerde calls), vóór de handler: array-query-
+        // parameters en kapotte/non-object JSON geven één duidelijke
+        // Nederlandse fout in plaats van per-endpoint TypeErrors of
+        // misleidende "verplicht veld"-meldingen op een lege payload.
+        if (($arrayParam = $request->arrayQueryParam()) !== null) {
+            $response = new Response();
+            $response->error(
+                "Queryparameter '{$arrayParam}' mag maar één waarde hebben",
+                'VALIDATION_ERROR',
+                [],
+                422
+            );
+            $this->logger->request($response->getStatusCode(), RequestContext::durationMs());
+            return $response;
+        }
+        if (in_array($method, ['POST', 'PUT', 'PATCH'], true) && $request->hasInvalidJsonBody()) {
+            $response = new Response();
+            $response->error('Ongeldige JSON in de request-body', 'INVALID_JSON', [], 400);
+            $this->logger->request($response->getStatusCode(), RequestContext::durationMs());
+            return $response;
         }
 
-        // Route not found
+        $allowedMethods = [];
+        foreach ($this->routes as $route) {
+            $matches = [];
+            if (!preg_match($route['pattern'], $path, $matches)) {
+                continue;
+            }
+            if ($route['method'] !== $method) {
+                $allowedMethods[] = $route['method'];
+                continue;
+            }
+            array_shift($matches); // Remove full match
+
+            $request->setParams(
+                array_combine(
+                    $this->getParamNames($route['path']),
+                    $matches
+                ) ?: []
+            );
+
+            $response = $this->callHandler($route['handler'], $request);
+            $this->logger->request($response->getStatusCode(), RequestContext::durationMs());
+            return $response;
+        }
+
+        // Pad bestaat wel, methode niet: 405 + Allow (i.p.v. 404),
+        // zodat API-clients zien welke methode wél kan.
+        if ($allowedMethods !== []) {
+            $response = new Response();
+            $response->error(
+                'Methode niet toegestaan voor dit endpoint',
+                'METHOD_NOT_ALLOWED',
+                [],
+                405
+            )->setHeader('Allow', implode(', ', array_unique($allowedMethods)));
+            $this->logger->request($response->getStatusCode(), RequestContext::durationMs());
+            return $response;
+        }
+
+        // Route not found (pad niet terugkaatsen in de melding)
         $response = new Response();
-        $response->notFound("Route {$method} {$path} not found");
+        $response->notFound('Route niet gevonden');
         $this->logger->request($response->getStatusCode(), RequestContext::durationMs());
         return $response;
     }
@@ -238,7 +277,7 @@ class Router
             ]);
 
             $response = new Response();
-            return $response->error('Internal server error', 'INTERNAL_ERROR', [], 500);
+            return $response->error('Interne serverfout', 'INTERNAL_ERROR', [], 500);
         }
     }
 
@@ -248,11 +287,24 @@ class Router
     private function isPublicRoute(string $path): bool
     {
         foreach ($this->publicRoutes as $route) {
-            if (str_starts_with($path, $route)) {
+            if ($this->matchesPrefix($path, $route)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /**
+     * Prefix-match op een padgrens: '/api/v1/auth/login' matcht niet
+     * '/api/v1/auth/loginextra' en '/api/v1/portal/invoices' matcht
+     * wel '/api/v1/portal/invoices/12' maar niet '.../invoicesXYZ'.
+     * Zonder grens zou een verzonnen pad onder een publieke prefix
+     * de auth-middleware overslaan zodra er ooit een route op past.
+     */
+    private function matchesPrefix(string $path, string $route): bool
+    {
+        $route = rtrim($route, '/');
+        return $path === $route || str_starts_with($path, $route . '/');
     }
 
     /**
@@ -261,7 +313,7 @@ class Router
     private function isPortalRoute(string $path): bool
     {
         foreach ($this->portalRoutes as $route) {
-            if (str_starts_with($path, $route)) {
+            if ($this->matchesPrefix($path, $route)) {
                 return true;
             }
         }

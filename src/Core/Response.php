@@ -99,24 +99,25 @@ class Response
         ], $statusCode);
     }
 
-    public function notFound(string $message = 'Resource not found'): self
+    public function notFound(string $message = 'Niet gevonden'): self
     {
         return $this->error($message, 'NOT_FOUND', [], 404);
     }
 
-    public function unauthorized(string $message = 'Unauthorized'): self
+    public function unauthorized(string $message = 'Niet ingelogd of sessie verlopen'): self
     {
         return $this->error($message, 'UNAUTHORIZED', [], 401);
     }
 
-    public function forbidden(string $message = 'Forbidden'): self
+    public function forbidden(string $message = 'Geen toegang tot deze actie'): self
     {
         return $this->error($message, 'FORBIDDEN', [], 403);
     }
 
     public function validationError(array $errors): self
     {
-        return $this->error('Validation failed', 'VALIDATION_ERROR', $errors, 400);
+        // 422 zoals alle andere validatiefouten in de API (was 400).
+        return $this->error('Validatie mislukt', 'VALIDATION_ERROR', $errors, 422);
     }
 
     /**
@@ -132,7 +133,10 @@ class Response
     public function csv(string $content, string $filename = 'export.csv'): self
     {
         $this->headers['Content-Type']        = 'text/csv; charset=UTF-8';
-        $this->headers['Content-Disposition'] = 'attachment; filename="' . addslashes($filename) . '"';
+        // Alleen veilige tekens in de downloadnaam: geen quotes/CRLF
+        // waarmee een bestandsnaam headers zou kunnen injecteren.
+        $safeFilename = preg_replace('/[^A-Za-z0-9._-]/', '_', basename($filename)) ?: 'export.csv';
+        $this->headers['Content-Disposition'] = 'attachment; filename="' . $safeFilename . '"';
         $this->headers['Cache-Control']       = 'no-cache, no-store, must-revalidate';
         $this->data = $content;
         $this->statusCode = 200;

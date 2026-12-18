@@ -82,9 +82,9 @@ class AuthPortalStrictFieldsTest extends TestCase
         ])))->login();
         $this->assertUnknownFieldRejected($unknown, 'POST /auth/login');
 
-        // Zonder velden: gewone validatie (400), geen unknown-fields-fout.
+        // Zonder velden: gewone validatie (422), geen unknown-fields-fout.
         $empty = (new AuthController($this->request([])))->login();
-        self::assertSame(400, $empty->getStatusCode(), 'POST /auth/login leeg');
+        self::assertSame(422, $empty->getStatusCode(), 'POST /auth/login leeg');
 
         $known = (new AuthController($this->request([
             'email' => 'admin@garagepro.local',

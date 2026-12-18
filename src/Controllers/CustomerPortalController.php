@@ -73,7 +73,7 @@ class CustomerPortalController extends Controller
             $invoice = Database::fetchOne(
                 'SELECT id, invoice_number, type, (SELECT name FROM customers WHERE id = invoices.customer_id) AS customer_name, subtotal, vat_amount, total AS total_amount,
                         payment_status, payment_type, issue_date, due_date, paid_date, sent_date, notes
-                 FROM invoices WHERE id = ? AND customer_id = ? AND portal_visible = 1 AND deleted_at IS NULL',
+                 FROM invoices WHERE id = ? AND customer_id = ? AND type = "factuur" AND portal_visible = 1 AND deleted_at IS NULL',
                 [$id, $ctx['customer_id']]
             );
             if (!$invoice) {
@@ -159,6 +159,31 @@ class CustomerPortalController extends Controller
             if ($unknownError = $this->unknownFieldsError($data, ['signature_data', 'signer_name'])) {
                 return $unknownError;
             }
+            if (!is_string($data['signature_data'] ?? null) || !is_string($data['signer_name'] ?? null)) {
+                return $this->error('Handtekening en naam zijn verplicht', 'VALIDATION_ERROR', [], 422);
+            }
+            $signatureData = $data['signature_data'];
+            $signerName = trim($data['signer_name']);
+
+            if (!$signatureData || !$signerName) {
+                return $this->error('Handtekening en naam zijn verplicht', 'VALIDATION_ERROR', [], 422);
+            }
+            if (mb_strlen($signerName) > 255) {
+                return $this->error('Naam mag maximaal 255 tekens bevatten', 'VALIDATION_ERROR', [], 422);
+            }
+            // Handtekening-canvas is klein; een payload van meerdere MB
+            // is geen handtekening maar DB-vulling.
+            if (strlen($signatureData) > 2000000) {
+                return $this->error('Handtekening is te groot', 'VALIDATION_ERROR', [], 413);
+            }
+            if (!preg_match('/^data:image\/png;base64,[A-Za-z0-9+\/=]+$/', $signatureData)) {
+                return $this->error('Ongeldig handtekeningformaat', 'VALIDATION_ERROR', [], 422);
+            }
+            $base64Part = substr($signatureData, strpos($signatureData, ',') + 1);
+            if (strlen($base64Part) < 500) {
+                return $this->error('De handtekening lijkt leeg. Teken uw handtekening in het veld.', 'VALIDATION_ERROR', [], 422);
+            }
+
             $quote = Database::fetchOne(
                 'SELECT id, invoice_number, signature_requested, signature_received_at
                  FROM invoices WHERE id = ? AND customer_id = ? AND type = "offerte" AND portal_visible = 1 AND deleted_at IS NULL',
@@ -168,36 +193,45 @@ class CustomerPortalController extends Controller
                 return $this->notFound('Offerte niet gevonden');
             }
             if (!$quote['signature_requested']) {
-                return $this->error('Er is geen handtekening gevraagd voor deze offerte', 'NOT_REQUESTED', [], 400);
+                return $this->error('Er is geen handtekening gevraagd voor deze offerte', 'NOT_REQUESTED', [], 409);
             }
             if ($quote['signature_received_at']) {
-                return $this->error('Deze offerte is al ondertekend', 'ALREADY_SIGNED', [], 400);
-            }
-
-            $signatureData = $data['signature_data'] ?? '';
-            $signerName = trim($data['signer_name'] ?? '');
-
-            if (!$signatureData || !$signerName) {
-                return $this->error('Handtekening en naam zijn verplicht', 'VALIDATION_ERROR', [], 400);
-            }
-            if (!preg_match('/^data:image\/png;base64,[A-Za-z0-9+\/=]+$/', $signatureData)) {
-                return $this->error('Ongeldige handtekening formaat', 'VALIDATION_ERROR', [], 400);
-            }
-            $base64Part = substr($signatureData, strpos($signatureData, ',') + 1);
-            if (strlen($base64Part) < 500) {
-                return $this->error('De handtekening lijkt leeg. Teken uw handtekening in het veld.', 'VALIDATION_ERROR', [], 400);
+                return $this->error('Deze offerte is al ondertekend', 'ALREADY_SIGNED', [], 409);
             }
 
             $ip = \GaragePro\Utils\SecurityHelper::getClientIp();
             $userAgent = $_SERVER['HTTP_USER_AGENT'] ?? '';
             $now = date('Y-m-d H:i:s');
 
-            Database::execute(
-                'INSERT INTO quote_signatures (invoice_id, customer_id, portal_account_id, signature_data, signer_name, signer_ip, user_agent, signed_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-                [$id, $ctx['customer_id'], $ctx['portal_account_id'], $signatureData, $signerName, $ip, $userAgent, $now]
-            );
-            Database::execute('UPDATE invoices SET signature_received_at = ? WHERE id = ?', [$now, $id]);
+            // Atomair claimen + invoegen in één transactie: twee
+            // gelijktijdige ondertekeningen geven één succes en één
+            // nette 409, geen duplicate-key-500 of halve toestand.
+            Database::beginTransaction();
+            try {
+                $claim = Database::execute(
+                    'UPDATE invoices SET signature_received_at = ?
+                     WHERE id = ? AND customer_id = ? AND signature_received_at IS NULL',
+                    [$now, $id, $ctx['customer_id']]
+                );
+                if ($claim->rowCount() === 0) {
+                    Database::rollback();
+                    return $this->error('Deze offerte is al ondertekend', 'ALREADY_SIGNED', [], 409);
+                }
+                Database::execute(
+                    'INSERT INTO quote_signatures (invoice_id, customer_id, portal_account_id, signature_data, signer_name, signer_ip, user_agent, signed_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                    [$id, $ctx['customer_id'], $ctx['portal_account_id'], $signatureData, $signerName, $ip, $userAgent, $now]
+                );
+                Database::commit();
+            } catch (\PDOException $e) {
+                if (Database::inTransaction()) {
+                    Database::rollback();
+                }
+                if ((string) $e->getCode() === '23000') {
+                    return $this->error('Deze offerte is al ondertekend', 'ALREADY_SIGNED', [], 409);
+                }
+                throw $e;
+            }
 
             $this->logAction($ctx, 'sign_quote', 'quote', $id);
             $this->getLogger()->info('Offerte ondertekend via portaal', [
@@ -246,20 +280,26 @@ class CustomerPortalController extends Controller
             if ($unknownError = $this->unknownFieldsError($data, ['current_password', 'new_password'])) {
                 return $unknownError;
             }
-            $currentPassword = $data['current_password'] ?? '';
-            $newPassword = $data['new_password'] ?? '';
+            if (!is_string($data['current_password'] ?? null) || !is_string($data['new_password'] ?? null)) {
+                return $this->error('Huidig en nieuw wachtwoord zijn verplicht', 'VALIDATION_ERROR', [], 422);
+            }
+            $currentPassword = $data['current_password'];
+            $newPassword = $data['new_password'];
 
             if (!$currentPassword || !$newPassword) {
-                return $this->error('Huidig en nieuw wachtwoord zijn verplicht', 'VALIDATION_ERROR', [], 400);
+                return $this->error('Huidig en nieuw wachtwoord zijn verplicht', 'VALIDATION_ERROR', [], 422);
             }
             if (strlen($newPassword) < 8) {
-                return $this->error('Nieuw wachtwoord moet minimaal 8 tekens bevatten', 'VALIDATION_ERROR', [], 400);
+                return $this->error('Nieuw wachtwoord moet minimaal 8 tekens bevatten', 'VALIDATION_ERROR', [], 422);
+            }
+            if ($newPassword === $currentPassword) {
+                return $this->error('Nieuw wachtwoord moet verschillen van het huidige', 'VALIDATION_ERROR', [], 422);
             }
 
             $account = Database::fetchOne('SELECT password_hash FROM customer_portal_accounts WHERE id = ?', [$ctx['portal_account_id']]);
             $auth = new \GaragePro\Core\Auth();
             if (!$account || !$auth->verifyPassword($currentPassword, $account['password_hash'])) {
-                return $this->error('Huidig wachtwoord is onjuist', 'AUTH_ERROR', [], 400);
+                return $this->error('Huidig wachtwoord is onjuist', 'AUTH_ERROR', [], 401);
             }
 
             Database::execute(

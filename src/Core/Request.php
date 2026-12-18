@@ -65,8 +65,47 @@ class Request
         if ($this->body === null || empty($this->body)) {
             return [];
         }
-                $decoded = json_decode($this->body, true);
+        $decoded = json_decode($this->body, true);
         return is_array($decoded) ? $decoded : [];
+    }
+
+    /**
+     * True als de body wél gevuld is maar geen JSON-object is
+     * (kapotte JSON, een JSON-lijst of een scalar zoals "tekst"/42).
+     * Zonder deze controle wordt zo'n body stil [] en krijgt de
+     * gebruiker een misleidende "veld is verplicht"-melding.
+     * Multipart-uploads hebben geen JSON-body en tellen niet mee.
+     */
+    public function hasInvalidJsonBody(): bool
+    {
+        if ($this->body === null || trim($this->body) === '') {
+            return false;
+        }
+        $contentType = $this->getHeader('Content-Type') ?? '';
+        if (str_contains($contentType, 'multipart/form-data')) {
+            return false;
+        }
+        $decoded = json_decode($this->body, true);
+        if (json_last_error() !== JSON_ERROR_NONE || !is_array($decoded)) {
+            return true;
+        }
+        // Een niet-lege JSON-lijst is geen object met veldnamen.
+        return $decoded !== [] && array_is_list($decoded);
+    }
+
+    /**
+     * Eerste queryparameter met een array-waarde (?q[]=x), of null.
+     * Alle endpoints verwachten scalars; een array gaf per endpoint
+     * een andere uitkomst (TypeError, "Array"-string of stil 1).
+     */
+    public function arrayQueryParam(): ?string
+    {
+        foreach ($this->query as $key => $value) {
+            if (is_array($value)) {
+                return (string) $key;
+            }
+        }
+        return null;
     }
 
     public function getHeader(string $key): ?string

@@ -33,6 +33,9 @@ class EmployeeController extends ResourceController
             if (!$validator->validate($data)) {
                 return $this->error('Validatie mislukt', 'VALIDATION_ERROR', $validator->getErrors(), 422);
             }
+            // first_name is NOT NULL zonder default in de DB; zonder
+            // deze default gaf aanmaken zonder voornaam een 500.
+            $data['first_name'] ??= '';
 
             $id = $this->getRepo()->create($data);
             return $this->success($this->getRepo()->findById((int) $id) ?? ['id' => $id], 201);
@@ -60,6 +63,12 @@ class EmployeeController extends ResourceController
                 return $this->error('Validatie mislukt', 'VALIDATION_ERROR', $validator->getErrors(), 422);
             }
 
+            if (!$this->getRepo()->findById($id)) {
+                return $this->notFound("{$this->entityName} niet gevonden");
+            }
+            if ($data === []) {
+                return $this->error('Geen velden om bij te werken', 'VALIDATION_ERROR', [], 422);
+            }
             $this->getRepo()->updateRecord($id, $data);
             return $this->success(['id' => $id]);
         } catch (\GaragePro\Exceptions\AuthenticationException $e) {

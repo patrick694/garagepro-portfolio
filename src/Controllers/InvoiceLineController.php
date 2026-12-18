@@ -70,6 +70,9 @@ class InvoiceLineController extends ResourceController
             return $unknownError;
         }
         unset($data['invoice_id']);
+        if ($data === []) {
+            return $this->error('Geen velden om bij te werken', 'VALIDATION_ERROR', [], 422);
+        }
         if ($validationError = $this->validatePayload($data, false)) {
             return $validationError;
         }

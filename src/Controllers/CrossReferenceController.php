@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace GaragePro\Controllers;
 
+use GaragePro\Config\Permissions;
 use GaragePro\Core\Controller;
 use GaragePro\Core\Database;
 use GaragePro\Core\Response;
+use GaragePro\Utils\SecurityHelper;
 
 /**
  * CrossReferenceController — bidirectional navigation hub.
@@ -23,7 +25,7 @@ class CrossReferenceController extends Controller
     public function workorder(int $id): Response
     {
         try {
-            $this->requirePermission('workorder', 'show');
+            $auth = $this->requirePermission('workorder', 'show');
 
             $wo = Database::fetchOne(
                 "SELECT id, workorder_number, customer_id, customer_name, vehicle_id, vehicle_info,
@@ -60,14 +62,14 @@ class CrossReferenceController extends Controller
             // Planning items
             $result['planning_items'] = Database::fetchAll(
                 "SELECT id, employee_id, employee_name, date, start_time, end_time, status, title, color
-                 FROM planning_items WHERE workorder_id = ? ORDER BY date DESC",
+                 FROM planning_items WHERE workorder_id = ? ORDER BY date DESC LIMIT 100",
                 [$id]
             );
 
             // Invoices
             $result['invoices'] = Database::fetchAll(
                 "SELECT id, invoice_number, type, total AS total_amount, payment_status, issue_date, due_date
-                 FROM invoices WHERE workorder_id = ? ORDER BY id DESC",
+                 FROM invoices WHERE workorder_id = ? ORDER BY id DESC LIMIT 100",
                 [$id]
             );
 
@@ -76,25 +78,30 @@ class CrossReferenceController extends Controller
                 "SELECT o.id, o.order_number, o.supplier_id, s.name AS supplier_name,
                         o.status, o.total_price, o.created_at AS order_date
                  FROM orders o LEFT JOIN suppliers s ON s.id = o.supplier_id
-                 WHERE o.workorder_id = ? ORDER BY o.id DESC",
+                 WHERE o.workorder_id = ? ORDER BY o.id DESC LIMIT 100",
                 [$id]
             );
 
             // Workorder lines
             $result['lines'] = Database::fetchAll(
                 "SELECT id, description, quantity, unit_price, total, type
-                 FROM workorder_lines WHERE workorder_id = ? ORDER BY id ASC",
+                 FROM workorder_lines WHERE workorder_id = ? ORDER BY id ASC LIMIT 500",
                 [$id]
             );
 
             // Time entries
             $result['time_entries'] = Database::fetchAll(
                 "SELECT id, employee_id, employee_name, date, total_hours, description
-                 FROM time_entries WHERE workorder_id = ? ORDER BY date DESC",
+                 FROM time_entries WHERE workorder_id = ? ORDER BY date DESC LIMIT 100",
                 [$id]
             );
 
-            return $this->success($result);
+            return $this->success($this->gateSections($result, (string) ($auth['role'] ?? ''), ['customer' => 'customer', 'vehicle' => 'vehicle', 'planning_items' => 'planning', 'invoices' => 'invoice', 'orders' => 'order', 'lines' => 'workorder_line', 'time_entries' => 'time_entry']));
+        } catch (
+            \GaragePro\Exceptions\AuthorizationException
+            | \GaragePro\Exceptions\AuthenticationException $e
+        ) {
+            throw $e;
         } catch (\Exception $e) {
             return $this->error('Interne fout', 'INTERNAL_ERROR', [], 500);
         }
@@ -107,7 +114,7 @@ class CrossReferenceController extends Controller
     public function vehicle(int $id): Response
     {
         try {
-            $this->requirePermission('vehicle', 'show');
+            $auth = $this->requirePermission('vehicle', 'show');
 
             $veh = Database::fetchOne(
                 "SELECT id, customer_id, license_plate, vin, make, model, year,
@@ -135,7 +142,7 @@ class CrossReferenceController extends Controller
             $result['workorders'] = Database::fetchAll(
                 "SELECT id, workorder_number, status, priority, description,
                         assigned_to, monteur_name, planned_date, total_cost, created_at
-                 FROM workorders WHERE vehicle_id = ? ORDER BY id DESC",
+                 FROM workorders WHERE vehicle_id = ? ORDER BY id DESC LIMIT 100",
                 [$id]
             );
 
@@ -144,7 +151,7 @@ class CrossReferenceController extends Controller
                 "SELECT i.id, i.invoice_number, i.type, i.total AS total_amount, i.payment_status,
                         i.issue_date, i.workorder_id, w.workorder_number
                  FROM invoices i JOIN workorders w ON w.id = i.workorder_id
-                 WHERE w.vehicle_id = ? ORDER BY i.id DESC",
+                 WHERE w.vehicle_id = ? ORDER BY i.id DESC LIMIT 100",
                 [$id]
             );
 
@@ -153,7 +160,7 @@ class CrossReferenceController extends Controller
                 "SELECT p.id, p.title, p.employee_name, p.date, p.start_time, p.end_time,
                         p.status, p.workorder_id, w.workorder_number
                  FROM planning_items p JOIN workorders w ON w.id = p.workorder_id
-                 WHERE w.vehicle_id = ? ORDER BY p.date DESC",
+                 WHERE w.vehicle_id = ? ORDER BY p.date DESC LIMIT 100",
                 [$id]
             );
 
@@ -164,7 +171,12 @@ class CrossReferenceController extends Controller
                 [$id]
             );
 
-            return $this->success($result);
+            return $this->success($this->gateSections($result, (string) ($auth['role'] ?? ''), ['customer' => 'customer', 'workorders' => 'workorder', 'invoices' => 'invoice', 'planning_items' => 'planning', 'carpass_observations' => 'carpass']));
+        } catch (
+            \GaragePro\Exceptions\AuthorizationException
+            | \GaragePro\Exceptions\AuthenticationException $e
+        ) {
+            throw $e;
         } catch (\Exception $e) {
             return $this->error('Interne fout', 'INTERNAL_ERROR', [], 500);
         }
@@ -177,7 +189,7 @@ class CrossReferenceController extends Controller
     public function planning(int $id): Response
     {
         try {
-            $this->requirePermission('planning', 'show');
+            $auth = $this->requirePermission('planning', 'show');
 
             $plan = Database::fetchOne(
                 "SELECT * FROM planning_items WHERE id = ?",
@@ -217,19 +229,24 @@ class CrossReferenceController extends Controller
 
                 $result['invoices'] = Database::fetchAll(
                     "SELECT id, invoice_number, type, total AS total_amount, payment_status, issue_date
-                     FROM invoices WHERE workorder_id = ? ORDER BY id DESC",
+                     FROM invoices WHERE workorder_id = ? ORDER BY id DESC LIMIT 100",
                     [$plan['workorder_id']]
                 );
 
                 $result['orders'] = Database::fetchAll(
                     "SELECT o.id, o.order_number, s.name AS supplier_name, o.status, o.total_price
                      FROM orders o LEFT JOIN suppliers s ON s.id = o.supplier_id
-                     WHERE o.workorder_id = ? ORDER BY o.id DESC",
+                     WHERE o.workorder_id = ? ORDER BY o.id DESC LIMIT 100",
                     [$plan['workorder_id']]
                 );
             }
 
-            return $this->success($result);
+            return $this->success($this->gateSections($result, (string) ($auth['role'] ?? ''), ['workorder' => 'workorder', 'customer' => 'customer', 'vehicle' => 'vehicle', 'invoices' => 'invoice', 'orders' => 'order']));
+        } catch (
+            \GaragePro\Exceptions\AuthorizationException
+            | \GaragePro\Exceptions\AuthenticationException $e
+        ) {
+            throw $e;
         } catch (\Exception $e) {
             return $this->error('Interne fout', 'INTERNAL_ERROR', [], 500);
         }
@@ -242,7 +259,7 @@ class CrossReferenceController extends Controller
     public function invoice(int $id): Response
     {
         try {
-            $this->requirePermission('invoice', 'show');
+            $auth = $this->requirePermission('invoice', 'show');
 
             $inv = Database::fetchOne(
                 "SELECT id, invoice_number, type, customer_id, (SELECT name FROM customers WHERE id = invoices.customer_id) AS customer_name, workorder_id,
@@ -294,11 +311,16 @@ class CrossReferenceController extends Controller
             // Lines
             $result['lines'] = Database::fetchAll(
                 "SELECT id, description, quantity, unit_price, vat_percentage, vat_amount, total
-                 FROM invoice_lines WHERE invoice_id = ? ORDER BY id ASC",
+                 FROM invoice_lines WHERE invoice_id = ? ORDER BY id ASC LIMIT 500",
                 [$id]
             );
 
-            return $this->success($result);
+            return $this->success($this->gateSections($result, (string) ($auth['role'] ?? ''), ['customer' => 'customer', 'workorder' => 'workorder', 'vehicle' => 'vehicle', 'planning_item' => 'planning', 'lines' => 'invoice_line']));
+        } catch (
+            \GaragePro\Exceptions\AuthorizationException
+            | \GaragePro\Exceptions\AuthenticationException $e
+        ) {
+            throw $e;
         } catch (\Exception $e) {
             return $this->error('Interne fout', 'INTERNAL_ERROR', [], 500);
         }
@@ -311,7 +333,7 @@ class CrossReferenceController extends Controller
     public function customer(int $id): Response
     {
         try {
-            $this->requirePermission('customer', 'show');
+            $auth = $this->requirePermission('customer', 'show');
 
             $cust = Database::fetchOne(
                 "SELECT id, name, first_name, company_name, email, phone, address, city, postal_code, vat_number
@@ -365,7 +387,7 @@ class CrossReferenceController extends Controller
 
             $result['contracts'] = Database::fetchAll(
                 "SELECT id, contract_number, type, start_date, end_date, status, amount
-                 FROM contracts WHERE customer_id = ? ORDER BY id DESC",
+                 FROM contracts WHERE customer_id = ? ORDER BY id DESC LIMIT 100",
                 [$id]
             );
 
@@ -379,7 +401,12 @@ class CrossReferenceController extends Controller
                 'contracts' => count($result['contracts']),
             ];
 
-            return $this->success($result);
+            return $this->success($this->gateSections($result, (string) ($auth['role'] ?? ''), ['vehicles' => 'vehicle', 'workorders' => 'workorder', 'invoices' => 'invoice', 'planning_items' => 'planning', 'orders' => 'order', 'contracts' => 'contract']));
+        } catch (
+            \GaragePro\Exceptions\AuthorizationException
+            | \GaragePro\Exceptions\AuthenticationException $e
+        ) {
+            throw $e;
         } catch (\Exception $e) {
             return $this->error('Interne fout', 'INTERNAL_ERROR', [], 500);
         }
@@ -392,14 +419,16 @@ class CrossReferenceController extends Controller
     public function search(): Response
     {
         try {
-            $this->requirePermission('customer', 'index');
+            $auth = $this->requirePermission('customer', 'index');
             $q = $this->getRequest()->getQuery('q', '');
 
-            if (strlen($q) < 2) {
-                return $this->error('Zoekterm moet minimaal 2 tekens bevatten', 'VALIDATION_ERROR', [], 400);
+            if (!is_string($q) || strlen(trim($q)) < 2) {
+                return $this->error('Zoekterm moet minimaal 2 tekens bevatten', 'VALIDATION_ERROR', [], 422);
             }
+            $q = substr(trim($q), 0, 100);
 
-            $like = '%' . $q . '%';
+            // % en _ in de zoekterm zijn letterlijk, geen wildcards
+            $like = '%' . SecurityHelper::escapeSqlLike($q) . '%';
 
             $results = [];
 
@@ -444,9 +473,18 @@ class CrossReferenceController extends Controller
                 [$like, $like]
             );
 
+            $results = $this->gateSections($results, (string) ($auth['role'] ?? ''), [
+                'customers' => 'customer', 'vehicles' => 'vehicle',
+                'workorders' => 'workorder', 'invoices' => 'invoice', 'orders' => 'order',
+            ]);
             $results['total'] = array_sum(array_map('count', $results));
 
             return $this->success($results);
+        } catch (
+            \GaragePro\Exceptions\AuthorizationException
+            | \GaragePro\Exceptions\AuthenticationException $e
+        ) {
+            throw $e;
         } catch (\Exception $e) {
             $this->logger->error('Cross-reference search error', ['error' => $e->getMessage()]);
             return $this->error('Interne fout', 'INTERNAL_ERROR', [], 500);
@@ -460,7 +498,7 @@ class CrossReferenceController extends Controller
     public function dashboard(): Response
     {
         try {
-            $this->requirePermission('customer', 'index');
+            $auth = $this->requirePermission('customer', 'index');
 
             $counts = [];
             $counts['customers'] = (int)(Database::fetchOne("SELECT COUNT(*) as c FROM customers WHERE is_active = 1")['c'] ?? 0);
@@ -485,13 +523,69 @@ class CrossReferenceController extends Controller
                  WHERE p.date = CURDATE() ORDER BY p.start_time ASC"
             );
 
+            $role = (string) ($auth['role'] ?? '');
+            $countResources = [
+                'customers' => 'customer', 'vehicles' => 'vehicle',
+                'workorders_open' => 'workorder', 'invoices_unpaid' => 'invoice',
+                'orders_pending' => 'order', 'planning_today' => 'planning',
+            ];
+            foreach ($countResources as $key => $resource) {
+                if (!Permissions::check($resource, 'index', $role)) {
+                    $counts[$key] = 0;
+                }
+            }
+            if (!Permissions::check('workorder', 'index', $role)) {
+                $recent_workorders = [];
+            }
+            if (!Permissions::check('planning', 'index', $role)) {
+                $today_planning = [];
+            }
+
             return $this->success([
                 'counts' => $counts,
                 'recent_workorders' => $recent_workorders,
                 'today_planning' => $today_planning,
             ]);
+        } catch (
+            \GaragePro\Exceptions\AuthorizationException
+            | \GaragePro\Exceptions\AuthenticationException $e
+        ) {
+            throw $e;
         } catch (\Exception $e) {
             return $this->error('Interne fout', 'INTERNAL_ERROR', [], 500);
         }
+    }
+
+    /**
+     * Leeg de secties waarvoor de rol geen index-permissie heeft.
+     * Cross-reference toonde anders bv. factuurbedragen aan een
+     * monteur en werkorders aan boekhouding, terwijl de gewone
+     * endpoints die rollen daarvoor weigeren. De response-vorm
+     * blijft gelijk (lege lijst / null), alleen de data verdwijnt.
+     *
+     * @param array<string, mixed> $result
+     * @param array<string, string> $sectionResources sectie => RBAC-resource
+     * @return array<string, mixed>
+     */
+    private function gateSections(array $result, string $role, array $sectionResources): array
+    {
+        foreach ($sectionResources as $section => $resource) {
+            if (!array_key_exists($section, $result)) {
+                continue;
+            }
+            if (!Permissions::check($resource, 'index', $role)) {
+                $result[$section] = is_array($result[$section]) && array_is_list($result[$section])
+                    ? []
+                    : null;
+            }
+        }
+        if (isset($result['summary']) && is_array($result['summary'])) {
+            foreach ($result['summary'] as $section => $count) {
+                if (isset($result[$section]) && is_array($result[$section])) {
+                    $result['summary'][$section] = count($result[$section]);
+                }
+            }
+        }
+        return $result;
     }
 }

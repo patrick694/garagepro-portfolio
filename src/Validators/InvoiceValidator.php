@@ -35,12 +35,15 @@ class InvoiceValidator extends BaseValidator
         if (isset($data['subtotal'])) {
             $this->minValue($data, 'subtotal', 0);
         }
-        if (!empty($data['issue_date']) && !empty($data['due_date']) && $data['due_date'] < $data['issue_date']) {
+        if (
+            is_string($data['issue_date'] ?? null) && is_string($data['due_date'] ?? null)
+            && $data['due_date'] < $data['issue_date']
+        ) {
             $this->addError('due_date', 'Vervaldatum voor factuurdatum');
         }
 
         if (isset($data['payment_status'])) {
-            $lower = strtolower(trim((string)$data['payment_status']));
+            $lower = is_string($data['payment_status']) ? strtolower(trim($data['payment_status'])) : '';
             // Allow mapped values too
             $allAllowed = array_merge(self::PAYMENT_STATUSES, ['niet_betaald', 'open', 'unpaid', 'paid', 'sent', 'overdue']);
             if (!in_array($lower, $allAllowed, true)) {
@@ -93,7 +96,10 @@ class InvoiceValidator extends BaseValidator
         if (isset($data['subtotal'])) {
             $this->minValue($data, 'subtotal', 0);
         }
-        if (!empty($data['issue_date']) && !empty($data['due_date']) && $data['due_date'] < $data['issue_date']) {
+        if (
+            is_string($data['issue_date'] ?? null) && is_string($data['due_date'] ?? null)
+            && $data['due_date'] < $data['issue_date']
+        ) {
             $this->addError('due_date', 'Vervaldatum voor factuurdatum');
         }
 

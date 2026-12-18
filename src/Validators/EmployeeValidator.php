@@ -56,7 +56,7 @@ class EmployeeValidator extends BaseValidator
         }
 
         if (!empty($data['start_date'])) {
-            $this->date($data, 'start_date', 'Startdatum heeft ongeldig formaat (verwacht: YYYY-MM-DD)');
+            $this->date($data, 'start_date', 'Y-m-d', 'Startdatum heeft ongeldig formaat (verwacht: YYYY-MM-DD)');
         }
     }
 

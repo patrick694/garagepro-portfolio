@@ -40,7 +40,7 @@ class CustomerPortalAuthController extends Controller
             $password = $data['password'];
 
             if (!$email || !$password) {
-                return $this->error('Email en wachtwoord zijn verplicht', 'VALIDATION_ERROR', [], 400);
+                return $this->error('Email en wachtwoord zijn verplicht', 'VALIDATION_ERROR', [], 422);
             }
 
             // Per-email limiet naast per-IP (zoals staff-login)
@@ -70,6 +70,9 @@ class CustomerPortalAuthController extends Controller
                 return $this->error('Ongeldige inloggegevens', 'AUTH_ERROR', [], 401);
             }
             \GaragePro\Utils\RateLimiter::reset("portal_login:{$ip}");
+            // Ook per-email resetten, anders sluit een legitieme klant
+            // zichzelf buiten na 10 geslaagde logins in 5 minuten.
+            \GaragePro\Utils\RateLimiter::reset('portal_login-email:' . strtolower($email));
 
             Database::execute(
                 'UPDATE customer_portal_accounts SET last_login = NOW(), login_count = login_count + 1 WHERE id = ?',
@@ -121,11 +124,11 @@ class CustomerPortalAuthController extends Controller
             $password = $data['password'];
 
             if (!$token || !$password) {
-                return $this->error('Token en wachtwoord zijn verplicht', 'VALIDATION_ERROR', [], 400);
+                return $this->error('Token en wachtwoord zijn verplicht', 'VALIDATION_ERROR', [], 422);
             }
 
             if (strlen($password) < 8) {
-                return $this->error('Wachtwoord moet minimaal 8 tekens bevatten', 'VALIDATION_ERROR', [], 400);
+                return $this->error('Wachtwoord moet minimaal 8 tekens bevatten', 'VALIDATION_ERROR', [], 422);
             }
 
             $account = Database::fetchOne(
@@ -161,12 +164,24 @@ class CustomerPortalAuthController extends Controller
             $email = is_string($data['email'] ?? null) ? trim($data['email']) : '';
 
             if (!$email) {
-                return $this->error('Email is verplicht', 'VALIDATION_ERROR', [], 400);
+                return $this->error('Email is verplicht', 'VALIDATION_ERROR', [], 422);
             }
 
-            // Rate-limit per IP
+            // Rate-limit per IP én per emailadres: alleen per IP liet
+            // toe om met wisselende IP's reset-mails naar één slachtoffer
+            // te blijven sturen (en telkens de vorige link te breken).
+            // Response blijft in alle gevallen dezelfde generieke tekst.
             $ip = \GaragePro\Utils\SecurityHelper::getClientIp();
             if (!\GaragePro\Utils\SecurityHelper::checkRateLimit("portal_forgot:{$ip}", 3, 600)) {
+                return $this->success(['message' => 'Als dit emailadres bekend is, ontvangt u een reset-link.']);
+            }
+            if (
+                !\GaragePro\Utils\SecurityHelper::checkRateLimit(
+                    'portal_forgot-email:' . strtolower($email),
+                    3,
+                    600
+                )
+            ) {
                 return $this->success(['message' => 'Als dit emailadres bekend is, ontvangt u een reset-link.']);
             }
 
@@ -249,11 +264,11 @@ class CustomerPortalAuthController extends Controller
             $password = $data['password'];
 
             if (!$token || !$password) {
-                return $this->error('Token en nieuw wachtwoord zijn verplicht', 'VALIDATION_ERROR', [], 400);
+                return $this->error('Token en nieuw wachtwoord zijn verplicht', 'VALIDATION_ERROR', [], 422);
             }
 
             if (strlen($password) < 8) {
-                return $this->error('Wachtwoord moet minimaal 8 tekens bevatten', 'VALIDATION_ERROR', [], 400);
+                return $this->error('Wachtwoord moet minimaal 8 tekens bevatten', 'VALIDATION_ERROR', [], 422);
             }
 
             $account = Database::fetchOne(

@@ -33,7 +33,9 @@ class StockValidator extends BaseValidator
         }
 
         if (!empty($data['ean'])) {
-            $ean = preg_replace('/\D/', '', $data['ean']);
+            $ean = (is_string($data['ean']) || is_int($data['ean']))
+                ? preg_replace('/\D/', '', (string) $data['ean'])
+                : '';
             if (!in_array(strlen($ean), [8, 13], true)) {
                 $this->addError('ean', 'EAN-code moet 8 of 13 cijfers bevatten');
             }
@@ -48,7 +50,11 @@ class StockValidator extends BaseValidator
         }
 
         if (isset($data['vat_percentage'])) {
-            if (!in_array((int) $data['vat_percentage'], self::VAT_RATES, true)) {
+            // Geen (int)-cast: "21abc" of true mag geen 21/1 worden.
+            $vat = $data['vat_percentage'];
+            $vatOk = (is_int($vat) || is_float($vat) || (is_string($vat) && is_numeric($vat)))
+                && in_array((float) $vat, array_map('floatval', self::VAT_RATES), true);
+            if (!$vatOk) {
                 $this->addError(
                     'vat_percentage',
                     'Ongeldig BTW-tarief. Kies uit: ' . implode('%, ', self::VAT_RATES) . '%'

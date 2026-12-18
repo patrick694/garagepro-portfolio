@@ -73,7 +73,7 @@ class PeppolController extends Controller
             return $unknownError;
         }
         if (empty($body)) {
-            return $this->error('Geen data ontvangen', 'VALIDATION_ERROR');
+            return $this->error('Geen data ontvangen', 'VALIDATION_ERROR', [], 422);
         }
 
         $result = $this->peppol->updateSettings($body);
@@ -82,7 +82,7 @@ class PeppolController extends Controller
             return $this->success(['message' => 'Peppol instellingen opgeslagen']);
         }
 
-        return $this->error('Geen geldige velden om bij te werken', 'VALIDATION_ERROR');
+        return $this->error('Geen geldige velden om bij te werken', 'VALIDATION_ERROR', [], 422);
     }
 
     /**
@@ -112,7 +112,7 @@ class PeppolController extends Controller
 
         $invoiceId = (int) $this->request->getParam('id');
         if (!$invoiceId) {
-            return $this->error('Geen factuur ID opgegeven', 'VALIDATION_ERROR');
+            return $this->error('Geen factuur ID opgegeven', 'VALIDATION_ERROR', [], 422);
         }
 
         $result = $this->peppol->sendInvoice($invoiceId);
@@ -134,7 +134,7 @@ class PeppolController extends Controller
 
         $invoiceId = (int) $this->request->getParam('id');
         if (!$invoiceId) {
-            return $this->error('Geen factuur ID opgegeven', 'VALIDATION_ERROR');
+            return $this->error('Geen factuur ID opgegeven', 'VALIDATION_ERROR', [], 422);
         }
 
         $result = $this->peppol->checkStatus($invoiceId);
@@ -156,7 +156,7 @@ class PeppolController extends Controller
 
         $invoiceId = (int) $this->request->getParam('id');
         if (!$invoiceId) {
-            return $this->error('Geen factuur ID opgegeven', 'VALIDATION_ERROR');
+            return $this->error('Geen factuur ID opgegeven', 'VALIDATION_ERROR', [], 422);
         }
 
         $log = $this->peppol->getLog($invoiceId);

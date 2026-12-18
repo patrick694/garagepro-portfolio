@@ -76,7 +76,7 @@ class SepayController extends Controller
             $data = $this->request->getJson();
 
             if (empty($data['amount']) || $data['amount'] <= 0) {
-                return $this->error('Ongeldig bedrag', 'VALIDATION_ERROR');
+                return $this->error('Ongeldig bedrag', 'VALIDATION_ERROR', [], 422);
             }
 
             $result = $this->service->startTransaction(
@@ -98,7 +98,7 @@ class SepayController extends Controller
         try {
             $ref = $this->request->getParam('ref');
             if (!$ref) {
-                return $this->error('Referentie ontbreekt', 'VALIDATION_ERROR');
+                return $this->error('Referentie ontbreekt', 'VALIDATION_ERROR', [], 422);
             }
             $result = $this->service->getTransactionStatus($ref);
             return $this->success($result);
@@ -113,7 +113,7 @@ class SepayController extends Controller
         try {
             $ref = $this->request->getParam('ref');
             if (!$ref) {
-                return $this->error('Referentie ontbreekt', 'VALIDATION_ERROR');
+                return $this->error('Referentie ontbreekt', 'VALIDATION_ERROR', [], 422);
             }
             $data = $this->request->getJson();
             $force = !empty($data['force']);

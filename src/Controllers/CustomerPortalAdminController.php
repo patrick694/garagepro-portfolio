@@ -25,11 +25,19 @@ class CustomerPortalAdminController extends Controller
             if ($unknownError = $this->unknownFieldsError($data, ['customer_id', 'email'])) {
                 return $unknownError;
             }
-            $customerId = (int)($data['customer_id'] ?? 0);
+            // Geen (int)-cast op een array/bool: dat werd klant 1.
+            $rawCustomerId = $data['customer_id'] ?? null;
+            if (!is_int($rawCustomerId) && !(is_string($rawCustomerId) && ctype_digit($rawCustomerId))) {
+                return $this->error('customer_id is verplicht', 'VALIDATION_ERROR', [], 422);
+            }
+            $customerId = (int) $rawCustomerId;
+            if (isset($data['email']) && !is_string($data['email'])) {
+                return $this->error('Geldig emailadres is verplicht', 'VALIDATION_ERROR', [], 422);
+            }
             $email = trim($data['email'] ?? '');
 
             if (!$customerId) {
-                return $this->error('customer_id is verplicht', 'VALIDATION_ERROR', [], 400);
+                return $this->error('customer_id is verplicht', 'VALIDATION_ERROR', [], 422);
             }
 
             $customer = Database::fetchOne('SELECT * FROM customers WHERE id = ?', [$customerId]);
@@ -41,7 +49,7 @@ class CustomerPortalAdminController extends Controller
                 $email = $customer['email'] ?? '';
             }
             if (!$email || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                return $this->error('Geldig emailadres is verplicht', 'VALIDATION_ERROR', [], 400);
+                return $this->error('Geldig emailadres is verplicht', 'VALIDATION_ERROR', [], 422);
             }
 
             $existing = Database::fetchOne(
@@ -50,7 +58,7 @@ class CustomerPortalAdminController extends Controller
             );
 
             if ($existing && $existing['is_active']) {
-                return $this->error('Deze klant heeft al een actief portaal account', 'ALREADY_EXISTS', [], 400);
+                return $this->error('Deze klant heeft al een actief portaal account', 'ALREADY_EXISTS', [], 409);
             }
 
             $inviteToken = bin2hex(random_bytes(64));
@@ -172,6 +180,11 @@ class CustomerPortalAdminController extends Controller
             if ($unknownError = $this->unknownFieldsError($data, ['visible'])) {
                 return $unknownError;
             }
+            if (!array_key_exists('visible', $data) || !is_bool($data['visible'])) {
+                return $this->error('visible moet true of false zijn', 'VALIDATION_ERROR', [], 422);
+            }
+            $visible = $data['visible'];
+
             $invoice = Database::fetchOne(
                 'SELECT id, invoice_number FROM invoices WHERE id = ? AND deleted_at IS NULL',
                 [$id]
@@ -180,7 +193,6 @@ class CustomerPortalAdminController extends Controller
                 return $this->notFound('Factuur/offerte niet gevonden');
             }
 
-            $visible = (bool)($data['visible'] ?? false);
             Database::execute('UPDATE invoices SET portal_visible = ? WHERE id = ?', [$visible ? 1 : 0, $id]);
 
             return $this->success([

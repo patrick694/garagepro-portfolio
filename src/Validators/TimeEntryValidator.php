@@ -36,14 +36,14 @@ class TimeEntryValidator extends BaseValidator
         // start_time / end_time: HH:MM of HH:MM:SS
         foreach (['start_time', 'end_time'] as $field) {
             if (!empty($data[$field])) {
-                if (!preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $data[$field])) {
+                if (!is_string($data[$field]) || !preg_match('/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/', $data[$field])) {
                     $this->addError($field, "{$field} moet een geldig tijdformaat zijn (HH:MM)");
                 }
             }
         }
 
         // Logische volgorde: start_time < end_time
-        if (!empty($data['start_time']) && !empty($data['end_time'])) {
+        if (is_string($data['start_time'] ?? null) && is_string($data['end_time'] ?? null)) {
             if ($data['start_time'] >= $data['end_time']) {
                 $this->addError('end_time', 'Eindtijd moet na starttijd liggen');
             }

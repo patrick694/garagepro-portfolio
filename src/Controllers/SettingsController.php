@@ -98,7 +98,7 @@ class SettingsController extends Controller
                 return $unknownError;
             }
             if (empty($body)) {
-                return $this->error('Lege payload', 'EMPTY_PAYLOAD', [], 400);
+                return $this->error('Lege payload', 'EMPTY_PAYLOAD', [], 422);
             }
 
             $existingColumns = $this->getTableColumns();
@@ -116,6 +116,13 @@ class SettingsController extends Controller
                             422
                         );
                     }
+                    // Numerieke velden: "abc" werd via (float)-cast stil 0.
+                    if (
+                        in_array($col, ['default_vat_rate', 'payment_days', 'labor_rate'], true)
+                        && !is_numeric($body[$col])
+                    ) {
+                        return $this->error("{$col} moet een getal zijn", 'VALIDATION_ERROR', [], 422);
+                    }
                     if ($col === 'default_vat_rate' && ((float) $body[$col] < 0 || (float) $body[$col] > 100)) {
                         return $this->error('default_vat_rate moet tussen 0 en 100 liggen', 'VALIDATION_ERROR', [], 422);
                     }
@@ -125,6 +132,24 @@ class SettingsController extends Controller
                     if ($col === 'labor_rate' && (float) $body[$col] < 0) {
                         return $this->error('labor_rate mag niet negatief zijn', 'VALIDATION_ERROR', [], 422);
                     }
+                    if (is_string($body[$col]) && mb_strlen($body[$col]) > 1000) {
+                        return $this->error("{$col} is te lang (max 1000 tekens)", 'VALIDATION_ERROR', [], 422);
+                    }
+                    if (
+                        $col === 'email' && $body[$col] !== '' && $body[$col] !== null
+                        && !filter_var($body[$col], FILTER_VALIDATE_EMAIL)
+                    ) {
+                        return $this->error('Ongeldig emailadres', 'VALIDATION_ERROR', [], 422);
+                    }
+                    // Alleen http(s)-URL's: geen javascript:/data: in
+                    // website/logo dat later in de UI als link/src landt.
+                    if (
+                        in_array($col, ['website', 'logo_url'], true)
+                        && is_string($body[$col]) && $body[$col] !== ''
+                        && !preg_match('#^https?://#i', $body[$col])
+                    ) {
+                        return $this->error("{$col} moet met http:// of https:// beginnen", 'VALIDATION_ERROR', [], 422);
+                    }
                     $fields[] = "`{$col}` = ?";
                     $values[] = in_array($col, ['default_vat_rate', 'payment_days'], true)
                         ? (int) $body[$col]
@@ -132,7 +157,7 @@ class SettingsController extends Controller
                 }
             }
             if (empty($fields)) {
-                return $this->error('Geen geldige velden', 'NO_VALID_FIELDS', [], 400);
+                return $this->error('Geen geldige velden', 'NO_VALID_FIELDS', [], 422);
             }
             // Upsert: bestaat de singleton-rij nog niet, maak hem aan.
             $insertCols = array_map(

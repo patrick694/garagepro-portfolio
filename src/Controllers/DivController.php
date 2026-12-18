@@ -61,7 +61,7 @@ class DivController extends Controller
             return $unknownError;
         }
         if (empty($body)) {
-            return $this->error('Geen data ontvangen', 'VALIDATION_ERROR');
+            return $this->error('Geen data ontvangen', 'VALIDATION_ERROR', [], 422);
         }
 
         try {
@@ -71,9 +71,9 @@ class DivController extends Controller
                 return $this->success(['message' => 'DIV instellingen opgeslagen']);
             }
 
-            return $this->error('Geen geldige velden om bij te werken', 'VALIDATION_ERROR');
+            return $this->error('Geen geldige velden om bij te werken', 'VALIDATION_ERROR', [], 422);
         } catch (\InvalidArgumentException $e) {
-            return $this->error($e->getMessage(), 'VALIDATION_ERROR');
+            return $this->error($e->getMessage(), 'VALIDATION_ERROR', [], 422);
         }
     }
 

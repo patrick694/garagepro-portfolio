@@ -58,7 +58,7 @@ abstract class Controller
     /**
      * Send not found response
      */
-    protected function notFound(string $message = 'Resource not found'): Response
+    protected function notFound(string $message = 'Niet gevonden'): Response
     {
         return $this->response->notFound($message);
     }
@@ -66,7 +66,7 @@ abstract class Controller
     /**
      * Send unauthorized response
      */
-    protected function unauthorized(string $message = 'Unauthorized'): Response
+    protected function unauthorized(string $message = 'Niet ingelogd of sessie verlopen'): Response
     {
         return $this->response->unauthorized($message);
     }
@@ -74,7 +74,7 @@ abstract class Controller
     /**
      * Send forbidden response
      */
-    protected function forbidden(string $message = 'Forbidden'): Response
+    protected function forbidden(string $message = 'Geen toegang tot deze actie'): Response
     {
         return $this->response->forbidden($message);
     }
@@ -148,12 +148,12 @@ abstract class Controller
         $token = $this->request->getAuthToken();
 
         if (!$token) {
-            throw new \GaragePro\Exceptions\AuthenticationException('Missing authentication token');
+            throw new \GaragePro\Exceptions\AuthenticationException('Niet ingelogd of sessie verlopen');
         }
 
         $payload = $auth->verifyToken($token);
         if (!$payload || !empty($payload['portal'])) {
-            throw new \GaragePro\Exceptions\AuthenticationException('Invalid or expired token');
+            throw new \GaragePro\Exceptions\AuthenticationException('Niet ingelogd of sessie verlopen');
         }
 
         // Zelfde DB-check als AuthMiddleware: publieke prefixen
@@ -164,7 +164,7 @@ abstract class Controller
             [(int) ($payload['user_id'] ?? 0)]
         );
         if (!$user || !$user['is_active']) {
-            throw new \GaragePro\Exceptions\AuthenticationException('Invalid or expired token');
+            throw new \GaragePro\Exceptions\AuthenticationException('Niet ingelogd of sessie verlopen');
         }
 
         return [
@@ -183,7 +183,7 @@ abstract class Controller
         $payload = $this->requireAuth();
 
         if (($payload['role'] ?? null) !== $role) {
-            throw new \GaragePro\Exceptions\AuthorizationException('Insufficient permissions');
+            throw new \GaragePro\Exceptions\AuthorizationException('Geen toegang tot deze actie');
         }
 
         return $payload;
@@ -199,7 +199,7 @@ abstract class Controller
 
         if (!in_array($userRole, $roles, true)) {
             throw new \GaragePro\Exceptions\AuthorizationException(
-                'Insufficient permissions. Required: ' . implode(', ', $roles)
+                'Geen toegang tot deze actie'
             );
         }
 
@@ -222,7 +222,7 @@ abstract class Controller
                 'user_id' => $payload['user_id'] ?? null,
             ]);
             throw new \GaragePro\Exceptions\AuthorizationException(
-                'Insufficient permissions for this action'
+                'Geen toegang tot deze actie'
             );
         }
 
@@ -240,7 +240,10 @@ abstract class Controller
         $config = Config::getInstance();
         $maxPerPage = $config->get('pagination.max_per_page', 100);
 
-        $page = max(1, $page);
+        // Bovengrens op page: een absurde page-waarde liet de offset
+        // overlopen naar float en gaf een SQL-fout (500) i.p.v. een
+        // lege pagina.
+        $page = min(max(1, $page), 1000000);
         $perPage = min(max(1, $perPage), $maxPerPage);
 
         return [

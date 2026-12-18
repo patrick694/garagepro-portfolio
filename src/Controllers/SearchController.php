@@ -23,7 +23,7 @@ class SearchController extends Controller
             $limit = is_numeric($limitRaw) ? max(1, min(20, (int) $limitRaw)) : 10;
 
             if (!is_string($query) || strlen(trim($query)) < 2) {
-                return $this->error('Query moet minimaal 2 tekens bevatten', 'INVALID_QUERY', [], 400);
+                return $this->error('Zoektekst moet minimaal 2 tekens bevatten', 'VALIDATION_ERROR', [], 422);
             }
 
             $query = substr(trim($query), 0, 100);

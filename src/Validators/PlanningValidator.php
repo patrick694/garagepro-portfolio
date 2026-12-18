@@ -23,18 +23,21 @@ class PlanningValidator extends BaseValidator
         $this->date($data, 'date');
 
         if (!empty($data['start_time'])) {
-            if (!preg_match('/^\d{2}:\d{2}(:\d{2})?$/', (string)$data['start_time'])) {
+            if (!is_string($data['start_time']) || !preg_match('/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/', $data['start_time'])) {
                 $this->addError('start_time', 'Ongeldig tijdformaat (HH:MM verwacht)');
             }
         }
 
         if (!empty($data['end_time'])) {
-            if (!preg_match('/^\d{2}:\d{2}(:\d{2})?$/', (string)$data['end_time'])) {
+            if (!is_string($data['end_time']) || !preg_match('/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/', $data['end_time'])) {
                 $this->addError('end_time', 'Ongeldig tijdformaat (HH:MM verwacht)');
             }
         }
 
-        if (!empty($data['start_time']) && !empty($data['end_time']) && $data['end_time'] <= $data['start_time']) {
+        if (
+            is_string($data['start_time'] ?? null) && is_string($data['end_time'] ?? null)
+            && $data['end_time'] <= $data['start_time']
+        ) {
             $this->addError('end_time', 'Eindtijd moet na starttijd liggen');
         }
         if (isset($data['status'])) {
@@ -68,18 +71,21 @@ class PlanningValidator extends BaseValidator
         }
 
         if (!empty($data['start_time'])) {
-            if (!preg_match('/^\d{2}:\d{2}(:\d{2})?$/', (string)$data['start_time'])) {
+            if (!is_string($data['start_time']) || !preg_match('/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/', $data['start_time'])) {
                 $this->addError('start_time', 'Ongeldig tijdformaat (HH:MM verwacht)');
             }
         }
 
         if (!empty($data['end_time'])) {
-            if (!preg_match('/^\d{2}:\d{2}(:\d{2})?$/', (string)$data['end_time'])) {
+            if (!is_string($data['end_time']) || !preg_match('/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/', $data['end_time'])) {
                 $this->addError('end_time', 'Ongeldig tijdformaat (HH:MM verwacht)');
             }
         }
 
-        if (!empty($data['start_time']) && !empty($data['end_time']) && $data['end_time'] <= $data['start_time']) {
+        if (
+            is_string($data['start_time'] ?? null) && is_string($data['end_time'] ?? null)
+            && $data['end_time'] <= $data['start_time']
+        ) {
             $this->addError('end_time', 'Eindtijd moet na starttijd liggen');
         }
         if (isset($data['status'])) {

@@ -99,6 +99,12 @@ class CodaController extends Controller
             $filename = 'upload.cod';
 
             if (!empty($_FILES['file'])) {
+                if ($unknownError = $this->unknownFieldsError($_POST, [])) {
+                    return $unknownError;
+                }
+                if ($unknownError = $this->unknownFieldsError($_FILES, ['file'])) {
+                    return $unknownError;
+                }
                 $file = $_FILES['file'];
 
                 if (
@@ -111,16 +117,24 @@ class CodaController extends Controller
                     return $this->error('Ongeldige upload', 'VALIDATION_ERROR', [], 422);
                 }
                 if ($file['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])) {
-                    return $this->error('Bestandsupload mislukt', 'UPLOAD_ERROR');
+                    return $this->error('Bestandsupload mislukt', 'UPLOAD_ERROR', [], 400);
                 }
 
-                if ($file['size'] <= 0 || $file['size'] > 10 * 1024 * 1024) {
-                    return $this->error('Bestand leeg of te groot. Maximum 10MB.', 'FILE_TOO_LARGE');
+                if ($file['size'] <= 0) {
+                    return $this->error('Bestand is leeg', 'VALIDATION_ERROR', [], 422);
+                }
+                if ($file['size'] > 10 * 1024 * 1024) {
+                    return $this->error('Bestand te groot. Maximum 10MB.', 'FILE_TOO_LARGE', [], 413);
                 }
 
                 $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
                 if (!in_array($ext, ['cod', 'coda', 'txt', 'csv'], true)) {
-                    return $this->error('Ongeldig bestandstype. Gebruik .cod, .coda of .txt bestanden.', 'INVALID_FILE_TYPE');
+                    return $this->error(
+                        'Ongeldig bestandstype. Gebruik .cod, .coda of .txt bestanden.',
+                        'INVALID_FILE_TYPE',
+                        [],
+                        422
+                    );
                 }
 
                 $finfo = finfo_open(FILEINFO_MIME_TYPE);
@@ -136,6 +150,9 @@ class CodaController extends Controller
                 $filename = basename($file['name']);
             } else {
                 $data = $this->request->getJson();
+                if ($unknownError = $this->unknownFieldsError($data, ['content', 'filename'])) {
+                    return $unknownError;
+                }
                 $content = $data['content'] ?? '';
                 $filename = $data['filename'] ?? 'upload.cod';
                 if (!is_string($content) || !is_string($filename)) {
@@ -152,7 +169,7 @@ class CodaController extends Controller
             }
 
             if (empty($content)) {
-                return $this->error('Geen CODA bestandsinhoud ontvangen', 'EMPTY_FILE');
+                return $this->error('Geen CODA bestandsinhoud ontvangen', 'EMPTY_FILE', [], 422);
             }
 
             $userId = (int) ($auth['user_id'] ?? 0);
@@ -215,11 +232,21 @@ class CodaController extends Controller
                 return $this->notFound('CODA bestand niet gevonden');
             }
 
-            header('Content-Type: text/plain; charset=utf-8');
-            header('Content-Disposition: attachment; filename="' . $file['filename'] . '"');
-            header('Content-Length: ' . strlen($file['original_content']));
-            echo $file['original_content'];
-            exit;
+            // Via Response i.p.v. echo+exit: zo blijven security- en
+            // no-store-headers staan en kan een bestandsnaam met
+            // quotes/CRLF geen headers injecteren.
+            $safeName = preg_replace(
+                '/[^A-Za-z0-9._-]/',
+                '_',
+                basename((string) $file['filename'])
+            ) ?: 'coda-bestand.cod';
+            $response = new \GaragePro\Core\Response();
+            return $response
+                ->setHeader('Content-Type', 'text/plain; charset=utf-8')
+                ->setHeader('Content-Disposition', 'attachment; filename="' . $safeName . '"')
+                ->setHeader('Content-Length', (string) strlen((string) $file['original_content']))
+                ->setHeader('Cache-Control', 'no-store')
+                ->setData((string) $file['original_content']);
         } catch (\TypeError $e) {
             return $this->error('Ongeldige invoer: verkeerd type', 'VALIDATION_ERROR', [], 422);
         } catch (\Throwable $e) {
@@ -311,7 +338,7 @@ class CodaController extends Controller
             $txId = (int) $this->request->getParam('id');
             $data = $this->request->getJson();
             if (empty($data['invoice_id'])) {
-                return $this->error('invoice_id is verplicht', 'VALIDATION_ERROR');
+                return $this->error('invoice_id is verplicht', 'VALIDATION_ERROR', [], 422);
             }
             $userId = (int) ($auth['user_id'] ?? 0);
             return $this->success($this->service->manualMatch($txId, (int) $data['invoice_id'], $userId));

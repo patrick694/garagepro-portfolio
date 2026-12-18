@@ -71,7 +71,7 @@ class SupplierValidator extends BaseValidator
         if (!empty($data['iban'])) {
             $this->maxLength($data, 'iban', 34);
             // Basis IBAN formaat check
-            if (!preg_match('/^[A-Z]{2}\d{2}[A-Z0-9]{4,30}$/', strtoupper(str_replace(' ', '', $data['iban'])))) {
+            if (!preg_match('/^[A-Z]{2}\d{2}[A-Z0-9]{4,30}$/', strtoupper(str_replace(' ', '', is_string($data['iban']) ? $data['iban'] : '')))) {
                 $this->addError('iban', 'Ongeldig IBAN-formaat');
             }
         }

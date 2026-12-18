@@ -49,7 +49,10 @@ class ImportLegacyController extends Controller
             if ($unknownError = $this->unknownFieldsError($data, ['execute'])) {
                 return $unknownError;
             }
-            $execute = (bool)($data['execute'] ?? false);
+            if (array_key_exists('execute', $data) && !is_bool($data['execute'])) {
+                return $this->error('execute moet true of false zijn', 'VALIDATION_ERROR', [], 422);
+            }
+            $execute = $data['execute'] ?? false;
 
             if (!file_exists(self::LEGACY_SCRIPT)) {
                 return $this->error('Import script niet gevonden', 'INTERNAL_ERROR', [], 500);
@@ -85,10 +88,15 @@ class ImportLegacyController extends Controller
                     'output'    => substr($output, 0, 500),
                     'error'     => $error,
                 ]);
-                return $this->error('Import script fout', 'IMPORT_ERROR', ['raw' => substr($output, 0, 500)], 500);
+                return $this->error('Import script fout', 'IMPORT_ERROR', [], 500);
             }
 
             return $this->success($result);
+        } catch (
+            \GaragePro\Exceptions\AuthorizationException
+            | \GaragePro\Exceptions\AuthenticationException $e
+        ) {
+            throw $e;
         } catch (\Exception $e) {
             $this->getLogger()->error('LEGACY import uitzondering', ['type' => $type, 'error' => $e->getMessage()]);
             return $this->error('Import fout', 'IMPORT_ERROR', [], 500);

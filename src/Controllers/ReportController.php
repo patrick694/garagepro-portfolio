@@ -42,19 +42,35 @@ class ReportController extends Controller
 
         $monthParam = $this->request->getQuery('month');
         $yearParam  = $this->request->getQuery('year');
-        $format     = strtolower($this->request->getQuery('format', 'json'));
+        $formatRaw  = $this->request->getQuery('format', 'json');
+        $format     = is_string($formatRaw) ? strtolower($formatRaw) : '';
+        if (!in_array($format, ['json', 'csv'], true)) {
+            return $this->response->error(
+                'Ongeldig formaat — geef json of csv op',
+                'VALIDATION_ERROR',
+                [],
+                422
+            );
+        }
 
         $month = null;
         $year  = null;
         if ($monthParam !== null || $yearParam !== null) {
+            // "1abc" is geen maand 1: alleen pure cijfers.
+            if ($monthParam !== null && (!is_string($monthParam) || !ctype_digit($monthParam))) {
+                return $this->response->error('Ongeldige maand — geef 1 t/m 12 op', 'VALIDATION_ERROR', [], 422);
+            }
+            if ($yearParam !== null && (!is_string($yearParam) || !ctype_digit($yearParam))) {
+                return $this->response->error('Ongeldig jaar opgegeven', 'VALIDATION_ERROR', [], 422);
+            }
             $month = (int)($monthParam ?? date('n'));
             $year  = (int)($yearParam  ?? date('Y'));
 
             if ($month < 1 || $month > 12) {
-                return $this->response->error('Ongeldige maand — geef 1 t/m 12 op', 'VALIDATION_ERROR', [], 400);
+                return $this->response->error('Ongeldige maand — geef 1 t/m 12 op', 'VALIDATION_ERROR', [], 422);
             }
             if ($year < 2000 || $year > (int)date('Y') + 1) {
-                return $this->response->error('Ongeldig jaar opgegeven', 'VALIDATION_ERROR', [], 400);
+                return $this->response->error('Ongeldig jaar opgegeven', 'VALIDATION_ERROR', [], 422);
             }
         }
 

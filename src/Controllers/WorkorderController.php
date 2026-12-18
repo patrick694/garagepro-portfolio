@@ -216,7 +216,7 @@ class WorkorderController extends ResourceController
             }
 
             if (empty($data['status'])) {
-                return $this->error('Status is verplicht', 'VALIDATION_ERROR', [], 400);
+                return $this->error('Status is verplicht', 'VALIDATION_ERROR', [], 422);
             }
 
             $newStatus = $data['status'];

@@ -40,7 +40,7 @@ class HealthController extends Controller
 
     /**
      * GET /api/v1/health
-     * Volledige health check — vereist authenticatie (elke rol).
+     * Volledige health check — alleen admin (DB-/PHP-/schijfdetails).
      * Controleert: DB connectie, query latency, schijfruimte, PHP-versie.
      */
     public function check(): Response
@@ -68,8 +68,11 @@ class HealthController extends Controller
 
             // ── Schijfruimte ──────────────────────────────────────────────
             $uploadDir  = dirname(__DIR__, 2) . '/uploads';
-            $diskFree   = disk_free_space($uploadDir);
-            $diskTotal  = disk_total_space($uploadDir);
+            // Ontbrekende uploads-map mag geen PHP-warnings in de
+            // JSON-response lekken; meet dan op de app-map zelf.
+            $diskPath   = is_dir($uploadDir) ? $uploadDir : dirname(__DIR__, 2);
+            $diskFree   = disk_free_space($diskPath) ?: 0;
+            $diskTotal  = disk_total_space($diskPath) ?: 0;
             $diskUsedPct = $diskTotal > 0
                 ? round((($diskTotal - $diskFree) / $diskTotal) * 100, 1)
                 : 0;
@@ -136,6 +139,8 @@ class HealthController extends Controller
             return $this->success($payload, $httpCode);
         } catch (\GaragePro\Exceptions\AuthenticationException $e) {
             return $this->unauthorized($e->getMessage());
+        } catch (\GaragePro\Exceptions\AuthorizationException $e) {
+            return $this->forbidden($e->getMessage());
         } catch (\Exception $e) {
             $this->logger->error('Health check exception', ['error' => $e->getMessage()]);
             return $this->success([

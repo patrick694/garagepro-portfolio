@@ -32,14 +32,14 @@ class AuthMiddleware
 
         if (!$token) {
             $response = new Response();
-            return $response->unauthorized('Missing authentication token');
+            return $response->unauthorized('Niet ingelogd of sessie verlopen');
         }
 
         $payload = $this->auth->verifyToken($token);
 
         if (!$payload || !empty($payload['portal'])) {
             $response = new Response();
-            return $response->unauthorized('Invalid or expired token');
+            return $response->unauthorized('Niet ingelogd of sessie verlopen');
         }
 
         // Per-request check: gedeactiveerde user / rolwijziging direct effectief
@@ -49,7 +49,7 @@ class AuthMiddleware
         );
         if (!$user || !$user['is_active']) {
             $response = new Response();
-            return $response->unauthorized('Invalid or expired token');
+            return $response->unauthorized('Niet ingelogd of sessie verlopen');
         }
         $payload['role'] = $user['role'];
         $payload['email'] = $user['email'];
