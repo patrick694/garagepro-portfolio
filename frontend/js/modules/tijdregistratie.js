@@ -23,7 +23,7 @@ let swPauseLog  = [];
 
 export function renderTijdregistratie() {
   const tijd = DATA.tijd || [];
-  const totalHours = tijd.reduce((s,t) => s + parseFloat(t.duration||t.hours||0), 0);
+  const totalHours = tijd.reduce((s,t) => s + parseFloat(t.total_hours||t.duration||t.hours||0), 0);
   document.getElementById('tijd-subtitle').textContent = `${tijd.length} registraties \xb7 ${totalHours.toFixed(1)}u totaal`;
 
   document.getElementById('tijd-tbody').innerHTML = tijd.length ? tijd.slice(0,50).map(t => `
@@ -32,9 +32,9 @@ export function renderTijdregistratie() {
       <td style="font-weight:600">${esc(t.employee_name||t.employee_id||'\u2014')}</td>
       <td style="color:#c18e1f;font-weight:700">${esc(t.workorder_number||t.workorder_id||'\u2014')}</td>
       <td>${esc(t.description||t.activity||'\u2014')}</td>
-      <td style="font-size:12px">${t.start_time ? new Date(t.start_time).toLocaleTimeString('nl-BE',{hour:'2-digit',minute:'2-digit'}) : '\u2014'}</td>
-      <td style="font-size:12px">${t.end_time ? new Date(t.end_time).toLocaleTimeString('nl-BE',{hour:'2-digit',minute:'2-digit'}) : '\u2014'}</td>
-      <td style="font-weight:700">${parseFloat(t.duration||t.hours||0).toFixed(1)}u</td>
+      <td style="font-size:12px">${t.start_time ? String(t.start_time).slice(0,5) : '\u2014'}</td>
+      <td style="font-size:12px">${t.end_time ? String(t.end_time).slice(0,5) : '\u2014'}</td>
+      <td style="font-weight:700">${parseFloat(t.total_hours||t.duration||t.hours||0).toFixed(1)}u</td>
     </tr>`).join('') : '<tr><td colspan="7" style="text-align:center;color:#555;padding:20px">Geen tijdregistraties</td></tr>';
 
   if (!swRunning) swInitDropdowns();
@@ -335,7 +335,7 @@ export function exportTijdCSV() {
     (t.description||'').replace(/"/g,'""'),
     t.start_time||'',
     t.end_time||'',
-    parseFloat(t.duration||t.hours||0).toFixed(2),
+    parseFloat(t.total_hours||t.duration||t.hours||0).toFixed(2),
   ]);
   const csv = [headers.join(';'), ...rows.map(r => r.map(c => `"${c}"`).join(';'))].join('\n');
   const blob = new Blob(['\ufeff'+csv], {type:'text/csv;charset=utf-8'});

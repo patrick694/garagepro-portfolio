@@ -28,7 +28,7 @@ let _editLevId = null;
 export function renderKasboek() {
   const kas = DATA.kas || [];
   const inkomsten = kas.filter(k => ['in','income','ontvangst','credit'].includes((k.transaction_type||k.type||'').toLowerCase()));
-  const uitgaven  = kas.filter(k => ['out','expense','uitgave','debit'].includes((k.transaction_type||k.type||'').toLowerCase()));
+  const uitgaven  = kas.filter(k => ['out','uit','expense','uitgave','debit'].includes((k.transaction_type||k.type||'').toLowerCase()));
   const totIn  = inkomsten.reduce((s,k) => s + parseFloat(k.amount||k.credit||0), 0);
   const totUit = uitgaven.reduce((s,k) => s + parseFloat(k.amount||k.debit||0), 0);
 
@@ -775,7 +775,7 @@ export function renderContracten() {
   document.getElementById('con-subtitle').textContent = `${cons.length} contracten`;
 
   document.getElementById('con-tbody').innerHTML = cons.length ? cons.map(c => {
-    const active = c.status === 'active' || c.is_active;
+    const active = ['active','actief'].includes((c.status||'').toLowerCase()) || c.is_active == 1;
     return `<tr>
       <td style="font-weight:700;color:#c18e1f">${esc(c.contract_number||c.id)}</td>
       <td style="font-weight:500">${esc(c.customer_name||c.customer_id||'\u2014')}</td>
