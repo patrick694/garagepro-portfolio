@@ -14,10 +14,181 @@ class WorkorderLineController extends ResourceController
     protected string $resourceName = 'workorder_line';
     protected array $filterableColumns = ['workorder_id', 'type'];
     protected array $searchColumns = ['description'];
+    // from_stock is server-side: alleen via POST /{id}/from-stock, dat
+    // atomair claimt + voorraad afboekt. Direct zetten omzeilt de afboeking.
     protected array $allowedColumns = [
         'workorder_id', 'type', 'description', 'quantity',
-        'unit_price', 'vat_percentage', 'from_stock', 'stock_item_id',
+        'unit_price', 'vat_percentage', 'stock_item_id',
     ];
+
+    private const TERMINAL_WO_STATUSES = ['INVOICED', 'CANCELLED'];
+
+    private function workorderStatus(int $workorderId): ?string
+    {
+        $row = \GaragePro\Core\Database::fetchOne(
+            'SELECT status FROM workorders WHERE id = ?',
+            [$workorderId]
+        );
+        return $row ? (string) $row['status'] : null;
+    }
+
+    private function terminalGuard(int $workorderId): ?\GaragePro\Core\Response
+    {
+        $status = $this->workorderStatus($workorderId);
+        if ($status === null) {
+            return $this->error('Werkorder niet gevonden', 'VALIDATION_ERROR', [], 422);
+        }
+        if (in_array($status, self::TERMINAL_WO_STATUSES, true)) {
+            return $this->error(
+                "Werkorderregels wijzigen kan niet op een werkorder met status {$status}",
+                'VALIDATION_ERROR',
+                [],
+                422
+            );
+        }
+        return null;
+    }
+
+    protected function beforeStoreGuard(array $data): ?\GaragePro\Core\Response
+    {
+        if (empty($data['workorder_id'])) {
+            return $this->error('workorder_id is verplicht', 'VALIDATION_ERROR', [], 422);
+        }
+        return $this->terminalGuard((int) $data['workorder_id']);
+    }
+
+    /**
+     * PUT met voorraadcorrectie: hoeveelheid wijzigen op een afgeboekte
+     * (from_stock) lijn boekt het verschil bij/af, in één transactie.
+     */
+    public function update(): \GaragePro\Core\Response
+    {
+        try {
+            $this->requirePermission('workorder_line', 'update');
+            $id = (int) $this->getRequest()->getParam('id');
+            $data = $this->getRequest()->getJson();
+            unset($data['from_stock'], $data['total']);
+            if ($validationError = $this->validatePayload($data, false)) {
+                return $validationError;
+            }
+            $line = $this->getRepo()->findById($id);
+            if (!$line) {
+                return $this->notFound('Werkorderlijn niet gevonden');
+            }
+            if ($guard = $this->terminalGuard((int) $line['workorder_id'])) {
+                return $guard;
+            }
+            if (
+                isset($data['workorder_id'])
+                && (int) $data['workorder_id'] !== (int) $line['workorder_id']
+            ) {
+                return $this->error(
+                    'Een werkorderlijn kan niet naar een ander werkorder verplaatst worden',
+                    'VALIDATION_ERROR',
+                    [],
+                    422
+                );
+            }
+            unset($data['workorder_id']);
+
+            $fromStock = (int) ($line['from_stock'] ?? 0) === 1;
+            if (
+                $fromStock && isset($data['stock_item_id'])
+                && (int) $data['stock_item_id'] !== (int) ($line['stock_item_id'] ?? 0)
+            ) {
+                return $this->error(
+                    'Voorraaditem van een afgeboekte lijn kan niet gewijzigd worden',
+                    'VALIDATION_ERROR',
+                    [],
+                    422
+                );
+            }
+
+            \GaragePro\Core\Database::beginTransaction();
+            try {
+                if ($fromStock && isset($data['quantity'])) {
+                    $oldQty = max(1, (int) round((float) $line['quantity']));
+                    $newQty = max(1, (int) round((float) $data['quantity']));
+                    $delta = $newQty - $oldQty;
+                    if ($delta !== 0) {
+                        $stock = \GaragePro\Core\Database::fetchOne(
+                            'SELECT part_code FROM stock_items WHERE id = ?',
+                            [(int) $line['stock_item_id']]
+                        );
+                        if (!$stock) {
+                            \GaragePro\Core\Database::rollback();
+                            return $this->error(
+                                'Gekoppeld voorraaditem niet gevonden',
+                                'VALIDATION_ERROR',
+                                [],
+                                422
+                            );
+                        }
+                        $svc = new \GaragePro\Services\StockService();
+                        $ok = $delta > 0
+                            ? $svc->decrementQuantity((string) $stock['part_code'], $delta)
+                            : $svc->incrementQuantity((string) $stock['part_code'], -$delta);
+                        if (!$ok) {
+                            \GaragePro\Core\Database::rollback();
+                            return $this->error('Onvoldoende voorraad', 'VALIDATION_ERROR', [], 422);
+                        }
+                    }
+                }
+                if ($data !== []) {
+                    $this->getRepo()->updateRecord($id, $data);
+                }
+                \GaragePro\Core\Database::commit();
+            } catch (\Throwable $e) {
+                \GaragePro\Core\Database::rollback();
+                throw $e;
+            }
+            return $this->success(['id' => $id, 'message' => 'Werkorderlijn bijgewerkt']);
+        } catch (\GaragePro\Exceptions\AuthorizationException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            return $this->handleInternalError('WorkorderLine update error', $e);
+        }
+    }
+
+    /** DELETE: afgeboekte lijn geeft voorraad terug, in één transactie. */
+    public function destroy(): \GaragePro\Core\Response
+    {
+        try {
+            $this->requirePermission('workorder_line', 'destroy');
+            $id = (int) $this->getRequest()->getParam('id');
+            $line = $this->getRepo()->findById($id);
+            if (!$line) {
+                return $this->notFound('Werkorderlijn niet gevonden');
+            }
+            if ($guard = $this->terminalGuard((int) $line['workorder_id'])) {
+                return $guard;
+            }
+            \GaragePro\Core\Database::beginTransaction();
+            try {
+                if ((int) ($line['from_stock'] ?? 0) === 1 && !empty($line['stock_item_id'])) {
+                    $stock = \GaragePro\Core\Database::fetchOne(
+                        'SELECT part_code FROM stock_items WHERE id = ?',
+                        [(int) $line['stock_item_id']]
+                    );
+                    if ($stock) {
+                        $qty = max(1, (int) round((float) $line['quantity']));
+                        (new \GaragePro\Services\StockService())
+                            ->incrementQuantity((string) $stock['part_code'], $qty);
+                    }
+                }
+                $this->getRepo()->deleteRecord($id);
+                \GaragePro\Core\Database::commit();
+            } catch (\Throwable $e) {
+                \GaragePro\Core\Database::rollback();
+                throw $e;
+            }
+            return $this->success(['message' => 'Werkorderlijn verwijderd']);
+        } catch (\GaragePro\Exceptions\AuthorizationException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            return $this->handleInternalError('WorkorderLine destroy error', $e);
+        }
+    }
 
     // ──────────────────────────────────────────────────────────────────────────
     // POST /api/v1/workorder-lines/{id}/from-stock
@@ -38,6 +209,9 @@ class WorkorderLineController extends ResourceController
             $line = $this->getRepo()->findById($lineId);
             if (!$line) {
                 return $this->notFound('Werkorderlijn niet gevonden');
+            }
+            if ($guard = $this->terminalGuard((int) $line['workorder_id'])) {
+                return $guard;
             }
             if (($line['type'] ?? '') !== 'onderdeel') {
                 return $this->error('Alleen onderdeel-regels kunnen uit voorraad', 'VALIDATION_ERROR', [], 422);

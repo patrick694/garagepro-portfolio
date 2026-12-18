@@ -322,6 +322,9 @@ class MigrationRunner
             }
         }
 
+        if ($results['applied'] !== [] && class_exists(\GaragePro\Services\StatusCache::class)) {
+            (new \GaragePro\Services\StatusCache())->invalidate();
+        }
         return $results;
     }
 

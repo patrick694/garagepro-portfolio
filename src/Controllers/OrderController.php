@@ -240,6 +240,8 @@ class OrderController extends Controller
             $itemId = $this->service->addOrderItem($orderId, $data);
 
             return $this->success(['id' => $itemId], 201);
+        } catch (ValidationException $e) {
+            return $this->error($e->getMessage(), 'VALIDATION_ERROR', [], 422);
         } catch (ResourceNotFoundException $e) {
             return $this->notFound($e->getMessage());
         } catch (\GaragePro\Exceptions\AuthorizationException $e) {
@@ -256,12 +258,17 @@ class OrderController extends Controller
     {
         try {
             $this->requirePermission('order', 'update');
+            $orderId = (int)$this->getRequest()->getParam('id');
             $itemId = (int)$this->getRequest()->getParam('itemId');
             $data = $this->getRequest()->getJson();
 
-            $this->service->updateOrderItem($itemId, $data);
+            $this->service->updateOrderItem($itemId, $data, $orderId);
 
             return $this->success(['message' => 'Item bijgewerkt']);
+        } catch (ValidationException $e) {
+            return $this->error($e->getMessage(), 'VALIDATION_ERROR', [], 422);
+        } catch (ResourceNotFoundException $e) {
+            return $this->notFound($e->getMessage());
         } catch (\GaragePro\Exceptions\AuthorizationException $e) {
             throw $e;
         } catch (\Exception $e) {
@@ -276,11 +283,16 @@ class OrderController extends Controller
     {
         try {
             $this->requirePermission('order', 'destroy');
+            $orderId = (int)$this->getRequest()->getParam('id');
             $itemId = (int)$this->getRequest()->getParam('itemId');
 
-            $this->service->removeOrderItem($itemId);
+            $this->service->removeOrderItem($itemId, $orderId);
 
             return $this->success(['message' => 'Item verwijderd']);
+        } catch (ValidationException $e) {
+            return $this->error($e->getMessage(), 'VALIDATION_ERROR', [], 422);
+        } catch (ResourceNotFoundException $e) {
+            return $this->notFound($e->getMessage());
         } catch (\GaragePro\Exceptions\AuthorizationException $e) {
             throw $e;
         } catch (\Exception $e) {

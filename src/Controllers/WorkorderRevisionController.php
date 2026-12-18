@@ -7,6 +7,7 @@ namespace GaragePro\Controllers;
 use GaragePro\Core\Controller;
 use GaragePro\Core\Database;
 use GaragePro\Core\Response;
+use GaragePro\Services\WorkorderStatusService;
 
 /**
  * WorkorderRevisionController
@@ -38,6 +39,26 @@ class WorkorderRevisionController extends Controller
     private function db(): \PDO
     {
         return Database::getInstance();
+    }
+
+    /**
+     * Status waar een werkorder na approve/reject naar teruggaat.
+     * Server-side bepaald uit de opgeslagen from_status; client-input
+     * (to_status) wordt nooit vertrouwd. Onbekend/terminaal -> IN_PROGRESS.
+     */
+    public static function restoreStatus(?string $fromStatus): string
+    {
+        return in_array($fromStatus, ['OPEN', 'IN_PROGRESS', 'WAITING_PARTS'], true)
+            ? $fromStatus
+            : 'IN_PROGRESS';
+    }
+
+    private function workorderStatus(int $workorderId): ?string
+    {
+        $stmt = $this->db()->prepare('SELECT status FROM workorders WHERE id = ?');
+        $stmt->execute([$workorderId]);
+        $status = $stmt->fetchColumn();
+        return $status === false ? null : (string) $status;
     }
 
     /** GET /api/v1/workorder-revisions */
@@ -108,40 +129,67 @@ class WorkorderRevisionController extends Controller
                 return $this->notFound("Werkbon #{$workorderId} niet gevonden");
             }
 
-            $fromStatus = $data['from_status'] ?? $workorder['status'];
-            $toStatus   = $data['to_status']   ?? self::WAITING_STATUS;
+            // Statussen zijn server-side: from = actuele WO-status,
+            // to = WAITING_APPROVAL. Client-waarden worden genegeerd.
+            $fromStatus = (string) $workorder['status'];
+            $toStatus   = self::WAITING_STATUS;
+            if ($fromStatus === self::WAITING_STATUS) {
+                return $this->error(
+                    'Werkorder wacht al op goedkeuring',
+                    'INVALID_STATE',
+                    [],
+                    409
+                );
+            }
 
-            $stmtMax = $db->prepare(
-                'SELECT COALESCE(MAX(revision_number), 0) FROM ' . self::TABLE . ' WHERE workorder_id = ?'
-            );
-            $stmtMax->execute([$workorderId]);
-            $nextNumber = (int)$stmtMax->fetchColumn() + 1;
+            $db->beginTransaction();
+            try {
+                $stmtMax = $db->prepare(
+                    'SELECT COALESCE(MAX(revision_number), 0) FROM ' . self::TABLE . ' WHERE workorder_id = ?'
+                );
+                $stmtMax->execute([$workorderId]);
+                $nextNumber = (int)$stmtMax->fetchColumn() + 1;
 
-            $stmtInsert = $db->prepare(
-                'INSERT INTO ' . self::TABLE . '
-                        (workorder_id, revision_number, reason, description,
+                $stmtInsert = $db->prepare(
+                    'INSERT INTO ' . self::TABLE .
+                    ' (workorder_id, revision_number, reason, description,
                          internal_notes, additional_cost_estimate, additional_hours_estimate,
                          from_status, to_status, created_by, created_by_name, status)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \'pending\')'
-            );
-            $stmtInsert->execute([
-                $workorderId,
-                $nextNumber,
-                $data['reason'],
-                $data['description'],
-                $data['internal_notes']            ?? null,
-                $data['additional_cost_estimate']  ?? null,
-                $data['additional_hours_estimate'] ?? null,
-                $fromStatus,
-                $toStatus,
-                $user['user_id'] ?? null,
-                $user['name']    ?? null,
-            ]);
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \'pending\')'
+                );
+                $stmtInsert->execute([
+                    $workorderId,
+                    $nextNumber,
+                    $data['reason'],
+                    $data['description'],
+                    $data['internal_notes']            ?? null,
+                    $data['additional_cost_estimate']  ?? null,
+                    $data['additional_hours_estimate'] ?? null,
+                    $fromStatus,
+                    $toStatus,
+                    $user['user_id'] ?? null,
+                    $user['name']    ?? null,
+                ]);
+                $revisionId = (int)$db->lastInsertId();
 
-            $revisionId = (int)$db->lastInsertId();
-
-            $db->prepare('UPDATE workorders SET status = ? WHERE id = ?')
-               ->execute([self::WAITING_STATUS, $workorderId]);
+                // Via statusservice: transitie-validatie + history + timer.
+                // Terminale statussen (INVOICED/CANCELLED/COMPLETED) falen hier.
+                (new WorkorderStatusService())->change(
+                    $workorderId,
+                    self::WAITING_STATUS,
+                    $user,
+                    'Herzieningsverzoek #' . $revisionId
+                );
+                $db->commit();
+            } catch (\InvalidArgumentException $e) {
+                $db->rollBack();
+                return $this->error($e->getMessage(), 'INVALID_TRANSITION', [], 422);
+            } catch (\Throwable $e) {
+                if ($db->inTransaction()) {
+                    $db->rollBack();
+                }
+                throw $e;
+            }
 
             $this->logger->info('WorkorderRevision aangemaakt', [
                 'revision_id'  => $revisionId,
@@ -208,8 +256,9 @@ class WorkorderRevisionController extends Controller
                 );
             }
 
+            // from/to_status zijn server-side en niet client-zetbaar
             $allowed = ['reason', 'description', 'internal_notes',
-                        'additional_cost_estimate', 'additional_hours_estimate', 'to_status'];
+                        'additional_cost_estimate', 'additional_hours_estimate'];
             $sets = $values = [];
             foreach ($allowed as $col) {
                 if (array_key_exists($col, $data)) {
@@ -247,7 +296,6 @@ class WorkorderRevisionController extends Controller
     public function destroy(int $id): Response
     {
         try {
-            $this->requirePermission('workorder', 'destroy');
             $db = $this->db();
 
             $stmt = $db->prepare('SELECT id, status, workorder_id, from_status FROM ' . self::TABLE . ' WHERE id = ?');
@@ -265,19 +313,34 @@ class WorkorderRevisionController extends Controller
                 );
             }
 
-            $fromStatus  = $revision['from_status'];
-            $workorderId = $revision['workorder_id'];
+            $user = $this->requirePermission('workorder', 'destroy');
+            $workorderId = (int) $revision['workorder_id'];
 
-            $db->prepare('DELETE FROM ' . self::TABLE . ' WHERE id = ?')->execute([$id]);
+            $db->beginTransaction();
+            try {
+                $db->prepare('DELETE FROM ' . self::TABLE . ' WHERE id = ?')->execute([$id]);
 
-            // Als er geen openstaande revisions meer zijn, werkbon terugzetten
-            $stmtCount = $db->prepare(
-                "SELECT COUNT(*) FROM " . self::TABLE . " WHERE workorder_id = ? AND status = 'pending'"
-            );
-            $stmtCount->execute([$workorderId]);
-            if ((int)$stmtCount->fetchColumn() === 0 && $fromStatus) {
-                $db->prepare('UPDATE workorders SET status = ? WHERE id = ?')
-                   ->execute([$fromStatus, $workorderId]);
+                $stmtCount = $db->prepare(
+                    "SELECT COUNT(*) FROM " . self::TABLE . " WHERE workorder_id = ? AND status = 'pending'"
+                );
+                $stmtCount->execute([$workorderId]);
+                if (
+                    (int)$stmtCount->fetchColumn() === 0
+                    && $this->workorderStatus($workorderId) === self::WAITING_STATUS
+                ) {
+                    (new WorkorderStatusService())->change(
+                        $workorderId,
+                        self::restoreStatus($revision['from_status'] ?? null),
+                        $user,
+                        'Herzieningsverzoek verwijderd'
+                    );
+                }
+                $db->commit();
+            } catch (\Throwable $e) {
+                if ($db->inTransaction()) {
+                    $db->rollBack();
+                }
+                throw $e;
             }
 
             return $this->success(['deleted' => true]);
@@ -298,7 +361,7 @@ class WorkorderRevisionController extends Controller
             $data = $this->getRequest()->getJson();
             $db   = $this->db();
 
-            $stmt = $db->prepare('SELECT id, status, workorder_id, to_status FROM ' . self::TABLE . ' WHERE id = ?');
+            $stmt = $db->prepare('SELECT id, status, workorder_id, from_status FROM ' . self::TABLE . ' WHERE id = ?');
             $stmt->execute([$id]);
             $revision = $stmt->fetch(\PDO::FETCH_ASSOC);
             if (!$revision) {
@@ -314,24 +377,51 @@ class WorkorderRevisionController extends Controller
             }
 
             $approvedByCustomerId = $data['approved_by_customer_id'] ?? null;
-            $db->prepare(
-                "UPDATE " . self::TABLE . " SET status = 'approved', approval_date = NOW(), approved_by_customer_id = ? WHERE id = ?"
-            )->execute([$approvedByCustomerId, $id]);
+            $workorderId = (int) $revision['workorder_id'];
+            if ($this->workorderStatus($workorderId) !== self::WAITING_STATUS) {
+                return $this->error(
+                    'Werkorder wacht niet (meer) op goedkeuring',
+                    'INVALID_STATE',
+                    [],
+                    409
+                );
+            }
+            // Doelstatus server-side: terug naar oorspronkelijke status,
+            // nooit client-to_status (bv. INVOICED).
+            $newStatus = self::restoreStatus($revision['from_status'] ?? null);
 
-            $newStatus = $revision['to_status'] ?: self::WAITING_STATUS;
-            $db->prepare('UPDATE workorders SET status = ? WHERE id = ?')
-               ->execute([$newStatus, $revision['workorder_id']]);
+            $db->beginTransaction();
+            try {
+                $db->prepare(
+                    "UPDATE " . self::TABLE . " SET status = 'approved', approval_date = NOW(), approved_by_customer_id = ? WHERE id = ? AND status = 'pending'"
+                )->execute([$approvedByCustomerId, $id]);
+                (new WorkorderStatusService())->change(
+                    $workorderId,
+                    $newStatus,
+                    $user,
+                    'Herzieningsverzoek #' . $id . ' goedgekeurd'
+                );
+                $db->commit();
+            } catch (\InvalidArgumentException $e) {
+                $db->rollBack();
+                return $this->error($e->getMessage(), 'INVALID_TRANSITION', [], 422);
+            } catch (\Throwable $e) {
+                if ($db->inTransaction()) {
+                    $db->rollBack();
+                }
+                throw $e;
+            }
 
             $this->logger->info('WorkorderRevision goedgekeurd', [
                 'revision_id'  => $id,
-                'workorder_id' => $revision['workorder_id'],
+                'workorder_id' => $workorderId,
                 'new_status'   => $newStatus,
                 'approved_by'  => $user['user_id'] ?? null,
             ]);
 
             return $this->success([
                 'approved'     => true,
-                'workorder_id' => $revision['workorder_id'],
+                'workorder_id' => $workorderId,
                 'new_status'   => $newStatus,
             ]);
         } catch (\GaragePro\Exceptions\AuthenticationException $e) {
@@ -367,26 +457,43 @@ class WorkorderRevisionController extends Controller
             }
 
             $rejectionReason = $data['rejection_reason'] ?? null;
-            $db->prepare(
-                "UPDATE " . self::TABLE . " SET status = 'rejected', rejection_reason = ? WHERE id = ?"
-            )->execute([$rejectionReason, $id]);
+            $workorderId = (int) $revision['workorder_id'];
+            $previousStatus = self::restoreStatus($revision['from_status'] ?? null);
 
-            $previousStatus = $revision['from_status'];
-            if ($previousStatus) {
-                $db->prepare('UPDATE workorders SET status = ? WHERE id = ?')
-                   ->execute([$previousStatus, $revision['workorder_id']]);
+            $db->beginTransaction();
+            try {
+                $db->prepare(
+                    "UPDATE " . self::TABLE . " SET status = 'rejected', rejection_reason = ? WHERE id = ? AND status = 'pending'"
+                )->execute([$rejectionReason, $id]);
+                if ($this->workorderStatus($workorderId) === self::WAITING_STATUS) {
+                    (new WorkorderStatusService())->change(
+                        $workorderId,
+                        $previousStatus,
+                        $user,
+                        'Herzieningsverzoek #' . $id . ' afgewezen'
+                    );
+                }
+                $db->commit();
+            } catch (\InvalidArgumentException $e) {
+                $db->rollBack();
+                return $this->error($e->getMessage(), 'INVALID_TRANSITION', [], 422);
+            } catch (\Throwable $e) {
+                if ($db->inTransaction()) {
+                    $db->rollBack();
+                }
+                throw $e;
             }
 
             $this->logger->info('WorkorderRevision afgewezen', [
                 'revision_id'     => $id,
-                'workorder_id'    => $revision['workorder_id'],
+                'workorder_id'    => $workorderId,
                 'restored_status' => $previousStatus,
                 'rejected_by'     => $user['user_id'] ?? null,
             ]);
 
             return $this->success([
                 'rejected'        => true,
-                'workorder_id'    => $revision['workorder_id'],
+                'workorder_id'    => $workorderId,
                 'restored_status' => $previousStatus,
             ]);
         } catch (\GaragePro\Exceptions\AuthenticationException $e) {

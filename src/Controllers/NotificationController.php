@@ -199,9 +199,9 @@ class NotificationController extends Controller
             return true;
         }
 
-        // Fallback to regular auth (admin can trigger manually)
+        // Fallback: alleen admin mag handmatig triggeren (niet elke staff-rol)
         try {
-            $payload = $this->requireAuth();
+            $payload = $this->requireRole('admin');
             return !empty($payload['user_id']);
         } catch (\Exception $e) {
             return false;

@@ -935,7 +935,8 @@ INSERT IGNORE INTO `schema_migrations` (`filename`) VALUES
   ('migration_v29_stock_link.sql'),
   ('migration_v30_p2_settings.sql'),
   ('migration_v31_settings_tables.sql'),
-  ('migration_v32_refresh_tokens.sql');
+  ('migration_v32_refresh_tokens.sql'),
+  ('migration_v33_revision_transitions.sql');
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `sepay_transactions`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -1547,9 +1548,9 @@ CREATE TABLE `workorders` (
 LOCK TABLES `status_definitions` WRITE;
 /*!40000 ALTER TABLE `status_definitions` DISABLE KEYS */;
 INSERT INTO `status_definitions` (`id`, `status_code`, `display_name`, `can_transition_to`, `requires_approval`, `sort_order`, `is_active`, `created_at`, `updated_at`) VALUES (1,'OPEN','Open','[\"IN_PROGRESS\",\"WAITING_APPROVAL\",\"CANCELLED\"]',0,10,1,'2026-12-17 17:54:26','2026-12-17 17:54:26'),
-(2,'WAITING_APPROVAL','Wacht op goedkeuring','[\"IN_PROGRESS\",\"CANCELLED\"]',1,20,1,'2026-12-17 17:54:26','2026-12-17 17:54:26'),
-(3,'IN_PROGRESS','In behandeling','[\"WAITING_PARTS\",\"COMPLETED\",\"CANCELLED\"]',0,30,1,'2026-12-17 17:54:26','2026-12-17 17:54:26'),
-(4,'WAITING_PARTS','Wacht op onderdelen','[\"IN_PROGRESS\",\"CANCELLED\"]',0,40,1,'2026-12-17 17:54:26','2026-12-17 17:54:26'),
+(2,'WAITING_APPROVAL','Wacht op goedkeuring','[\"IN_PROGRESS\",\"CANCELLED\",\"OPEN\"]',1,20,1,'2026-12-17 17:54:26','2026-12-17 17:54:26'),
+(3,'IN_PROGRESS','In behandeling','[\"WAITING_PARTS\",\"WAITING_APPROVAL\",\"COMPLETED\",\"CANCELLED\"]',0,30,1,'2026-12-17 17:54:26','2026-12-17 17:54:26'),
+(4,'WAITING_PARTS','Wacht op onderdelen','[\"IN_PROGRESS\",\"WAITING_APPROVAL\",\"CANCELLED\"]',0,40,1,'2026-12-17 17:54:26','2026-12-17 17:54:26'),
 (5,'COMPLETED','Afgerond','[\"INVOICED\"]',0,50,1,'2026-12-17 17:54:26','2026-12-17 17:54:26'),
 (6,'INVOICED','Gefactureerd','[]',0,60,1,'2026-12-17 17:54:26','2026-12-17 17:54:26'),
 (7,'CANCELLED','Geannuleerd','[]',0,70,1,'2026-12-17 17:54:26','2026-12-17 17:54:26');

@@ -160,6 +160,37 @@ class WorkorderController extends ResourceController
         }
     }
 
+    /**
+     * DELETE-guard: alleen een nog niet gestart (OPEN) of geannuleerd
+     * werkorder zonder facturen mag weg. INVOICED/COMPLETED/actief werk
+     * verwijderen vernietigt facturatie- en historiecontext.
+     */
+    protected function beforeDestroy(array $existing): ?Response
+    {
+        $status = (string) ($existing['status'] ?? '');
+        if (!in_array($status, ['OPEN', 'CANCELLED'], true)) {
+            return $this->error(
+                "Werkorder met status {$status} kan niet verwijderd worden; annuleer het eerst",
+                'VALIDATION_ERROR',
+                [],
+                422
+            );
+        }
+        $invoices = \GaragePro\Core\Database::fetchOne(
+            'SELECT COUNT(*) AS c FROM invoices WHERE workorder_id = ?',
+            [(int) $existing['id']]
+        );
+        if ((int) ($invoices['c'] ?? 0) > 0) {
+            return $this->error(
+                'Werkorder met facturen kan niet verwijderd worden',
+                'VALIDATION_ERROR',
+                [],
+                422
+            );
+        }
+        return null;
+    }
+
     // -------------------------------------------------------------------------
     // POST /api/v1/workorders/{id}/change-status
     // -------------------------------------------------------------------------

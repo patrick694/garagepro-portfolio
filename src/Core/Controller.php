@@ -117,11 +117,27 @@ abstract class Controller
         }
 
         $payload = $auth->verifyToken($token);
-        if (!$payload) {
+        if (!$payload || !empty($payload['portal'])) {
             throw new \GaragePro\Exceptions\AuthenticationException('Invalid or expired token');
         }
 
-        return $payload;
+        // Zelfde DB-check als AuthMiddleware: publieke prefixen
+        // (automation/jobs/reminders) mogen gedeactiveerde users of een
+        // verouderde rol uit het token niet blijven accepteren.
+        $user = Database::fetchOne(
+            'SELECT id, email, role, is_active FROM users WHERE id = ? LIMIT 1',
+            [(int) ($payload['user_id'] ?? 0)]
+        );
+        if (!$user || !$user['is_active']) {
+            throw new \GaragePro\Exceptions\AuthenticationException('Invalid or expired token');
+        }
+
+        return [
+            'user_id' => (int) $user['id'],
+            'role' => $user['role'],
+            'email' => $user['email'],
+            'name' => $payload['name'] ?? null,
+        ];
     }
 
     /**

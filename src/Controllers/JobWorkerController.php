@@ -35,7 +35,7 @@ class JobWorkerController extends Controller
         // Cron-key pad (voor cron-script)
         $cronKey = (string) Config::getInstance()->get('security.cron_secret', '');
         $headerKey = $this->getRequest()->getHeader('X-Cron-Key');
-        if ($cronKey && $headerKey === $cronKey) {
+        if ($cronKey && $headerKey && hash_equals($cronKey, (string) $headerKey)) {
             return true;
         }
 

@@ -88,7 +88,14 @@ class MySQLOrderRepository extends Repository implements OrderRepositoryInterfac
 
     public function update(int $id, array $data): bool
     {
-        unset($data['id'], $data['created_at']);
+        $allowed = [
+            'order_number', 'supplier_id', 'workorder_id', 'supplier_reference',
+            'subtotal', 'vat_amount', 'total_price', 'currency', 'vat_percentage',
+            'status', 'expected_delivery', 'actual_delivery_date', 'ordered_at',
+            'delivered_at', 'tracking_number', 'hide_prices', 'notes',
+            'created_by', 'updated_at',
+        ];
+        $data = array_intersect_key($data, array_flip($allowed));
         $data['updated_at'] = date('Y-m-d H:i:s');
         return parent::update($id, $data);
     }
@@ -145,8 +152,13 @@ class MySQLOrderRepository extends Repository implements OrderRepositoryInterfac
 
     public function addItem(int $orderId, array $itemData): ?int
     {
+        $allowed = [
+            'stock_item_id', 'part_code', 'part_name', 'quantity', 'unit_price',
+            'currency', 'supplier_part_code', 'notes',
+            'is_on_workorder', 'workorder_line_id',
+        ];
+        $itemData = array_intersect_key($itemData, array_flip($allowed));
         $itemData['order_id'] = $orderId;
-        unset($itemData['total_price']); // Berekend kolom in DB
 
         $columns = implode(', ', array_keys($itemData));
         $placeholders = implode(', ', array_fill(0, count($itemData), '?'));
@@ -163,7 +175,17 @@ class MySQLOrderRepository extends Repository implements OrderRepositoryInterfac
 
     public function updateItem(int $itemId, array $data): bool
     {
-        unset($data['total_price']); // Berekend kolom
+        // Alleen bekende kolommen interpoleren (incl. interne ontvangstvelden
+        // die alleen OrderService::receiveItems zet)
+        $allowed = [
+            'stock_item_id', 'part_code', 'part_name', 'quantity', 'unit_price',
+            'received_quantity', 'is_received', 'currency',
+            'supplier_part_code', 'notes', 'is_on_workorder', 'workorder_line_id',
+        ];
+        $data = array_intersect_key($data, array_flip($allowed));
+        if ($data === []) {
+            return false;
+        }
 
         $setClause = implode(', ', array_map(fn($key) => "{$key} = ?", array_keys($data)));
         $params = array_values($data);

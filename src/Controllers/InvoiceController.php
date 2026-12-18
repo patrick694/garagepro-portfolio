@@ -120,28 +120,150 @@ class InvoiceController extends ResourceController
         }
     }
 
+    /**
+     * Server-totalen voor handmatige factuur. Client-totaal wordt genegeerd:
+     * met lijnen tellen de lijnen, zonder lijnen subtotal + vat_amount.
+     *
+     * @param array<int, array<string, mixed>>|null $lines
+     * @return array{subtotal: float, vat_amount: float, total: float}
+     */
+    public static function computeManualTotals(?array $lines, float $subtotal, float $vatAmount): array
+    {
+        if ($lines !== null && $lines !== []) {
+            $sub = 0.0;
+            $vat = 0.0;
+            foreach ($lines as $line) {
+                $lineExcl = round((float) ($line['quantity'] ?? 1) * (float) ($line['unit_price'] ?? 0), 2);
+                $sub += $lineExcl;
+                $vat += round($lineExcl * (float) ($line['vat_percentage'] ?? 21.0) / 100, 2);
+            }
+            $subtotal = round($sub, 2);
+            $vatAmount = round($vat, 2);
+        } else {
+            $subtotal = round($subtotal, 2);
+            $vatAmount = round($vatAmount, 2);
+        }
+        return [
+            'subtotal' => $subtotal,
+            'vat_amount' => $vatAmount,
+            'total' => round($subtotal + $vatAmount, 2),
+        ];
+    }
+
     public function store(): Response
     {
         $this->requirePermission('invoice', 'store');
         $data = $this->getRequest()->getJson();
-        if (isset($data['total_amount']) && !isset($data['total'])) {
-            $data['total'] = $data['total_amount'];
+
+        $lines = null;
+        if (isset($data['lines'])) {
+            if (!is_array($data['lines'])) {
+                return $this->error('lines moet een array zijn', 'VALIDATION_ERROR', [], 422);
+            }
+            $lines = $data['lines'];
+            foreach ($lines as $line) {
+                if (
+                    !is_array($line)
+                    || !isset($line['quantity'], $line['unit_price'])
+                    || !is_numeric($line['quantity']) || !is_numeric($line['unit_price'])
+                    || (float) $line['quantity'] <= 0 || (float) $line['unit_price'] < 0
+                    || (isset($line['vat_percentage'])
+                        && (!is_numeric($line['vat_percentage'])
+                            || (float) $line['vat_percentage'] < 0
+                            || (float) $line['vat_percentage'] > 100))
+                ) {
+                    return $this->error('Ongeldige factuurlijn', 'VALIDATION_ERROR', [], 422);
+                }
+            }
         }
-        unset($data['total_amount']);
+        unset($data['lines'], $data['total'], $data['total_amount'], $data['invoice_number']);
+
+        // Handmatige factuur start altijd als concept; betaald/verstuurd
+        // kan alleen via de statusovergangen in update().
+        $data['payment_status'] = 'concept';
+        $data['paid_date'] = null;
+        $data['sent_date'] = null;
+        $data['type'] = $data['type'] ?? 'factuur';
         $data['issue_date'] = $data['issue_date'] ?? date('Y-m-d');
-        $data['due_date'] = $data['due_date'] ?? date('Y-m-d', strtotime($data['issue_date'] . ' +30 days'));
-        $data['subtotal'] = $data['subtotal'] ?? 0;
-        $data['vat_amount'] = $data['vat_amount'] ?? 0;
-        $data['total'] = $data['total'] ?? ((float)$data['subtotal'] + (float)$data['vat_amount']);
-        if (empty($data['invoice_number'])) {
-            $row = Database::fetchOne("SELECT COALESCE(MAX(id),0)+1 AS nxt FROM invoices");
-            $data['invoice_number'] = date('y') . '-' . str_pad((string)($row['nxt'] ?? 1), 4, '0', STR_PAD_LEFT);
-        }
+        $data['due_date'] = $data['due_date']
+            ?? date('Y-m-d', strtotime($data['issue_date'] . ' +30 days'));
+
+        $totals = self::computeManualTotals(
+            $lines,
+            (float) ($data['subtotal'] ?? 0),
+            (float) ($data['vat_amount'] ?? 0)
+        );
+        $data['subtotal'] = $totals['subtotal'];
+        $data['vat_amount'] = $totals['vat_amount'];
+        $data['total'] = $totals['total'];
+
         if ($validationError = $this->validatePayload($data, true)) {
             return $validationError;
         }
+
+        // Werkorder-koppeling: zelfde guards als createFromWorkOrder
+        // (uniciteit + alleen afgerond werkorder, klant moet matchen).
+        if (!empty($data['workorder_id'])) {
+            $wo = Database::fetchOne(
+                'SELECT id, status, customer_id FROM workorders WHERE id = ?',
+                [(int) $data['workorder_id']]
+            );
+            if (!$wo) {
+                return $this->error('Werkorder niet gevonden', 'VALIDATION_ERROR', [], 422);
+            }
+            if ((int) $wo['customer_id'] !== (int) $data['customer_id']) {
+                return $this->error(
+                    'Werkorder hoort bij een andere klant',
+                    'VALIDATION_ERROR',
+                    [],
+                    422
+                );
+            }
+            if (($wo['status'] ?? '') !== 'COMPLETED') {
+                return $this->error(
+                    'Alleen een afgerond werkorder (COMPLETED) kan gefactureerd worden',
+                    'VALIDATION_ERROR',
+                    [],
+                    422
+                );
+            }
+            $existing = Database::fetchOne(
+                "SELECT COUNT(*) AS c FROM invoices WHERE workorder_id = ? AND payment_status <> 'geannuleerd'",
+                [(int) $data['workorder_id']]
+            );
+            if ((int) ($existing['c'] ?? 0) > 0) {
+                return $this->error('Dit werkorder is al gefactureerd', 'VALIDATION_ERROR', [], 422);
+            }
+        }
+
         try {
-            $id = $this->getRepo()->create($data);
+            Database::beginTransaction();
+            try {
+                // Server-nummer: tijdelijk uniek, daarna yy-id (zoals InvoiceService)
+                $data['invoice_number'] = 'TMP-' . bin2hex(random_bytes(8));
+                $id = (int) $this->getRepo()->create($data);
+                Database::execute(
+                    'UPDATE invoices SET invoice_number = ? WHERE id = ?',
+                    [sprintf('%02d-%04d', (int) date('y'), $id), $id]
+                );
+                foreach ($lines ?? [] as $line) {
+                    Database::execute(
+                        'INSERT INTO invoice_lines (invoice_id, description, quantity, unit_price, vat_percentage)
+                         VALUES (?, ?, ?, ?, ?)',
+                        [
+                            $id,
+                            (string) ($line['description'] ?? ''),
+                            (float) $line['quantity'],
+                            (float) $line['unit_price'],
+                            (float) ($line['vat_percentage'] ?? 21.0),
+                        ]
+                    );
+                }
+                Database::commit();
+            } catch (\Throwable $e) {
+                Database::rollback();
+                throw $e;
+            }
             $item = $this->getInvoiceService()->findByIdWithRelations($id);
             return $this->success($item ?? ['id' => $id], 201);
         } catch (\Exception $e) {
@@ -179,7 +301,11 @@ class InvoiceController extends ResourceController
             }
         }
         // Totalen zijn server-side: negeer clientwaarden, herbereken uit lijnen als die er zijn.
-        unset($data['subtotal'], $data['vat_amount'], $data['total'], $data['total_amount'], $data['invoice_number']);
+        // Werkorder-koppeling ligt vast (uniciteit via store/createFromWorkOrder).
+        unset($data['subtotal'], $data['vat_amount'], $data['total'], $data['total_amount'], $data['invoice_number'], $data['workorder_id']);
+        if (($existing['payment_status'] ?? '') !== 'concept') {
+            unset($data['customer_id'], $data['type']);
+        }
         if ($validationError = $this->validatePayload($data, false)) {
             return $validationError;
         }

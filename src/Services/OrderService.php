@@ -104,13 +104,10 @@ class OrderService extends Service
             throw new ValidationException('Validatie mislukt: ' . implode(', ', $validator->getErrorsFlat()));
         }
 
-        // Auto-genereer bestelnummer
-        if (empty($data['order_number'])) {
-            $data['order_number'] = $this->repository->generateOrderNumber();
-        }
-
-        // Defaults
-        $data['status'] = $data['status'] ?? 'CONCEPT';
+        // Nummer/status/totalen zijn server-side bij aanmaak
+        unset($data['subtotal'], $data['vat_amount'], $data['total_price'], $data['total']);
+        $data['order_number'] = $this->repository->generateOrderNumber();
+        $data['status'] = 'CONCEPT';
         $data['vat_percentage'] = $data['vat_percentage'] ?? 21.00;
         $data['created_at'] = date('Y-m-d H:i:s');
         $data['updated_at'] = date('Y-m-d H:i:s');
@@ -121,8 +118,9 @@ class OrderService extends Service
 
         $orderId = $this->repository->create($data);
 
-        // Items toevoegen — totalen worden automatisch herberekend
+        // Items toevoegen — ontvangstvelden zijn server-side
         foreach ($items as $item) {
+            unset($item['id'], $item['order_id'], $item['received_quantity'], $item['is_received'], $item['total_price']);
             $this->repository->addItem($orderId, $item);
         }
 
@@ -148,16 +146,104 @@ class OrderService extends Service
         return $orderId;
     }
 
+
+    /** Velden die een client via PUT /orders/{id} mag wijzigen. */
+    public const ORDER_UPDATE_ALLOWED = [
+        'supplier_id', 'workorder_id', 'supplier_reference', 'currency',
+        'vat_percentage', 'expected_delivery', 'tracking_number',
+        'hide_prices', 'notes',
+    ];
+
+    /** Item-velden die een client mag zetten (ontvangst loopt via receive). */
+    public const ORDER_ITEM_ALLOWED = [
+        'stock_item_id', 'part_code', 'part_name', 'quantity', 'unit_price',
+        'currency', 'supplier_part_code', 'notes',
+    ];
+
+    /**
+     * Whitelist + validatie voor order-update. Status/totalen/nummer zijn
+     * server-side en worden geweigerd i.p.v. stil genegeerd.
+     *
+     * @return array<string, mixed>
+     */
+    public static function sanitizeOrderUpdate(array $data): array
+    {
+        $forbidden = array_diff(array_keys($data), self::ORDER_UPDATE_ALLOWED);
+        if ($forbidden !== []) {
+            throw new ValidationException(
+                'Velden niet wijzigbaar via order-update: ' . implode(', ', $forbidden)
+            );
+        }
+        if (
+            isset($data['vat_percentage'])
+            && (!is_numeric($data['vat_percentage'])
+                || (float) $data['vat_percentage'] < 0
+                || (float) $data['vat_percentage'] > 100)
+        ) {
+            throw new ValidationException('vat_percentage moet tussen 0 en 100 liggen');
+        }
+        if (isset($data['supplier_id']) && (int) $data['supplier_id'] <= 0) {
+            throw new ValidationException('supplier_id is ongeldig');
+        }
+        return $data;
+    }
+
+    /**
+     * Whitelist + validatie voor order-item create/update.
+     * received_quantity/is_received/order_id zijn server-side.
+     *
+     * @return array<string, mixed>
+     */
+    public static function sanitizeOrderItem(array $data, bool $isNew): array
+    {
+        $forbidden = array_diff(array_keys($data), self::ORDER_ITEM_ALLOWED);
+        if ($forbidden !== []) {
+            throw new ValidationException(
+                'Item-velden niet zetbaar: ' . implode(', ', $forbidden)
+            );
+        }
+        if ($isNew && empty($data['part_code'])) {
+            throw new ValidationException('part_code is verplicht');
+        }
+        if (
+            isset($data['quantity'])
+            && (!is_numeric($data['quantity']) || (float) $data['quantity'] <= 0)
+        ) {
+            throw new ValidationException('quantity moet groter zijn dan 0');
+        }
+        if (
+            isset($data['unit_price'])
+            && (!is_numeric($data['unit_price']) || (float) $data['unit_price'] < 0)
+        ) {
+            throw new ValidationException('unit_price mag niet negatief zijn');
+        }
+        return $data;
+    }
+
     public function updateOrder(int $id, array $data): bool
     {
         $existing = $this->repository->findById($id);
         if (!$existing) {
             throw new ResourceNotFoundException('Bestelling niet gevonden');
         }
-
-        $data['updated_at'] = date('Y-m-d H:i:s');
+        $data = self::sanitizeOrderUpdate($data);
+        if (
+            in_array($existing['status'] ?? '', ['DELIVERED', 'CANCELLED'], true)
+            && array_diff(array_keys($data), ['notes']) !== []
+        ) {
+            throw new ValidationException(
+                'Een geleverde/geannuleerde bestelling kan niet meer gewijzigd worden'
+            );
+        }
+        if ($data === []) {
+            throw new ValidationException('Geen wijzigbare velden opgegeven');
+        }
+        $result = $this->repository->update($id, $data);
+        if (isset($data['vat_percentage'])) {
+            $this->repository->recalculateTotals($id);
+        }
         $this->logInfo('Order updated', ['order_id' => $id]);
-        return $this->repository->update($id, $data);
+        return $result;
     }
 
     public function deleteOrder(int $id): bool
@@ -224,19 +310,58 @@ class OrderService extends Service
         if (!$order) {
             throw new ResourceNotFoundException('Bestelling niet gevonden');
         }
-        $itemId = $this->repository->addItem($orderId, $itemData);
-        // Totalen worden automatisch herberekend in repository
-        return $itemId;
+        if (in_array($order['status'] ?? '', ['DELIVERED', 'CANCELLED'], true)) {
+            throw new ValidationException('Items toevoegen kan niet op een geleverde/geannuleerde bestelling');
+        }
+        $itemData = self::sanitizeOrderItem($itemData, true);
+        return $this->repository->addItem($orderId, $itemData);
     }
 
-    public function updateOrderItem(int $itemId, array $itemData): bool
+    /** Item moet bij de order uit de URL horen, anders 422. */
+    private function assertItemBelongsToOrder(int $orderId, int $itemId): array
     {
-        $result = $this->repository->updateItem($itemId, $itemData);
-        return $result;
+        foreach ($this->repository->getItems($orderId) as $item) {
+            if ((int) $item['id'] === $itemId) {
+                return $item;
+            }
+        }
+        throw new ValidationException('Item hoort niet bij deze bestelling');
     }
 
-    public function removeOrderItem(int $itemId): bool
+    public function updateOrderItem(int $itemId, array $itemData, ?int $orderId = null): bool
     {
+        if ($orderId !== null) {
+            $order = $this->repository->findById($orderId);
+            if (!$order) {
+                throw new ResourceNotFoundException('Bestelling niet gevonden');
+            }
+            $this->assertItemBelongsToOrder($orderId, $itemId);
+            if (in_array($order['status'] ?? '', ['DELIVERED', 'CANCELLED'], true)) {
+                throw new ValidationException('Items wijzigen kan niet op een geleverde/geannuleerde bestelling');
+            }
+        }
+        $itemData = self::sanitizeOrderItem($itemData, false);
+        if ($itemData === []) {
+            throw new ValidationException('Geen wijzigbare item-velden opgegeven');
+        }
+        return $this->repository->updateItem($itemId, $itemData);
+    }
+
+    public function removeOrderItem(int $itemId, ?int $orderId = null): bool
+    {
+        if ($orderId !== null) {
+            $order = $this->repository->findById($orderId);
+            if (!$order) {
+                throw new ResourceNotFoundException('Bestelling niet gevonden');
+            }
+            $item = $this->assertItemBelongsToOrder($orderId, $itemId);
+            if ((int) ($item['received_quantity'] ?? 0) > 0) {
+                throw new ValidationException('Een (deels) ontvangen item kan niet verwijderd worden');
+            }
+            if (in_array($order['status'] ?? '', ['DELIVERED', 'CANCELLED'], true)) {
+                throw new ValidationException('Items verwijderen kan niet op een geleverde/geannuleerde bestelling');
+            }
+        }
         return $this->repository->removeItem($itemId);
     }
 
