@@ -180,7 +180,7 @@ status workflow, all 20 modules seeded with fictional demo data, and a
 verified end-to-end flow (customer -> vehicle -> work order -> invoice
 -> payment).
 
-Quality gates on every push (PHP 8.4 + 8.5): 341 PHPUnit tests,
+Quality gates on every push (PHP 8.4 + 8.5): 362 PHPUnit tests,
 PHPStan level 7 with zero errors over src, routes, bin, cron, public
 and tests (no baseline; iterable value types
 exempted), PSR-12 code style, composer audit, a gitleaks secrets scan
@@ -197,7 +197,7 @@ lazy-loaded Chart.js: initial transfer 496 KB → 94 KB), backend
 validation hardening (one error contract: 422 validation with Dutch
 messages, 400 invalid JSON, 405/409/413 where they belong) and a
 frontend security/UX round (escaping, action allowlist, modal focus,
-mobile layout) covered by extra Playwright tests. Latest round: error contract completed (INVALID_TRANSITION and domain errors 422, conflicts 409, upstream 502), pagination/job guards, status-history collation fix (migration v38), frontend tolerant of the error contract with no false successes and e2e self-cleanup (16 Playwright tests). Belgian-legislation round: Peppol BIS Billing 3.0 UBL generation/validation for invoices and credit notes, incoming UBL import, structured communication and EPC payment payload, immutable issued invoices with 10-year archive export, Car-Pass queue/retry with standard work descriptions, numbered immutable garage register with export, audit-log API, number-plate-first intake, planning per mechanic/lift with drag-and-drop, digital inspection with customer approval, auto-ready notification and portal payment link (migrations v39-v40, 21 Playwright tests).
+mobile layout) covered by extra Playwright tests. Latest round: error contract completed (INVALID_TRANSITION and domain errors 422, conflicts 409, upstream 502), pagination/job guards, status-history collation fix (migration v38), frontend tolerant of the error contract with no false successes and e2e self-cleanup (16 Playwright tests). Belgian-legislation round: Peppol BIS Billing 3.0 UBL generation/validation for invoices and credit notes, incoming UBL import, structured communication and EPC payment payload, immutable issued invoices with 10-year archive export, Car-Pass queue/retry with standard work descriptions, numbered immutable garage register with export, audit-log API, number-plate-first intake, planning per mechanic/lift with drag-and-drop, digital inspection with customer approval, auto-ready notification and portal payment link (migrations v39-v40, 21 Playwright tests). Remaining-points round: TOTP two-factor authentication with recovery codes, real Peppol SMP lookup, Storecove raw UBL, anonymous payment page with EPC QR, online booking with capacity and anti-spam, NL/FR/EN i18n structure for core screens, e-reporting 2028 preparatory export (migration v41, 28 Playwright tests).
 
 - [x] Richer demo dataset (all modules)
 - [x] CI running tests, PHPStan and PHPCS on every push
