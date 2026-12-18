@@ -584,6 +584,7 @@ const DICT = {
     'vin.stockSearchPlaceholder': 'Filter onderdelen op VIN…',
     'vin.registerHint': 'Chassisnummer (VIN) is verplicht in het registerboek en gaat mee in de export.',
     'vin.vehicle': 'Voertuig',
+    'vin.checkDigitWarning': 'Controlecijfer van de VIN klopt niet — controleer het chassisnummer.',
     'register.first100': ' (eerste 100 getoond, export bevat alles)',
   },
   fr: {
@@ -1151,6 +1152,7 @@ const DICT = {
     'vin.stockSearchPlaceholder': 'Filtrer les pièces par VIN…',
     'vin.registerHint': 'Le numéro de châssis (VIN) est obligatoire dans le registre et repris dans l’export.',
     'vin.vehicle': 'Véhicule',
+    'vin.checkDigitWarning': 'Le chiffre de contrôle du VIN ne correspond pas — vérifiez le numéro de châssis.',
     'register.first100': ' (premiers 100 affichés, l’export contient tout)',
   },
   en: {
@@ -1718,6 +1720,7 @@ const DICT = {
     'vin.stockSearchPlaceholder': 'Filter parts by VIN…',
     'vin.registerHint': 'The chassis number (VIN) is required in the register book and included in the export.',
     'vin.vehicle': 'Vehicle',
+    'vin.checkDigitWarning': 'The VIN check digit does not match — verify the chassis number.',
     'register.first100': ' (first 100 shown, export contains everything)',
   },
 };

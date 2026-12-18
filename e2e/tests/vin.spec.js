@@ -11,6 +11,7 @@ const VIN_OTHER = 'VF1RFB00G57250363';
 const VEHICLE = {
   id: 55, customer_id: 7, license_plate: '1-TST-042', vin: VIN,
   make: 'Testmerk', model: 'Model', year: 2022, fuel_type: 'diesel',
+  vin_check_digit_valid: false,
 };
 const VEHICLE_NO_VIN = {
   id: 56, customer_id: 7, license_plate: '1-TST-043',
@@ -90,6 +91,10 @@ async function mockApi(page, state = {}) {
         } }),
       });
     }
+    if (path === 'fleet' && method === 'POST') {
+      state.fleetPayload = req.postDataJSON();
+      return json(route, { id: 99, ...state.fleetPayload }, 201);
+    }
     if (path === 'workorder-lines' && method === 'GET') return list(route, []);
     if (path.startsWith('carpass/')) {
       return json(route, path.includes('standard-terms')
@@ -142,6 +147,7 @@ test('voertuigen: VIN in lijst/detail, kopieerbaar, intake op VIN', async ({ pag
   // Detail toont de VIN kopieerbaar.
   await row.locator('.plate').click();
   await expect(page.locator('#mo-wo-content')).toContainText(VIN);
+  await expect(page.locator('#mo-wo-content')).toContainText('Controlecijfer');
   await expect(page.locator('#mo-wo-content')
     .getByRole('button', { name: new RegExp('VIN kopiëren') })).toBeVisible();
   await page.locator('#mo-wo-content .u10').click();
@@ -243,6 +249,18 @@ test('factuur, registerboek, voorraad en globale zoek tonen VIN', async ({ page 
   await expect(page.locator('#vr-tbody')).toContainText('OLIE-5W30');
   await expect(page.locator('#vr-tbody')).toContainText('UNIV-1');
   await expect(page.locator('#vr-tbody')).not.toContainText('ANDER-1');
+
+  // Vloot/aankoop: VIN verplicht bij registratie.
+  await nav(page, 'Vlootbeheer', 'vlootbeheer');
+  await expect(page.locator('#fleet-tbody')).toContainText(VIN);
+  await page.getByRole('button', { name: '+ Vlootvoertuig' }).click();
+  await page.locator('#nvl-kenteken').fill('1-TST-100');
+  await page.locator('#nvl-btn').click();
+  await expect(page.locator('#nvl-err')).toContainText('verplicht');
+  expect(state.fleetPayload).toBeUndefined();
+  await page.locator('#nvl-vin').fill(VIN_OTHER.toLowerCase());
+  await page.locator('#nvl-btn').click();
+  await expect.poll(() => state.fleetPayload).toMatchObject({ vin: VIN_OTHER });
 
   // Globale zoek op VIN toont de VIN in het resultaat.
   await page.locator('#gs-input').click();

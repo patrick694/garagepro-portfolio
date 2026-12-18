@@ -321,8 +321,13 @@ export function vinHTML(valueOrObj, opts = {}) {
       ? `<span class="gp-vin gp-vin-missing" role="note">${esc(t('vin.missing'))}</span>` : '';
   }
   const args = esc(JSON.stringify([vin, t('vin.label'), { $event: 1 }]));
+  const warning = (typeof valueOrObj === 'object' && valueOrObj !== null
+    && (valueOrObj.vin_warning || valueOrObj.vin_check_digit_valid === false
+      || valueOrObj.vin_check_digit_valid === 0))
+    ? `<span class="gp-vin-warning" role="note" title="${esc(valueOrObj.vin_warning || t('vin.checkDigitWarning'))}">⚠ ${esc(t('vin.checkDigitWarning'))}</span>`
+    : '';
   return `<span class="gp-vin">${opts.label === false ? '' : `<span class="gp-vin-label">${esc(t('vin.short'))}</span>`}`
-    + `<code class="gp-vin-code">${esc(vin)}</code>`
+    + `<code class="gp-vin-code">${esc(vin)}</code>${warning}`
     + `<button type="button" class="btn-g gp-vin-copy" data-action-click="copyText" data-args-click='${args}'`
     + ` aria-label="${esc(t('vin.copy'))}: ${esc(vin)}" title="${esc(t('vin.copy'))}">⧉ ${esc(t('common.copy'))}</button></span>`;
 }

@@ -1090,7 +1090,11 @@ export async function saveNewVlootvoertuig() {
   const mileageRaw = document.getElementById('nvl-km').value;
   if (!plate) { if (errEl) { errEl.textContent = 'Kenteken is verplicht'; errEl.style.display = 'block'; } return; }
   const fleetVin = normalizeVin(document.getElementById('nvl-vin')?.value || '');
-  if (fleetVin && !isValidVin(fleetVin)) {
+  if (!fleetVin) {
+    if (errEl) { errEl.textContent = t('vin.required'); errEl.style.display = 'block'; }
+    document.getElementById('nvl-vin')?.focus(); return;
+  }
+  if (!isValidVin(fleetVin)) {
     if (errEl) { errEl.textContent = t('vin.invalid'); errEl.style.display = 'block'; }
     document.getElementById('nvl-vin')?.focus(); return;
   }
@@ -1110,7 +1114,7 @@ export async function saveNewVlootvoertuig() {
     model:      document.getElementById('nvl-model').value.trim()||undefined,
     year:       parseInt(document.getElementById('nvl-jaar').value)||undefined,
     customer_name: document.getElementById('nvl-klant').value.trim()||undefined,
-    vin:        fleetVin || undefined,
+    vin:        fleetVin,
     mileage:    parseInt(document.getElementById('nvl-km').value)||undefined,
   };
   Object.keys(payload).forEach(k => payload[k] === undefined && delete payload[k]);

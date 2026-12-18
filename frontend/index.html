@@ -1337,7 +1337,7 @@
       <div><label class="lbl">Model</label><input class="inp" id="nvl-model" placeholder="Transporter"></div>
       <div><label class="lbl">Jaar</label><input class="inp" type="number" id="nvl-jaar" placeholder="2020"></div>
       <div><label class="lbl">Km-stand</label><input class="inp" type="number" id="nvl-km" placeholder="50000"></div>
-      <div><label class="lbl" for="nvl-vin" data-i18n="vin.label">Chassisnummer (VIN)</label><input class="inp gp-vin-input" id="nvl-vin" placeholder="WAUZZZ…" maxlength="17" pattern="[A-HJ-NPR-Za-hj-npr-z0-9]{17}" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="nvl-vin-hint" data-action-input="vinInput" data-args-input='[{"$this":1}]'><div class="gp-vin-hint" id="nvl-vin-hint" data-i18n="vin.hint">17 tekens, hoofdletters, zonder I, O of Q.</div></div>
+      <div><label class="lbl" for="nvl-vin"><span data-i18n="vin.label">Chassisnummer (VIN)</span> *</label><input class="inp gp-vin-input" id="nvl-vin" required placeholder="WAUZZZ…" maxlength="17" pattern="[A-HJ-NPR-Za-hj-npr-z0-9]{17}" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="nvl-vin-hint" data-action-input="vinInput" data-args-input='[{"$this":1}]'><div class="gp-vin-hint" id="nvl-vin-hint" data-i18n="vin.hint">17 tekens, hoofdletters, zonder I, O of Q.</div></div>
       <div class="u1"><label class="lbl">Vlootbeheerder / Klant</label><input class="inp" id="nvl-klant" placeholder="Bedrijfsnaam"></div>
     </div>
     <div id="nvl-err" class="u19"></div>

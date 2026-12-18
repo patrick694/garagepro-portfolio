@@ -805,3 +805,4 @@ details.gp-section summary{cursor:pointer;font-size:13px;font-weight:700;color:#
 .gp-vin-context{margin-top:6px;font-size:12px;color:#d4cbb8}
 .gp-intake-vin{flex:1 1 240px;min-width:0}
 @media (max-width:640px){.gp-vin-copy{min-height:40px}.gp-intake-vin{flex-basis:100%}}
+.gp-vin-warning{font-size:11px;color:#fcd9a8}
