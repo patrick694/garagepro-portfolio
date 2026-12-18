@@ -42,12 +42,31 @@ class WorkorderService extends Service
             throw new ValidationException('Validatie mislukt');
         }
 
+        if (empty($data['workorder_number'])) {
+            $data['workorder_number'] = $this->generateWorkorderNumber();
+        }
+
         $id = $this->repository->create($data);
         if (!$id) {
             throw new \RuntimeException('Werkorder kon niet worden aangemaakt');
         }
 
         return $id;
+    }
+
+
+    private function generateWorkorderNumber(): string
+    {
+        $prefix = 'WO-' . date('Y') . '-';
+        $lastWo = Database::fetchOne(
+            "SELECT workorder_number FROM workorders WHERE workorder_number LIKE ? ORDER BY id DESC LIMIT 1",
+            [$prefix . '%']
+        );
+        $nextNumber = 1;
+        if ($lastWo && preg_match('/-(\d+)$/', $lastWo['workorder_number'], $matches)) {
+            $nextNumber = ((int) $matches[1]) + 1;
+        }
+        return $prefix . str_pad((string) $nextNumber, 4, '0', STR_PAD_LEFT);
     }
 
     public function getByStatus(string $status): array

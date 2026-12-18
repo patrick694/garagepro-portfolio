@@ -369,6 +369,7 @@ DROP TABLE IF EXISTS `customers`;
 /*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE `customers` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
+  `customer_number` varchar(50) DEFAULT NULL,
   `type` enum('particulier','zakelijk') DEFAULT 'particulier',
   `name` varchar(255) NOT NULL,
   `first_name` varchar(100) DEFAULT '',

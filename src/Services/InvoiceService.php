@@ -86,7 +86,7 @@ class InvoiceService extends Service
         foreach ($filters as $col => $value) {
             if ($col === 'search') {
                 $needle = '%' . $value . '%';
-                $where[] = '(CAST(i.id AS CHAR) LIKE ? OR i.invoice_number LIKE ? OR CAST(i.customer_id AS CHAR) LIKE ? OR i.customer_name LIKE ? OR CAST(i.workorder_id AS CHAR) LIKE ? OR i.notes LIKE ? OR c.name LIKE ? OR w.workorder_number LIKE ?)';
+                $where[] = '(CAST(i.id AS CHAR) LIKE ? OR i.invoice_number LIKE ? OR CAST(i.customer_id AS CHAR) LIKE ? OR CAST(i.workorder_id AS CHAR) LIKE ? OR i.notes LIKE ? OR c.name LIKE ? OR w.workorder_number LIKE ?)';
                 $params[] = $needle;
                 $params[] = $needle;
                 $params[] = $needle;
@@ -158,17 +158,16 @@ class InvoiceService extends Service
         try {
             $stmt = $db->prepare('
                 INSERT INTO invoices
-                    (invoice_number, type, customer_id, customer_name, workorder_id,
-                     subtotal, vat_amount, total_amount, payment_status,
+                    (invoice_number, type, customer_id, workorder_id,
+                     subtotal, vat_amount, total, payment_status,
                      issue_date, due_date, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
             ');
 
             $stmt->execute([
                 $invoiceNumber,
                 'factuur',
                 $workorder['customer_id'],
-                $workorder['customer_name'] ?? '',
                 $workorderId,
                 round($subtotal, 2),
                 round($vatTotal, 2),
@@ -189,8 +188,8 @@ class InvoiceService extends Service
 
             $insertLine = $db->prepare('
                 INSERT INTO invoice_lines
-                    (invoice_id, description, quantity, unit_price, vat_percentage, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, NOW(), NOW())
+                    (invoice_id, description, quantity, unit_price, vat_percentage, created_at)
+                VALUES (?, ?, ?, ?, ?, NOW())
             ');
 
             foreach ($workorderLines as $line) {
@@ -259,7 +258,7 @@ class InvoiceService extends Service
         $klantNaam = ($invoice['company_name'] ?? '')
             ?: trim((string) ($invoice['first_name'] ?? '') . ' ' . (string) ($invoice['last_name'] ?? ''));
         $invoiceNumber = $invoice['invoice_number'] ?? "#{$invoiceId}";
-        $totaal = number_format((float) ($invoice['total_amount'] ?? 0), 2, ',', '.');
+        $totaal = number_format((float) ($invoice['total'] ?? 0), 2, ',', '.');
 
         $subject = "Factuur {$invoiceNumber} — {$bedrijfNaam}";
 
