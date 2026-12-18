@@ -1073,14 +1073,14 @@ export function renderGarageregister() {
   document.getElementById('gr-subtitle').textContent = `Officieel register \u2014 ${gr.length} items`;
 
   document.getElementById('gr-tbody').innerHTML = gr.length ? gr.slice(0,50).map(g => {
-    const isOut = g.departure_date || g.returned_at || g.checkout_date;
+    const isOut = g.date_out || g.departure_date || g.returned_at || g.checkout_date;
     return `<tr>
-      <td style="font-size:12px;color:#777">${fmtDate(g.entry_date||g.received_at||g.checkin_date||g.created_at)}</td>
+      <td style="font-size:12px;color:#777">${fmtDate(g.date_in||g.entry_date||g.received_at||g.checkin_date||g.created_at)}</td>
       <td>${plateHTML(g.license_plate)}</td>
-      <td style="font-weight:500">${esc(g.customer_name||g.customer_id||'\u2014')}</td>
-      <td style="font-size:12px">${esc(g.reason||g.workorder_number||'\u2014')}</td>
-      <td style="font-size:12px">${g.km_in ? parseInt(g.km_in).toLocaleString() : '\u2014'}</td>
-      <td style="font-size:12px">${fmtDate(g.expected_completion||g.expected_ready||g.expected_date)}</td>
+      <td style="font-weight:500">${esc(g.chassis_number||g.customer_name||'\u2014')}</td>
+      <td style="font-size:12px">${esc(g.description||g.reason||g.workorder_number||'\u2014')}</td>
+      <td style="font-size:12px">${esc(g.invoice_number||'\u2014')}</td>
+      <td style="font-size:12px">${fmtDate(g.date_out||g.expected_completion||g.expected_ready)}</td>
       <td><span class="badge" style="${isOut ? 'background:#f0fdf4;color:#14532d' : 'background:#fef3c7;color:#92400e'}">${isOut ? 'Afgeleverd \u2705' : 'Aanwezig'}</span></td>
     </tr>`;
   }).join('') : '<tr><td colspan="7" style="text-align:center;color:#555;padding:20px">Geen garageregister items</td></tr>';
