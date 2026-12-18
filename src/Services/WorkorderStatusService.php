@@ -121,8 +121,11 @@ class WorkorderStatusService
                 $db->commit();
             }
         } catch (\Throwable $e) {
-            if ($ownTx && $db->inTransaction()) {
-                $db->rollBack();
+            if ($ownTx) {
+                try {
+                    $db->rollBack();
+                } catch (\Throwable) {
+                }
             }
             throw $e;
         }
