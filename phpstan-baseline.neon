@@ -56,11 +56,6 @@ parameters:
 			path: src/Services/OrderService.php
 
 		-
-			message: "#^Method GaragePro\\\\Services\\\\SepayService\\:\\:verifySignature\\(\\) is unused\\.$#"
-			count: 1
-			path: src/Services/SepayService.php
-
-		-
 			message: "#^Method GaragePro\\\\Services\\\\WorkorderStatusService\\:\\:sendNotification\\(\\) never returns null so it can be removed from the return type\\.$#"
 			count: 1
 			path: src/Services/WorkorderStatusService.php

@@ -192,7 +192,7 @@ CiomXPrKbr6nkxHM1EMuP47kCBf/LsQP
     /**
      * Verify SEPAY response signature
      */
-    private function verifySignature(array $fields, string $signature): bool
+    public function verifySignature(array $fields, string $signature): bool
     {
         $stringToVerify = implode(';', $fields);
         $pubKey = openssl_pkey_get_public(self::SEPAY_PUBLIC_CERT);
