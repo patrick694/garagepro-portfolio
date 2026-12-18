@@ -42,13 +42,32 @@ class CspInlineHandlersTest extends TestCase
     public function testCspScriptSrcWithoutUnsafeInline(): void
     {
         $conf = $this->src('docker/000-default.conf');
-        self::assertMatchesRegularExpression(
-            "/script-src 'self' https:\\/\\/cdn\\.jsdelivr\\.net;/",
-            $conf
-        );
+        // Alleen eigen scripts: geen unsafe-inline, geen externe CDN.
+        self::assertMatchesRegularExpression("/script-src 'self';/", $conf);
         self::assertStringNotContainsString("script-src 'self' 'unsafe-inline'", $conf);
+        self::assertStringNotContainsString('cdn.jsdelivr.net', $conf);
         // Tailwind Play CDN is vervangen door lokaal gegenereerde CSS.
         self::assertStringNotContainsString('cdn.tailwindcss.com', $conf);
+    }
+
+    public function testChartJsVendoredLocallyWithSri(): void
+    {
+        $html = $this->src('frontend/index.html');
+        self::assertStringNotContainsString('cdn.jsdelivr.net', $html);
+        self::assertMatchesRegularExpression(
+            '/<script src="js\/vendor\/chart\.umd\.min\.js" integrity="(sha384-[^"]+)"><\/script>/',
+            $html
+        );
+        self::assertSame(1, preg_match('/integrity="(sha384-[^"]+)"/', $html, $m));
+        $file = dirname(__DIR__, 2) . '/frontend/js/vendor/chart.umd.min.js';
+        self::assertFileExists($file);
+        // SRI in de HTML moet exact bij het gevendorte bestand horen.
+        $actual = 'sha384-' . base64_encode((string) hash_file('sha384', $file, true));
+        self::assertSame($actual, $m[1] ?? '');
+        // Licentie-header van Chart.js blijft behouden.
+        $head = substr((string) file_get_contents($file), 0, 300);
+        self::assertStringContainsString('Chart.js v4.4.4', $head);
+        self::assertStringContainsString('Released under the MIT License', $head);
     }
 
     public function testPortalUsesLocalTailwindCss(): void
