@@ -7,9 +7,16 @@
 
 import { allWO, allKlanten, allFacturen, allLeveranciers } from '../state.js';
 import { apiFetch } from '../api.js';
-import { esc, fmtEur } from '../utils.js';
+import { esc, fmtEur, woStatusLabel } from '../utils.js';
+import { t } from '../i18n.js';
 
-const LABELS = { OPEN: 'Ontvangen', WAITING_APPROVAL: 'Wacht goedkeuring', IN_PROGRESS: 'In behandeling', WAITING_PARTS: 'Wacht onderdelen', COMPLETED: 'Klaar', INVOICED: 'Gefactureerd', CANCELLED: 'Geannuleerd', concept: 'Concept', open: 'Open', verstuurd: 'Verstuurd', deels_betaald: 'Deels betaald', betaald: 'Betaald', vervallen: 'Vervallen', geannuleerd: 'Geannuleerd' };
+// Statuslabels in de gekozen taal: WO via woStatusLabel,
+// factuurstatussen via de payment.status*-sleutels.
+const INV_LABEL_KEYS = { concept: 'payment.statusConcept', open: 'payment.statusOpen', verstuurd: 'payment.statusSent', deels_betaald: 'payment.statusPartlyPaid', betaald: 'payment.statusPaid', vervallen: 'payment.statusOverdue', geannuleerd: 'payment.statusCancelled' };
+function statusLabel(k) {
+  if (INV_LABEL_KEYS[k]) return t(INV_LABEL_KEYS[k]);
+  return woStatusLabel(k);
+}
 
 function countBy(rows, key) {
   const out = {};
@@ -19,8 +26,8 @@ function countBy(rows, key) {
 
 function table(title, rows) {
   const body = rows.length
-    ? rows.map(([k, v]) => `<tr><td>${esc(LABELS[k] || String(k))}</td><td class="u417">${esc(String(v))}</td></tr>`).join('')
-    : '<tr><td colspan="2" class="u94">Geen data</td></tr>';
+    ? rows.map(([k, v]) => `<tr><td>${esc(statusLabel(k))}</td><td class="u417">${esc(String(v))}</td></tr>`).join('')
+    : `<tr><td colspan="2" class="u94">${esc(t('stats.noData'))}</td></tr>`;
   return `<div class="card u22"><div class="u280">${esc(title)}</div><table class="tbl"><tbody>${body}</tbody></table></div>`;
 }
 
@@ -40,10 +47,10 @@ export async function updateStats() {
   try {
     const d = await apiFetch('reports/dashboard');
     if (d) {
-      if (d.huidige_maand) extra.push(['Maandomzet', fmtEur(d.huidige_maand.omzet_incl_btw)]);
-      if (d.marge_gemiddeld !== null && d.marge_gemiddeld !== undefined) extra.push(['Gem. marge', d.marge_gemiddeld + '%']);
-      if (d.bezetting) extra.push(['Bezetting werken / wacht', `${d.bezetting.werken} / ${d.bezetting.wacht}`]);
-      (d.omzet_6m || []).forEach(m => extra.push([`Omzet ${m.maand_label}`, fmtEur(m.omzet_incl_btw)]));
+      if (d.huidige_maand) extra.push([t('stats.monthRevenue'), fmtEur(d.huidige_maand.omzet_incl_btw)]);
+      if (d.marge_gemiddeld !== null && d.marge_gemiddeld !== undefined) extra.push([t('stats.avgMargin'), d.marge_gemiddeld + '%']);
+      if (d.bezetting) extra.push([t('stats.occupancy'), `${d.bezetting.werken} / ${d.bezetting.wacht}`]);
+      (d.omzet_6m || []).forEach(m => extra.push([t('stats.revenueMonth', { month: m.maand_label }), fmtEur(m.omzet_incl_btw)]));
     }
   } catch (e) { /* KPI cards still work without reporting */ }
 
@@ -58,9 +65,9 @@ export async function updateStats() {
     ph.replaceWith(box);
   }
   box.innerHTML = `<div class="u111">
-      ${table('Werkorders per status', countBy(allWO, 'status'))}
-      ${table('Facturen per status', countBy(allFacturen, 'payment_status'))}
-      ${table('Financieel', [['Betaald', fmtEur(paidTotal)], ['Openstaand', fmtEur(openTotal)], ...extra])}
+      ${table(t('stats.woPerStatus'), countBy(allWO, 'status'))}
+      ${table(t('stats.invPerStatus'), countBy(allFacturen, 'payment_status'))}
+      ${table(t('stats.financial'), [[t('common.paid'), fmtEur(paidTotal)], [t('common.outstanding'), fmtEur(openTotal)], ...extra])}
     </div>`;
 }
 

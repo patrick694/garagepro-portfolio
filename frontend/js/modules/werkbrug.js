@@ -8,6 +8,7 @@
 import { API, token, allWO, DATA } from '../state.js';
 import { apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
 import { esc, WO_STATUSES } from '../utils.js';
+import { t } from '../i18n.js';
 
 let LABOR_RATE = parseInt(localStorage.getItem('gp_labor_rate')||'60',10) || 60;
 const LABOR_VAT = 21;
@@ -40,10 +41,10 @@ export async function addLaborLine(workorderId, durationH, employeeName) {
 }
 
 const BRUG_STATUSES = [
-  {code:'IN_PROGRESS',      label:'Aan het werk',     clsOn:'u446', clsOff:'u445'},
-  {code:'WAITING_PARTS',    label:'Wacht onderdelen', clsOn:'u467', clsOff:'u466'},
-  {code:'WAITING_APPROVAL', label:'Wacht goedkeuring',clsOn:'u461', clsOff:'u460'},
-  {code:'COMPLETED',        label:'Klaar',            clsOn:'u442', clsOff:'u441'},
+  {code:'IN_PROGRESS',      label:'Aan het werk', labelKey:'lift.working',     clsOn:'u446', clsOff:'u445'},
+  {code:'WAITING_PARTS',    label:'Wacht onderdelen', labelKey:'wo.select.WAITING_PARTS', clsOn:'u467', clsOff:'u466'},
+  {code:'WAITING_APPROVAL', label:'Wacht goedkeuring', labelKey:'wo.select.WAITING_APPROVAL',clsOn:'u461', clsOff:'u460'},
+  {code:'COMPLETED',        label:'Klaar', labelKey:'wo.status.COMPLETED',            clsOn:'u442', clsOff:'u441'},
 ];
 
 let brugNr = 0;
@@ -100,7 +101,7 @@ export function brugGoS1() {
   grid.innerHTML = emps.length ? emps.map(p => {
     const nm = p.name || [p.first_name, p.last_name].filter(Boolean).join(' ') || '#'+p.id;
     return `<button data-action-click="brugSelectEmp" data-args-click='[${p.id}]' class="u155" data-action-mouseover="__hoverStyle" data-args-mouseover='["#25251a","#D4AF37"]' data-action-mouseout="__hoverStyle" data-args-mouseout='["#1a1a1e","#3a3a3e"]'>${esc(nm)}</button>`;
-  }).join('') : '<div class="u191">Geen medewerkers gevonden &mdash; herlaad de pagina</div>';
+  }).join('') : `<div class="u191">${esc(t('lift.noEmployees'))}</div>`;
   document.getElementById('brug-s0').style.display = 'none';
   document.getElementById('brug-s1').style.display = 'flex';
   document.getElementById('brug-s2').style.display = 'none';
@@ -158,7 +159,7 @@ export function brugRenderWOList(q) {
         <div class="u504 ${ws.cls || 'u508'}">${ws.label}${isMine(w) ? ' · Mijn taak' : ''}</div>
       </div>
     </button>`;
-  }).join('') : '<div class="u194">Geen werkorders gevonden</div>';
+  }).join('') : `<div class="u194">${esc(t('lift.noneWo'))}</div>`;
 }
 
 export function brugSelectWO(id) {
@@ -196,7 +197,7 @@ export function brugRefreshStatusGrid() {
   const grid = document.getElementById('brug-status-grid');
   grid.innerHTML = BRUG_STATUSES.map(s => {
     const isActive = brugWO.status === s.code;
-    return `<button data-code="${s.code}" data-action-click="brugChangeStatus" data-args-click='["${s.code}"]' class="brug-status-btn ${isActive ? s.clsOn : s.clsOff}">${s.label}</button>`;
+    return `<button data-code="${s.code}" data-action-click="brugChangeStatus" data-args-click='["${s.code}"]' class="brug-status-btn ${isActive ? s.clsOn : s.clsOff}">${esc(s.labelKey ? t(s.labelKey) : s.label)}</button>`;
   }).join('');
 }
 
@@ -233,7 +234,7 @@ export function brugStart() {
     brugPaused = false;
     brugStartTime = Date.now();
     document.getElementById('brug-clock').style.color = '#e8e0cc';
-    document.getElementById('brug-clock-status').textContent = 'Actief \u25cf';
+    document.getElementById('brug-clock-status').textContent = t('common.activeDot');
     document.getElementById('brug-clock-status').style.color = '#16a34a';
     document.getElementById('brug-btn-start').style.display = 'none';
     document.getElementById('brug-btn-pause').style.display = 'inline-block';
@@ -246,7 +247,7 @@ export function brugStart() {
   brugElapsed = 0; brugPauseSecs = 0; brugPauseLog = [];
   brugInterval = setInterval(brugTick, 500);
   document.getElementById('brug-clock').style.color = '#e8e0cc';
-  document.getElementById('brug-clock-status').textContent = 'Actief \u25cf';
+  document.getElementById('brug-clock-status').textContent = t('common.activeDot');
   document.getElementById('brug-clock-status').style.color = '#16a34a';
   document.getElementById('brug-btn-start').style.display = 'none';
   document.getElementById('brug-btn-pause').style.display = 'inline-block';
@@ -260,7 +261,7 @@ export function brugPause() {
   brugPaused = true;
   brugPauseStart = new Date();
   document.getElementById('brug-clock').style.color = '#f59e0b';
-  document.getElementById('brug-clock-status').textContent = '\u23f8 Pauze';
+  document.getElementById('brug-clock-status').textContent = '\u23f8 ' + t('common.pause');
   document.getElementById('brug-clock-status').style.color = '#f59e0b';
   const startBtn = document.getElementById('brug-btn-start');
   startBtn.textContent = '\u25b6 Hervatten';
@@ -319,7 +320,7 @@ export async function brugStop() {
       }
       document.getElementById('brug-clock').textContent = '\u2713 Opgeslagen!';
       document.getElementById('brug-clock').style.color = '#16a34a';
-      document.getElementById('brug-clock-status').textContent = `${payload.duration.toFixed(2)}u geregistreerd`;
+      document.getElementById('brug-clock-status').textContent = t('lift.registeredHours', { hours: payload.duration.toFixed(2) });
       document.getElementById('brug-clock-status').style.color = '#16a34a';
       document.getElementById('brug-btn-stop').style.display = 'none';
       document.getElementById('brug-btn-pause').style.display = 'none';
@@ -349,7 +350,7 @@ export function brugReset() {
   if (!clk) return;
   document.getElementById('brug-s0').style.display = 'none';
   clk.textContent = '00:00:00'; clk.style.color = '#e8e0cc';
-  document.getElementById('brug-clock-status').textContent = 'Gestopt';
+  document.getElementById('brug-clock-status').textContent = t('common.stopped');
   document.getElementById('brug-clock-status').style.color = '#555';
   document.getElementById('brug-pause-info').textContent = '';
   const startBtn = document.getElementById('brug-btn-start');

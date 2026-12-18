@@ -9,6 +9,7 @@ import { API, token, allWO, DATA } from '../state.js';
 import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
 import { esc, fmtDate } from '../utils.js';
 import { doLogout } from '../auth.js';
+import { t, currentLang } from '../i18n.js';
 
 let planWeekDelta = 0;
 let planEmpFilter = '', planBrugFilter = '', planGroupByEmp = false;
@@ -80,8 +81,18 @@ export function renderPlanning() {
   const startOfYear = new Date(monday.getFullYear(), 0, 1);
   const weekNr = Math.ceil(((monday - startOfYear) / 86400000 + startOfYear.getDay() + 1) / 7);
 
-  const nlDayCaps = ['Zo','Ma','Di','Wo','Do','Vr','Za'];
-  const nlMonths = ['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'];
+  // Dag-/maandnamen in de gekozen taal (NL-default blijft gelijk:
+  // Intl nl geeft zo/ma/di… en jan/feb/mrt…).
+  const _loc = currentLang() === 'nl' ? 'nl-BE' : currentLang() === 'fr' ? 'fr-BE' : 'en-GB';
+  const _dayFmt = new Intl.DateTimeFormat(_loc, { weekday: 'short' });
+  const _monFmt = new Intl.DateTimeFormat(_loc, { month: 'short' });
+  const nlDayCaps = [0,1,2,3,4,5,6].map(i => {
+    const d = new Date(2024, 0, 7 + i); // 7 jan 2024 = zondag
+    const v = _dayFmt.format(d).replace('.', '');
+    return v.charAt(0).toUpperCase() + v.slice(1);
+  });
+  const nlMonths = [0,1,2,3,4,5,6,7,8,9,10,11].map(i =>
+    _monFmt.format(new Date(2024, i, 1)).replace('.', ''));
 
   syncPlanFilterOptions(plan);
   const weekItems = plan.filter(p => {
@@ -94,7 +105,7 @@ export function renderPlanning() {
   });
 
   document.getElementById('planning-subtitle').textContent =
-    `Week ${weekNr} \xb7 ${days[0].getDate()}\u2013${friday.getDate()} ${nlMonths[friday.getMonth()]} ${friday.getFullYear()} \xb7 ${weekItems.length} afspraken`;
+    t('plan.subtitle', { week: weekNr, from: days[0].getDate(), to: friday.getDate(), month: nlMonths[friday.getMonth()], year: friday.getFullYear(), count: weekItems.length });
 
   // Utility classes per kleurpalet (chip in kalender, kaart + badge in
   // lijst); bl blijft voor de hover-rand via __hoverStyle.
@@ -136,11 +147,11 @@ export function renderPlanning() {
       let cellContent = '';
       cellItems.forEach(p => {
         const pal = palettes[(weekItems.indexOf(p)) % palettes.length];
-        const label = (p.title || p.type || 'Afspraak').substring(0,22);
+        const label = (p.title || p.type || t('plan.appointment')).substring(0,22);
         const sub   = (p.employee_name || p.customer_name || p.description || '').substring(0,20);
         const brug = planBrugOf(p);
-        cellContent += `<div draggable="true" data-plan-id="${Number(p.id)}" data-action-click="__seq" data-args-click='[[["__stop"],["openPlanDetail",${p.id}]]]' class="${pal.chip}" title="${esc(p.title||'')} \u2014 ${esc(p.start_time||'')} (sleep om te verplaatsen)">
-          ${esc(label)}${brug ? ' · Brug ' + esc(brug) : ''}${sub ? '<br><span class="u338">'+esc(sub)+'</span>' : ''}
+        cellContent += `<div draggable="true" data-plan-id="${Number(p.id)}" data-action-click="__seq" data-args-click='[[["__stop"],["openPlanDetail",${p.id}]]]' class="${pal.chip}" title="${esc(p.title||'')} \u2014 ${esc(p.start_time||'')} (${esc(t('plan.dragTitle'))})">
+          ${esc(label)}${brug ? ' · ' + esc(t('plan.lift')) + ' ' + esc(brug) : ''}${sub ? '<br><span class="u338">'+esc(sub)+'</span>' : ''}
         </div>`;
       });
       html += `<div class="${cellCls}" data-plan-date="${cellDateStr}" data-plan-hour="${h}" data-action-click="openNewAfspraak" data-args-click='["${cellDateStr}"]'>${cellContent}</div>`;
@@ -152,7 +163,7 @@ export function renderPlanning() {
   // List below calendar
   const listEl = document.getElementById('planning-list');
   if (weekItems.length === 0) {
-    listEl.innerHTML = '<div class="u187">Geen afspraken deze week</div>';
+    listEl.innerHTML = `<div class="u187">${esc(t('plan.noneWeek'))}</div>`;
   } else {
     const sorted = [...weekItems].sort((a,b) => {
       const da = parsePlanDate(a), db = parsePlanDate(b);
@@ -165,16 +176,16 @@ export function renderPlanning() {
       const timeStr = p.start_time ? p.start_time.substring(0,5) + (p.end_time ? '\u2013'+p.end_time.substring(0,5) : '') : '';
       return `<div data-action-click="openPlanDetail" data-args-click='[${p.id}]' class="u448 ${pal.card}" data-action-mouseover="__hoverStyle" data-args-mouseover='[null,"${pal.bl}"]' data-action-mouseout="__hoverStyle" data-args-mouseout='[null,"#333"]'>
          <div class="u36">${nlDayCaps[d.getDay()]} ${d.getDate()} ${nlMonths[d.getMonth()]}${timeStr ? ' \xb7 '+timeStr : ''}</div>
-         <div class="u348">${esc(p.title||p.type||'Afspraak')}</div>
+         <div class="u348">${esc(p.title||p.type||t('plan.appointment'))}</div>
          ${p.employee_name ? `<div class="u293">\ud83d\udc64 ${esc(p.employee_name)}</div>` : ''}
          ${p.status ? `<span class="badge ${pal.badge}">${esc(p.status)}</span>` : ''}
-         ${planBrugOf(p) ? `<span class="badge u34">Brug ${esc(planBrugOf(p))}</span>` : ''}
+         ${planBrugOf(p) ? `<span class="badge u34">${esc(t('plan.lift'))} ${esc(planBrugOf(p))}</span>` : ''}
         </div>`;
     };
     if (planGroupByEmp) {
       const groups = new Map();
       sorted.slice(0, 60).forEach(p => {
-        const name = planEmpName(p) || 'Niet toegewezen';
+        const name = planEmpName(p) || t('plan.unassigned');
         if (!groups.has(name)) groups.set(name, []);
         groups.get(name).push(p);
       });
@@ -397,7 +408,7 @@ export async function openPlanDetail(id) {
       </div>
       <div id="pe-err" class="u97"></div>
       <div class="u231">
-        <button class="btn-g" data-action-click="__hide" data-args-click='["plan-edit-form"]'>Annuleren</button>
+        <button class="btn-g" data-action-click="__hide" data-args-click='["plan-edit-form"]'>${esc(t('common.cancel'))}</button>
         <button class="btn-p" id="pe-save-btn" data-action-click="savePlanEdit" data-args-click='[${p.id}]'>Opslaan</button>
       </div>
     </div>
@@ -489,14 +500,14 @@ export async function deletePlanItem(id) {
 // booking.index, receptie/admin), PUT bookings/{id} {status:
 // confirmed|rejected|cancelled}. Alle velden komen van het publieke
 // formulier (anoniem!) — dus alles escapen, nooit ruw in HTML.
-const BOOKING_SERVICE_LABELS = {
-  onderhoud: 'Onderhoud', herstelling: 'Herstelling',
-  keuring: 'Keuring voorbereiden', banden: 'Banden',
-  andere: 'Andere / weet ik niet',
+const BOOKING_SERVICE_LABEL_KEYS = {
+  onderhoud: 'booking.serviceMaintenance', herstelling: 'booking.serviceRepair',
+  keuring: 'booking.serviceInspection', banden: 'booking.serviceTyres',
+  andere: 'booking.serviceOther',
 };
-const BOOKING_STATUS_LABELS = {
-  pending: 'In afwachting', confirmed: 'Bevestigd',
-  rejected: 'Geweigerd', cancelled: 'Geannuleerd',
+const BOOKING_STATUS_LABEL_KEYS = {
+  pending: 'plan.pending', confirmed: 'plan.confirmed',
+  rejected: 'plan.declined', cancelled: 'plan.cancelled',
 };
 let _bookingsAt = 0;
 let _bookingsBusy = false;
@@ -525,9 +536,9 @@ export async function loadOnlineBookings(force = false) {
     if (!isApiSuccess(r, j)) {
       el.classList.remove('hidden');
       el.innerHTML = `<div class="gp-section">
-        <div class="gp-section-title">Online boekingen</div>
-        <div class="gp-err" role="alert">Boekingen laden mislukt — ${esc(apiErrorMessage(j, 'HTTP ' + r.status))}</div>
-        <div class="gp-actions"><button class="btn-g gp-touch" data-action-click="loadOnlineBookings" data-args-click='[true]'>Opnieuw proberen</button></div>
+        <div class="gp-section-title">${esc(t('plan.onlineBookings'))}</div>
+        <div class="gp-err" role="alert">${esc(t('plan.loadFailed'))} — ${esc(apiErrorMessage(j, 'HTTP ' + r.status))}</div>
+        <div class="gp-actions"><button class="btn-g gp-touch" data-action-click="loadOnlineBookings" data-args-click='[true]'>${esc(t('common.retry'))}</button></div>
       </div>`;
       return;
     }
@@ -538,37 +549,37 @@ export async function loadOnlineBookings(force = false) {
     const shown = [...pending, ...confirmed].slice(0, 20);
     el.classList.remove('hidden');
     el.innerHTML = `<div class="gp-section">
-      <div class="gp-section-title">Online boekingen
-        ${pending.length ? `<span class="badge u68">${pending.length} in afwachting</span>` : ''}</div>
+      <div class="gp-section-title">${esc(t('plan.onlineBookings'))}
+        ${pending.length ? `<span class="badge u68">${esc(t('plan.pendingCount', { count: pending.length }))}</span>` : ''}</div>
       ${shown.length ? shown.map(b => {
         const id = Number(b.booking_id) || 0;
         const isPending = b.status === 'pending';
         return `<div class="gp-section">
           <div class="gp-kv">
-            <div><div class="lbl">Wanneer</div><div>${fmtDate(b.date)} · ${esc(String(b.start || '').slice(0, 5))}${b.end ? '–' + esc(String(b.end).slice(0, 5)) : ''}</div></div>
-            <div><div class="lbl">Status</div><div>${esc(BOOKING_STATUS_LABELS[b.status] || b.status || '—')}</div></div>
-            <div><div class="lbl">Naam</div><div>${esc(b.name || '—')}</div></div>
-            <div><div class="lbl">Contact</div><div>${esc(b.email || '—')}<br>${esc(b.phone || '—')}</div></div>
-            <div><div class="lbl">Nummerplaat</div><div>${esc(b.license_plate || '—')}</div></div>
-            <div><div class="lbl">Waarvoor</div><div>${esc(BOOKING_SERVICE_LABELS[b.service] || b.service || '—')}</div></div>
+            <div><div class="lbl">${esc(t('common.when'))}</div><div>${fmtDate(b.date)} · ${esc(String(b.start || '').slice(0, 5))}${b.end ? '–' + esc(String(b.end).slice(0, 5)) : ''}</div></div>
+            <div><div class="lbl">${esc(t('common.status'))}</div><div>${esc(BOOKING_STATUS_LABEL_KEYS[b.status] ? t(BOOKING_STATUS_LABEL_KEYS[b.status]) : (b.status || '—'))}</div></div>
+            <div><div class="lbl">${esc(t('common.name'))}</div><div>${esc(b.name || '—')}</div></div>
+            <div><div class="lbl">${esc(t('plan.contact'))}</div><div>${esc(b.email || '—')}<br>${esc(b.phone || '—')}</div></div>
+            <div><div class="lbl">${esc(t('plan.plate'))}</div><div>${esc(b.license_plate || '—')}</div></div>
+            <div><div class="lbl">${esc(t('plan.forWhat'))}</div><div>${esc(BOOKING_SERVICE_LABEL_KEYS[b.service] ? t(BOOKING_SERVICE_LABEL_KEYS[b.service]) : (b.service || '—'))}</div></div>
           </div>
-          ${b.notes ? `<div class="gp-plate-hint">Extra info: ${esc(b.notes)}</div>` : ''}
+          ${b.notes ? `<div class="gp-plate-hint">${esc(t('plan.extraInfo'))} ${esc(b.notes)}</div>` : ''}
           <div class="gp-actions">
-            ${isPending ? `<button class="btn-p gp-touch" data-action-click="updateOnlineBooking" data-args-click='[${id},"confirmed",{"$this":1}]'>Bevestigen</button>
-            <button class="btn-g gp-touch" data-action-click="updateOnlineBooking" data-args-click='[${id},"rejected",{"$this":1}]'>Weigeren</button>`
-            : `<button class="btn-g gp-touch" data-action-click="updateOnlineBooking" data-args-click='[${id},"cancelled",{"$this":1}]'>Annuleren</button>`}
+            ${isPending ? `<button class="btn-p gp-touch" data-action-click="updateOnlineBooking" data-args-click='[${id},"confirmed",{"$this":1}]'>${esc(t('plan.confirm'))}</button>
+            <button class="btn-g gp-touch" data-action-click="updateOnlineBooking" data-args-click='[${id},"rejected",{"$this":1}]'>${esc(t('plan.decline'))}</button>`
+            : `<button class="btn-g gp-touch" data-action-click="updateOnlineBooking" data-args-click='[${id},"cancelled",{"$this":1}]'>${esc(t('common.cancel'))}</button>`}
           </div>
         </div>`;
-      }).join('') : '<div class="gp-plate-hint">Geen online boekingsaanvragen in afwachting.</div>'}
+      }).join('') : `<div class="gp-plate-hint">${esc(t('plan.noPendingBookings'))}</div>`}
       ${pending.length + confirmed.length > shown.length
-        ? `<div class="gp-plate-hint">Eerste ${shown.length} van ${pending.length + confirmed.length} getoond.</div>` : ''}
+        ? `<div class="gp-plate-hint">${esc(t('plan.firstShown', { shown: shown.length, total: pending.length + confirmed.length }))}</div>` : ''}
     </div>`;
   } catch (e) {
     el.classList.remove('hidden');
     el.innerHTML = `<div class="gp-section">
-      <div class="gp-section-title">Online boekingen</div>
+      <div class="gp-section-title">${esc(t('plan.onlineBookings'))}</div>
       <div class="gp-err" role="alert">${esc(networkErrorMessage(e))}</div>
-      <div class="gp-actions"><button class="btn-g gp-touch" data-action-click="loadOnlineBookings" data-args-click='[true]'>Opnieuw proberen</button></div>
+      <div class="gp-actions"><button class="btn-g gp-touch" data-action-click="loadOnlineBookings" data-args-click='[true]'>${esc(t('common.retry'))}</button></div>
     </div>`;
   } finally { _bookingsBusy = false; }
 }

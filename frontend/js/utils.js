@@ -5,6 +5,8 @@
  * @module utils
  */
 
+import { t } from './i18n.js';
+
 // ── Validation ──
 
 export function isValidEmailAddress(value) {
@@ -117,33 +119,34 @@ export function woStatusBadge(s) {
     COMPLETED: 'Klaar', INVOICED: 'Gefactureerd', CANCELLED: 'Geannuleerd',
   };
   const cls = classMap[s] || 'u477';
-  const label = labelMap[s] || s || '—';
+  const label = labelMap[s] ? woStatusLabel(s) : (s || '—');
   return `<span class="badge ${cls}">${esc(label)}</span>`;
 }
 
 export function invStatusBadge(s) {
   const map = {
-    'concept': ['inv-concept', 'Concept'],
-    'verstuurd': ['inv-open', 'Verstuurd'],
-    'open': ['inv-open', 'Open'],
-    'betaald': ['inv-paid', 'Betaald'],
-    'vervallen': ['inv-overdue', 'Vervallen'],
-    'deels_betaald': ['inv-open', 'Deels betaald'],
-    'geannuleerd': ['inv-concept', 'Geannuleerd'],
+    'concept': ['inv-concept', 'payment.statusConcept'],
+    'verstuurd': ['inv-open', 'payment.statusSent'],
+    'open': ['inv-open', 'payment.statusOpen'],
+    'betaald': ['inv-paid', 'payment.statusPaid'],
+    'vervallen': ['inv-overdue', 'payment.statusOverdue'],
+    'deels_betaald': ['inv-open', 'payment.statusPartlyPaid'],
+    'geannuleerd': ['inv-concept', 'payment.statusCancelled'],
   };
-  const [cls, label] = map[s] || ['inv-concept', s || '—'];
+  const [cls, labelKey] = map[s] || ['inv-concept', null];
+  const label = labelKey ? t(labelKey) : (s || '—');
   return `<span class="badge ${cls}">${esc(label)}</span>`;
 }
 
 // ── Kanban Column Definitions ──
 
 export const WO_COLS = [
-  { keys: ['NIEUW', 'INGEPLANT', 'OPEN'], label: 'Ontvangen', cls: 'u456' },
-  { keys: ['DIAGNOSE', 'OFFERTE_MAKEN', 'ONDERDELEN_ONTVANGEN', 'WERKEN_GESTART', 'VERDER_WERKEN', 'IN_PROGRESS'], label: 'In Behandeling', cls: 'u479' },
-  { keys: ['WACHT_GOEDKEURING', 'BESTELLEN', 'WACHT_ONDERDELEN', 'ONDERDELEN_BIJ_BESTELLEN', 'WERKEN_IN_PAUZE', 'BIJKOMENDE_DIAGNOSE', 'WAITING_PARTS', 'WAITING_APPROVAL'], label: 'Wacht', cls: 'u455' },
-  { keys: ['AFGEWERKT', 'KWALITEITSCONTROLE', 'KLAAR', 'AFGELEVERD', 'COMPLETED'], label: 'Klaar', cls: 'u443' },
-  { keys: ['GEFACTUREERD', 'BETAALD', 'INVOICED'], label: 'Gefactureerd', cls: 'u453' },
-  { keys: ['GEANNULEERD', 'CANCELLED'], label: 'Geannuleerd', cls: 'u454' },
+  { keys: ['NIEUW', 'INGEPLANT', 'OPEN'], label: 'Ontvangen', labelKey: 'wo.status.OPEN', cls: 'u456' },
+  { keys: ['DIAGNOSE', 'OFFERTE_MAKEN', 'ONDERDELEN_ONTVANGEN', 'WERKEN_GESTART', 'VERDER_WERKEN', 'IN_PROGRESS'], label: 'In Behandeling', labelKey: 'wo.status.IN_PROGRESS', cls: 'u479' },
+  { keys: ['WACHT_GOEDKEURING', 'BESTELLEN', 'WACHT_ONDERDELEN', 'ONDERDELEN_BIJ_BESTELLEN', 'WERKEN_IN_PAUZE', 'BIJKOMENDE_DIAGNOSE', 'WAITING_PARTS', 'WAITING_APPROVAL'], label: 'Wacht', labelKey: 'wo.col.wait', cls: 'u455' },
+  { keys: ['AFGEWERKT', 'KWALITEITSCONTROLE', 'KLAAR', 'AFGELEVERD', 'COMPLETED'], label: 'Klaar', labelKey: 'wo.status.COMPLETED', cls: 'u443' },
+  { keys: ['GEFACTUREERD', 'BETAALD', 'INVOICED'], label: 'Gefactureerd', labelKey: 'wo.status.INVOICED', cls: 'u453' },
+  { keys: ['GEANNULEERD', 'CANCELLED'], label: 'Geannuleerd', labelKey: 'wo.status.CANCELLED', cls: 'u454' },
 ];
 
 // ── WO Status Definitions ──
@@ -153,13 +156,13 @@ export const WO_COLS = [
 // color = de tekstkleur daarvan). De werkbrug-badge gebruikt cls;
 // zonder deze velden bleef de badge kleurloos.
 export const WO_STATUSES = [
-  { code: 'OPEN', label: 'Ontvangen', color: '#1d4ed8', cls: 'u463' },
-  { code: 'WAITING_APPROVAL', label: 'Wacht goedkeuring', color: '#c2410c', cls: 'u492' },
-  { code: 'IN_PROGRESS', label: 'In behandeling', color: '#ca8a04', cls: 'u489' },
-  { code: 'WAITING_PARTS', label: 'Wacht onderdelen', color: '#a16207', cls: 'u491' },
-  { code: 'COMPLETED', label: 'Afgewerkt', color: '#15803d', cls: 'u471' },
-  { code: 'INVOICED', label: 'Gefactureerd', color: '#065f46', cls: 'u459' },
-  { code: 'CANCELLED', label: 'Geannuleerd', color: '#b91c1c', cls: 'u179' },
+  { code: 'OPEN', labelKey: 'wo.select.OPEN', label: 'Ontvangen', color: '#1d4ed8', cls: 'u463' },
+  { code: 'WAITING_APPROVAL', labelKey: 'wo.select.WAITING_APPROVAL', label: 'Wacht goedkeuring', color: '#c2410c', cls: 'u492' },
+  { code: 'IN_PROGRESS', labelKey: 'wo.select.IN_PROGRESS', label: 'In behandeling', color: '#ca8a04', cls: 'u489' },
+  { code: 'WAITING_PARTS', labelKey: 'wo.select.WAITING_PARTS', label: 'Wacht onderdelen', color: '#a16207', cls: 'u491' },
+  { code: 'COMPLETED', labelKey: 'wo.select.COMPLETED', label: 'Afgewerkt', color: '#15803d', cls: 'u471' },
+  { code: 'INVOICED', labelKey: 'wo.select.INVOICED', label: 'Gefactureerd', color: '#065f46', cls: 'u459' },
+  { code: 'CANCELLED', labelKey: 'wo.select.CANCELLED', label: 'Geannuleerd', color: '#b91c1c', cls: 'u179' },
 ];
 
 export const WO_STATUS_SEQUENCE = [
@@ -189,7 +192,12 @@ const WO_STATUS_LABELS = {
   COMPLETED: 'Klaar', INVOICED: 'Gefactureerd', CANCELLED: 'Geannuleerd',
 };
 export function woStatusLabel(code) {
-  return WO_STATUS_LABELS[code] || code || '—';
+  if (!code) return '—';
+  const key = 'wo.status.' + code;
+  const translated = t(key);
+  // t() geeft de sleutel zelf terug als hij nergens bestaat:
+  // dan de NL-map / kale code als fallback.
+  return translated !== key ? translated : (WO_STATUS_LABELS[code] || code);
 }
 
 export function woStatusLevel(code) {

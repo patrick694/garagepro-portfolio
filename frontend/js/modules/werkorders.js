@@ -9,6 +9,7 @@ import { API, token, allWO, allKlanten, allFacturen, allBestellingen, DATA, setA
 import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
 import { esc, fmtDate, fmtEur, plateHTML, woStatusBadge, woStatusLabel, invStatusBadge, WO_COLS, WO_STATUSES, WO_STATUS_SEQUENCE, woStatusLevel, WO_STATUS_SELECT_CLASS } from '../utils.js';
 import { beErrorMessage, copyText, guardStart, guardEnd, pick, carpassBadge, carpassStatusOf } from './wetgeving.js';
+import { t } from '../i18n.js';
 
 let woFilter = '', woStatusFilter = '';
 let woView = 'kanban';
@@ -18,18 +19,18 @@ const LABOR_VAT = 21;
 export function renderWerkorders(list) {
   const wos = list || allWO;
   const total = wos.length;
-  document.getElementById('wo-subtitle').textContent = `${total} ${total === 1 ? 'werkorder' : 'werkorders'}`;
+  document.getElementById('wo-subtitle').textContent = t(total === 1 ? 'wo.countOne' : 'wo.countMany', { count: total });
 
   let html = '';
   WO_COLS.forEach(col => {
     let colWOs = wos.filter(w => col.keys.includes(w.status));
     html += `<div class="k-col u370">
       <div class="u72">
-        <span class="u308">${col.label}</span>
+        <span class="u308">${esc(col.labelKey ? t(col.labelKey) : col.label)}</span>
         <span class="${col.cls}">${colWOs.length}</span>
       </div>`;
     if (colWOs.length === 0) {
-      html += `<div class="u393">Leeg</div>`;
+      html += `<div class="u393">${esc(t('wo.empty'))}</div>`;
     } else {
       colWOs.slice(0,10).forEach(w => {
         const plate = w.vehicle_info || w.license_plate || '';
@@ -52,7 +53,7 @@ export function renderWerkorders(list) {
 
   const kanban = document.getElementById('wo-kanban');
   const listEl = document.getElementById('wo-list');
-  kanban.innerHTML = html || '<div class="u95">Geen werkorders</div>';
+  kanban.innerHTML = html || `<div class="u95">${esc(t('wo.none'))}</div>`;
   if (listEl) {
     const rows = wos.map(w => `<tr data-action-click="openWO" data-args-click='[${w.id}]' class="u27">
       <td class="u401">${esc(w.workorder_number)}</td>
@@ -63,13 +64,13 @@ export function renderWerkorders(list) {
       <td class="u400">${esc(w.description ? w.description.substring(0, 60) : '—')}</td>
     </tr>`).join('');
     listEl.innerHTML = wos.length
-      ? `<table class="u424"><thead><tr class="u412"><th class="u25">Nummer</th><th class="u25">Klant</th><th class="u25">Voertuig</th><th class="u25">Status</th><th class="u25">Datum</th><th class="u25">Omschrijving</th></tr></thead><tbody>${rows}</tbody></table>`
-      : '<div class="u95">Geen werkorders</div>';
+      ? `<table class="u424"><thead><tr class="u412"><th class="u25">${esc(t('wo.colNumber'))}</th><th class="u25">${esc(t('common.customer'))}</th><th class="u25">${esc(t('common.vehicle'))}</th><th class="u25">${esc(t('common.status'))}</th><th class="u25">${esc(t('common.date'))}</th><th class="u25">${esc(t('common.description'))}</th></tr></thead><tbody>${rows}</tbody></table>`
+      : `<div class="u95">${esc(t('wo.none'))}</div>`;
   }
   kanban.style.display = woView === 'kanban' ? 'flex' : 'none';
   if (listEl) listEl.style.display = woView === 'list' ? 'block' : 'none';
   const btn = document.getElementById('wo-view-btn');
-  if (btn) btn.textContent = woView === 'kanban' ? 'Lijst' : 'Kanban';
+  if (btn) btn.textContent = woView === 'kanban' ? t('wo.list') : t('wo.kanban');
 }
 
 export function toggleWOView() {
@@ -91,9 +92,9 @@ export async function openWO(id) {
   const seq = ++_woDetailSeq;
   const wo = allWO.find(w => w.id == id);
   const mo = document.getElementById('mo-wo');
-  document.getElementById('mo-wo-content').innerHTML = `<div class="u42"><div class="spin u30"></div>Laden…</div>`;
+  document.getElementById('mo-wo-content').innerHTML = `<div class="u42"><div class="spin u30"></div>${esc(t('common.loading'))}</div>`;
   window.openModal('mo-wo');
-  if (!wo) { document.getElementById('mo-wo-content').innerHTML = '<div class="u70">Werkorder niet gevonden.</div>'; return; }
+  if (!wo) { document.getElementById('mo-wo-content').innerHTML = `<div class="u70">${esc(t('wo.notFound'))}</div>`; return; }
 
   const [linesResp] = await Promise.all([
     apiFetchMeta(`workorder-lines?workorder_id=${id}&per_page=100`),
@@ -111,7 +112,7 @@ export async function openWO(id) {
     ? WO_STATUSES
     : [{ code: wo.status, label: woStatusLabel(wo.status), legacy: true }, ...WO_STATUSES]
   ).map(s =>
-    `<option value="${esc(s.code)}" ${wo.status===s.code?'selected':''}${s.legacy?' disabled':''}>${esc(s.label)}</option>`
+    `<option value="${esc(s.code)}" ${wo.status===s.code?'selected':''}${s.legacy?' disabled':''}>${esc(s.labelKey ? t(s.labelKey) : s.label)}</option>`
   ).join('');
   const _scls = WO_STATUS_SELECT_CLASS[wo.status] || 'u540';
 

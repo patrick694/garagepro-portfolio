@@ -13,13 +13,14 @@ import {
   peppolBadge, peppolStatusOf,
 } from './wetgeving.js';
 import { renderQr } from '../qr.js';
+import { t } from '../i18n.js';
 
 export function renderFacturen(list) {
   const fact = list || allFacturen;
   const open = fact.filter(f => ['concept','open','verstuurd','vervallen','deels_betaald'].includes(f.payment_status));
   const openTotal = open.reduce((s,f) => s + parseFloat(f.total_amount||f.total||0), 0);
   loadPeppolInbox();
-  document.getElementById('fact-subtitle').textContent = `${fact.length} ${fact.length === 1 ? 'factuur' : 'facturen'} \xb7 Open: ${fmtEur(openTotal)}`;
+  document.getElementById('fact-subtitle').textContent = t('inv.subtitle', { count: fact.length, unit: t(fact.length === 1 ? 'inv.unitOne' : 'inv.unitMany'), amount: fmtEur(openTotal) });
 
   document.getElementById('fact-tbody').innerHTML = fact.length ? fact.map(f => `
     <tr class="u27" data-action-click="openFactuurDetail" data-args-click='[${f.id}]'>
@@ -35,7 +36,7 @@ export function renderFacturen(list) {
         <button class="btn-g u58" data-action-click="downloadFactuurPdf" data-args-click='[${f.id},{"$event":1}]'>PDF</button>
         <button class="btn-g u299" data-action-click="sendFactuurEmail" data-args-click='[${f.id},{"$event":1}]' title="Stuur factuur per e-mail">E-mail</button>
       </td>
-    </tr>`).join('') : '<tr><td colspan="9" class="u7">Geen facturen</td></tr>';
+    </tr>`).join('') : `<tr><td colspan="9" class="u7">${esc(t('inv.none'))}</td></tr>`;
 }
 
 export function filterFacturen(s) {
@@ -153,7 +154,7 @@ export async function openFactuurDetail(id) {
             <td class="u31">${fmtEur(l.unit_price)}</td>
             <td class="u413">${parseFloat(l.vat_percentage ?? 21).toFixed(0)}%</td>
             <td class="u416">${fmtEur(l.total)}</td>
-          </tr>`).join('') : '<tr><td colspan="5" class="u405">Geen factuurlijnen</td></tr>'}
+          </tr>`).join('') : `<tr><td colspan="5" class="u405">${esc(t('inv.noLines'))}</td></tr>`}
         </tbody>
         <tfoot>
           <tr><td colspan="4" class="u145">Subtotaal</td><td class="u147">${fmtEur(sub)}</td></tr>

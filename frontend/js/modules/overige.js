@@ -19,6 +19,7 @@ import {
   initials, avatarColor, isValidEmailAddress, invStatusBadge, csvCell,
 } from '../utils.js';
 import { beErrorMessage, downloadResponseBlob, guardStart, guardEnd, pick } from './wetgeving.js';
+import { t } from '../i18n.js';
 
 /* ──── local state ──── */
 let _editLevId = null;
@@ -35,7 +36,7 @@ export function renderKasboek() {
   const totIn  = inkomsten.reduce((s,k) => s + parseFloat(k.amount||k.credit||0), 0);
   const totUit = uitgaven.reduce((s,k) => s + parseFloat(k.amount||k.debit||0), 0);
 
-  document.getElementById('kas-subtitle').textContent = `${kas.length} boekingen · Netto: ${fmtEur(totIn-totUit)}`;
+  document.getElementById('kas-subtitle').textContent = t('cash.subtitle', { count: kas.length, amount: fmtEur(totIn-totUit) });
 
   document.getElementById('kas-tbody').innerHTML = kas.length ? kas.slice(0,50).map(k => {
     const isIn = ['in','income','ontvangst','credit'].includes((k.transaction_type||k.type||'').toLowerCase());
@@ -43,17 +44,17 @@ export function renderKasboek() {
     return `<tr>
       <td class="u8">${fmtDate(k.date||k.transaction_date||k.created_at)}</td>
       <td class="u28">${esc(k.description||k.memo||'\u2014')}</td>
-      <td>${isIn ? '<span class="badge u32">Ontvangst</span>' : '<span class="badge u34">Uitgave</span>'}</td>
+      <td>${isIn ? `<span class="badge u32">${esc(t('common.income'))}</span>` : `<span class="badge u34">${esc(t('common.expense'))}</span>`}</td>
       <td class="${isIn ? 'u342' : 'u345'}">${isIn?'+':'-'}${fmtEur(amt)}</td>
       <td class="u8">${esc(k.reference||k.invoice_number||'\u2014')}</td>
     </tr>`;
-  }).join('') : '<tr><td colspan="5" class="u7">Geen boekingen</td></tr>';
+  }).join('') : `<tr><td colspan="5" class="u7">${esc(t('cash.none'))}</td></tr>`;
 
   document.getElementById('kas-summary').innerHTML = `
-    <div class="sec u47">Samenvatting</div>
-    <div class="u107"><span class="u8">Ontvangsten</span><span class="u342">${fmtEur(totIn)}</span></div>
-    <div class="u107"><span class="u8">Uitgaven</span><span class="u345">${fmtEur(totUit)}</span></div>
-    <div class="u246"><span class="u307">Netto</span><span class="u352">${fmtEur(totIn-totUit)}</span></div>`;
+    <div class="sec u47">${esc(t('common.summary'))}</div>
+    <div class="u107"><span class="u8">${esc(t('common.incomes'))}</span><span class="u342">${fmtEur(totIn)}</span></div>
+    <div class="u107"><span class="u8">${esc(t('common.expenses'))}</span><span class="u345">${fmtEur(totUit)}</span></div>
+    <div class="u246"><span class="u307">${esc(t('common.net'))}</span><span class="u352">${fmtEur(totIn-totUit)}</span></div>`;
 }
 
 export async function saveKasboekEntry() {
@@ -63,8 +64,8 @@ export async function saveKasboekEntry() {
 
   const bedrag = parseFloat(document.getElementById('kas-bedrag').value);
   const omschr = document.getElementById('kas-omschr').value.trim();
-  if (!bedrag || bedrag <= 0) { errEl.textContent = 'Voer een geldig bedrag in'; errEl.style.display = 'block'; return; }
-  if (!omschr) { errEl.textContent = 'Omschrijving is verplicht'; errEl.style.display = 'block'; return; }
+  if (!bedrag || bedrag <= 0) { errEl.textContent = t('cash.invalidAmount'); errEl.style.display = 'block'; return; }
+  if (!omschr) { errEl.textContent = t('cash.descRequired'); errEl.style.display = 'block'; return; }
 
   const datum = document.getElementById('kas-datum').value || new Date().toISOString().slice(0,10);
   const payload = {
@@ -77,7 +78,7 @@ export async function saveKasboekEntry() {
   };
   Object.keys(payload).forEach(k => payload[k] === undefined && delete payload[k]);
 
-  btn.disabled = true; btn.textContent = 'Boeken\u2026';
+  btn.disabled = true; btn.textContent = t('cash.booking');
   try {
     const r = await apiFetchRaw(`${API}/cashbook`, {
       method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
@@ -103,7 +104,7 @@ export async function saveKasboekEntry() {
     errEl.textContent = networkErrorMessage(e);
     errEl.style.display = 'block';
   }
-  btn.disabled = false; btn.textContent = 'Boeken';
+  btn.disabled = false; btn.textContent = t('cash.book');
 }
 
 export async function exportKasboekCODA() {
@@ -127,7 +128,7 @@ export async function exportKasboekCODA() {
 export function renderVoorraad(list) {
   const vr = list || DATA.voorraad || [];
   const low = vr.filter(a => parseFloat(a.quantity||a.stock_quantity||0) < parseFloat(a.min_quantity||a.minimum_quantity||0));
-  document.getElementById('vr-subtitle').textContent = `${vr.length} artikelen \u00b7 ${low.length} onder minimumdrempel`;
+  document.getElementById('vr-subtitle').textContent = t('stock.subtitle', { count: vr.length, low: low.length });
 
   document.getElementById('vr-tbody').innerHTML = vr.length ? vr.map(a => {
     const qty = parseFloat(a.quantity||a.stock_quantity||0);
@@ -145,7 +146,7 @@ export function renderVoorraad(list) {
       <td class="u12">${fmtEur(a.sell_price||a.sale_price||a.selling_price)}</td>
       <td>${status}</td>
     </tr>`;
-  }).join('') : '<tr><td colspan="9" class="u7">Geen artikelen</td></tr>';
+  }).join('') : `<tr><td colspan="9" class="u7">${esc(t('stock.none'))}</td></tr>`;
 }
 
 export function filterVoorraad(q) {
@@ -177,7 +178,7 @@ export async function saveNewArtikel() {
   const minQty = parseFloat(document.getElementById('nar-min').value) || 0;
   const purchase = document.getElementById('nar-inkoop').value ? parseFloat(document.getElementById('nar-inkoop').value) : null;
   const sell = document.getElementById('nar-verkoop').value ? parseFloat(document.getElementById('nar-verkoop').value) : null;
-  if (!naam) { errEl.textContent = 'Omschrijving is verplicht'; errEl.style.display = 'block'; return; }
+  if (!naam) { errEl.textContent = t('cash.descRequired'); errEl.style.display = 'block'; return; }
   if (qty < 0 || minQty < 0) { errEl.textContent = 'Voorraad en minimumvoorraad mogen niet negatief zijn'; errEl.style.display = 'block'; return; }
   if (purchase !== null && purchase < 0) { errEl.textContent = 'Inkoopprijs mag niet negatief zijn'; errEl.style.display = 'block'; return; }
   if (sell !== null && sell < 0) { errEl.textContent = 'Verkoopprijs mag niet negatief zijn'; errEl.style.display = 'block'; return; }
@@ -227,7 +228,7 @@ let _selectedLevId = null;
 
 export function renderLeveranciers(list) {
   const levs = list || allLeveranciers;
-  document.getElementById('lev-subtitle').textContent = `${levs.length} leveranciers`;
+  document.getElementById('lev-subtitle').textContent = t('suppliers.subtitle', { count: levs.length });
   document.getElementById('lev-list-header').textContent = `Leveranciers (${levs.length})`;
 
   document.getElementById('lev-list').innerHTML = (levs.length
@@ -239,7 +240,7 @@ export function renderLeveranciers(list) {
     </div>`).join('')
       + (levs.length > 100
         ? `<div class="u69">Eerste 100 van ${levs.length} — verfijn je zoekopdracht</div>` : '')
-    : '<div class="u69">Geen leveranciers gevonden</div>');
+    : `<div class="u69">${esc(t('suppliers.none'))}</div>`);
 
   if (!list) {
     const keep = levs.find(l => l.id == _selectedLevId);
@@ -248,7 +249,7 @@ export function renderLeveranciers(list) {
     else {
       _selectedLevId = null;
       document.getElementById('lev-detail').innerHTML =
-        '<div class="u69">Geen leveranciers — maak er een aan met “+ Leverancier”.</div>';
+        `<div class="u69">${esc(t('suppliers.empty'))}</div>`;
     }
   }
 }
@@ -423,7 +424,7 @@ export async function saveEditLeverancier() {
 export function renderBestellingen(list) {
   const best = list || allBestellingen;
   const open = best.filter(b => !['DELIVERED','CANCELLED','AFGEHANDELD','COMPLETED','GEANNULEERD','received','cancelled'].includes(b.status));
-  document.getElementById('best-subtitle').textContent = `${best.length} bestellingen \u00b7 ${open.length} openstaand`;
+  document.getElementById('best-subtitle').textContent = t('orders.subtitle', { count: best.length, open: open.length });
 
   const statusMap = {CONCEPT:'Aangevraagd',ORDERED:'Besteld',PARTIALLY_DELIVERED:'Gedeeltelijk',PARTIALLY_DELIVERED:'Gedeeltelijk',DELIVERED:'Ontvangen',GELEVERD:'Ontvangen',CANCELLED:'Geannuleerd',GEANNULEERD:'Geannuleerd',AFGEHANDELD:'Afgehandeld',COMPLETED:'Afgehandeld',draft:'Aangevraagd',ordered:'Besteld',partial:'Gedeeltelijk',received:'Ontvangen',cancelled:'Geannuleerd'};
   const statusClass = {CONCEPT:'u490',ORDERED:'u473',PARTIALLY_DELIVERED:'u485',DELIVERED:'u32',GELEVERD:'u32',CANCELLED:'u34',GEANNULEERD:'u34',AFGEHANDELD:'u177',COMPLETED:'u177',draft:'u490',ordered:'u473',partial:'u485',received:'u32',cancelled:'u34'};
@@ -439,7 +440,7 @@ export function renderBestellingen(list) {
       <td><span class="badge ${statusClass[st]||''}">${esc(statusMap[st]||st)}</span></td>
       <td><button class="btn-g u58" data-action-click="openBestelling" data-args-click='[${b.id}]'>Detail</button></td>
     </tr>`;
-  }).join('') : '<tr><td colspan="7" class="u7">Geen bestellingen</td></tr>';
+  }).join('') : `<tr><td colspan="7" class="u7">${esc(t('orders.none'))}</td></tr>`;
 }
 
 export function filterBestellingen(s) {
@@ -569,7 +570,7 @@ export async function updateBestStatus(id, newStatus, btn) {
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 export function renderPersoneel() {
   const pers = DATA.personeel || [];
-  document.getElementById('pers-subtitle').textContent = `${pers.length} medewerkers`;
+  document.getElementById('pers-subtitle').textContent = t('staff.subtitle', { count: pers.length });
 
   document.getElementById('pers-grid').innerHTML = pers.length ? pers.map((p,i) => `
     <div class="card u394">
@@ -583,7 +584,7 @@ export function renderPersoneel() {
         <span class="badge u32">Actief</span>
         <button class="btn-g u58" data-action-click="openPersDetail" data-args-click='[${p.id}]'>Profiel</button>
       </div>
-    </div>`).join('') : '<div class="u143">Geen medewerkers gevonden</div>';
+    </div>`).join('') : `<div class="u143">${esc(t('staff.none'))}</div>`;
 }
 
 export function openNewMedewerker() {
@@ -669,11 +670,11 @@ export function openPersDetail(id) {
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 export function renderVervangwagens() {
   const vcs = DATA.vervangwagens || [];
-  document.getElementById('vc-subtitle').textContent = `${vcs.length} vervangwagens`;
+  document.getElementById('vc-subtitle').textContent = t('replacement.subtitle', { count: vcs.length });
 
   const gridEl = document.getElementById('vc-grid');
   if (vcs.length === 0) {
-    gridEl.innerHTML = '<div class="u90">Geen vervangwagens gevonden</div>';
+    gridEl.innerHTML = `<div class="u90">${esc(t('replacement.none'))}</div>`;
     return;
   }
   gridEl.innerHTML = vcs.map(v => {
@@ -801,7 +802,7 @@ export async function saveNewReservering() {
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 export function renderContracten() {
   const cons = DATA.contracten || [];
-  document.getElementById('con-subtitle').textContent = `${cons.length} contracten`;
+  document.getElementById('con-subtitle').textContent = t('contracts.subtitle', { count: cons.length });
 
   document.getElementById('con-tbody').innerHTML = cons.length ? cons.map(c => {
     const active = ['active','actief'].includes((c.status||'').toLowerCase()) || c.is_active == 1;
@@ -815,7 +816,7 @@ export function renderContracten() {
       <td class="u12">${fmtEur(c.amount||c.annual_value||c.yearly_value||c.value)}</td>
       <td>${active ? '<span class="badge u32">Actief</span>' : '<span class="badge u34">Vervallen</span>'}</td>
     </tr>`;
-  }).join('') : '<tr><td colspan="8" class="u7">Geen contracten</td></tr>';
+  }).join('') : `<tr><td colspan="8" class="u7">${esc(t('contracts.none'))}</td></tr>`;
 }
 
 export function openNewContract() {
@@ -897,7 +898,7 @@ export async function saveNewContract() {
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 export function renderFleet() {
   const fleet = DATA.fleet || [];
-  document.getElementById('fleet-subtitle').textContent = `${fleet.length} vlootvoertuigen`;
+  document.getElementById('fleet-subtitle').textContent = t('fleet.subtitle', { count: fleet.length });
 
   document.getElementById('fleet-tbody').innerHTML = fleet.length ? fleet.map(f => `
     <tr>
@@ -907,7 +908,7 @@ export function renderFleet() {
       <td class="u79">${f.mileage ? parseInt(f.mileage).toLocaleString()+' km' : '\u2014'}</td>
       <td class="u304">${fmtEur((parseFloat(f.monthly_fuel||0)+parseFloat(f.monthly_maintenance||0)+parseFloat(f.monthly_insurance||0)+parseFloat(f.monthly_depreciation||0)).toFixed(2))}</td>
       <td><span class="badge ${f.status==='onderhoud' ? 'u34' : f.status==='inactief' ? 'u477' : 'u32'}">${esc(((f.status||'actief')+'').replace(/^./, ch => ch.toUpperCase()))}</span></td>
-    </tr>`).join('') : '<tr><td colspan="6" class="u7">Geen vlootvoertuigen</td></tr>';
+    </tr>`).join('') : `<tr><td colspan="6" class="u7">${esc(t('fleet.none'))}</td></tr>`;
 }
 
 export function openNewVlootvoertuig() {
@@ -977,10 +978,10 @@ export function renderCarHotel() {
   const sub  = document.getElementById('ch-subtitle');
   const vrij  = spots.filter(s => s.status === 'vrij').length;
   const bezet = spots.filter(s => s.status !== 'vrij').length;
-  if (sub) sub.textContent = `${spots.length} plaatsen \u00b7 ${vrij} vrij \u00b7 ${bezet} bezet`;
+  if (sub) sub.textContent = t('carhotel.subtitleCount', { count: spots.length, free: vrij, occupied: bezet });
   if (!grid) return;
   if (spots.length === 0) {
-    grid.innerHTML = '<div class="u193">Geen Car Hotel plaatsen gevonden</div>';
+    grid.innerHTML = `<div class="u193">${esc(t('carhotel.none'))}</div>`;
     return;
   }
   grid.innerHTML = spots.map(s => {
@@ -991,12 +992,12 @@ export function renderCarHotel() {
     return `<div class="card u22 ${borderCls}">
       <div class="u244">
         <div class="u353">${typeIcon} ${esc(s.number)}</div>
-        <span class="badge ${badgeCls}">${isVrij ? 'Vrij' : 'Bezet'}</span>
+        <span class="badge ${badgeCls}">${esc(isVrij ? t('carhotel.free') : t('carhotel.occupied'))}</span>
       </div>
-      <div class="u77">${esc(s.type==='binnen'?'Binnenopslag':'Buitenopslag')}</div>
+      <div class="u77">${esc(s.type==='binnen' ? t('carhotel.indoor') : t('carhotel.outdoor'))}</div>
       ${s.customer_name ? `<div class="u340">${esc(s.customer_name)}</div>` : ''}
       ${s.vehicle_info ? `<div class="u79">${esc(s.vehicle_info)}</div>` : ''}
-      ${s.occupied_since ? `<div class="u272">Ingenomen: ${fmtDate(s.occupied_since)}</div>` : ''}
+      ${s.occupied_since ? `<div class="u272">${esc(t('carhotel.takenSince'))} ${fmtDate(s.occupied_since)}</div>` : ''}
       <div class="u367">
         <span class="u305">${fmtEur(s.price)}/seizoen</span>
         <button class="btn-g u78" data-action-click="openCarHotelSpot" data-args-click='[${s.id},${isVrij?1:0}]'>${isVrij ? 'Innemen' : 'Detail'}</button>
@@ -1088,7 +1089,7 @@ export function openCarHotelSpot(id, isVrij) {
         <span class="badge u180">Bezet</span>
       </div>
       <div class="u54">
-        <div><div class="lbl">Type</div><div>${esc(s.type==='binnen'?'Binnenopslag':'Buitenopslag')}</div></div>
+        <div><div class="lbl">Type</div><div>${esc(s.type==='binnen' ? t('carhotel.indoor') : t('carhotel.outdoor'))}</div></div>
         <div><div class="lbl">Prijs</div><div class="u29">${fmtEur(s.price)}/seizoen</div></div>
         <div><div class="lbl">Klant</div><div class="u12">${esc(s.customer_name||'\u2014')}</div></div>
         <div><div class="lbl">Voertuig</div><div>${esc(s.vehicle_info||'\u2014')}</div></div>
@@ -1108,11 +1109,11 @@ export function openCarHotelSpot(id, isVrij) {
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 export function renderGarageregister() {
   const gr = DATA.garageregister || [];
-  document.getElementById('gr-subtitle').textContent = `Officieel register \u2014 ${gr.length} items`;
+  document.getElementById('gr-subtitle').textContent = t('register.subtitleCount', { count: gr.length });
 
   const regNr = (g, i) => pick(g, ['register_number', 'sequence_number', 'volgnummer', 'number']) ?? g.id ?? (i + 1);
   document.getElementById('gr-subtitle').textContent =
-    `Officieel register \u2014 ${gr.length} items${gr.length > 100 ? ' (eerste 100 getoond, export bevat alles)' : ''}`;
+    t('register.subtitleCount', { count: gr.length }) + (gr.length > 100 ? t('register.first100') : '');
   document.getElementById('gr-tbody').innerHTML = gr.length ? gr.slice(0,100).map((g, i) => {
     const isOut = g.date_out || g.departure_date || g.returned_at || g.checkout_date;
     return `<tr>
@@ -1123,9 +1124,9 @@ export function renderGarageregister() {
       <td class="u4">${esc(g.description||g.reason||g.workorder_number||'\u2014')}</td>
       <td class="u4">${esc(g.invoice_number||'\u2014')}</td>
       <td class="u4">${fmtDate(g.date_out||g.expected_completion||g.expected_ready)}</td>
-      <td><span class="badge ${isOut ? 'u32' : 'u68'}">${isOut ? 'Afgeleverd \u2705' : 'Aanwezig'}</span></td>
+      <td><span class="badge ${isOut ? 'u32' : 'u68'}">${esc(isOut ? t('register.delivered') : t('register.present'))}</span></td>
     </tr>`;
-  }).join('') : '<tr><td colspan="8" class="u7">Geen garageregister items</td></tr>';
+  }).join('') : `<tr><td colspan="8" class="u7">${esc(t('register.none'))}</td></tr>`;
 }
 
 /* Statistieken-rendering staat in modules/statistieken.js (updateStats);

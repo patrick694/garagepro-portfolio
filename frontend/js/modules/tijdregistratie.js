@@ -9,6 +9,7 @@ import { API, token, allWO, DATA } from '../state.js';
 import { apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
 import { esc, fmtDate, csvCell } from '../utils.js';
 import { addLaborLine } from './werkbrug.js';
+import { t } from '../i18n.js';
 
 // ──── Stopwatch state ────
 let swRunning   = false;
@@ -24,7 +25,7 @@ let swPauseLog  = [];
 export function renderTijdregistratie() {
   const tijd = DATA.tijd || [];
   const totalHours = tijd.reduce((s,t) => s + parseFloat(t.total_hours||t.duration||t.hours||0), 0);
-  document.getElementById('tijd-subtitle').textContent = `${tijd.length} registraties \xb7 ${totalHours.toFixed(1)}u totaal`;
+  document.getElementById('tijd-subtitle').textContent = t('time.subtitle', { count: tijd.length, hours: totalHours.toFixed(1) });
 
   document.getElementById('tijd-tbody').innerHTML = tijd.length ? tijd.slice(0,50).map(t => `
     <tr>
@@ -35,7 +36,7 @@ export function renderTijdregistratie() {
       <td class="u4">${t.start_time ? esc(String(t.start_time).slice(0,5)) : '\u2014'}</td>
       <td class="u4">${t.end_time ? esc(String(t.end_time).slice(0,5)) : '\u2014'}</td>
       <td class="u129">${parseFloat(t.total_hours||t.duration||t.hours||0).toFixed(1)}u</td>
-    </tr>`).join('') : '<tr><td colspan="7" class="u7">Geen tijdregistraties</td></tr>';
+    </tr>`).join('') : `<tr><td colspan="7" class="u7">${esc(t('time.none'))}</td></tr>`;
 
   if (!swRunning) swInitDropdowns();
 }
@@ -80,7 +81,7 @@ export function swStart() {
   errEl.style.display = 'none';
   const empId = document.getElementById('sw-emp').value;
   if (!empId) {
-    errEl.textContent = 'Selecteer eerst een medewerker.';
+    errEl.textContent = t('time.selectEmployee');
     errEl.style.display = 'block'; return;
   }
 
@@ -97,7 +98,7 @@ export function swStart() {
     }
     swPaused = false;
     swStartTime = Date.now();
-    document.getElementById('sw-status').textContent = 'Actief \u25cf';
+    document.getElementById('sw-status').textContent = t('common.activeDot');
     document.getElementById('sw-status').style.color = '#16a34a';
     document.getElementById('sw-btn-start').style.display = 'none';
     document.getElementById('sw-btn-pause').style.display = 'flex';
@@ -117,7 +118,7 @@ export function swStart() {
   swInterval = setInterval(swTick, 500);
 
   document.getElementById('sw-display').style.color = '#e8e0cc';
-  document.getElementById('sw-status').textContent  = 'Actief \u25cf';
+  document.getElementById('sw-status').textContent  = t('common.activeDot');
   document.getElementById('sw-status').style.color  = '#16a34a';
   document.getElementById('sw-btn-start').style.display = 'none';
   document.getElementById('sw-btn-pause').style.display = 'flex';
@@ -131,10 +132,10 @@ export function swPause() {
   swElapsed   += Math.floor((Date.now() - swStartTime) / 1000);
   swPaused     = true;
   swPauseStart = new Date();
-  document.getElementById('sw-status').textContent = '\u23f8 Pauze (lunch)';
+  document.getElementById('sw-status').textContent = t('time.pauseLunch');
   document.getElementById('sw-status').style.color = '#f59e0b';
   document.getElementById('sw-display').style.color = '#f59e0b';
-  document.getElementById('sw-btn-start').textContent = '\u25b6 Hervatten';
+  document.getElementById('sw-btn-start').textContent = '\u25b6 ' + t('common.resume');
   document.getElementById('sw-btn-start').style.background = '#1d4ed8';
   document.getElementById('sw-btn-start').style.display = 'flex';
   document.getElementById('sw-btn-pause').style.display = 'none';
@@ -190,7 +191,7 @@ export async function swStop() {
 
   const stopBtn = document.getElementById('sw-btn-stop');
   const origTxt = stopBtn.textContent;
-  stopBtn.disabled = true; stopBtn.textContent = 'Opslaan\u2026';
+  stopBtn.disabled = true; stopBtn.textContent = t('common.saving');
 
   try {
     const r = await apiFetchRaw(`${API}/time-entries`, {
@@ -235,7 +236,7 @@ export function swReset() {
 
   document.getElementById('sw-display').textContent = '00:00:00';
   document.getElementById('sw-display').style.color  = '#e8e0cc';
-  document.getElementById('sw-status').textContent   = 'Gestopt';
+  document.getElementById('sw-status').textContent   = t('common.stopped');
   document.getElementById('sw-status').style.color   = '#555';
   document.getElementById('sw-pause-log').style.display = 'none';
   document.getElementById('sw-btn-start').textContent   = '\u25b6 Start';

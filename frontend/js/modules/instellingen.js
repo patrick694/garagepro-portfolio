@@ -9,6 +9,7 @@
 import { API, token, DATA } from '../state.js';
 import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
 import { esc, fmtDate, isValidEmailAddress } from '../utils.js';
+import { t } from '../i18n.js';
 
 let instInitialized = false;
 let _editGebId = null;
@@ -33,10 +34,11 @@ export function showInstTab(tab, el) {
     el.style.borderLeft = '3px solid #D4AF37';
   }
   const c = document.getElementById('inst-content');
-  c.innerHTML = '<div class="u398"><div class="spin u30"></div>Laden\u2026</div>';
+  c.innerHTML = `<div class="u398"><div class="spin u30"></div>${esc(t('common.loading'))}</div>`;
   if (tab === 'profiel')       renderInstProfiel();
   else if (tab === 'gebruikers') renderInstGebruikers();
   else if (tab === 'facturatie') renderInstFacturatie();
+  else if (tab === 'boeken')     renderInstBooking();
   else if (tab === 'email')      renderInstEmail();
   else if (tab === 'automatie')  renderInstAutomatie();
   else if (tab === 'integraties') renderInstIntegraties();
@@ -49,34 +51,34 @@ export function showInstTab(tab, el) {
 // ──── Profiel ────
 async function renderInstProfiel() {
   const el = document.getElementById('inst-content');
-  el.innerHTML = '<div class="u42"><div class="spin u30"></div>Laden\u2026</div>';
+  el.innerHTML = `<div class="u42"><div class="spin u30"></div>${esc(t('common.loading'))}</div>`;
   const r = await apiFetchMeta('settings');
   const s = r.data || {};
   el.innerHTML = `
-    <div class="sec u48">Garageprofiel</div>
+    <div class="sec u48">${esc(t('settings.tabProfile'))}</div>
     <div class="u108">
-      <div><label class="lbl">Garagenaam *</label><input class="inp" id="isp-naam" value="${esc(s.company_name||'')}"></div>
-      <div><label class="lbl">Rechtsvorm</label><input class="inp" id="isp-vorm" value="${esc(s.legal_name||s.legal_form||'')}"></div>
-      <div><label class="lbl">BTW-nummer</label><input class="inp" id="isp-vat" value="${esc(s.vat_number||'')}"></div>
-      <div><label class="lbl">KBO-nummer</label><input class="inp" id="isp-kbo" value="${esc(s.kbo_number||'')}"></div>
-      <div><label class="lbl">Adres</label><input class="inp" id="isp-adres" value="${esc(s.address||'')}"></div>
-      <div><label class="lbl">Postcode</label><input class="inp" id="isp-postcode" value="${esc(s.postal_code||'')}"></div>
-      <div><label class="lbl">Stad</label><input class="inp" id="isp-stad" value="${esc(s.city||'')}"></div>
-      <div><label class="lbl">Telefoon</label><input class="inp" id="isp-phone" value="${esc(s.phone||'')}"></div>
-      <div><label class="lbl">E-mail</label><input class="inp" type="email" id="isp-email" value="${esc(s.email||'')}"></div>
-      <div><label class="lbl">Website</label><input class="inp" id="isp-website" value="${esc(s.website||'')}"></div>
-      <div><label class="lbl">IBAN</label><input class="inp" id="isp-iban" value="${esc(s.iban||'')}"></div>
-      <div><label class="lbl">Erkenningsnummer</label><input class="inp" id="isp-erkn" value="${esc(s.erkenning||'')}"></div>
-      <div><label class="lbl">Aantal werkbruggen</label><input class="inp" type="number" min="1" max="20" id="isp-bruggen" value="${esc(localStorage.getItem('gp_nr_bruggen')||'2')}"></div>
-      <div><label class="lbl">Uurtarief arbeid (€)</label><input class="inp" type="number" min="0" step="0.01" id="isp-uurtarief" value="${esc(String(s.labor_rate ?? localStorage.getItem('gp_labor_rate') ?? 60))}"></div>
-      <div class="u1"><label class="lbl">Factuurvoetstuk (onderaan elke factuur)</label>
+      <div><label class="lbl" for="isp-naam">${esc(t('settings.garageName'))}</label><input class="inp" id="isp-naam" value="${esc(s.company_name||'')}"></div>
+      <div><label class="lbl" for="isp-vorm">${esc(t('settings.legalForm'))}</label><input class="inp" id="isp-vorm" value="${esc(s.legal_name||s.legal_form||'')}"></div>
+      <div><label class="lbl" for="isp-vat">${esc(t('settings.vatNumber'))}</label><input class="inp" id="isp-vat" value="${esc(s.vat_number||'')}"></div>
+      <div><label class="lbl" for="isp-kbo">${esc(t('settings.kboNumber'))}</label><input class="inp" id="isp-kbo" value="${esc(s.kbo_number||'')}"></div>
+      <div><label class="lbl" for="isp-adres">${esc(t('common.address'))}</label><input class="inp" id="isp-adres" value="${esc(s.address||'')}"></div>
+      <div><label class="lbl" for="isp-postcode">${esc(t('common.postalCode'))}</label><input class="inp" id="isp-postcode" value="${esc(s.postal_code||'')}"></div>
+      <div><label class="lbl" for="isp-stad">${esc(t('common.city'))}</label><input class="inp" id="isp-stad" value="${esc(s.city||'')}"></div>
+      <div><label class="lbl" for="isp-phone">${esc(t('common.phone'))}</label><input class="inp" id="isp-phone" value="${esc(s.phone||'')}"></div>
+      <div><label class="lbl" for="isp-email">${esc(t('common.email'))}</label><input class="inp" type="email" id="isp-email" value="${esc(s.email||'')}"></div>
+      <div><label class="lbl" for="isp-website">${esc(t('settings.website'))}</label><input class="inp" id="isp-website" value="${esc(s.website||'')}"></div>
+      <div><label class="lbl" for="isp-iban">${esc(t('settings.iban'))}</label><input class="inp" id="isp-iban" value="${esc(s.iban||'')}"></div>
+      <div><label class="lbl" for="isp-erkn">${esc(t('settings.recognition'))}</label><input class="inp" id="isp-erkn" value="${esc(s.erkenning||'')}"></div>
+      <div><label class="lbl" for="isp-bruggen">${esc(t('settings.nrLifts'))}</label><input class="inp" type="number" min="1" max="20" id="isp-bruggen" value="${esc(localStorage.getItem('gp_nr_bruggen')||'2')}"></div>
+      <div><label class="lbl" for="isp-uurtarief">${esc(t('settings.laborRate'))}</label><input class="inp" type="number" min="0" step="0.01" id="isp-uurtarief" value="${esc(String(s.labor_rate ?? localStorage.getItem('gp_labor_rate') ?? 60))}"></div>
+      <div class="u1"><label class="lbl" for="isp-footer">${esc(t('settings.invoiceFooter'))}</label>
         <textarea class="inp u18" id="isp-footer" rows="2">${esc(s.invoice_footer||'')}</textarea>
       </div>
     </div>
     <div id="isp-msg" class="u146"></div>
     <div class="u105">
-      <button class="btn-g" data-action-click="renderInstProfiel">Annuleren</button>
-      <button class="btn-p" id="isp-btn" data-action-click="saveInstProfiel">Opslaan</button>
+      <button class="btn-g" data-action-click="renderInstProfiel">${esc(t('common.cancel'))}</button>
+      <button class="btn-p" id="isp-btn" data-action-click="saveInstProfiel">${esc(t('common.save'))}</button>
     </div>`;
 }
 
@@ -102,7 +104,7 @@ export function saveWerkplaatsSettings() {
 export async function saveInstProfiel() {
   const btn = document.getElementById('isp-btn');
   const msg = document.getElementById('isp-msg');
-  btn.disabled = true; btn.textContent = 'Opslaan\u2026';
+  btn.disabled = true; btn.textContent = t('common.saving');
   msg.style.display = 'none';
   const payload = {
     company_name:   document.getElementById('isp-naam').value.trim(),
@@ -127,13 +129,13 @@ export async function saveInstProfiel() {
   }
   if (!payload.company_name) {
     msg.style.display = 'block'; msg.style.color = '#ef4444';
-    msg.textContent = 'Garagenaam is verplicht';
-    btn.disabled = false; btn.textContent = 'Opslaan'; return;
+    msg.textContent = t('settings.garageNameRequired');
+    btn.disabled = false; btn.textContent = t('common.save'); return;
   }
   if (payload.email && !isValidEmailAddress(payload.email)) {
     msg.style.display = 'block'; msg.style.color = '#ef4444';
-    msg.textContent = 'Geef een geldig e-mailadres in';
-    btn.disabled = false; btn.textContent = 'Opslaan'; return;
+    msg.textContent = t('settings.validEmail');
+    btn.disabled = false; btn.textContent = t('common.save'); return;
   }
   saveWerkplaatsSettings();
   try {
@@ -149,7 +151,7 @@ export async function saveInstProfiel() {
     msg.style.display = 'block'; msg.style.color = '#ef4444';
     msg.textContent = networkErrorMessage(e);
   }
-  btn.disabled = false; btn.textContent = 'Opslaan';
+  btn.disabled = false; btn.textContent = t('common.save');
 }
 
 // ──── Gebruikers ────
@@ -160,11 +162,11 @@ async function renderInstGebruikers() {
   const roleMap = {admin:'u68',boekhouding:'u464',receptie:'u176',monteur:'u473'};
   document.getElementById('inst-content').innerHTML = `
     <div class="u5">
-      <div class="sec u82">Gebruikers &amp; rechten</div>
+      <div class="sec u82">${esc(t('settings.tabUsers'))}</div>
       <button class="btn-p" data-action-click="openNewGebruiker">+ Gebruiker</button>
     </div>
     <table class="tbl">
-      <thead><tr><th>Naam</th><th>E-mail</th><th>Rol</th><th>Status</th><th>Laatste login</th><th></th></tr></thead>
+      <thead><tr><th>${esc(t('common.name'))}</th><th>${esc(t('common.email'))}</th><th>Rol</th><th>${esc(t('common.status'))}</th><th>Laatste login</th><th></th></tr></thead>
       <tbody>
         ${users.map(u => {
           const roleCls = roleMap[u.role] || 'u480';
@@ -172,9 +174,9 @@ async function renderInstGebruikers() {
             <td class="u12">${esc(u.name)}</td>
             <td class="u96">${esc(u.email)}</td>
             <td><span class="badge ${roleCls}">${esc(u.role)}</span></td>
-            <td>${u.is_active ? '<span class="badge u176">Actief</span>' : '<span class="badge u34">Inactief</span>'}</td>
+            <td>${u.is_active ? `<span class="badge u176">${esc(t('common.active'))}</span>` : `<span class="badge u34">${esc(t('common.inactive'))}</span>`}</td>
             <td class="u8">${fmtDate(u.last_login)}</td>
-            <td><button class="btn-g u78" data-action-click="openEditGebruiker" data-args-click='[${u.id}]'>Bewerken</button></td>
+            <td><button class="btn-g u78" data-action-click="openEditGebruiker" data-args-click='[${u.id}]'>${esc(t('common.edit'))}</button></td>
           </tr>`;
         }).join('')}
       </tbody>
@@ -264,7 +266,7 @@ export async function saveEditGebruiker() {
   if (pass && pass.length < 8) { errEl.textContent = 'Wachtwoord min. 8 tekens'; errEl.style.display = 'block'; return; }
   const payload = { name, email, role: document.getElementById('ngb-role').value, is_active: document.getElementById('ngb-active').checked ? 1 : 0 };
   if (pass) payload.password = pass;
-  btn.disabled = true; btn.textContent = 'Opslaan\u2026';
+  btn.disabled = true; btn.textContent = t('common.saving');
   try {
     const r = await apiFetchRaw(`${API}/users/${_editGebId}`, { method:'PUT', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'}, body:JSON.stringify(payload) });
     const j = await readJson(r);
@@ -280,7 +282,7 @@ export async function saveEditGebruiker() {
 // ──── Facturatie ────
 async function renderInstFacturatie() {
   const el = document.getElementById('inst-content');
-  el.innerHTML = '<div class="u42"><div class="spin u30"></div>Laden\u2026</div>';
+  el.innerHTML = `<div class="u42"><div class="spin u30"></div>${esc(t('common.loading'))}</div>`;
   const r = await apiFetchMeta('settings');
   const s = r.data || {};
   const vatVal = Number.isNaN(parseInt(s.default_vat_rate)) ? 21 : parseInt(s.default_vat_rate);
@@ -297,7 +299,7 @@ async function renderInstFacturatie() {
       <div><label class="lbl">Betaaltermijn (dagen)</label><input class="inp" type="number" id="isf-days" value="${esc(String(s.payment_days||30))}"></div>
       <div><label class="lbl">Factuurnummer prefix</label><input class="inp" id="isf-fprefix" value="${esc(s.invoice_prefix||'F-')}"></div>
       <div><label class="lbl">Werkbonnummer prefix</label><input class="inp" id="isf-wprefix" value="${esc(s.workorder_prefix||'WO-')}"></div>
-      <div><label class="lbl">IBAN</label><input class="inp" id="isf-iban" value="${esc(s.iban||'')}"></div>
+      <div><label class="lbl" for="isp-iban">${esc(t('settings.iban'))}</label><input class="inp" id="isf-iban" value="${esc(s.iban||'')}"></div>
       <div><label class="lbl">BIC</label><input class="inp" id="isf-bic" value="${esc(s.bic||'')}"></div>
       <div class="u1"><label class="lbl">Betalingsinstructie op factuur</label>
         <textarea class="inp u18" id="isf-note" rows="2">${esc(s.payment_note||'')}</textarea>
@@ -313,13 +315,13 @@ async function renderInstFacturatie() {
 export async function saveInstFacturatie() {
   const btn = document.getElementById('isf-btn');
   const msg = document.getElementById('isf-msg');
-  btn.disabled = true; btn.textContent = 'Opslaan\u2026';
+  btn.disabled = true; btn.textContent = t('common.saving');
   msg.style.display = 'none';
   const paymentDays = parseInt(document.getElementById('isf-days').value, 10);
   if (Number.isNaN(paymentDays) || paymentDays < 1 || paymentDays > 365) {
     msg.style.display = 'block'; msg.style.color = '#ef4444';
     msg.textContent = 'Betaaltermijn moet tussen 1 en 365 dagen liggen';
-    btn.disabled = false; btn.textContent = 'Opslaan'; return;
+    btn.disabled = false; btn.textContent = t('common.save'); return;
   }
   const payload = {
     default_vat_rate: parseInt(document.getElementById('isf-vat').value),
@@ -337,7 +339,7 @@ export async function saveInstFacturatie() {
     if (isApiSuccess(r, j)) { msg.style.color = '#16a34a'; msg.textContent = '\u2713 Facturatie-instellingen opgeslagen'; }
     else { msg.style.color = '#ef4444'; msg.textContent = apiErrorMessage(j, 'Fout bij opslaan'); }
   } catch(e) { msg.style.display = 'block'; msg.style.color = '#ef4444'; msg.textContent = networkErrorMessage(e); }
-  btn.disabled = false; btn.textContent = 'Opslaan';
+  btn.disabled = false; btn.textContent = t('common.save');
 }
 
 // ──── Email ────
@@ -393,7 +395,7 @@ export async function sendInstTestEmail() {
   const msg = document.getElementById('ise-msg');
   msg.style.display = 'none';
   if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
-    msg.style.display = 'block'; msg.style.color = '#ef4444'; msg.textContent = 'Geef een geldig e-mailadres in'; return;
+    msg.style.display = 'block'; msg.style.color = '#ef4444'; msg.textContent = t('settings.validEmail'); return;
   }
   btn.disabled = true; btn.textContent = 'Verzenden\u2026';
   const r = await apiFetch('email/send','','POST',{to, subject:'GaragePro test e-mail', body:'Dit is een testbericht vanuit Instellingen > E-mail & notificaties.'});
@@ -717,30 +719,30 @@ window.initInstellingen = initInstellingen;
 // user_name|user, action, entity|resource, details|description.
 async function renderInstAudit() {
   const el = document.getElementById('inst-content');
-  el.innerHTML = '<div class="sec u48">Audit-log</div><div class="u42"><div class="spin u30"></div>Laden…</div>';
+  el.innerHTML = `<div class="sec u48">${esc(t('settings.tabAudit'))}</div><div class="u42"><div class="spin u30"></div>${esc(t('common.loading'))}</div>`;
   try {
     const r = await apiFetchRaw(`${API}/audit-log?limit=50`,
       { headers: { Authorization: `Bearer ${token}` } });
     if (r.status === 404) {
-      el.innerHTML = `<div class="sec u48">Audit-log</div>
+      el.innerHTML = `<div class="sec u48">${esc(t('settings.tabAudit'))}</div>
         <div class="gp-warn">Het audit-log is nog niet beschikbaar op de server (endpoint ontbreekt).</div>`;
       return;
     }
     if (r.status === 403) {
-      el.innerHTML = `<div class="sec u48">Audit-log</div>
+      el.innerHTML = `<div class="sec u48">${esc(t('settings.tabAudit'))}</div>
         <div class="gp-warn">Alleen een beheerder kan het audit-log bekijken.</div>`;
       return;
     }
     const j = await readJson(r);
     if (!isApiSuccess(r, j)) {
-      el.innerHTML = `<div class="sec u48">Audit-log</div>
+      el.innerHTML = `<div class="sec u48">${esc(t('settings.tabAudit'))}</div>
         <div class="gp-err" role="alert">${esc(apiErrorMessage(j, 'Audit-log laden mislukt.'))}</div>`;
       return;
     }
     const items = j.data?.items || j.data || j.items || [];
     const list = Array.isArray(items) ? items : [];
-    el.innerHTML = `<div class="sec u48">Audit-log</div>
-      ${list.length ? `<table class="tbl"><thead><tr><th>Wanneer</th><th>Gebruiker</th><th>Actie</th><th>Item</th><th>Details</th></tr></thead>
+    el.innerHTML = `<div class="sec u48">${esc(t('settings.tabAudit'))}</div>
+      ${list.length ? `<table class="tbl"><thead><tr><th>${esc(t('common.when'))}</th><th>${esc(t('common.user'))}</th><th>${esc(t('common.action'))}</th><th>${esc(t('common.item'))}</th><th>${esc(t('common.details'))}</th></tr></thead>
       <tbody>${list.map(x => `<tr>
         <td class="u8">${fmtDate(x.created_at || x.timestamp)}</td>
         <td>${esc(x.user_name || x.user || x.actor || '—')}</td>
@@ -750,15 +752,186 @@ async function renderInstAudit() {
           ? (x.details || x.description)
           : JSON.stringify(x.details || x.description || ''))}</td>
       </tr>`).join('')}</tbody></table>`
-      : '<div class="gp-plate-hint">Nog geen audit-regels.</div>'}`;
+      : `<div class="gp-plate-hint">${esc(t('settings.noAudit'))}</div>`}`;
   } catch (e) {
-    el.innerHTML = `<div class="sec u48">Audit-log</div>
+    el.innerHTML = `<div class="sec u48">${esc(t('settings.tabAudit'))}</div>
       <div class="gp-err" role="alert">${esc(networkErrorMessage(e))}</div>`;
   }
 }
 
+
+// ──── Online boeken (booking-instellingen) ────
+// Contract (SettingsController-allowlist + OnlineBookingService):
+// GET/PUT /api/v1/settings met booking_enabled (0/1),
+// booking_open_time / booking_close_time (HH:MM),
+// booking_slot_minutes, booking_capacity_per_slot.
+// Backend valideert: slot 15–480 min, capaciteit 1–50,
+// opening < sluiting en slot past in het venster (422 met
+// veld-fouten in error.details). De UI spiegelt dat client-side,
+// zodat de gebruiker de fout meteen bij het veld ziet.
+let _bookingSaving = false;
+
+function bookingSettingsFrom(s) {
+  const time = (v, dflt) => {
+    const m = String(v ?? '').match(/^([01][0-9]|2[0-3]):[0-5][0-9]/);
+    return m ? m[0] : dflt;
+  };
+  const slot = parseInt(s?.booking_slot_minutes, 10);
+  const cap = parseInt(s?.booking_capacity_per_slot, 10);
+  return {
+    // Ontbrekend/null = aan (zelfde default als de service).
+    enabled: s?.booking_enabled === undefined || s?.booking_enabled === null
+      ? true : Number(s.booking_enabled) !== 0,
+    open: time(s?.booking_open_time, '08:00'),
+    close: time(s?.booking_close_time, '17:00'),
+    slot: Number.isFinite(slot) && slot >= 15 && slot <= 480 ? slot : 60,
+    capacity: Number.isFinite(cap) ? Math.min(50, Math.max(1, cap)) : 2,
+  };
+}
+
+function bookingSummaryText(v) {
+  return v.enabled
+    ? t('bookingSettings.summary', { open: v.open, close: v.close, slot: v.slot, capacity: v.capacity })
+    : t('bookingSettings.disabledSummary');
+}
+
+export async function renderInstBooking() {
+  const el = document.getElementById('inst-content');
+  el.innerHTML = `<div class="u42"><div class="spin u30"></div>${esc(t('common.loading'))}</div>`;
+  const r = await apiFetchMeta('settings');
+  if (!r || r.success === false) {
+    el.innerHTML = `
+      <div class="sec u48">${esc(t('bookingSettings.title'))}</div>
+      <div class="gp-err" role="alert">${esc(t('bookingSettings.loadFailed'))}</div>
+      <div class="u105"><button class="btn-g" data-action-click="renderInstBooking">${esc(t('common.retry'))}</button></div>`;
+    return;
+  }
+  const v = bookingSettingsFrom(r.data || {});
+  el.innerHTML = `
+    <div class="sec u48">${esc(t('bookingSettings.title'))}</div>
+    <p class="gp-plate-hint">${esc(t('bookingSettings.intro'))}</p>
+    <div class="u108">
+      <div class="u1">
+        <label class="lbl" for="isb-enabled">
+          <input type="checkbox" id="isb-enabled" ${v.enabled ? 'checked' : ''} aria-describedby="isb-enabled-hint">
+          ${esc(t('bookingSettings.enabled'))}
+        </label>
+        <div class="gp-plate-hint" id="isb-enabled-hint">${esc(t('bookingSettings.enabledHint'))}</div>
+      </div>
+      <div>
+        <label class="lbl" for="isb-open">${esc(t('bookingSettings.openTime'))}</label>
+        <input class="inp" type="time" id="isb-open" value="${esc(v.open)}" required>
+      </div>
+      <div>
+        <label class="lbl" for="isb-close">${esc(t('bookingSettings.closeTime'))}</label>
+        <input class="inp" type="time" id="isb-close" value="${esc(v.close)}" required>
+      </div>
+      <div>
+        <label class="lbl" for="isb-slot">${esc(t('bookingSettings.slotMinutes'))}</label>
+        <input class="inp" type="number" id="isb-slot" min="15" max="480" step="5"
+          value="${esc(String(v.slot))}" aria-describedby="isb-slot-hint" required>
+        <div class="gp-plate-hint" id="isb-slot-hint">${esc(t('bookingSettings.slotHint'))}</div>
+      </div>
+      <div>
+        <label class="lbl" for="isb-capacity">${esc(t('bookingSettings.capacity'))}</label>
+        <input class="inp" type="number" id="isb-capacity" min="1" max="50" step="1"
+          value="${esc(String(v.capacity))}" aria-describedby="isb-capacity-hint" required>
+        <div class="gp-plate-hint" id="isb-capacity-hint">${esc(t('bookingSettings.capacityHint'))}</div>
+      </div>
+    </div>
+    <p class="gp-plate-hint" id="isb-summary">${esc(bookingSummaryText(v))}</p>
+    <div id="isb-msg" class="u146" role="alert"></div>
+    <div class="u105">
+      <button class="btn-g" data-action-click="renderInstBooking">${esc(t('common.cancel'))}</button>
+      <button class="btn-p" id="isb-btn" data-action-click="saveInstBooking">${esc(t('bookingSettings.save'))}</button>
+    </div>`;
+}
+
+export async function saveInstBooking() {
+  if (_bookingSaving) return; // dubbele submit (dubbelklik/Enter)
+  const btn = document.getElementById('isb-btn');
+  const msg = document.getElementById('isb-msg');
+  if (!btn || !msg) return;
+  const showError = (text) => {
+    msg.style.display = 'block'; msg.style.color = '#ef4444';
+    msg.textContent = text;
+  };
+  const enabled = document.getElementById('isb-enabled').checked;
+  const open = document.getElementById('isb-open').value;
+  const close = document.getElementById('isb-close').value;
+  const slot = parseInt(document.getElementById('isb-slot').value, 10);
+  const capacity = parseInt(document.getElementById('isb-capacity').value, 10);
+
+  // Client-validatie spiegelt het effectieve backend-gedrag, zodat
+  // een 422 of stille terugval naar defaults niet nodig is.
+  const timeRe = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+  if (!timeRe.test(open) || !timeRe.test(close)) { showError(t('bookingSettings.errTimeFormat')); return; }
+  if (close <= open) { showError(t('bookingSettings.errCloseAfterOpen')); return; }
+  if (!Number.isInteger(slot) || slot < 15 || slot > 480) { showError(t('bookingSettings.errSlot')); return; }
+  if (!Number.isInteger(capacity) || capacity < 1 || capacity > 50) { showError(t('bookingSettings.errCapacity')); return; }
+  const toMin = (s) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
+  if (slot > toMin(close) - toMin(open)) { showError(t('bookingSettings.errSlotTooLong')); return; }
+
+  _bookingSaving = true;
+  btn.disabled = true; btn.textContent = t('bookingSettings.saving');
+  msg.style.display = 'none';
+  try {
+    const r = await apiFetchRaw(`${API}/settings`, {
+      method: 'PUT',
+      headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        booking_enabled: enabled ? 1 : 0,
+        booking_open_time: open,
+        booking_close_time: close,
+        booking_slot_minutes: slot,
+        booking_capacity_per_slot: capacity,
+      }),
+    });
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
+      const saved = bookingSettingsFrom(j.data || {
+        booking_enabled: enabled ? 1 : 0, booking_open_time: open,
+        booking_close_time: close, booking_slot_minutes: slot,
+        booking_capacity_per_slot: capacity,
+      });
+      const summary = document.getElementById('isb-summary');
+      if (summary) summary.textContent = bookingSummaryText(saved);
+      msg.style.display = 'block'; msg.style.color = '#16a34a';
+      msg.textContent = '✓ ' + t('bookingSettings.saved');
+    } else if (r.status === 422) {
+      // Backend-melding noemt het veld (bv. "booking_slot_minutes
+      // moet 15-480 zijn"): vertaal naar een nette veldmelding in
+      // de gekozen taal i.p.v. de ruwe veldnaam te tonen.
+      const raw = String(j?.error?.message || j?.message || '');
+      // Kruiscontroles eerst: die noemen ook een veldnaam, maar
+      // de melding gaat over de combinatie, niet het formaat.
+      if (/vóór de sluitingstijd/.test(raw)) { showError(t('bookingSettings.errCloseAfterOpen')); return; }
+      if (/past niet in het venster/.test(raw)) { showError(t('bookingSettings.errSlotTooLong')); return; }
+      const fieldErrors = {
+        booking_open_time: 'bookingSettings.errTimeFormat',
+        booking_close_time: 'bookingSettings.errTimeFormat',
+        booking_slot_minutes: 'bookingSettings.errSlot',
+        booking_capacity_per_slot: 'bookingSettings.errCapacity',
+        booking_enabled: 'bookingSettings.saveFailed',
+      };
+      const field = Object.keys(fieldErrors).find(f => raw.includes(f));
+      showError(t(field ? fieldErrors[field] : 'bookingSettings.saveFailed'));
+    } else {
+      showError(apiErrorMessage(j, t('bookingSettings.saveFailed')));
+    }
+  } catch (e) {
+    showError(networkErrorMessage(e));
+  } finally {
+    _bookingSaving = false;
+    btn.disabled = false; btn.textContent = t('bookingSettings.save');
+  }
+}
+
+
 window.showInstTab = showInstTab;
 window.saveInstProfiel = saveInstProfiel;
+window.renderInstBooking = renderInstBooking;
+window.saveInstBooking = saveInstBooking;
 window.saveInstFacturatie = saveInstFacturatie;
 window.saveWerkplaatsSettings = saveWerkplaatsSettings;
 window.openNewGebruiker = openNewGebruiker;

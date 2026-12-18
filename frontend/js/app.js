@@ -46,7 +46,7 @@ import {
   openNewVoertuig, saveNewVoertuig, vtOpenDetail,
 } from './modules/voertuigen.js';
 import {
-  renderPlanning, planWeekOffset,
+  renderPlanning, planWeekOffset, loadOnlineBookings,
   openNewAfspraak, saveNewAfspraak,
   openPlanDetail, savePlanEdit, deletePlanItem,
 } from './modules/planning.js';
@@ -259,8 +259,43 @@ applyI18n();
 // anders overschrijft dit de laad-spinner vóór login.
 window.addEventListener('gp:lang-change', () => {
   if (!token) return;
+  // Alle hoofdrenders gebruiken t(): her-render ze zodat ook
+  // dynamische teksten (subtitels, lege states, badges) meewisselen.
+  // Detailmodals die open staan blijven tot heropenen in de oude
+  // taal; instellingen herlaadt de actieve tab alleen als het
+  // scherm zichtbaar is (anders zou een formulier resetten).
   renderDashboard();
+  renderWerkorders();
   renderKlanten();
   renderVoertuigen();
+  renderPlanning();
+  // Boekingen-blok is gethrottled (30s): forceer her-render in de
+  // nieuwe taal, anders blijft het tot de volgende refresh NL.
+  if (document.getElementById('planning')?.classList.contains('active')) loadOnlineBookings(true);
+  renderTijdregistratie();
+  brugRefreshStatusGrid();
+  renderFacturen();
+  renderKasboek();
+  renderVoorraad();
+  renderLeveranciers();
+  renderBestellingen();
+  renderPersoneel();
+  renderVervangwagens();
+  renderContracten();
+  renderFleet();
+  renderGarageregister();
+  renderCarHotel();
+  if (document.getElementById('statistieken')?.classList.contains('active')) {
+    import('./modules/statistieken.js').then(m => m.updateStats());
+  }
+  const inst = document.getElementById('instellingen');
+  if (inst?.classList.contains('active')) {
+    const activeTab = document.querySelector('#inst-tabs .nav-item[style*="background"]')
+      || document.querySelector('#inst-tabs .nav-item');
+    const tab = (() => {
+      try { return JSON.parse(activeTab?.dataset.argsClick || '[]')[0]; } catch (_) { return null; }
+    })();
+    if (tab) showInstTab(tab, activeTab);
+  }
 });
 checkAuth();
