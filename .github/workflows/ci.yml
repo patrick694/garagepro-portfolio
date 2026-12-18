@@ -6,10 +6,23 @@ on:
   pull_request:
     branches: [main, develop]
 
+# Least-privilege: geen enkele job schrijft naar de repo.
+permissions:
+  contents: read
+
+# Nieuwe push op dezelfde branch/PR annuleert de vorige run;
+# op main laten we runs altijd afmaken (release-bewijs).
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+# Actions zijn op volledige commit-SHA gepind (versie in commentaar);
+# bewust bijwerken = SHA + commentaar samen aanpassen.
 jobs:
   test:
     name: PHP ${{ matrix.php }} Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     strategy:
       fail-fast: false
@@ -18,21 +31,21 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: PHP instellen (${{ matrix.php }})
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: ${{ matrix.php }}
           extensions: mbstring, intl, pdo_mysql, apcu
           coverage: none
 
       - name: Composer cache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: vendor
-          key: composer-${{ hashFiles('composer.json') }}
-          restore-keys: composer-
+          key: composer-php${{ matrix.php }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-php${{ matrix.php }}-
 
       - name: Composer installeren
         run: composer install --no-interaction --prefer-dist --optimize-autoloader
@@ -52,9 +65,10 @@ jobs:
   docker-boot:
     name: Docker boot (verse DB)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Stack bouwen en starten
         run: |
@@ -85,26 +99,67 @@ jobs:
         if: always()
         run: docker compose down -v
 
+  simulation:
+    name: End-to-end simulatie (verse stack)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Stack bouwen en starten
+        run: |
+          cp .env.example .env
+          docker compose up -d --build
+
+      - name: Wachten op health
+        run: |
+          for i in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:8099/api/v1/health/ping >/dev/null; then break; fi
+            sleep 5
+          done
+          curl -sf http://127.0.0.1:8099/api/v1/health/ping
+
+      # Volledige flow klant -> voertuig -> werkorder -> factuur ->
+      # betaling -> wettelijke keten tegen de verse CI-stack.
+      # --skip-seed-check: de seed-baseline mag meegroeien zonder
+      # deze job te breken; de flow zelf wordt volledig geassert.
+      - name: Simulatie draaien
+        env:
+          GARAGEPRO_EMAIL: admin@garagepro.local
+          GARAGEPRO_PASSWORD: demo1234
+        run: python3 tools/simulate_workflow.py --skip-seed-check
+
+      - name: Logs bij falen
+        if: failure()
+        run: docker compose logs --tail=100
+
+      - name: Opruimen
+        if: always()
+        run: docker compose down -v
+
   gitleaks:
     name: Gitleaks (secrets-scan)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout (volledige historie)
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
 
       - name: Gitleaks
         run: |
-          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest \
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.30.1 \
             detect --source /repo --redact --exit-code 1
 
   e2e:
     name: Playwright UI-tests
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Stack bouwen en starten
         run: |
@@ -120,14 +175,16 @@ jobs:
           curl -sf http://127.0.0.1:8099/app/ >/dev/null
 
       - name: Node instellen
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
 
       - name: Playwright installeren
         working-directory: e2e
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
 
       - name: UI-tests draaien
@@ -136,7 +193,7 @@ jobs:
 
       - name: Artifacts bij falen
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: playwright-artifacts
           path: |
@@ -155,9 +212,10 @@ jobs:
   commit-messages:
     name: Commit-conventie
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout (volledige historie voor de range)
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
 
