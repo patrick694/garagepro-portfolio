@@ -626,7 +626,7 @@ function renderInstBackup() {
       <div style="background:#2a2a2a;border:1px solid #333;border-radius:10px;padding:16px">
         <div style="font-size:10px;font-weight:700;color:#777;text-transform:uppercase;margin-bottom:6px">\ud83d\udce6 Database Export</div>
         <div style="font-size:12px;color:#9a9a9a;margin-bottom:12px">Volledige export van alle data (werkorders, klanten, facturen\u2026) als JSON.</div>
-        <a href="${API}/backup" target="_blank" class="btn-p" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px;font-size:12px">\ud83d\udcbe Download backup</a>
+        <button onclick="downloadBackup(event)" class="btn-p" style="display:inline-flex;align-items:center;gap:6px;font-size:12px">\ud83d\udcbe Download backup</button>
       </div>
       <div style="background:#2a2a2a;border:1px solid #333;border-radius:10px;padding:16px">
         <div style="font-size:10px;font-weight:700;color:#777;text-transform:uppercase;margin-bottom:6px">\ud83d\udd12 GDPR &amp; Privacy</div>
@@ -696,3 +696,17 @@ window.openPeppolSettings = openPeppolSettings;
 window.savePeppolSettings = savePeppolSettings;
 window.openCodaSettings = openCodaSettings;
 window.saveCodaSettings = saveCodaSettings;
+
+
+export async function downloadBackup(ev) {
+  ev?.preventDefault();
+  const r = await fetch(`${API}/backup`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!r.ok) { alert('Backup download mislukt'); return; }
+  const blob = await r.blob();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'garagepro-backup.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+window.downloadBackup = downloadBackup;

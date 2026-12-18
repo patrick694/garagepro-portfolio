@@ -159,12 +159,14 @@ export async function swStop() {
   const totalActiveSecs = swElapsed;
   if (totalActiveSecs < 60) {
     errEl.textContent = 'Te kort \u2014 minimaal 1 minuut actief werken vereist.';
-    errEl.style.display = 'block'; return;
+    errEl.style.display = 'block';
+    swRunning = false; swPaused = false; swElapsed = 0; swPauseSecs = 0; swPauseLog = [];
+    return;
   }
 
   const startDt  = new Date(swDayStart);
   const endDt    = new Date(startDt.getTime() + (totalActiveSecs + swPauseSecs) * 1000);
-  const dateStr  = startDt.toISOString().slice(0,10);
+  const dateStr  = startDt.getFullYear() + '-' + String(startDt.getMonth()+1).padStart(2,'0') + '-' + String(startDt.getDate()).padStart(2,'0');
   const startStr = startDt.toTimeString().slice(0,5);
   const endStr   = endDt.toTimeString().slice(0,5);
   const durationH = parseFloat((totalActiveSecs / 3600).toFixed(2));
@@ -181,6 +183,7 @@ export async function swStop() {
     start_time:   startStr,
     end_time:     endStr,
     duration:     durationH,
+    break_minutes: Math.round(swPauseSecs / 60),
     description:  desc,
   };
   if (woId) payload.workorder_id = parseInt(woId);
