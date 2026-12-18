@@ -7,7 +7,7 @@ namespace GaragePro\Validators;
 class InvoiceValidator extends BaseValidator
 {
     private const TYPES = ['factuur', 'offerte', 'creditnota'];
-    private const PAYMENT_STATUSES = ['concept', 'verstuurd', 'betaald', 'vervallen'];
+    private const PAYMENT_STATUSES = ['concept', 'open', 'verstuurd', 'deels_betaald', 'betaald', 'vervallen', 'geannuleerd'];
 
     protected function validateData(array $data): void
     {
@@ -89,6 +89,10 @@ class InvoiceValidator extends BaseValidator
 
         if (!empty($data['due_date'])) {
             $this->date($data, 'due_date');
+        }
+
+        if (isset($data['payment_status'])) {
+            $this->inArray($data, 'payment_status', self::PAYMENT_STATUSES);
         }
 
         $this->maxLength($data, 'customer_name', 255);

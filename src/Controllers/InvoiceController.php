@@ -113,6 +113,8 @@ class InvoiceController extends ResourceController
             throw $e;
         } catch (ResourceNotFoundException $e) {
             return $this->notFound($e->getMessage());
+        } catch (ValidationException $e) {
+            return $this->error($e->getMessage(), 'VALIDATION_ERROR', [], 422);
         } catch (\Exception $e) {
             return $this->handleInternalError('createFromWorkOrder error', $e);
         }
@@ -144,6 +146,83 @@ class InvoiceController extends ResourceController
             return $this->success($item ?? ['id' => $id], 201);
         } catch (\Exception $e) {
             return $this->handleInternalError('Factuur store error', $e);
+        }
+    }
+
+    private const TRANSITIONS = [
+        'concept' => ['concept', 'open', 'verstuurd', 'betaald', 'geannuleerd'],
+        'open' => ['open', 'verstuurd', 'deels_betaald', 'betaald', 'vervallen', 'geannuleerd'],
+        'verstuurd' => ['verstuurd', 'deels_betaald', 'betaald', 'vervallen', 'geannuleerd'],
+        'deels_betaald' => ['deels_betaald', 'betaald', 'vervallen'],
+        'vervallen' => ['vervallen', 'deels_betaald', 'betaald'],
+        'betaald' => ['betaald'],
+        'geannuleerd' => ['geannuleerd'],
+    ];
+
+    public function update(): Response
+    {
+        $this->requirePermission('invoice', 'update');
+        $id = (int)$this->getRequest()->getParam('id');
+        $data = $this->getRequest()->getJson();
+        $existing = $this->getRepo()->findById($id);
+        if (!$existing) {
+            return $this->notFound('Factuur niet gevonden');
+        }
+        if (isset($data['payment_status'])) {
+            $from = (string)($existing['payment_status'] ?? 'concept');
+            $to = (string)$data['payment_status'];
+            if (!in_array($to, self::TRANSITIONS[$from] ?? [], true)) {
+                return $this->error("Statusovergang {$from} -> {$to} is niet toegestaan", 'VALIDATION_ERROR', [], 422);
+            }
+            if ($to === 'betaald' && empty($data['paid_date']) && empty($existing['paid_date'])) {
+                $data['paid_date'] = date('Y-m-d');
+            }
+        }
+        // Totalen zijn server-side: negeer clientwaarden, herbereken uit lijnen als die er zijn.
+        unset($data['subtotal'], $data['vat_amount'], $data['total'], $data['total_amount'], $data['invoice_number']);
+        if ($validationError = $this->validatePayload($data, false)) {
+            return $validationError;
+        }
+        try {
+            if (!empty($data)) {
+                $this->getRepo()->updateRecord($id, $data);
+            }
+            $this->recalculateTotals($id);
+            return $this->success(['id' => $id, 'message' => 'Factuur bijgewerkt']);
+        } catch (\Exception $e) {
+            return $this->handleInternalError('Factuur update error', $e);
+        }
+    }
+
+    public function destroy(): Response
+    {
+        $this->requirePermission('invoice', 'destroy');
+        $id = (int)$this->getRequest()->getParam('id');
+        $existing = $this->getRepo()->findById($id);
+        if (!$existing) {
+            return $this->notFound('Factuur niet gevonden');
+        }
+        if (($existing['payment_status'] ?? '') !== 'concept') {
+            return $this->error('Alleen een conceptfactuur kan verwijderd worden; gebruik een creditnota', 'VALIDATION_ERROR', [], 422);
+        }
+        $this->getRepo()->deleteRecord($id);
+        return $this->success(['message' => 'Factuur verwijderd']);
+    }
+
+    public static function recalculateTotals(int $invoiceId): void
+    {
+        $row = Database::fetchOne(
+            'SELECT COUNT(*) AS n, COALESCE(SUM(quantity*unit_price),0) AS sub, '
+            . 'COALESCE(SUM(quantity*unit_price*vat_percentage/100),0) AS vat FROM invoice_lines WHERE invoice_id = ?',
+            [$invoiceId]
+        );
+        if ($row && (int)$row['n'] > 0) {
+            $sub = round((float)$row['sub'], 2);
+            $vat = round((float)$row['vat'], 2);
+            Database::execute(
+                'UPDATE invoices SET subtotal = ?, vat_amount = ?, total = ? WHERE id = ?',
+                [$sub, $vat, round($sub + $vat, 2), $invoiceId]
+            );
         }
     }
 

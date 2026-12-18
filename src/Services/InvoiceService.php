@@ -134,10 +134,23 @@ class InvoiceService extends Service
         if (!$workorder) {
             throw new ResourceNotFoundException('Werkorder niet gevonden');
         }
+        if (($workorder['status'] ?? '') !== 'COMPLETED') {
+            throw new ValidationException('Alleen een afgerond werkorder (COMPLETED) kan gefactureerd worden');
+        }
+        $stmt = $db->prepare(
+            "SELECT COUNT(*) FROM invoices WHERE workorder_id = ? AND payment_status <> 'geannuleerd'"
+        );
+        $stmt->execute([$workorderId]);
+        if ((int) $stmt->fetchColumn() > 0) {
+            throw new ValidationException('Dit werkorder is al gefactureerd');
+        }
 
         $stmt = $db->prepare('SELECT * FROM workorder_lines WHERE workorder_id = ? ORDER BY id');
         $stmt->execute([$workorderId]);
         $workorderLines = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+        if (empty($workorderLines)) {
+            throw new ValidationException('Werkorder heeft geen lijnen om te factureren');
+        }
 
         $subtotal = 0.0;
         $vatTotal = 0.0;
@@ -201,6 +214,9 @@ class InvoiceService extends Service
                     $line['vat_percentage'] ?? 21.0,
                 ]);
             }
+
+            $db->prepare("UPDATE workorders SET status = 'INVOICED' WHERE id = ? AND status = 'COMPLETED'")
+                ->execute([$workorderId]);
 
             $db->commit();
         } catch (\Throwable $e) {

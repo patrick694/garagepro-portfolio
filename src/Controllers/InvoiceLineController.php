@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace GaragePro\Controllers;
 
+use GaragePro\Core\Database;
+use GaragePro\Core\Response;
 use GaragePro\Validators\InvoiceLineValidator;
 
 class InvoiceLineController extends ResourceController
@@ -17,4 +19,76 @@ class InvoiceLineController extends ResourceController
     protected array $allowedColumns = [
         'invoice_id', 'description', 'quantity', 'unit_price', 'vat_percentage',
     ];
+
+    private function guardConcept(int $invoiceId): ?Response
+    {
+        $inv = Database::fetchOne('SELECT payment_status FROM invoices WHERE id = ?', [$invoiceId]);
+        if (!$inv) {
+            return $this->notFound('Factuur niet gevonden');
+        }
+        if (($inv['payment_status'] ?? '') !== 'concept') {
+            return $this->error('Lijnen kunnen alleen op een conceptfactuur gewijzigd worden', 'VALIDATION_ERROR', [], 422);
+        }
+        return null;
+    }
+
+    public function store(): Response
+    {
+        $this->requirePermission('invoice_line', 'store');
+        $data = $this->getRequest()->getJson();
+        if ($err = $this->guardConcept((int)($data['invoice_id'] ?? 0))) {
+            return $err;
+        }
+        if ($validationError = $this->validatePayload($data, true)) {
+            return $validationError;
+        }
+        try {
+            $id = $this->getRepo()->create($data);
+            InvoiceController::recalculateTotals((int)$data['invoice_id']);
+            return $this->success(['id' => $id], 201);
+        } catch (\Exception $e) {
+            return $this->handleInternalError('Factuurlijn store error', $e);
+        }
+    }
+
+    public function update(): Response
+    {
+        $this->requirePermission('invoice_line', 'update');
+        $id = (int)$this->getRequest()->getParam('id');
+        $existing = $this->getRepo()->findById($id);
+        if (!$existing) {
+            return $this->notFound('Factuurlijn niet gevonden');
+        }
+        if ($err = $this->guardConcept((int)$existing['invoice_id'])) {
+            return $err;
+        }
+        $data = $this->getRequest()->getJson();
+        unset($data['invoice_id']);
+        if ($validationError = $this->validatePayload($data, false)) {
+            return $validationError;
+        }
+        try {
+            $this->getRepo()->updateRecord($id, $data);
+            InvoiceController::recalculateTotals((int)$existing['invoice_id']);
+            return $this->success(['id' => $id, 'message' => 'Factuurlijn bijgewerkt']);
+        } catch (\Exception $e) {
+            return $this->handleInternalError('Factuurlijn update error', $e);
+        }
+    }
+
+    public function destroy(): Response
+    {
+        $this->requirePermission('invoice_line', 'destroy');
+        $id = (int)$this->getRequest()->getParam('id');
+        $existing = $this->getRepo()->findById($id);
+        if (!$existing) {
+            return $this->notFound('Factuurlijn niet gevonden');
+        }
+        if ($err = $this->guardConcept((int)$existing['invoice_id'])) {
+            return $err;
+        }
+        $this->getRepo()->deleteRecord($id);
+        InvoiceController::recalculateTotals((int)$existing['invoice_id']);
+        return $this->success(['message' => 'Factuurlijn verwijderd']);
+    }
 }
