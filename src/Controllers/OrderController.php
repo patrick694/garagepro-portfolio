@@ -305,14 +305,17 @@ class OrderController extends Controller
                 return $this->error('Items array is verplicht', 'VALIDATION_ERROR', [], 422);
             }
 
+            $items = [];
             foreach ($data['items'] as $item) {
-                if (empty($item['item_id']) || !isset($item['received_quantity'])) {
+                $qty = $item['received_quantity'] ?? $item['quantity'] ?? null;
+                if (empty($item['item_id']) || $qty === null) {
                     return $this->error('item_id en received_quantity zijn verplicht per item', 'VALIDATION_ERROR', [], 422);
                 }
-                $this->service->receiveItem($orderId, (int)$item['item_id'], (int)$item['received_quantity'], $changedBy);
+                $items[] = ['item_id' => (int)$item['item_id'], 'quantity' => (int)$qty];
             }
+            $result = $this->service->receiveItems($orderId, $items, $changedBy !== null ? (int)$changedBy : null);
 
-            return $this->success(['message' => 'Items ontvangen']);
+            return $this->success(['message' => 'Items ontvangen'] + $result);
         } catch (ResourceNotFoundException $e) {
             return $this->notFound($e->getMessage());
         } catch (ValidationException $e) {
