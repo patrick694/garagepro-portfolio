@@ -7,7 +7,7 @@
 
 import { API, token, allWO, allKlanten, allFacturen, DATA } from '../state.js';
 import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
-import { esc, fmtDate, fmtEur, invStatusBadge, vinOf, vinHTML, todayISO } from '../utils.js';
+import { esc, fmtDate, fmtEur, invStatusBadge, vinOf, vinHTML, todayISO, truncatedRow } from '../utils.js';
 import {
   beErrorMessage, downloadResponseBlob, guardStart, guardEnd, pick,
   peppolBadge, peppolStatusOf,
@@ -15,7 +15,12 @@ import {
 import { renderQr } from '../qr.js';
 import { t } from '../i18n.js';
 
+let _factStatus = '';
 export function renderFacturen(list) {
+  if (list === undefined && _factStatus) {
+    renderFacturen(allFacturen.filter(f => f.payment_status === _factStatus));
+    return;
+  }
   const fact = list || allFacturen;
   const open = fact.filter(f => ['concept','open','verstuurd','vervallen','deels_betaald'].includes(f.payment_status));
   const openTotal = open.reduce((s,f) => s + parseFloat(f.total_amount||f.total||0), 0);
@@ -40,8 +45,9 @@ export function renderFacturen(list) {
 }
 
 export function filterFacturen(s) {
+  _factStatus = s || '';
   loadPeppolInbox();
-  renderFacturen(s ? allFacturen.filter(f => f.payment_status === s) : allFacturen);
+  renderFacturen();
 }
 
 // GET invoices/{id}/legal: wettelijke vermeldingen, OGM, EPC-payload,

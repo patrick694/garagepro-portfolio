@@ -7,7 +7,7 @@
 
 import { API, token, allWO, DATA } from '../state.js';
 import { apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
-import { esc, fmtDate, csvCell, todayISO } from '../utils.js';
+import { esc, fmtDate, csvCell, todayISO, truncatedRow, truncatedOption } from '../utils.js';
 import { addLaborLine } from './werkbrug.js';
 import { t } from '../i18n.js';
 
@@ -36,7 +36,7 @@ export function renderTijdregistratie() {
       <td class="u4">${t.start_time ? esc(String(t.start_time).slice(0,5)) : '\u2014'}</td>
       <td class="u4">${t.end_time ? esc(String(t.end_time).slice(0,5)) : '\u2014'}</td>
       <td class="u129">${parseFloat(t.total_hours||t.duration||t.hours||0).toFixed(1)}u</td>
-    </tr>`).join('') : `<tr><td colspan="7" class="u7">${esc(t('time.none'))}</td></tr>`;
+    </tr>`).join('') + truncatedRow(50, tijd.length, 7) : `<tr><td colspan="7" class="u7">${esc(t('time.none'))}</td></tr>`;
 
   if (!swRunning) swInitDropdowns();
 }
@@ -53,12 +53,12 @@ export function swInitDropdowns() {
 
   const woSel = document.getElementById('sw-wo');
   const curWO = woSel.value;
+  const openWO = allWO.filter(w => !['GEFACTUREERD','GEANNULEERD','INVOICED','CANCELLED','COMPLETED','BETAALD'].includes(w.status));
   woSel.innerHTML = '<option value="">\u2014 Geen \u2014</option>' +
-    allWO.filter(w => !['GEFACTUREERD','GEANNULEERD','INVOICED','CANCELLED','COMPLETED','BETAALD'].includes(w.status))
-      .slice(0,100).map(w => {
+    openWO.slice(0,100).map(w => {
         const lbl = (w.workorder_number||'#'+w.id) + (w.customer_name?' \u2014 '+w.customer_name:'');
         return `<option value="${w.id}" ${w.id==curWO?'selected':''}>${esc(lbl)}</option>`;
-      }).join('');
+      }).join('') + truncatedOption(100, openWO.length);
 }
 
 export function swFmtTime(totalSecs) {
@@ -269,7 +269,7 @@ export async function openNewTijdregistratie() {
 
   const woSel = document.getElementById('ntijd-wo');
   woSel.innerHTML = '<option value="">\u2014 Optioneel \u2014</option>' +
-    allWO.slice(0,100).map(w => `<option value="${w.id}">#${w.id} ${esc((w.description||'').substring(0,30))}</option>`).join('');
+    allWO.slice(0,100).map(w => `<option value="${w.id}">#${w.id} ${esc((w.description||'').substring(0,30))}</option>`).join('') + truncatedOption(100, allWO.length);
 
   window.openModal('mo-new-tijd');
 }

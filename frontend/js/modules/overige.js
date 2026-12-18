@@ -17,7 +17,7 @@ import { apiFetch, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, network
 import {
   esc, fmtDate, fmtEur, plateHTML,
   initials, avatarColor, isValidEmailAddress, invStatusBadge, csvCell,
-  normalizeVin, isValidVin, vinOf, vinHTML, compatibleVinsOf, todayISO } from '../utils.js';
+  normalizeVin, isValidVin, vinOf, vinHTML, compatibleVinsOf, todayISO, truncatedRow, truncatedOption } from '../utils.js';
 import { beErrorMessage, downloadResponseBlob, guardStart, guardEnd, pick, vinServerError } from './wetgeving.js';
 import { t } from '../i18n.js';
 
@@ -48,7 +48,7 @@ export function renderKasboek() {
       <td class="${isIn ? 'u342' : 'u345'}">${isIn?'+':'-'}${fmtEur(amt)}</td>
       <td class="u8">${esc(k.reference||k.invoice_number||'\u2014')}</td>
     </tr>`;
-  }).join('') : `<tr><td colspan="5" class="u7">${esc(t('cash.none'))}</td></tr>`;
+  }).join('') + truncatedRow(50, kas.length, 5) : `<tr><td colspan="5" class="u7">${esc(t('cash.none'))}</td></tr>`;
 
   document.getElementById('kas-summary').innerHTML = `
     <div class="sec u47">${esc(t('common.summary'))}</div>
@@ -126,6 +126,7 @@ export async function exportKasboekCODA() {
    VOORRAAD
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 export function renderVoorraad(list) {
+  if (list === undefined && (_vrQuery || _vrVin)) { applyVoorraadFilter(); return; }
   const vr = list || DATA.voorraad || [];
   const low = vr.filter(a => parseFloat(a.quantity||a.stock_quantity||0) < parseFloat(a.min_quantity||a.minimum_quantity||0));
   document.getElementById('vr-subtitle').textContent = t('stock.subtitle', { count: vr.length, low: low.length });
@@ -245,8 +246,13 @@ export async function saveNewArtikel() {
    LEVERANCIERS
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 let _selectedLevId = null;
+let _levQuery = '';
 
 export function renderLeveranciers(list) {
+  if (list === undefined && _levQuery) {
+    renderLeveranciers(allLeveranciers.filter(l => JSON.stringify(l).toLowerCase().includes(_levQuery)));
+    return;
+  }
   const levs = list || allLeveranciers;
   document.getElementById('lev-subtitle').textContent = t('suppliers.subtitle', { count: levs.length });
   document.getElementById('lev-list-header').textContent = `Leveranciers (${levs.length})`;
@@ -301,7 +307,8 @@ export function showLeverancier(id) {
 }
 
 export function filterLeveranciers(q) {
-  renderLeveranciers(q ? allLeveranciers.filter(l => JSON.stringify(l).toLowerCase().includes(q.toLowerCase())) : null);
+  _levQuery = String(q || '').toLowerCase();
+  renderLeveranciers();
 }
 
 export function openNewLeverancier() {
@@ -441,7 +448,12 @@ export async function saveEditLeverancier() {
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
    BESTELLINGEN
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+let _bestStatus = '';
 export function renderBestellingen(list) {
+  if (list === undefined && _bestStatus) {
+    renderBestellingen(allBestellingen.filter(b => b.status === _bestStatus));
+    return;
+  }
   const best = list || allBestellingen;
   const open = best.filter(b => !['DELIVERED','CANCELLED','AFGEHANDELD','COMPLETED','GEANNULEERD','received','cancelled'].includes(b.status));
   document.getElementById('best-subtitle').textContent = t('orders.subtitle', { count: best.length, open: open.length });
@@ -464,7 +476,8 @@ export function renderBestellingen(list) {
 }
 
 export function filterBestellingen(s) {
-  renderBestellingen(s ? allBestellingen.filter(b => b.status === s) : allBestellingen);
+  _bestStatus = s || '';
+  renderBestellingen();
 }
 
 export function openNewBestelling() {
@@ -474,7 +487,7 @@ export function openNewBestelling() {
     allWO.slice(0,100).map(w => {
       const vin = vinOf(w) || vinOf((DATA.voertuigen || []).find(v => v.id == w.vehicle_id) || {});
       return `<option value="${w.id}">#${w.id} ${esc((w.description||'').substring(0,30))}${vin ? ' · VIN ' + esc(vin) : ''}</option>`;
-    }).join('');
+    }).join('') + truncatedOption(100, allWO.length);
   document.getElementById('nbes-datum').value  = '';
   document.getElementById('nbes-note').value   = '';
   document.getElementById('nbes-err').style.display = 'none';
@@ -1296,7 +1309,7 @@ export function renderGarageregister() {
       <td class="u4">${fmtDate(g.date_out||g.expected_completion||g.expected_ready)}</td>
       <td><span class="badge ${isOut ? 'u32' : 'u68'}">${esc(isOut ? t('register.delivered') : t('register.present'))}</span></td>
     </tr>`;
-  }).join('') : `<tr><td colspan="8" class="u7">${esc(t('register.none'))}</td></tr>`;
+  }).join('') + truncatedRow(100, gr.length, 8) : `<tr><td colspan="8" class="u7">${esc(t('register.none'))}</td></tr>`;
 }
 
 /* Statistieken-rendering staat in modules/statistieken.js (updateStats);

@@ -7,7 +7,7 @@
 
 import { API, token, allWO, allKlanten, allFacturen, allBestellingen, DATA, setAllWO, getLaborRate } from '../state.js';
 import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage, fetchAll } from '../api.js';
-import { esc, fmtDate, fmtEur, plateHTML, woStatusBadge, woStatusLabel, invStatusBadge, WO_COLS, WO_STATUSES, WO_STATUS_SEQUENCE, woStatusLevel, WO_STATUS_SELECT_CLASS, vinOf, vinHTML, compatibleVinsOf } from '../utils.js';
+import { esc, fmtDate, fmtEur, plateHTML, woStatusBadge, woStatusLabel, invStatusBadge, WO_COLS, WO_STATUSES, WO_STATUS_SEQUENCE, woStatusLevel, WO_STATUS_SELECT_CLASS, vinOf, vinHTML, compatibleVinsOf, truncatedNote, truncatedOption } from '../utils.js';
 import { beErrorMessage, copyText, guardStart, guardEnd, pick, carpassBadge, carpassStatusOf, vinServerError } from './wetgeving.js';
 import { t } from '../i18n.js';
 
@@ -27,6 +27,8 @@ let woView = 'kanban';
 const LABOR_VAT = 21;
 
 export function renderWerkorders(list) {
+  // Refresh (geen lijst) behoudt zoek-/statusfilter i.p.v. te resetten.
+  if (list === undefined && (woFilter || woStatusFilter)) { applyWOFilter(); return; }
   const wos = list || allWO;
   const total = wos.length;
   document.getElementById('wo-subtitle').textContent = t(total === 1 ? 'wo.countOne' : 'wo.countMany', { count: total });
@@ -58,6 +60,7 @@ export function renderWerkorders(list) {
           ${w.monteur_name ? `<div class="u366">👷 ${esc(w.monteur_name)}</div>` : ''}
         </div>`;
       });
+      html += truncatedNote(10, colWOs.length);
     }
     html += `</div>`;
   });
@@ -299,7 +302,7 @@ export function openNewWO(vehicleId) {
   const mo = document.getElementById('mo-new-wo');
   const klantSel = document.getElementById('nwo-klant');
   klantSel.innerHTML = '<option value="">— Selecteer klant —</option>' +
-    allKlanten.slice(0,500).map(k => `<option value="${k.id}">${esc(k.name)}</option>`).join('');
+    allKlanten.slice(0,500).map(k => `<option value="${k.id}">${esc(k.name)}</option>`).join('') + truncatedOption(500, allKlanten.length);
   const monteurSel = document.getElementById('nwo-monteur');
   monteurSel.innerHTML = '<option value="">— Geen —</option>' +
     (DATA.personeel||[]).map(p => `<option value="${p.id}">${esc(p.name||p.first_name||'#'+p.id)}</option>`).join('');

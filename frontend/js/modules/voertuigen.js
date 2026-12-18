@@ -7,13 +7,14 @@
 
 import { API, token, allWO, allKlanten, DATA } from '../state.js';
 import { apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
-import { esc, fmtDate, fmtEur, plateHTML, woStatusBadge, formatPlateBE, normalizeVin, isValidVin, vinOf, vinHTML } from '../utils.js';
+import { esc, fmtDate, fmtEur, plateHTML, woStatusBadge, formatPlateBE, normalizeVin, isValidVin, vinOf, vinHTML, truncatedRow, truncatedOption } from '../utils.js';
 import { vinServerError } from './wetgeving.js';
 import { t } from '../i18n.js';
 
 let vtFilter = '', vtBrandstof = '';
 
 export function renderVoertuigen(list) {
+  if (list === undefined && (vtFilter || vtBrandstof)) { applyVtFilter(); return; }
   const vts = list !== undefined ? list : (DATA.voertuigen || []);
   const subtitleEl = document.getElementById('vt-subtitle');
   if (subtitleEl) subtitleEl.textContent = t(vts.length === 1 ? 'vehicles.countOne' : 'vehicles.countMany', { count: vts.length });
@@ -47,7 +48,7 @@ export function renderVoertuigen(list) {
       <td>${keurCell}</td>
       <td data-action-click="__stop" data-args-click='[{"$event":1}]'><button class="btn-p u78" data-action-click="openNewWO" data-args-click='[${v.id}]'>+ WO</button></td>
     </tr>`;
-  }).join('');
+  }).join('') + truncatedRow(200, vts.length, 9);
 }
 
 export function filterVoertuigen(q) { vtFilter = q.toLowerCase(); applyVtFilter(); }
@@ -66,7 +67,7 @@ function applyVtFilter() {
 export function openNewVoertuig(preKlantId, prePlate, preVin) {
   const sel = document.getElementById('nvt-klant');
   sel.innerHTML = '<option value="">\u2014 Selecteer klant \u2014</option>' +
-    allKlanten.slice(0,500).map(k => `<option value="${k.id}">${esc(k.name)}</option>`).join('');
+    allKlanten.slice(0,500).map(k => `<option value="${k.id}">${esc(k.name)}</option>`).join('') + truncatedOption(500, allKlanten.length);
   if (preKlantId) sel.value = preKlantId;
   ['nvt-kenteken','nvt-merk','nvt-model','nvt-vin','nvt-kleur','nvt-note'].forEach(id => {
     const el = document.getElementById(id); if (el) el.value = '';

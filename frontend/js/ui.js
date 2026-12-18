@@ -234,9 +234,16 @@ export function associateLabels(root = document) {
     if (!el.getAttribute('role')) el.setAttribute('role', 'alert');
   });
   root.querySelectorAll('label').forEach(label => {
-    if (label.htmlFor || label.querySelector('input, select, textarea')) return;
+    if (label.querySelector('input, select, textarea')) return;
     const wrap = label.parentElement;
     let control = wrap ? wrap.querySelector(':scope > input, :scope > select, :scope > textarea') : null;
+    // Copy-paste for= (bv. kas-cat bij een ander veld) corrigeren:
+    // het veld in dezelfde wrapper is leidend.
+    if (label.htmlFor && control && control.id && label.htmlFor !== control.id) {
+      label.htmlFor = control.id;
+      return;
+    }
+    if (label.htmlFor) return;
     if (!control && label.nextElementSibling
         && label.nextElementSibling.matches('input, select, textarea')) {
       control = label.nextElementSibling;

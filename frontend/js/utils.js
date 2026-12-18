@@ -47,6 +47,16 @@ export function truncatedNote(shown, total) {
     ? `<div class="u69" role="note">${esc(t('common.truncated', { shown, count: total }))}</div>` : '';
 }
 
+/** Afkap-rij voor tabellen (colspan) en optie voor dropdowns. */
+export function truncatedRow(shown, total, colspan) {
+  return total > shown
+    ? `<tr class="gp-truncated-row"><td colspan="${colspan}">${esc(t('common.truncated', { shown, count: total }))}</td></tr>` : '';
+}
+export function truncatedOption(shown, total) {
+  return total > shown
+    ? `<option value="" disabled>${esc(t('common.truncated', { shown, count: total }))}</option>` : '';
+}
+
 export function fmtDate(d) {
   if (!d) return '—';
   // Datum-only strings als lokale datum parsen: new Date('2026-01-01')

@@ -16,7 +16,7 @@
       <div class="u436">
         <span class="u61">🔧</span>
       </div>
-      <div class="u59">GaragePro</div>
+      <h1 class="u59 gp-h1-reset">GaragePro</h1>
       <div class="u311" data-i18n="login.title">Aanmelden bij beheerderspaneel</div>
     </div>
     <div id="login-err" class="login-err" role="alert"></div>
@@ -151,13 +151,14 @@
     </label>
     <div class="u2" id="topbar-date">—</div>
   </header>
+  <div id="gp-demo-banner" class="gp-demo-banner hidden" role="status"></div>
   <!-- Content -->
   <main class="u270" id="content">
 
 <!-- ══════ DASHBOARD ══════ -->
 <div id="dashboard" class="module active">
   <div class="u5">
-    <div><div class="sec" data-i18n="dash.title">Dashboard</div><div class="u286" id="dash-subtitle">Overzicht van vandaag</div></div>
+    <div><h1 class="sec" data-i18n="dash.title">Dashboard</h1><div class="u286" id="dash-subtitle">Overzicht van vandaag</div></div>
     <div class="u9"><button class="btn-g" data-action-click="show" data-args-click='["planning",null]' data-i18n="dash.week">Week</button><button class="btn-p" data-action-click="show" data-args-click='["werkorders",null]' data-i18n="dash.newWorkorder">+ Werkorder</button></div>
   </div>
   <div class="card gp-intake">
@@ -303,7 +304,7 @@
 <!-- ══════ WERKORDERS ══════ -->
 <div id="werkorders" class="module">
   <div class="u5">
-    <div><div class="sec" data-i18n="wo.title">Werkorders</div><div class="u2" id="wo-subtitle">laden…</div></div>
+    <div><h1 class="sec" data-i18n="wo.title">Werkorders</h1><div class="u2" id="wo-subtitle">laden…</div></div>
     <div class="u9"><button class="btn-g" id="wo-view-btn" data-action-click="toggleWOView" data-i18n="wo.list">Lijst</button><button class="btn-p" data-action-click="openNewWO" data-i18n="wo.new">+ Nieuwe Werkorder</button></div>
   </div>
   <div class="card gp-intake">
@@ -351,7 +352,7 @@
 <!-- ══════ KLANTEN ══════ -->
 <div id="klanten" class="module">
   <div class="u5">
-    <div><div class="sec" data-i18n="customers.title">Klanten</div><div class="u2" id="klanten-subtitle">laden…</div></div>
+    <div><h1 class="sec" data-i18n="customers.title">Klanten</h1><div class="u2" id="klanten-subtitle">laden…</div></div>
     <div class="u9">
       <input class="inp u132" placeholder="Zoek naam, email…" data-i18n-placeholder="customers.searchPlaceholder" data-action-input="filterKlanten" data-args-input='[{"$value":1}]'>
       <button class="btn-p" data-action-click="openNewKlant" data-i18n="customers.new">+ Nieuwe Klant</button>
@@ -373,7 +374,7 @@
 <!-- ══════ VOERTUIGEN ══════ -->
 <div id="voertuigen" class="module">
   <div class="u5">
-    <div><div class="sec" data-i18n="vehicles.title">Voertuigen</div><div class="u2" id="vt-subtitle">laden…</div></div>
+    <div><h1 class="sec" data-i18n="vehicles.title">Voertuigen</h1><div class="u2" id="vt-subtitle">laden…</div></div>
     <div class="u9">
       <input class="inp u88" placeholder="Zoek kenteken, VIN, merk, klant…" data-i18n-placeholder="vehicles.searchPlaceholder" data-action-input="filterVoertuigen" data-args-input='[{"$value":1}]'>
       <select class="inp u65" data-action-change="filterVoertuigenBrandstof" data-args-change='[{"$value":1}]'>
@@ -421,7 +422,7 @@
 <!-- ══════ PLANNING ══════ -->
 <div id="planning" class="module">
   <div class="u5">
-    <div><div class="sec" data-i18n="plan.title">Planning</div><div class="u2" id="planning-subtitle">laden…</div></div>
+    <div><h1 class="sec" data-i18n="plan.title">Planning</h1><div class="u2" id="planning-subtitle">laden…</div></div>
     <div class="u9">
       <button class="btn-g" data-action-click="planWeekOffset" data-args-click='[-1]'>◀</button>
       <button class="btn-g" data-action-click="planWeekOffset" data-args-click='[0]' data-i18n="common.today">Vandaag</button>
@@ -453,7 +454,7 @@
 <!-- ══════ TIJDREGISTRATIE ══════ -->
 <div id="tijdregistratie" class="module">
   <div class="u5">
-    <div><div class="sec" data-i18n="time.title">Tijdregistratie</div><div class="u2" id="tijd-subtitle">laden…</div></div>
+    <div><h1 class="sec" data-i18n="time.title">Tijdregistratie</h1><div class="u2" id="tijd-subtitle">laden…</div></div>
     <div class="u9"><button class="btn-g" data-action-click="exportTijdCSV" data-i18n="common.exportCsv">Export CSV</button><button class="btn-p" data-action-click="openNewTijdregistratie" data-i18n="time.manual">+ Manueel</button></div>
   </div>
 
@@ -504,7 +505,7 @@
 
   <!-- STAP 0: Welke brug? -->
   <div id="brug-s0" class="u114">
-    <div class="u334">&#128296; <span data-i18n="lift.title">Werkbrug</span></div>
+    <h1 class="u334 gp-h1-reset">&#128296; <span data-i18n="lift.title">Werkbrug</span></h1>
     <div class="u128" data-i18n="lift.selectLift">Selecteer uw werkbrug</div>
     <div id="brug-nr-grid" class="u228"></div>
   </div>
@@ -575,7 +576,7 @@
 <!-- ══════ FACTURATIE ══════ -->
 <div id="facturatie" class="module">
   <div class="u5">
-    <div><div class="sec" data-i18n="inv.title">Facturatie</div><div class="u2" id="fact-subtitle">laden…</div></div>
+    <div><h1 class="sec" data-i18n="inv.title">Facturatie</h1><div class="u2" id="fact-subtitle">laden…</div></div>
     <div class="u9">
       <select class="inp u65" data-action-change="filterFacturen" data-args-change='[{"$value":1}]'>
         <option value="" data-i18n="common.allStatuses">Alle statussen</option>
@@ -599,7 +600,7 @@
 <!-- ══════ KASBOEK ══════ -->
 <div id="kasboek" class="module">
   <div class="u5">
-    <div><div class="sec" data-i18n="cash.title">Kasboek</div><div class="u2" id="kas-subtitle">laden…</div></div>
+    <div><h1 class="sec" data-i18n="cash.title">Kasboek</h1><div class="u2" id="kas-subtitle">laden…</div></div>
     <div class="u9"><button class="btn-g" data-action-click="exportKasboekCODA">Export CODA</button><button class="btn-p" data-action-click="__focusScroll" data-args-click='["kas-datum"]' data-i18n="cash.new">+ Boeking</button></div>
   </div>
   <div class="u253">
@@ -630,7 +631,7 @@
 <!-- ══════ STATISTIEKEN ══════ -->
 <div id="statistieken" class="module">
   <div class="u5">
-    <div><div class="sec" data-i18n="stats.title">Statistieken</div><div class="u2" data-i18n="stats.subtitle">KPI overzicht</div></div>
+    <div><h1 class="sec" data-i18n="stats.title">Statistieken</h1><div class="u2" data-i18n="stats.subtitle">KPI overzicht</div></div>
     <div class="u9"><button class="btn-g" data-action-click="__print" data-i18n="common.exportPdf">Export PDF</button></div>
   </div>
   <div class="u112">
@@ -645,7 +646,7 @@
 <!-- ══════ GARAGEREGISTER ══════ -->
 <div id="garageregister" class="module">
   <div class="u5">
-    <div><div class="sec" data-i18n="register.title">Garageregister</div><div class="u2" id="gr-subtitle" data-i18n="register.subtitle">Officieel register van ontvangen voertuigen</div></div>
+    <div><h1 class="sec" data-i18n="register.title">Garageregister</h1><div class="u2" id="gr-subtitle" data-i18n="register.subtitle">Officieel register van ontvangen voertuigen</div></div>
     <div class="u9"><button class="btn-g" data-action-click="exportRegisterServer" data-args-click='[{"$this":1}]' data-i18n="register.exportServer">Export (server)</button><button class="btn-g" data-action-click="exportRegisterCSV" data-i18n="common.exportCsv">Export CSV</button><button class="btn-p" data-action-click="nieuweOntvangst" data-i18n="register.new">+ Ontvangst</button></div>
   </div>
   <div class="card">
@@ -658,7 +659,7 @@
 <!-- ══════ VOORRAAD ══════ -->
 <div id="voorraad" class="module">
   <div class="u5">
-    <div><div class="sec" data-i18n="stock.title">Voorraad</div><div class="u2" id="vr-subtitle">laden…</div></div>
+    <div><h1 class="sec" data-i18n="stock.title">Voorraad</h1><div class="u2" id="vr-subtitle">laden…</div></div>
     <div class="u9">
       <input class="inp u88" placeholder="Zoek artikel…" data-i18n-placeholder="stock.searchPlaceholder" data-action-input="filterVoorraad" data-args-input='[{"$value":1}]'>
       <input class="inp u88 gp-vin-input" id="vr-vin-filter" placeholder="Filter onderdelen op VIN…" data-i18n-placeholder="vin.stockSearchPlaceholder" aria-label="Filter onderdelen op VIN" data-i18n-aria="vin.stockSearchPlaceholder" maxlength="17" autocomplete="off" autocapitalize="characters" spellcheck="false" data-action-input="filterVoorraadVin" data-args-input='[{"$this":1}]'>
@@ -674,7 +675,7 @@
 <!-- ══════ LEVERANCIERS ══════ -->
 <div id="leveranciers" class="module">
   <div class="u5">
-    <div><div class="sec" data-i18n="suppliers.title">Leveranciers</div><div class="u2" id="lev-subtitle">laden…</div></div>
+    <div><h1 class="sec" data-i18n="suppliers.title">Leveranciers</h1><div class="u2" id="lev-subtitle">laden…</div></div>
     <div class="u9"><input class="inp u88" placeholder="Zoek leverancier…" data-i18n-placeholder="suppliers.searchPlaceholder" data-action-input="filterLeveranciers" data-args-input='[{"$value":1}]'><button class="btn-p" data-action-click="openNewLeverancier" data-i18n="suppliers.new">+ Leverancier</button></div>
   </div>
   <div class="u110">
@@ -693,7 +694,7 @@
 <!-- ══════ BESTELLINGEN ══════ -->
 <div id="bestellingen" class="module">
   <div class="u5">
-    <div><div class="sec" data-i18n="orders.title">Bestellingen</div><div class="u2" id="best-subtitle">laden…</div></div>
+    <div><h1 class="sec" data-i18n="orders.title">Bestellingen</h1><div class="u2" id="best-subtitle">laden…</div></div>
     <div class="u9">
       <select class="inp u65" data-action-change="filterBestellingen" data-args-change='[{"$value":1}]'>
         <option value="" data-i18n="common.allStatuses">Alle statussen</option>
@@ -715,7 +716,7 @@
 <!-- ══════ PERSONEEL ══════ -->
 <div id="personeel" class="module">
   <div class="u5">
-    <div><div class="sec" data-i18n="staff.title">Personeel</div><div class="u2" id="pers-subtitle">laden…</div></div>
+    <div><h1 class="sec" data-i18n="staff.title">Personeel</h1><div class="u2" id="pers-subtitle">laden…</div></div>
     <div class="u9"><button class="btn-p" data-action-click="openNewMedewerker" data-i18n="staff.new">+ Medewerker</button></div>
   </div>
   <div class="u111" id="pers-grid">
@@ -726,7 +727,7 @@
 <!-- ══════ VERVANGWAGENS ══════ -->
 <div id="vervangwagens" class="module">
   <div class="u5">
-    <div><div class="sec" data-i18n="replacement.title">Vervangwagens</div><div class="u2" id="vc-subtitle">laden…</div></div>
+    <div><h1 class="sec" data-i18n="replacement.title">Vervangwagens</h1><div class="u2" id="vc-subtitle">laden…</div></div>
     <button class="btn-p" data-action-click="openNewReservering" data-i18n="replacement.new">+ Reservering</button>
   </div>
   <div class="u113" id="vc-grid">
@@ -737,7 +738,7 @@
 <!-- ══════ CONTRACTEN ══════ -->
 <div id="contracten" class="module">
   <div class="u5">
-    <div><div class="sec" data-i18n="contracts.title">Contracten</div><div class="u2" id="con-subtitle">laden…</div></div>
+    <div><h1 class="sec" data-i18n="contracts.title">Contracten</h1><div class="u2" id="con-subtitle">laden…</div></div>
     <div class="u9"><button class="btn-p" data-action-click="openNewContract" data-i18n="contracts.new">+ Contract</button></div>
   </div>
   <div class="card">
@@ -749,7 +750,7 @@
 <!-- ══════ CAR HOTEL ══════ -->
 <div id="carhotel" class="module">
   <div class="u5">
-    <div><div class="sec" data-i18n="carhotel.title">Car Hotel</div><div class="u2" id="ch-subtitle" data-i18n="carhotel.subtitle">Seizoensbanden opslag</div></div>
+    <div><h1 class="sec" data-i18n="carhotel.title">Car Hotel</h1><div class="u2" id="ch-subtitle" data-i18n="carhotel.subtitle">Seizoensbanden opslag</div></div>
     <div class="u9"><button class="btn-p" data-action-click="openNewCarHotel" data-i18n="carhotel.new">+ Inname</button></div>
   </div>
   <div class="u112" id="ch-grid">
@@ -760,7 +761,7 @@
 <!-- ══════ VLOOTBEHEER ══════ -->
 <div id="vlootbeheer" class="module">
   <div class="u5">
-    <div><div class="sec" data-i18n="fleet.title">Vlootbeheer</div><div class="u2" id="fleet-subtitle">laden…</div></div>
+    <div><h1 class="sec" data-i18n="fleet.title">Vlootbeheer</h1><div class="u2" id="fleet-subtitle">laden…</div></div>
     <div class="u9"><button class="btn-p" data-action-click="openNewVlootvoertuig" data-i18n="fleet.new">+ Vlootvoertuig</button></div>
   </div>
   <div class="card">
@@ -771,7 +772,7 @@
 
 <!-- ══════ INSTELLINGEN ══════ -->
 <div id="instellingen" class="module">
-  <div class="u87"><div class="sec" data-i18n="settings.title">Instellingen</div><div class="u2" data-i18n="settings.subtitle">Garage configuratie &amp; systeeminstellingen</div></div>
+  <div class="u87"><h1 class="sec" data-i18n="settings.title">Instellingen</h1><div class="u2" data-i18n="settings.subtitle">Garage configuratie &amp; systeeminstellingen</div></div>
   <div class="u257">
     <div class="card u374">
       <div class="u219" id="inst-tabs">
@@ -808,15 +809,15 @@
     <div class="u300">WebDIV portaal — <a href="https://webdiv.mobilit.fgov.be" target="_blank" rel="noopener noreferrer" class="u198">webdiv.mobilit.fgov.be</a></div>
     <div class="u100">
       <div>
-        <label class="lbl">KBO-nummer (10 cijfers)</label>
+        <label class="lbl" for="div-ent">KBO-nummer (10 cijfers)</label>
         <input class="inp" id="div-ent" placeholder="0123456789" maxlength="10">
       </div>
       <div>
-        <label class="lbl">WebDIV gebruikersnaam</label>
+        <label class="lbl" for="div-user">WebDIV gebruikersnaam</label>
         <input class="inp" id="div-user" placeholder="gebruikersnaam">
       </div>
       <div>
-        <label class="lbl">WebDIV wachtwoord</label>
+        <label class="lbl" for="div-pwd">WebDIV wachtwoord</label>
         <input class="inp" id="div-pwd" type="password" placeholder="Wachtwoord">
       </div>
       <div class="u51">
@@ -851,8 +852,8 @@
       <button class="modal-close" aria-label="Sluiten" data-i18n-aria="common.close" data-action-click="closeModal" data-args-click='["mo-sepay-settings"]'>✕</button>
     </div>
     <div class="u53">
-      <div><label class="lbl">Login</label><input class="inp" id="sepay-login" placeholder="Sepay login"></div>
-      <div><label class="lbl">Terminal ID</label><input class="inp" id="sepay-terminal" placeholder="Terminal ID"></div>
+      <div><label class="lbl" for="sepay-login">Login</label><input class="inp" id="sepay-login" placeholder="Sepay login"></div>
+      <div><label class="lbl" for="sepay-terminal">Terminal ID</label><input class="inp" id="sepay-terminal" placeholder="Terminal ID"></div>
       <label class="u15"><input type="checkbox" id="sepay-active" class="u14">Integratie actief</label>
       <label class="u15"><input type="checkbox" id="sepay-auto-paid" class="u14">Auto markeer betaald</label>
     </div>
@@ -872,9 +873,9 @@
       <button class="modal-close" aria-label="Sluiten" data-i18n-aria="common.close" data-action-click="closeModal" data-args-click='["mo-carpass-settings"]'>✕</button>
     </div>
     <div class="u53">
-      <div><label class="lbl">KBO / Enterprise nummer</label><input class="inp" id="carpass-ent" placeholder="0123456789"></div>
-      <div><label class="lbl">Gebruikersnaam</label><input class="inp" id="carpass-user" placeholder="CarPass username"></div>
-      <div class="u1"><label class="lbl">Wachtwoord</label><input class="inp" id="carpass-pass" type="password" placeholder="(optioneel wijzigen)"></div>
+      <div><label class="lbl" for="carpass-ent">KBO / Enterprise nummer</label><input class="inp" id="carpass-ent" placeholder="0123456789"></div>
+      <div><label class="lbl" for="carpass-user">Gebruikersnaam</label><input class="inp" id="carpass-user" placeholder="CarPass username"></div>
+      <div class="u1"><label class="lbl" for="carpass-pass">Wachtwoord</label><input class="inp" id="carpass-pass" type="password" placeholder="(optioneel wijzigen)"></div>
       <label class="u15"><input type="checkbox" id="carpass-active" class="u14">Integratie actief</label>
       <label class="u15"><input type="checkbox" id="carpass-sandbox" class="u14">Sandbox mode</label>
     </div>
@@ -894,8 +895,8 @@
       <button class="modal-close" aria-label="Sluiten" data-i18n-aria="common.close" data-action-click="closeModal" data-args-click='["mo-peppol-settings"]'>✕</button>
     </div>
     <div class="u53">
-      <div><label class="lbl">Peppol ID</label><input class="inp" id="peppol-id" placeholder="Peppol ID"></div>
-      <div class="u1"><label class="lbl">API key</label><input class="inp" id="peppol-key" placeholder="(optioneel wijzigen)"></div>
+      <div><label class="lbl" for="peppol-id">Peppol ID</label><input class="inp" id="peppol-id" placeholder="Peppol ID"></div>
+      <div class="u1"><label class="lbl" for="peppol-key">API key</label><input class="inp" id="peppol-key" placeholder="(optioneel wijzigen)"></div>
       <label class="u15"><input type="checkbox" id="peppol-active" class="u14">Integratie actief</label>
       <label class="u15"><input type="checkbox" id="peppol-sandbox" class="u14">Sandbox mode</label>
     </div>
@@ -920,10 +921,10 @@
       <label class="u15"><input type="checkbox" id="coda-ogm" class="u14">OGM matching</label>
       <label class="u15"><input type="checkbox" id="coda-ref" class="u14">Referentie matching</label>
       <label class="u15"><input type="checkbox" id="coda-amount" class="u14">Bedrag matching</label>
-      <div><label class="lbl">Auto-afstemming drempel (%)</label><input class="inp" id="coda-threshold" type="number" min="0" max="100" placeholder="100"></div>
-      <div><label class="lbl">Standaard IBAN</label><input class="inp" id="coda-default-account" placeholder="BE..." maxlength="34"></div>
-      <div><label class="lbl">Bedrag match venster (dagen)</label><input class="inp" id="coda-match-days" type="number" min="1" max="60" placeholder="5"></div>
-      <div><label class="lbl">Bewaartermijn (jaren)</label><input class="inp" id="coda-retention" type="number" min="7" max="20" placeholder="7"></div>
+      <div><label class="lbl" for="coda-threshold">Auto-afstemming drempel (%)</label><input class="inp" id="coda-threshold" type="number" min="0" max="100" placeholder="100"></div>
+      <div><label class="lbl" for="coda-default-account">Standaard IBAN</label><input class="inp" id="coda-default-account" placeholder="BE..." maxlength="34"></div>
+      <div><label class="lbl" for="coda-match-days">Bedrag match venster (dagen)</label><input class="inp" id="coda-match-days" type="number" min="1" max="60" placeholder="5"></div>
+      <div><label class="lbl" for="coda-retention">Bewaartermijn (jaren)</label><input class="inp" id="coda-retention" type="number" min="7" max="20" placeholder="7"></div>
     </div>
     <div id="coda-err" class="u43"></div>
     <div class="u44">
@@ -939,16 +940,16 @@
     <button data-action-click="closeModal" data-args-click='["mo-new-artikel"]' class="u10">✕</button>
     <div class="sec u21">+ Nieuw Artikel</div>
     <div class="u20">
-      <div class="u1"><label class="lbl">Omschrijving *</label><input class="inp" id="nar-naam" placeholder="Naam of omschrijving van het artikel"></div>
-      <div><label class="lbl">Artikelnummer</label><input class="inp" id="nar-code" placeholder="ART-0001"></div>
-      <div><label class="lbl" for="kas-cat" data-i18n="common.category">Categorie</label><input class="inp" id="nar-cat" placeholder="Bijv. remmen, olie, filters…"></div>
-      <div><label class="lbl">Beginvoorraad</label><input class="inp" type="number" step="1" min="0" id="nar-qty" placeholder="0"></div>
-      <div><label class="lbl">Minimumdrempel</label><input class="inp" type="number" step="1" min="0" id="nar-min" placeholder="5"></div>
-      <div><label class="lbl">Inkoopprijs (€)</label><input class="inp" type="number" step="0.01" min="0" id="nar-inkoop" placeholder="0.00"></div>
-      <div><label class="lbl">Verkoopprijs (€)</label><input class="inp" type="number" step="0.01" min="0" id="nar-verkoop" placeholder="0.00"></div>
-      <div><label class="lbl">BTW (%)</label><select class="inp" id="nar-btw" title="BTW %"><option value="21">21%</option><option value="6">6%</option><option value="0">0%</option></select></div>
-      <div><label class="lbl">Locatie</label><input class="inp" id="nar-loc" placeholder="Bijv. rek A, sectie 3"></div>
-      <div><label class="lbl">Leverancier</label><select class="inp" id="nar-lev" title="Leverancier"><option value="">— Optioneel —</option></select></div>
+      <div class="u1"><label class="lbl" for="nar-naam">Omschrijving *</label><input class="inp" id="nar-naam" placeholder="Naam of omschrijving van het artikel"></div>
+      <div><label class="lbl" for="nar-code">Artikelnummer</label><input class="inp" id="nar-code" placeholder="ART-0001"></div>
+      <div><label class="lbl" for="nar-cat" data-i18n="common.category">Categorie</label><input class="inp" id="nar-cat" placeholder="Bijv. remmen, olie, filters…"></div>
+      <div><label class="lbl" for="nar-qty">Beginvoorraad</label><input class="inp" type="number" step="1" min="0" id="nar-qty" placeholder="0"></div>
+      <div><label class="lbl" for="nar-min">Minimumdrempel</label><input class="inp" type="number" step="1" min="0" id="nar-min" placeholder="5"></div>
+      <div><label class="lbl" for="nar-inkoop">Inkoopprijs (€)</label><input class="inp" type="number" step="0.01" min="0" id="nar-inkoop" placeholder="0.00"></div>
+      <div><label class="lbl" for="nar-verkoop">Verkoopprijs (€)</label><input class="inp" type="number" step="0.01" min="0" id="nar-verkoop" placeholder="0.00"></div>
+      <div><label class="lbl" for="nar-btw">BTW (%)</label><select class="inp" id="nar-btw" title="BTW %"><option value="21">21%</option><option value="6">6%</option><option value="0">0%</option></select></div>
+      <div><label class="lbl" for="nar-loc">Locatie</label><input class="inp" id="nar-loc" placeholder="Bijv. rek A, sectie 3"></div>
+      <div><label class="lbl" for="nar-lev">Leverancier</label><select class="inp" id="nar-lev" title="Leverancier"><option value="">— Optioneel —</option></select></div>
     </div>
     <div id="nar-err" class="u19"></div>
     <div class="u24">
@@ -964,10 +965,10 @@
     <button data-action-click="closeModal" data-args-click='["mo-new-bestelling"]' class="u10">✕</button>
     <div class="sec u21">+ Nieuwe Bestelling</div>
     <div class="u20">
-      <div><label class="lbl">Leverancier *</label><select class="inp" id="nbes-lev" title="Leverancier"><option value="" data-i18n="common.select">— Selecteer —</option></select></div>
-      <div><label class="lbl">Gekoppeld werkorder</label><select class="inp" id="nbes-wo" title="Gekoppeld werkorder"><option value="">— Optioneel —</option></select></div>
-      <div><label class="lbl">Verwachte levering</label><input class="inp" type="date" id="nbes-datum" title="Verwachte levering"></div>
-      <div class="u1"><label class="lbl">Notities</label><textarea class="inp u18" id="nbes-note" rows="2" placeholder="Interne notitie of instructies…"></textarea></div>
+      <div><label class="lbl" for="nbes-lev">Leverancier *</label><select class="inp" id="nbes-lev" title="Leverancier"><option value="" data-i18n="common.select">— Selecteer —</option></select></div>
+      <div><label class="lbl" for="nbes-wo">Gekoppeld werkorder</label><select class="inp" id="nbes-wo" title="Gekoppeld werkorder"><option value="">— Optioneel —</option></select></div>
+      <div><label class="lbl" for="nbes-datum">Verwachte levering</label><input class="inp" type="date" id="nbes-datum" title="Verwachte levering"></div>
+      <div class="u1"><label class="lbl" for="nbes-note">Notities</label><textarea class="inp u18" id="nbes-note" rows="2" placeholder="Interne notitie of instructies…"></textarea></div>
     </div>
     <div id="nbes-err" class="u19"></div>
     <div class="u24">
@@ -983,13 +984,13 @@
     <button data-action-click="closeModal" data-args-click='["mo-new-carhotel"]' class="u10">✕</button>
     <div class="sec u21">+ Car Hotel Inname</div>
     <div class="u20">
-      <div><label class="lbl">Klantnaam *</label><input class="inp" id="nch-klant" placeholder="Naam klant"></div>
-      <div><label class="lbl">Voertuig info</label><input class="inp" id="nch-vrtg" placeholder="Bijv. VW Golf — 1-ABC-234"></div>
-      <div><label class="lbl">Type opslag</label><select class="inp" id="nch-type" title="Type opslag"><option value="binnen">Binnenopslag</option><option value="buiten">Buitenopslag</option><option value="overdekt">Overdekt</option></select></div>
-      <div><label class="lbl">Status</label><select class="inp" id="nch-status" title="Status"><option value="vrij">Vrij</option><option value="bezet">Bezet</option><option value="gereserveerd">Gereserveerd</option></select></div>
-      <div><label class="lbl">Plaatsnummer *</label><input class="inp" id="nch-nr" title="Plaatsnummer" placeholder="Bijv. A-12"></div>
-      <div><label class="lbl">Prijs (€/seizoen)</label><input class="inp" type="number" step="0.01" min="0" id="nch-prijs" placeholder="0.00"></div>
-      <div><label class="lbl">Innamedatum</label><input class="inp" type="date" id="nch-datum"></div>
+      <div><label class="lbl" for="nch-klant">Klantnaam *</label><input class="inp" id="nch-klant" placeholder="Naam klant"></div>
+      <div><label class="lbl" for="nch-vrtg">Voertuig info</label><input class="inp" id="nch-vrtg" placeholder="Bijv. VW Golf — 1-ABC-234"></div>
+      <div><label class="lbl" for="nch-type">Type opslag</label><select class="inp" id="nch-type" title="Type opslag"><option value="binnen">Binnenopslag</option><option value="buiten">Buitenopslag</option><option value="overdekt">Overdekt</option></select></div>
+      <div><label class="lbl" for="nch-status">Status</label><select class="inp" id="nch-status" title="Status"><option value="vrij">Vrij</option><option value="bezet">Bezet</option><option value="gereserveerd">Gereserveerd</option></select></div>
+      <div><label class="lbl" for="nch-nr">Plaatsnummer *</label><input class="inp" id="nch-nr" title="Plaatsnummer" placeholder="Bijv. A-12"></div>
+      <div><label class="lbl" for="nch-prijs">Prijs (€/seizoen)</label><input class="inp" type="number" step="0.01" min="0" id="nch-prijs" placeholder="0.00"></div>
+      <div><label class="lbl" for="nch-datum">Innamedatum</label><input class="inp" type="date" id="nch-datum"></div>
     </div>
     <div id="nch-err" class="u19"></div>
     <div class="u24">
@@ -1013,20 +1014,20 @@
     <div class="modal-hdr"><span>Vervangwagen uitlenen</span><button class="modal-close" aria-label="Sluiten" data-i18n-aria="common.close" data-action-click="closeModal" data-args-click='["mo-new-reservering"]'>✕</button></div>
     <div class="u40">
       <div>
-        <label class="lbl">Voertuig *</label>
+        <label class="lbl" for="nrv-vehicle">Voertuig *</label>
         <select id="nrv-vehicle" class="inp">
           <option value="">— Selecteer voertuig —</option>
         </select>
       </div>
       <div class="u16">
-        <div><label class="lbl">Huurder (naam) *</label><input id="nrv-renter" class="inp" placeholder="Naam huurder"></div>
-        <div><label class="lbl">Dagprijs (€)</label><input id="nrv-rate" class="inp" type="number" step="0.01" placeholder="0.00"></div>
+        <div><label class="lbl" for="nrv-renter">Huurder (naam) *</label><input id="nrv-renter" class="inp" placeholder="Naam huurder"></div>
+        <div><label class="lbl" for="nrv-rate">Dagprijs (€)</label><input id="nrv-rate" class="inp" type="number" step="0.01" placeholder="0.00"></div>
       </div>
       <div class="u16">
-        <div><label class="lbl">Van</label><input id="nrv-start" class="inp" type="date"></div>
-        <div><label class="lbl">Tot</label><input id="nrv-end" class="inp" type="date"></div>
+        <div><label class="lbl" for="nrv-start">Van</label><input id="nrv-start" class="inp" type="date"></div>
+        <div><label class="lbl" for="nrv-end">Tot</label><input id="nrv-end" class="inp" type="date"></div>
       </div>
-      <div><label class="lbl">Kilometerstand bij uitgifte</label><input id="nrv-mileage" class="inp" type="number" placeholder="bijv. 45000"></div>
+      <div><label class="lbl" for="nrv-mileage">Kilometerstand bij uitgifte</label><input id="nrv-mileage" class="inp" type="number" placeholder="bijv. 45000"></div>
       <div id="nrv-err" class="u35"></div>
       <div class="u23">
         <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-new-reservering"]'>Annuleren</button>
@@ -1043,11 +1044,11 @@
     <div class="u40">
       <div class="u16">
         <div>
-          <label class="lbl">Klant *</label>
+          <label class="lbl" for="ncon-klant">Klant *</label>
           <select id="ncon-klant" class="inp"><option value="">— Selecteer klant —</option></select>
         </div>
         <div>
-          <label class="lbl" for="kas-type" data-i18n="common.type">Type</label>
+          <label class="lbl" for="ncon-type" data-i18n="common.type">Type</label>
           <select id="ncon-type" class="inp">
             <option value="onderhoud">Onderhoud</option>
             <option value="verhuur">Verhuur</option>
@@ -1057,13 +1058,13 @@
         </div>
       </div>
       <div class="u16">
-        <div><label class="lbl">Startdatum *</label><input id="ncon-start" class="inp" type="date"></div>
-        <div><label class="lbl">Einddatum *</label><input id="ncon-end" class="inp" type="date"></div>
+        <div><label class="lbl" for="ncon-start">Startdatum *</label><input id="ncon-start" class="inp" type="date"></div>
+        <div><label class="lbl" for="ncon-end">Einddatum *</label><input id="ncon-end" class="inp" type="date"></div>
       </div>
       <div class="u16">
-        <div><label class="lbl">Bedrag (€)</label><input id="ncon-amount" class="inp" type="number" step="0.01" placeholder="0.00"></div>
+        <div><label class="lbl" for="ncon-amount">Bedrag (€)</label><input id="ncon-amount" class="inp" type="number" step="0.01" placeholder="0.00"></div>
         <div>
-          <label class="lbl">Frequentie</label>
+          <label class="lbl" for="ncon-freq">Frequentie</label>
           <select id="ncon-freq" class="inp">
             <option value="maandelijks">Maandelijks</option>
             <option value="driemaandelijks">Per kwartaal</option>
@@ -1071,7 +1072,7 @@
           </select>
         </div>
       </div>
-      <div><label class="lbl" for="kas-omschr" data-i18n="common.description">Omschrijving</label><textarea id="ncon-desc" class="inp u18" rows="2" placeholder="Contractdetails…"></textarea></div>
+      <div><label class="lbl" for="ncon-desc" data-i18n="common.description">Omschrijving</label><textarea id="ncon-desc" class="inp u18" rows="2" placeholder="Contractdetails…"></textarea></div>
       <div class="u226">
         <label class="u99">
           <input type="checkbox" id="ncon-autoinv"> Auto-facturatie
@@ -1095,9 +1096,9 @@
     <div class="modal-hdr"><span>Leverancier toevoegen</span><button class="modal-close" aria-label="Sluiten" data-i18n-aria="common.close" data-action-click="closeModal" data-args-click='["mo-new-leverancier"]'>✕</button></div>
     <div class="u40">
       <div class="u109">
-        <div><label class="lbl">Naam *</label><input id="nlev-name" class="inp" placeholder="Bedrijfsnaam"></div>
+        <div><label class="lbl" for="nlev-name">Naam *</label><input id="nlev-name" class="inp" placeholder="Bedrijfsnaam"></div>
         <div>
-          <label class="lbl" for="kas-type" data-i18n="common.type">Type</label>
+          <label class="lbl" for="nlev-type" data-i18n="common.type">Type</label>
           <select id="nlev-type" class="inp">
             <option value="leverancier">Leverancier</option>
             <option value="fabrikant">Fabrikant</option>
@@ -1106,26 +1107,26 @@
         </div>
       </div>
       <div class="u16">
-        <div><label class="lbl">E-mail *</label><input id="nlev-email" class="inp" type="email" placeholder="info@leverancier.be"></div>
-        <div><label class="lbl">Telefoon</label><input id="nlev-phone" class="inp" placeholder="+32…"></div>
+        <div><label class="lbl" for="nlev-email">E-mail *</label><input id="nlev-email" class="inp" type="email" placeholder="info@leverancier.be"></div>
+        <div><label class="lbl" for="nlev-phone">Telefoon</label><input id="nlev-phone" class="inp" placeholder="+32…"></div>
       </div>
       <div class="u16">
-        <div><label class="lbl">Contactpersoon</label><input id="nlev-contact" class="inp" placeholder="Naam"></div>
-        <div><label class="lbl">BTW-nummer</label><input id="nlev-vat" class="inp" placeholder="BE0123.456.789"></div>
+        <div><label class="lbl" for="nlev-contact">Contactpersoon</label><input id="nlev-contact" class="inp" placeholder="Naam"></div>
+        <div><label class="lbl" for="nlev-vat">BTW-nummer</label><input id="nlev-vat" class="inp" placeholder="BE0123.456.789"></div>
       </div>
       <div class="u109">
-        <div><label class="lbl">Adres</label><input id="nlev-adres" class="inp" placeholder="Straat + nr"></div>
-        <div><label class="lbl">Gemeente</label><input id="nlev-stad" class="inp" placeholder="Stad"></div>
+        <div><label class="lbl" for="nlev-adres">Adres</label><input id="nlev-adres" class="inp" placeholder="Straat + nr"></div>
+        <div><label class="lbl" for="nlev-stad">Gemeente</label><input id="nlev-stad" class="inp" placeholder="Stad"></div>
       </div>
       <div class="u16">
-        <div><label class="lbl">Postcode</label><input id="nlev-post" class="inp" placeholder="0000"></div>
-        <div><label class="lbl">Land</label><input id="nlev-land" class="inp" placeholder="België" value="België"></div>
+        <div><label class="lbl" for="nlev-post">Postcode</label><input id="nlev-post" class="inp" placeholder="0000"></div>
+        <div><label class="lbl" for="nlev-land">Land</label><input id="nlev-land" class="inp" placeholder="België" value="België"></div>
       </div>
       <div class="u16">
-        <div><label class="lbl">Betaaltermijn (dagen)</label><input id="nlev-terms" class="inp" type="number" placeholder="30"></div>
+        <div><label class="lbl" for="nlev-terms">Betaaltermijn (dagen)</label><input id="nlev-terms" class="inp" type="number" placeholder="30"></div>
         <div></div>
       </div>
-      <div><label class="lbl">Notities</label><textarea id="nlev-notes" class="inp u18" rows="2" placeholder="Eventuele notities…"></textarea></div>
+      <div><label class="lbl" for="nlev-notes">Notities</label><textarea id="nlev-notes" class="inp u18" rows="2" placeholder="Eventuele notities…"></textarea></div>
       <div id="nlev-err" class="u35"></div>
       <div class="u23">
         <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-new-leverancier"]'>Annuleren</button>
@@ -1140,11 +1141,11 @@
   <div class="modal-box u368">
     <div class="modal-hdr"><span>Gebruiker toevoegen</span><button class="modal-close" aria-label="Sluiten" data-i18n-aria="common.close" data-action-click="closeModal" data-args-click='["mo-new-gebruiker"]'>✕</button></div>
     <form data-action-submit="saveGebruiker" data-prevent="1" autocomplete="off" class="u40" novalidate>
-      <div><label class="lbl">Naam *</label><input id="ngb-name" class="inp" placeholder="Volledige naam"></div>
-      <div><label class="lbl">E-mail *</label><input id="ngb-email" class="inp" type="email" placeholder="medewerker@garage.be"></div>
-      <div><label class="lbl">Tijdelijk wachtwoord *</label><input id="ngb-pass" class="inp" type="password" placeholder="Min. 8 tekens"></div>
+      <div><label class="lbl" for="ngb-name">Naam *</label><input id="ngb-name" class="inp" placeholder="Volledige naam"></div>
+      <div><label class="lbl" for="ngb-email">E-mail *</label><input id="ngb-email" class="inp" type="email" placeholder="medewerker@garage.be"></div>
+      <div><label class="lbl" for="ngb-pass">Tijdelijk wachtwoord *</label><input id="ngb-pass" class="inp" type="password" placeholder="Min. 8 tekens"></div>
       <div>
-        <label class="lbl">Rol</label>
+        <label class="lbl" for="ngb-role">Rol</label>
         <select id="ngb-role" class="inp">
           <option value="monteur">Monteur</option>
           <option value="receptie">Receptie</option>
@@ -1170,23 +1171,23 @@
     <div class="modal-hdr"><span>Voertuig toevoegen</span><button class="modal-close" aria-label="Sluiten" data-i18n-aria="common.close" data-action-click="closeModal" data-args-click='["mo-new-vt"]'>✕</button></div>
     <div class="u40">
       <div class="u16">
-        <div class="u1"><label class="lbl">Klant *</label>
+        <div class="u1"><label class="lbl" for="nvt-klant">Klant *</label>
           <select id="nvt-klant" class="inp u148"><option value="">— Selecteer klant —</option></select></div>
-        <div><label class="lbl">Kenteken *</label><input id="nvt-kenteken" class="inp u63" placeholder="1-ABC-234" data-action-input="__uppercase"></div>
-        <div><label class="lbl">Brandstof</label>
+        <div><label class="lbl" for="nvt-kenteken">Kenteken *</label><input id="nvt-kenteken" class="inp u63" placeholder="1-ABC-234" data-action-input="__uppercase"></div>
+        <div><label class="lbl" for="nvt-brandstof">Brandstof</label>
           <select id="nvt-brandstof" class="inp">
             <option value="">Onbekend</option><option value="diesel">Diesel</option>
             <option value="benzine">Benzine</option><option value="elektrisch">Elektrisch</option>
             <option value="hybride">Hybride</option><option value="lpg">LPG</option>
           </select></div>
-        <div><label class="lbl">Merk</label><input id="nvt-merk" class="inp" placeholder="BMW, Toyota…"></div>
-        <div><label class="lbl">Model</label><input id="nvt-model" class="inp" placeholder="316d, Corolla…"></div>
-        <div><label class="lbl">Bouwjaar</label><input id="nvt-jaar" class="inp" type="number" min="1950" max="2030" placeholder="2022"></div>
-        <div><label class="lbl">Km-stand</label><input id="nvt-km" class="inp" type="number" placeholder="0"></div>
+        <div><label class="lbl" for="nvt-merk">Merk</label><input id="nvt-merk" class="inp" placeholder="BMW, Toyota…"></div>
+        <div><label class="lbl" for="nvt-model">Model</label><input id="nvt-model" class="inp" placeholder="316d, Corolla…"></div>
+        <div><label class="lbl" for="nvt-jaar">Bouwjaar</label><input id="nvt-jaar" class="inp" type="number" min="1950" max="2030" placeholder="2022"></div>
+        <div><label class="lbl" for="nvt-km">Km-stand</label><input id="nvt-km" class="inp" type="number" placeholder="0"></div>
         <div><label class="lbl" for="nvt-vin" data-i18n="vin.label">Chassisnummer (VIN)</label><input id="nvt-vin" class="inp gp-vin-input" placeholder="WAUZZZ…" maxlength="17" pattern="[A-HJ-NPR-Za-hj-npr-z0-9]{17}" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="nvt-vin-hint" data-action-input="vinInput" data-args-input='[{"$this":1}]'><div class="gp-vin-hint" id="nvt-vin-hint" data-i18n="vin.hint">17 tekens, hoofdletters, zonder I, O of Q.</div></div>
-        <div><label class="lbl">Kleur</label><input id="nvt-kleur" class="inp" placeholder="Zwart"></div>
-        <div><label class="lbl">Keuringsdatum</label><input id="nvt-keur" class="inp" type="date"></div>
-        <div class="u1"><label class="lbl">Notities</label>
+        <div><label class="lbl" for="nvt-kleur">Kleur</label><input id="nvt-kleur" class="inp" placeholder="Zwart"></div>
+        <div><label class="lbl" for="nvt-keur">Keuringsdatum</label><input id="nvt-keur" class="inp" type="date"></div>
+        <div class="u1"><label class="lbl" for="nvt-note">Notities</label>
           <textarea id="nvt-note" class="inp u18" rows="2"></textarea></div>
       </div>
       <div id="nvt-err" class="u35"></div>
@@ -1211,16 +1212,16 @@
     <button data-action-click="closeModal" data-args-click='["mo-new-wo"]' class="u10">✕</button>
     <div class="sec u21">+ Nieuw Werkorder</div>
     <div class="u20">
-      <div><label class="lbl">Klant *</label><select class="inp" id="nwo-klant" title="Klant" data-action-change="nwoLoadVoertuigen"><option value="">— Selecteer klant —</option></select></div>
+      <div><label class="lbl" for="nwo-klant">Klant *</label><select class="inp" id="nwo-klant" title="Klant" data-action-change="nwoLoadVoertuigen"><option value="">— Selecteer klant —</option></select></div>
       <div><label class="lbl" for="nwo-voertuig">Voertuig</label><select class="inp" id="nwo-voertuig" title="Voertuig" data-action-change="nwoVehicleChange"><option value="">— Selecteer eerst klant —</option></select><div id="nwo-vin-context" class="gp-vin-context" aria-live="polite"></div></div>
-      <div><label class="lbl">Prioriteit</label><select class="inp" id="nwo-prioriteit" title="Prioriteit"><option value="LOW">Laag</option><option value="MEDIUM" selected>Normaal</option><option value="HIGH">Hoog</option><option value="URGENT">Urgent</option></select></div>
-      <div><label class="lbl">Monteur</label><select class="inp" id="nwo-monteur" title="Monteur"><option value="" data-i18n="common.noneDash">— Geen —</option></select></div>
-      <div><label class="lbl">Geplande datum</label><input class="inp" type="date" id="nwo-datum" title="Geplande datum"></div>
-      <div><label class="lbl">Verwachte afwerking</label><input class="inp" type="date" id="nwo-klaar" title="Verwachte afwerking"></div>
-      <div><label class="lbl">Km-stand inkomend</label><input class="inp" type="number" id="nwo-km" placeholder="0"></div>
-      <div><label class="lbl">Geschatte uren</label><input class="inp" type="number" step="0.5" id="nwo-uren" placeholder="0"></div>
-      <div class="u1"><label class="lbl">Omschrijving werk *</label><textarea class="inp u18" id="nwo-desc" rows="3" placeholder="Beschrijf het uit te voeren werk…"></textarea></div>
-      <div class="u1"><label class="lbl">Interne notitie</label><textarea class="inp u18" id="nwo-note" rows="2" placeholder="Intern — enkel zichtbaar voor personeel"></textarea></div>
+      <div><label class="lbl" for="nwo-prioriteit">Prioriteit</label><select class="inp" id="nwo-prioriteit" title="Prioriteit"><option value="LOW">Laag</option><option value="MEDIUM" selected>Normaal</option><option value="HIGH">Hoog</option><option value="URGENT">Urgent</option></select></div>
+      <div><label class="lbl" for="nwo-monteur">Monteur</label><select class="inp" id="nwo-monteur" title="Monteur"><option value="" data-i18n="common.noneDash">— Geen —</option></select></div>
+      <div><label class="lbl" for="nwo-datum">Geplande datum</label><input class="inp" type="date" id="nwo-datum" title="Geplande datum"></div>
+      <div><label class="lbl" for="nwo-klaar">Verwachte afwerking</label><input class="inp" type="date" id="nwo-klaar" title="Verwachte afwerking"></div>
+      <div><label class="lbl" for="nwo-km">Km-stand inkomend</label><input class="inp" type="number" id="nwo-km" placeholder="0"></div>
+      <div><label class="lbl" for="nwo-uren">Geschatte uren</label><input class="inp" type="number" step="0.5" id="nwo-uren" placeholder="0"></div>
+      <div class="u1"><label class="lbl" for="nwo-desc">Omschrijving werk *</label><textarea class="inp u18" id="nwo-desc" rows="3" placeholder="Beschrijf het uit te voeren werk…"></textarea></div>
+      <div class="u1"><label class="lbl" for="nwo-note">Interne notitie</label><textarea class="inp u18" id="nwo-note" rows="2" placeholder="Intern — enkel zichtbaar voor personeel"></textarea></div>
     </div>
     <div id="nwo-err" class="u19"></div>
     <div class="u24">
@@ -1236,18 +1237,18 @@
     <button data-action-click="closeModal" data-args-click='["mo-new-klant"]' class="u10">✕</button>
     <div class="sec u21" id="nkl-title">Nieuwe Klant</div>
     <div class="u20">
-      <div><label class="lbl" for="kas-type" data-i18n="common.type">Type</label><select class="inp" id="nkl-type" title="Type klant" data-action-change="nklToggleType"><option value="particulier">Particulier</option><option value="zakelijk">Bedrijf</option></select></div>
-      <div><label class="lbl">Naam *</label><input class="inp" id="nkl-naam" placeholder="Volledige naam of bedrijfsnaam"></div>
-      <div id="nkl-row-voornaam"><label class="lbl">Voornaam</label><input class="inp" id="nkl-voornaam" title="Voornaam" placeholder="Voornaam"></div>
-      <div id="nkl-row-bedrijf"><label class="lbl">Bedrijfsnaam</label><input class="inp" id="nkl-bedrijf" placeholder="Officiële bedrijfsnaam"></div>
-      <div><label class="lbl">Email</label><input class="inp" type="email" id="nkl-email" placeholder="naam@voorbeeld.be"></div>
-      <div><label class="lbl">Telefoon</label><input class="inp" id="nkl-phone" placeholder="+32 …"></div>
-      <div class="u1"><label class="lbl">Adres</label><input class="inp" id="nkl-adres" placeholder="Straat en huisnummer"></div>
-      <div><label class="lbl">Postcode</label><input class="inp" id="nkl-postcode" placeholder="1000"></div>
-      <div><label class="lbl">Gemeente</label><input class="inp" id="nkl-gemeente" placeholder="Brussel"></div>
-      <div><label class="lbl">Land</label><input class="inp" id="nkl-land" placeholder="België" value="België"></div>
-      <div id="nkl-row-vat"><label class="lbl">BTW-nummer</label><input class="inp" id="nkl-vat" placeholder="BE0xxx.xxx.xxx"></div>
-      <div class="u1"><label class="lbl">Notities</label><textarea class="inp u18" id="nkl-note" rows="2" placeholder="Interne notities…"></textarea></div>
+      <div><label class="lbl" for="nkl-type" data-i18n="common.type">Type</label><select class="inp" id="nkl-type" title="Type klant" data-action-change="nklToggleType"><option value="particulier">Particulier</option><option value="zakelijk">Bedrijf</option></select></div>
+      <div><label class="lbl" for="nkl-naam">Naam *</label><input class="inp" id="nkl-naam" placeholder="Volledige naam of bedrijfsnaam"></div>
+      <div id="nkl-row-voornaam"><label class="lbl" for="nkl-voornaam">Voornaam</label><input class="inp" id="nkl-voornaam" title="Voornaam" placeholder="Voornaam"></div>
+      <div id="nkl-row-bedrijf"><label class="lbl" for="nkl-bedrijf">Bedrijfsnaam</label><input class="inp" id="nkl-bedrijf" placeholder="Officiële bedrijfsnaam"></div>
+      <div><label class="lbl" for="nkl-email">Email</label><input class="inp" type="email" id="nkl-email" placeholder="naam@voorbeeld.be"></div>
+      <div><label class="lbl" for="nkl-phone">Telefoon</label><input class="inp" id="nkl-phone" placeholder="+32 …"></div>
+      <div class="u1"><label class="lbl" for="nkl-adres">Adres</label><input class="inp" id="nkl-adres" placeholder="Straat en huisnummer"></div>
+      <div><label class="lbl" for="nkl-postcode">Postcode</label><input class="inp" id="nkl-postcode" placeholder="1000"></div>
+      <div><label class="lbl" for="nkl-gemeente">Gemeente</label><input class="inp" id="nkl-gemeente" placeholder="Brussel"></div>
+      <div><label class="lbl" for="nkl-land">Land</label><input class="inp" id="nkl-land" placeholder="België" value="België"></div>
+      <div id="nkl-row-vat"><label class="lbl" for="nkl-vat">BTW-nummer</label><input class="inp" id="nkl-vat" placeholder="BE0xxx.xxx.xxx"></div>
+      <div class="u1"><label class="lbl" for="nkl-note">Notities</label><textarea class="inp u18" id="nkl-note" rows="2" placeholder="Interne notities…"></textarea></div>
       <div class="u1"><label class="u217"><input type="checkbox" id="nkl-gdpr"> GDPR-toestemming gegeven</label></div>
     </div>
     <div id="nkl-err" class="u19"></div>
@@ -1265,16 +1266,16 @@
     <button data-action-click="closeModal" data-args-click='["mo-new-fact"]' class="u10">✕</button>
     <div class="sec u21">+ Nieuwe Factuur</div>
     <div class="u20">
-      <div><label class="lbl">Klant *</label><select class="inp" id="nfact-klant" title="Klant"><option value="">— Selecteer klant —</option></select></div>
-      <div><label class="lbl">Type *</label><select class="inp" id="nfact-type" title="Type factuur"><option value="factuur">Factuur</option><option value="offerte">Offerte</option><option value="creditnota">Creditnota</option></select></div>
-      <div><label class="lbl">Gekoppeld werkorder</label><select class="inp" id="nfact-wo" title="Gekoppeld werkorder"><option value="">— Optioneel —</option></select></div>
-      <div><label class="lbl">Betalingsstatus</label><select class="inp" id="nfact-status" title="Betalingsstatus"><option value="concept">Concept</option><option value="verstuurd" data-i18n="inv.filterSent">Verstuurd</option><option value="betaald">Betaald</option><option value="vervallen">Vervallen</option></select></div>
-      <div><label class="lbl">Factuurdatum</label><input class="inp" type="date" id="nfact-datum" title="Factuurdatum"></div>
-      <div><label class="lbl">Vervaldag</label><input class="inp" type="date" id="nfact-verval" title="Vervaldag"></div>
-      <div><label class="lbl">Bedrag excl. BTW (€)</label><input class="inp" type="number" step="0.01" id="nfact-excl" title="Bedrag excl. BTW" placeholder="0.00" data-action-input="nfactCalcTotal"></div>
-      <div><label class="lbl">BTW-bedrag (€)</label><input class="inp" type="number" step="0.01" id="nfact-btw" title="BTW-bedrag" placeholder="0.00" data-action-input="nfactCalcTotal"></div>
-      <div><label class="lbl">Totaal incl. BTW (€)</label><input class="inp u151" type="number" step="0.01" id="nfact-total" title="Totaal incl. BTW" placeholder="0.00" readonly></div>
-      <div class="u1"><label class="lbl">Notities</label><textarea class="inp u18" id="nfact-note" rows="2" placeholder="Interne of externe notitie…"></textarea></div>
+      <div><label class="lbl" for="nfact-klant">Klant *</label><select class="inp" id="nfact-klant" title="Klant"><option value="">— Selecteer klant —</option></select></div>
+      <div><label class="lbl" for="nfact-type">Type *</label><select class="inp" id="nfact-type" title="Type factuur"><option value="factuur">Factuur</option><option value="offerte">Offerte</option><option value="creditnota">Creditnota</option></select></div>
+      <div><label class="lbl" for="nfact-wo">Gekoppeld werkorder</label><select class="inp" id="nfact-wo" title="Gekoppeld werkorder"><option value="">— Optioneel —</option></select></div>
+      <div><label class="lbl" for="nfact-status">Betalingsstatus</label><select class="inp" id="nfact-status" title="Betalingsstatus"><option value="concept">Concept</option><option value="verstuurd" data-i18n="inv.filterSent">Verstuurd</option><option value="betaald">Betaald</option><option value="vervallen">Vervallen</option></select></div>
+      <div><label class="lbl" for="nfact-datum">Factuurdatum</label><input class="inp" type="date" id="nfact-datum" title="Factuurdatum"></div>
+      <div><label class="lbl" for="nfact-verval">Vervaldag</label><input class="inp" type="date" id="nfact-verval" title="Vervaldag"></div>
+      <div><label class="lbl" for="nfact-excl">Bedrag excl. BTW (€)</label><input class="inp" type="number" step="0.01" id="nfact-excl" title="Bedrag excl. BTW" placeholder="0.00" data-action-input="nfactCalcTotal"></div>
+      <div><label class="lbl" for="nfact-btw">BTW-bedrag (€)</label><input class="inp" type="number" step="0.01" id="nfact-btw" title="BTW-bedrag" placeholder="0.00" data-action-input="nfactCalcTotal"></div>
+      <div><label class="lbl" for="nfact-total">Totaal incl. BTW (€)</label><input class="inp u151" type="number" step="0.01" id="nfact-total" title="Totaal incl. BTW" placeholder="0.00" readonly></div>
+      <div class="u1"><label class="lbl" for="nfact-note">Notities</label><textarea class="inp u18" id="nfact-note" rows="2" placeholder="Interne of externe notitie…"></textarea></div>
     </div>
     <div id="nfact-err" class="u19"></div>
     <div class="u24">
@@ -1290,12 +1291,12 @@
     <button data-action-click="closeModal" data-args-click='["mo-new-tijd"]' class="u10">✕</button>
     <div class="sec u21">+ Tijdregistratie</div>
     <div class="u20">
-      <div><label class="lbl">Medewerker *</label><select class="inp" id="ntijd-emp" title="Medewerker"><option value="" data-i18n="common.select">— Selecteer —</option></select></div>
-      <div><label class="lbl">Datum *</label><input class="inp" type="date" id="ntijd-datum"></div>
-      <div><label class="lbl">Starttijd *</label><input class="inp" type="time" id="ntijd-start" value="08:00"></div>
-      <div><label class="lbl">Eindtijd *</label><input class="inp" type="time" id="ntijd-eind" value="09:00"></div>
-      <div class="u1"><label class="lbl">Gekoppeld werkorder</label><select class="inp" id="ntijd-wo" title="Werkorder"><option value="">— Optioneel —</option></select></div>
-      <div class="u1"><label class="lbl">Activiteit / omschrijving</label><input class="inp" id="ntijd-desc" placeholder="Bijv. lak herstelling, montage…"></div>
+      <div><label class="lbl" for="ntijd-emp">Medewerker *</label><select class="inp" id="ntijd-emp" title="Medewerker"><option value="" data-i18n="common.select">— Selecteer —</option></select></div>
+      <div><label class="lbl" for="ntijd-datum">Datum *</label><input class="inp" type="date" id="ntijd-datum"></div>
+      <div><label class="lbl" for="ntijd-start">Starttijd *</label><input class="inp" type="time" id="ntijd-start" value="08:00"></div>
+      <div><label class="lbl" for="ntijd-eind">Eindtijd *</label><input class="inp" type="time" id="ntijd-eind" value="09:00"></div>
+      <div class="u1"><label class="lbl" for="ntijd-wo">Gekoppeld werkorder</label><select class="inp" id="ntijd-wo" title="Werkorder"><option value="">— Optioneel —</option></select></div>
+      <div class="u1"><label class="lbl" for="ntijd-desc">Activiteit / omschrijving</label><input class="inp" id="ntijd-desc" placeholder="Bijv. lak herstelling, montage…"></div>
     </div>
     <div id="ntijd-err" class="u19"></div>
     <div class="u24">
@@ -1311,12 +1312,12 @@
     <button data-action-click="closeModal" data-args-click='["mo-new-medewerker"]' class="u10">✕</button>
     <div class="sec u21">+ Nieuwe Medewerker</div>
     <div class="u20">
-      <div><label class="lbl">Voornaam *</label><input class="inp" id="nmed-voornaam" placeholder="Jan"></div>
-      <div><label class="lbl">Naam *</label><input class="inp" id="nmed-naam" placeholder="Janssen"></div>
-      <div><label class="lbl">E-mail</label><input class="inp" type="email" id="nmed-email" placeholder="jan@garage.be"></div>
-      <div><label class="lbl">Telefoon</label><input class="inp" id="nmed-telefoon" placeholder="+32…"></div>
-      <div><label class="lbl">Rol</label><select class="inp" id="nmed-rol"><option value="monteur">Monteur</option><option value="receptie">Receptie</option><option value="boekhouding">Boekhouding</option><option value="admin">Admin</option></select></div>
-      <div><label class="lbl">Uurtarief (€)</label><input class="inp" type="number" step="0.01" min="0" id="nmed-tarief" placeholder="0.00"></div>
+      <div><label class="lbl" for="nmed-voornaam">Voornaam *</label><input class="inp" id="nmed-voornaam" placeholder="Jan"></div>
+      <div><label class="lbl" for="nmed-naam">Naam *</label><input class="inp" id="nmed-naam" placeholder="Janssen"></div>
+      <div><label class="lbl" for="nmed-email">E-mail</label><input class="inp" type="email" id="nmed-email" placeholder="jan@garage.be"></div>
+      <div><label class="lbl" for="nmed-telefoon">Telefoon</label><input class="inp" id="nmed-telefoon" placeholder="+32…"></div>
+      <div><label class="lbl" for="nmed-rol">Rol</label><select class="inp" id="nmed-rol"><option value="monteur">Monteur</option><option value="receptie">Receptie</option><option value="boekhouding">Boekhouding</option><option value="admin">Admin</option></select></div>
+      <div><label class="lbl" for="nmed-tarief">Uurtarief (€)</label><input class="inp" type="number" step="0.01" min="0" id="nmed-tarief" placeholder="0.00"></div>
     </div>
     <div id="nmed-err" class="u19"></div>
     <div class="u24">
@@ -1332,13 +1333,13 @@
     <button data-action-click="closeModal" data-args-click='["mo-new-vlootvoertuig"]' class="u10">✕</button>
     <div class="sec u21">+ Vlootvoertuig toevoegen</div>
     <div class="u20">
-      <div class="u1"><label class="lbl">Kenteken *</label><input class="inp u63" id="nvl-kenteken" placeholder="1-ABC-234"></div>
-      <div><label class="lbl">Merk</label><input class="inp" id="nvl-merk" placeholder="Volkswagen"></div>
-      <div><label class="lbl">Model</label><input class="inp" id="nvl-model" placeholder="Transporter"></div>
-      <div><label class="lbl">Jaar</label><input class="inp" type="number" id="nvl-jaar" placeholder="2020"></div>
-      <div><label class="lbl">Km-stand</label><input class="inp" type="number" id="nvl-km" placeholder="50000"></div>
+      <div class="u1"><label class="lbl" for="nvl-kenteken">Kenteken *</label><input class="inp u63" id="nvl-kenteken" placeholder="1-ABC-234"></div>
+      <div><label class="lbl" for="nvl-merk">Merk</label><input class="inp" id="nvl-merk" placeholder="Volkswagen"></div>
+      <div><label class="lbl" for="nvl-model">Model</label><input class="inp" id="nvl-model" placeholder="Transporter"></div>
+      <div><label class="lbl" for="nvl-jaar">Jaar</label><input class="inp" type="number" id="nvl-jaar" placeholder="2020"></div>
+      <div><label class="lbl" for="nvl-km">Km-stand</label><input class="inp" type="number" id="nvl-km" placeholder="50000"></div>
       <div><label class="lbl" for="nvl-vin"><span data-i18n="vin.label">Chassisnummer (VIN)</span> *</label><input class="inp gp-vin-input" id="nvl-vin" required placeholder="WAUZZZ…" maxlength="17" pattern="[A-HJ-NPR-Za-hj-npr-z0-9]{17}" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="nvl-vin-hint" data-action-input="vinInput" data-args-input='[{"$this":1}]'><div class="gp-vin-hint" id="nvl-vin-hint" data-i18n="vin.hint">17 tekens, hoofdletters, zonder I, O of Q.</div></div>
-      <div class="u1"><label class="lbl">Vlootbeheerder / Klant</label><input class="inp" id="nvl-klant" placeholder="Bedrijfsnaam"></div>
+      <div class="u1"><label class="lbl" for="nvl-klant">Vlootbeheerder / Klant</label><input class="inp" id="nvl-klant" placeholder="Bedrijfsnaam"></div>
     </div>
     <div id="nvl-err" class="u19"></div>
     <div class="u24">
@@ -1354,14 +1355,14 @@
     <button data-action-click="closeModal" data-args-click='["mo-plan-detail"]' class="u10">✕</button>
     <div class="sec u21">Afspraak bewerken</div>
     <div class="u20">
-      <div class="u1"><label class="lbl">Titel *</label><input class="inp" id="eplan-title" placeholder="Bijv. APK keuring…"></div>
-      <div><label class="lbl">Medewerker</label><select class="inp" id="eplan-emp"><option value="" data-i18n="common.select">— Selecteer —</option></select></div>
-      <div><label class="lbl">Datum *</label><input class="inp" type="date" id="eplan-datum"></div>
-      <div><label class="lbl">Starttijd</label><input class="inp" type="time" id="eplan-start"></div>
-      <div><label class="lbl">Eindtijd</label><input class="inp" type="time" id="eplan-eind"></div>
-      <div><label class="lbl">Status</label><select class="inp" id="eplan-status"><option value="gepland">Gepland</option><option value="bezig">Bezig</option><option value="afgerond">Afgerond</option><option value="geannuleerd">Geannuleerd</option></select></div>
-      <div><label class="lbl">Kleur</label><input class="inp u131" type="color" id="eplan-color"></div>
-      <div class="u1"><label class="lbl" for="kas-omschr" data-i18n="common.description">Omschrijving</label><textarea class="inp u18" id="eplan-desc" rows="2"></textarea></div>
+      <div class="u1"><label class="lbl" for="eplan-title">Titel *</label><input class="inp" id="eplan-title" placeholder="Bijv. APK keuring…"></div>
+      <div><label class="lbl" for="eplan-emp">Medewerker</label><select class="inp" id="eplan-emp"><option value="" data-i18n="common.select">— Selecteer —</option></select></div>
+      <div><label class="lbl" for="eplan-datum">Datum *</label><input class="inp" type="date" id="eplan-datum"></div>
+      <div><label class="lbl" for="eplan-start">Starttijd</label><input class="inp" type="time" id="eplan-start"></div>
+      <div><label class="lbl" for="eplan-eind">Eindtijd</label><input class="inp" type="time" id="eplan-eind"></div>
+      <div><label class="lbl" for="eplan-status">Status</label><select class="inp" id="eplan-status"><option value="gepland">Gepland</option><option value="bezig">Bezig</option><option value="afgerond">Afgerond</option><option value="geannuleerd">Geannuleerd</option></select></div>
+      <div><label class="lbl" for="eplan-color">Kleur</label><input class="inp u131" type="color" id="eplan-color"></div>
+      <div class="u1"><label class="lbl" for="eplan-desc" data-i18n="common.description">Omschrijving</label><textarea class="inp u18" id="eplan-desc" rows="2"></textarea></div>
     </div>
     <div id="eplan-err" class="u19"></div>
     <div class="u234">
@@ -1379,14 +1380,14 @@
     <button data-action-click="closeModal" data-args-click='["mo-new-plan"]' class="u10">✕</button>
     <div class="sec u21">+ Nieuwe Afspraak</div>
     <div class="u20">
-      <div class="u1"><label class="lbl">Titel *</label><input class="inp" id="nplan-title" placeholder="Bijv. APK keuring, bandenwisseling…"></div>
-      <div><label class="lbl">Medewerker *</label><select class="inp" id="nplan-emp" title="Medewerker"><option value="" data-i18n="common.select">— Selecteer —</option></select></div>
-      <div><label class="lbl">Datum *</label><input class="inp" type="date" id="nplan-datum" title="Datum"></div>
-      <div><label class="lbl">Starttijd</label><input class="inp" type="time" id="nplan-start" value="08:00"></div>
-      <div><label class="lbl">Eindtijd</label><input class="inp" type="time" id="nplan-eind" value="09:00"></div>
-      <div><label class="lbl">Gekoppeld werkorder</label><select class="inp" id="nplan-wo" title="Gekoppeld werkorder"><option value="">— Optioneel —</option></select></div>
-      <div><label class="lbl">Kleur</label><input class="inp u131" type="color" id="nplan-color" value="#3b82f6"></div>
-      <div class="u1"><label class="lbl" for="kas-omschr" data-i18n="common.description">Omschrijving</label><textarea class="inp u18" id="nplan-desc" rows="2" placeholder="Optionele details…"></textarea></div>
+      <div class="u1"><label class="lbl" for="nplan-title">Titel *</label><input class="inp" id="nplan-title" placeholder="Bijv. APK keuring, bandenwisseling…"></div>
+      <div><label class="lbl" for="nplan-emp">Medewerker *</label><select class="inp" id="nplan-emp" title="Medewerker"><option value="" data-i18n="common.select">— Selecteer —</option></select></div>
+      <div><label class="lbl" for="nplan-datum">Datum *</label><input class="inp" type="date" id="nplan-datum" title="Datum"></div>
+      <div><label class="lbl" for="nplan-start">Starttijd</label><input class="inp" type="time" id="nplan-start" value="08:00"></div>
+      <div><label class="lbl" for="nplan-eind">Eindtijd</label><input class="inp" type="time" id="nplan-eind" value="09:00"></div>
+      <div><label class="lbl" for="nplan-wo">Gekoppeld werkorder</label><select class="inp" id="nplan-wo" title="Gekoppeld werkorder"><option value="">— Optioneel —</option></select></div>
+      <div><label class="lbl" for="nplan-color">Kleur</label><input class="inp u131" type="color" id="nplan-color" value="#3b82f6"></div>
+      <div class="u1"><label class="lbl" for="nplan-desc" data-i18n="common.description">Omschrijving</label><textarea class="inp u18" id="nplan-desc" rows="2" placeholder="Optionele details…"></textarea></div>
     </div>
     <div id="nplan-err" class="u19"></div>
     <div class="u24">
@@ -1415,9 +1416,9 @@
   <div class="modal-box u133">
     <div class="modal-hdr"><span>Ontvangst registreren</span><button class="modal-close" aria-label="Sluiten" data-i18n-aria="common.close" data-action-click="closeModal" data-args-click='["mo-new-register"]'>✕</button></div>
     <div class="u40">
-      <div><label class="lbl">Kenteken *</label><input id="ngr-kenteken" class="inp u63" placeholder="1-ABC-234"></div>
+      <div><label class="lbl" for="ngr-kenteken">Kenteken *</label><input id="ngr-kenteken" class="inp u63" placeholder="1-ABC-234"></div>
       <div><label class="lbl" for="ngr-chassis"><span data-i18n="vin.label">Chassisnummer (VIN)</span> *</label><input id="ngr-chassis" class="inp u63 gp-vin-input" placeholder="WAUZZZ…" required maxlength="17" pattern="[A-HJ-NPR-Za-hj-npr-z0-9]{17}" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="ngr-chassis-hint" data-action-input="vinInput" data-args-input='[{"$this":1}]'><div class="gp-vin-hint" id="ngr-chassis-hint" data-i18n="vin.registerHint">Chassisnummer (VIN) is verplicht in het registerboek en gaat mee in de export.</div></div>
-      <div><label class="lbl">Reden / omschrijving</label><input id="ngr-desc" class="inp" placeholder="Onderhoud, herstelling…"></div>
+      <div><label class="lbl" for="ngr-desc">Reden / omschrijving</label><input id="ngr-desc" class="inp" placeholder="Onderhoud, herstelling…"></div>
       <div id="ngr-err" class="u35"></div>
       <div class="u23">
         <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-new-register"]'>Annuleren</button>

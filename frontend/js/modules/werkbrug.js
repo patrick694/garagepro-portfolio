@@ -7,7 +7,7 @@
 
 import { API, token, allWO, DATA, getLaborRate } from '../state.js';
 import { apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
-import { esc, WO_STATUSES } from '../utils.js';
+import { esc, WO_STATUSES, truncatedNote } from '../utils.js';
 import { t } from '../i18n.js';
 
 const LABOR_VAT = 21;
@@ -158,7 +158,7 @@ export function brugRenderWOList(q) {
         <div class="u504 ${ws.cls || 'u508'}">${ws.label}${isMine(w) ? ' · Mijn taak' : ''}</div>
       </div>
     </button>`;
-  }).join('') : `<div class="u194">${esc(t('lift.noneWo'))}</div>`;
+  }).join('') + truncatedNote(40, filtered.length) : `<div class=\"u194\">${esc(t('lift.noneWo'))}</div>`;
 }
 
 export function brugSelectWO(id) {

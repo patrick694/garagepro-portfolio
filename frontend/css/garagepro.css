@@ -21,6 +21,8 @@ body{font-family:system-ui,sans-serif;margin:0;background:#181818;color:#d4cbb8}
 .lbl{font-size:11px;font-weight:600;color:#9a8a60;margin-bottom:4px;display:block}
 .card{background:#232323;border-radius:12px;border:1px solid #333;overflow:hidden}
 .sec{font-size:14px;font-weight:700;color:#e8d9a0}
+h1.sec{margin:0}
+.gp-h1-reset{margin:0}
 .plate{font-family:monospace;font-weight:800;font-size:12px;background:#fef08a;border:2px solid #ca8a04;border-radius:4px;padding:0 5px;color:#713f12;display:inline-block}
 .k-col{background:#1e1e1e;border-radius:10px;padding:10px;flex:1;min-width:190px}
 .k-card{background:#2a2a2a;border-radius:8px;padding:10px;margin-bottom:8px;border:1px solid #3a3a3a;cursor:pointer}
@@ -65,7 +67,7 @@ body{font-family:system-ui,sans-serif;margin:0;background:#181818;color:#d4cbb8}
 .inv-overdue{background:#fef2f2;color:#991b1b}
 .inv-concept{background:#f8fafc;color:#64748b}
 /* Zichtbare focus voor toetsenbordnavigatie (nav, tabs, knoppen) */
-.nav-item:focus-visible,.tab:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid #D4AF37;outline-offset:2px}
+.nav-item:focus-visible,.tab:focus-visible,button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible,.kl-item:focus-visible,.k-card:focus-visible{outline:2px solid #D4AF37;outline-offset:2px}
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
    Utility classes (u1, u2, …) — vervanging van inline style-attributen,
@@ -806,3 +808,6 @@ details.gp-section summary{cursor:pointer;font-size:13px;font-weight:700;color:#
 .gp-intake-vin{flex:1 1 240px;min-width:0}
 @media (max-width:640px){.gp-vin-copy{min-height:40px}.gp-intake-vin{flex-basis:100%}}
 .gp-vin-warning{font-size:11px;color:#fcd9a8}
+
+.gp-demo-banner{background:#713f12;color:#fef9c3;border-bottom:1px solid #ca8a04;padding:8px 16px;font-size:13px;font-weight:600;text-align:center}
+.gp-truncated-row td{text-align:center;color:#a89a78;font-size:12px}

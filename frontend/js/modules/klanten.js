@@ -12,8 +12,13 @@ import { beErrorMessage, downloadResponseBlob, guardStart, guardEnd } from './we
 import { t } from '../i18n.js';
 
 let _selectedKlantId = null;
+let _klantQuery = '';
 
 export function renderKlanten(list) {
+  if (list === undefined && _klantQuery) {
+    renderKlanten(allKlanten.filter(k => JSON.stringify(k).toLowerCase().includes(_klantQuery)));
+    return;
+  }
   const klanten = list || allKlanten;
   document.getElementById('klanten-subtitle').textContent =
     t(klanten.length === 1 ? 'customers.countOne' : 'customers.countMany', { count: klanten.length });
@@ -164,9 +169,8 @@ export function showKlantTab(tab) {
 }
 
 export function filterKlanten(q) {
-  if (!q) { renderKlanten(); return; }
-  const filtered = allKlanten.filter(k => JSON.stringify(k).toLowerCase().includes(q.toLowerCase()));
-  renderKlanten(filtered);
+  _klantQuery = String(q || '').toLowerCase();
+  renderKlanten();
 }
 
 export function openNewKlant() {

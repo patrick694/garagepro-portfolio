@@ -7,7 +7,7 @@
 
 import { API, token, allWO, DATA } from '../state.js';
 import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
-import { esc, fmtDate, todayISO } from '../utils.js';
+import { esc, fmtDate, todayISO, truncatedNote, truncatedOption } from '../utils.js';
 import { doLogout } from '../auth.js';
 import { t, currentLang } from '../i18n.js';
 
@@ -192,9 +192,9 @@ export function renderPlanning() {
       listEl.innerHTML = [...groups.entries()].map(([name, items]) =>
         `<div class="gp-plan-group">${esc(name)} (${items.length})</div>` +
         items.map((p, i) => renderCard(p, i)).join('')
-      ).join('');
+      ).join('') + truncatedNote(60, sorted.length);
     } else {
-      listEl.innerHTML = sorted.slice(0, 30).map(renderCard).join('');
+      listEl.innerHTML = sorted.slice(0, 30).map(renderCard).join('') + truncatedNote(30, sorted.length);
     }
   }
   // Online aanvragen meeladen (gethrottled, 403 = sectie verborgen).
@@ -306,7 +306,7 @@ export async function openNewAfspraak(preDate, prefill) {
 
   const woSel = document.getElementById('nplan-wo');
   woSel.innerHTML = '<option value="">\u2014 Optioneel \u2014</option>' +
-    allWO.slice(0,100).map(w => `<option value="${w.id}">#${w.id} ${esc((w.description||'').substring(0,30))}</option>`).join('');
+    allWO.slice(0,100).map(w => `<option value="${w.id}">#${w.id} ${esc((w.description||'').substring(0,30))}</option>`).join('') + truncatedOption(100, allWO.length);
 
   empSel.innerHTML = '<option value="">\u2014 Selecteer medewerker \u2014</option>' +
     personeel.map(e => `<option value="${e.id}">${esc(e.first_name||'')} ${esc(e.name||e.full_name||'')}</option>`).join('');
