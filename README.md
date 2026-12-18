@@ -1,5 +1,7 @@
 # GaragePro — Garage Management ERP
 
+[![CI](https://github.com/patrick694/garagepro-portfolio/actions/workflows/ci.yml/badge.svg)](https://github.com/patrick694/garagepro-portfolio/actions/workflows/ci.yml)
+
 GaragePro is a full garage management system (ERP) built for an independent
 car workshop: customers, vehicles, work orders, planning, quotes and
 invoices, payments, stock and parts ordering, POS, suppliers, bank import
