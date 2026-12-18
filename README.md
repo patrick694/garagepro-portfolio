@@ -135,7 +135,7 @@ src/
   Core/            Router, Database (PDO), Auth, Logger, MigrationRunner
   Events/ Jobs/    Domain events and background jobs
   Validators/      Input validation per resource
-database/          Schema + migrations v3–v34, demo seed
+database/          Schema + migrations v3–v37, demo seed
 docker/            Apache vhost; MariaDB 10.11 + PHP 8.4 in Compose
 tests/             PHPUnit unit tests + shell smoke/security tests
 docs/              Design docs, audits, diagrams, training material
@@ -144,14 +144,17 @@ docs/              Design docs, audits, diagrams, training material
 - **Backend:** PHP 8.4, PDO/MySQL (MariaDB 10.11), JWT auth
   (firebase/php-jwt), Google API client, Dompdf for invoice PDFs.
   No framework: custom router/controllers/services in `src/`.
-- **API:** REST under `/api/v1/` (281 routes over 18 route files),
+- **API:** REST under `/api/v1/` (289 routes over 18 route files),
   documented in `API.md` and `openapi.yaml`.
-- **Database:** 57 tables plus views after all migrations (v3–v34); foreign keys,
+- **Database:** 57 tables plus views after all migrations (v3–v37); foreign keys,
   indexes and data-integrity constraints are part of the migration chain.
 - **Security:** role-based access (admin, monteur, receptie, boekhouding),
   rate limiting, token handling, negative security smoke tests, and a
   gitleaks-clean tree (`.gitleaksignore` only covers intentional bad
-  tokens in tests).
+  tokens in tests). The SPA runs under a strict CSP
+  (`script-src 'self'; style-src 'self'`, no `unsafe-inline`, no CDN:
+  Chart.js and the portal CSS are vendored locally), and every API
+  endpoint rejects unknown fields with 422.
 
 ## The recovery story
 
@@ -177,18 +180,20 @@ status workflow, all 20 modules seeded with fictional demo data, and a
 verified end-to-end flow (customer -> vehicle -> work order -> invoice
 -> payment).
 
-Quality gates on every push (PHP 8.4 + 8.5): 255 PHPUnit tests,
+Quality gates on every push (PHP 8.4 + 8.5): 279 PHPUnit tests,
 PHPStan level 7 with zero errors over src, routes, bin, cron, public
 and tests (no baseline; iterable value types
 exempted), PSR-12 code style, composer audit, a gitleaks secrets scan
 a Docker boot test from an empty database (health, login, settings) and Playwright UI tests (login, module navigation, customer/workorder/invoice/planning/settings flows in e2e/).
 
-Latest release: **v1.0.7** — JWT refresh-token rotation with reuse
-detection, PHP 8.4, and the live demo. Since then a second full audit
-(v2) was worked through in six batches: migration path for existing
-databases, CODA import/reconciliation, guard bypasses in generic CRUD,
-frontend refresh flow, a P2 security block, and the remaining P2/P3
-logic, frontend, docs and CI items.
+Latest release: **v1.0.8** — complete/atomic backup-restore, multi-tab
+refresh serialization, accessibility fixes, data-integrity constraints
+(migration v35), full OpenAPI coverage and PHPStan level 7. Since then,
+on `main`: strict unknown-field rejection on all endpoints, the CSP
+tightened to `script-src 'self'; style-src 'self'` (inline handlers and
+styles removed, Chart.js/Tailwind vendored locally), a smaller Docker
+image, and faster static delivery (gzip for JS, ETag revalidation,
+lazy-loaded Chart.js: initial transfer 496 KB → 94 KB).
 
 - [x] Richer demo dataset (all modules)
 - [x] CI running tests, PHPStan and PHPCS on every push
@@ -203,6 +208,10 @@ logic, frontend, docs and CI items.
   serialization, accessibility, CHECK constraints + index cleanup (v35),
   full OpenAPI coverage (289 operations, generator + coverage test),
   GET /auth/me + PATCH aliases, PHPStan level 7
+- [x] Further rounds: CODA/cashbook de-duplication (v36), strict
+  unknown-fields everywhere, CSP without `unsafe-inline` for scripts
+  and styles, local Tailwind/Chart.js, Playwright UI tests in CI,
+  gzip + ETag caching + lazy Chart.js
 
 ## License
 
