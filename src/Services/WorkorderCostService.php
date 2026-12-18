@@ -196,7 +196,7 @@ class WorkorderCostService
         $invoiceData = Database::fetchOne(
             "SELECT 
                 COALESCE(SUM(subtotal), 0) AS invoice_excl,
-                COALESCE(SUM(total_amount), 0) AS invoice_incl
+                COALESCE(SUM(total), 0) AS invoice_incl
              FROM invoices
              WHERE workorder_id = ?
                AND payment_status != 'geannuleerd'",

@@ -58,8 +58,8 @@ class AutomationService
             // 1b) Stuur herinnering voor facturen die > 7 dagen vervallen zijn
             //     en waar nog geen herinnering voor gestuurd is
             $overdueInvoices = Database::fetchAll("
-                SELECT i.id, i.invoice_number, i.total_amount, i.due_date,
-                       i.customer_id, i.customer_name,
+                SELECT i.id, i.invoice_number, i.total AS total_amount, i.due_date,
+                       i.customer_id, c.name AS customer_name,
                        c.email as customer_email
                 FROM invoices i
                 LEFT JOIN customers c ON i.customer_id = c.id

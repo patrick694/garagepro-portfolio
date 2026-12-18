@@ -66,7 +66,7 @@ class CrossReferenceController extends Controller
 
             // Invoices
             $result['invoices'] = Database::fetchAll(
-                "SELECT id, invoice_number, type, total_amount, payment_status, issue_date, due_date
+                "SELECT id, invoice_number, type, total AS total_amount, payment_status, issue_date, due_date
                  FROM invoices WHERE workorder_id = ? ORDER BY id DESC",
                 [$id]
             );
@@ -141,7 +141,7 @@ class CrossReferenceController extends Controller
 
             // Invoices via workorders
             $result['invoices'] = Database::fetchAll(
-                "SELECT i.id, i.invoice_number, i.type, i.total_amount, i.payment_status,
+                "SELECT i.id, i.invoice_number, i.type, i.total AS total_amount, i.payment_status,
                         i.issue_date, i.workorder_id, w.workorder_number
                  FROM invoices i JOIN workorders w ON w.id = i.workorder_id
                  WHERE w.vehicle_id = ? ORDER BY i.id DESC",
@@ -216,7 +216,7 @@ class CrossReferenceController extends Controller
                 }
 
                 $result['invoices'] = Database::fetchAll(
-                    "SELECT id, invoice_number, type, total_amount, payment_status, issue_date
+                    "SELECT id, invoice_number, type, total AS total_amount, payment_status, issue_date
                      FROM invoices WHERE workorder_id = ? ORDER BY id DESC",
                     [$plan['workorder_id']]
                 );
@@ -245,8 +245,8 @@ class CrossReferenceController extends Controller
             $this->requirePermission('invoice', 'show');
 
             $inv = Database::fetchOne(
-                "SELECT id, invoice_number, type, customer_id, customer_name, workorder_id,
-                        subtotal, vat_amount, total_amount, payment_status, issue_date, due_date
+                "SELECT id, invoice_number, type, customer_id, (SELECT name FROM customers WHERE id = invoices.customer_id) AS customer_name, workorder_id,
+                        subtotal, vat_amount, total AS total_amount, payment_status, issue_date, due_date
                  FROM invoices WHERE id = ?",
                 [$id]
             );
@@ -339,7 +339,7 @@ class CrossReferenceController extends Controller
             );
 
             $result['invoices'] = Database::fetchAll(
-                "SELECT id, invoice_number, type, total_amount, payment_status, issue_date, due_date
+                "SELECT id, invoice_number, type, total AS total_amount, payment_status, issue_date, due_date
                  FROM invoices WHERE customer_id = ? ORDER BY id DESC LIMIT 30",
                 [$id]
             );
@@ -429,8 +429,8 @@ class CrossReferenceController extends Controller
 
             // Invoices
             $results['invoices'] = Database::fetchAll(
-                "SELECT id, invoice_number, customer_name, type, total_amount, payment_status FROM invoices
-                 WHERE invoice_number LIKE ? OR customer_name LIKE ?
+                "SELECT id, invoice_number, (SELECT name FROM customers WHERE id = invoices.customer_id) AS customer_name, type, total AS total_amount, payment_status FROM invoices
+                 WHERE invoice_number LIKE ? OR (SELECT name FROM customers WHERE id = invoices.customer_id) LIKE ?
                  LIMIT 5",
                 [$like, $like]
             );

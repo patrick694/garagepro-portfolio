@@ -365,7 +365,7 @@ class PeppolService extends Service
                     'paymentTerms' => [
                         'note' => "Betaling binnen " . $this->daysBetween($invoice['issue_date'], $invoice['due_date']) . " dagen",
                     ],
-                    'amountIncludingVat' => (float)$invoice['total_amount'],
+                    'amountIncludingVat' => (float)($invoice['total'] ?? 0),
                     'taxSubtotals' => array_values(array_map(function ($t) use ($settings) {
                         return [
                             'taxableAmount' => round($t['taxableAmount'], 2),

@@ -60,11 +60,6 @@ class CustomerService extends Service
             );
 
             Database::execute(
-                "UPDATE invoices SET customer_name = 'GDPR Verwijderd' WHERE customer_id = ?",
-                [$customerId]
-            );
-
-            Database::execute(
                 "UPDATE vehicles SET notes = '', is_active = 0 WHERE customer_id = ?",
                 [$customerId]
             );
@@ -97,7 +92,7 @@ class CustomerService extends Service
         );
 
         $invoices = Database::fetchAll(
-            "SELECT id, invoice_number, type, subtotal, vat_amount, total_amount, payment_status, issue_date, due_date
+            "SELECT id, invoice_number, type, subtotal, vat_amount, total AS total_amount, payment_status, issue_date, due_date
              FROM invoices WHERE customer_id = ?",
             [$customerId]
         );

@@ -24,7 +24,7 @@ class CustomerPortalController extends Controller
                 'SELECT COUNT(*) as total_invoices,
                     SUM(CASE WHEN payment_status = "betaald" THEN 1 ELSE 0 END) as paid,
                     SUM(CASE WHEN payment_status IN ("verstuurd","vervallen") THEN 1 ELSE 0 END) as open,
-                    COALESCE(SUM(CASE WHEN payment_status IN ("verstuurd","vervallen") THEN total_amount ELSE 0 END), 0) as open_amount
+                    COALESCE(SUM(CASE WHEN payment_status IN ("verstuurd","vervallen") THEN total ELSE 0 END), 0) as open_amount
                  FROM invoices WHERE customer_id = ? AND type = "factuur" AND portal_visible = 1 AND deleted_at IS NULL',
                 [$ctx['customer_id']]
             );
@@ -52,7 +52,7 @@ class CustomerPortalController extends Controller
         $ctx = $this->requirePortalAuth();
         try {
             $invoices = Database::fetchAll(
-                'SELECT id, invoice_number, type, subtotal, vat_amount, total_amount,
+                'SELECT id, invoice_number, type, subtotal, vat_amount, total AS total_amount,
                         payment_status, issue_date, due_date, paid_date, notes
                  FROM invoices WHERE customer_id = ? AND type = "factuur" AND portal_visible = 1 AND deleted_at IS NULL
                  ORDER BY issue_date DESC',
@@ -71,7 +71,7 @@ class CustomerPortalController extends Controller
         $ctx = $this->requirePortalAuth();
         try {
             $invoice = Database::fetchOne(
-                'SELECT id, invoice_number, type, customer_name, subtotal, vat_amount, total_amount,
+                'SELECT id, invoice_number, type, (SELECT name FROM customers WHERE id = invoices.customer_id) AS customer_name, subtotal, vat_amount, total AS total_amount,
                         payment_status, payment_type, issue_date, due_date, paid_date, sent_date, notes
                  FROM invoices WHERE id = ? AND customer_id = ? AND portal_visible = 1 AND deleted_at IS NULL',
                 [$id, $ctx['customer_id']]
@@ -81,7 +81,7 @@ class CustomerPortalController extends Controller
             }
 
             $lines = Database::fetchAll(
-                'SELECT id, description, quantity, unit_price, vat_rate, vat_amount, line_total
+                'SELECT id, description, quantity, unit_price, vat_percentage AS vat_rate, vat_amount, total AS line_total
                  FROM invoice_lines WHERE invoice_id = ? ORDER BY id ASC',
                 [$id]
             );
@@ -99,7 +99,7 @@ class CustomerPortalController extends Controller
         $ctx = $this->requirePortalAuth();
         try {
             $quotes = Database::fetchAll(
-                'SELECT i.id, i.invoice_number, i.subtotal, i.vat_amount, i.total_amount,
+                'SELECT i.id, i.invoice_number, i.subtotal, i.vat_amount, i.total AS total_amount,
                         i.payment_status, i.issue_date, i.notes,
                         i.signature_requested, i.signature_requested_at, i.signature_received_at,
                         qs.signer_name, qs.signed_at as signature_date
@@ -121,7 +121,7 @@ class CustomerPortalController extends Controller
         $ctx = $this->requirePortalAuth();
         try {
             $quote = Database::fetchOne(
-                'SELECT i.id, i.invoice_number, i.customer_name, i.subtotal, i.vat_amount, i.total_amount,
+                'SELECT i.id, i.invoice_number, (SELECT name FROM customers WHERE id = i.customer_id) AS customer_name, i.subtotal, i.vat_amount, i.total AS total_amount,
                         i.payment_status, i.issue_date, i.notes,
                         i.signature_requested, i.signature_requested_at, i.signature_received_at
                  FROM invoices i WHERE i.id = ? AND i.customer_id = ? AND i.type = "offerte" AND i.portal_visible = 1 AND i.deleted_at IS NULL',
@@ -132,7 +132,7 @@ class CustomerPortalController extends Controller
             }
 
             $lines = Database::fetchAll(
-                'SELECT id, description, quantity, unit_price, vat_rate, vat_amount, line_total
+                'SELECT id, description, quantity, unit_price, vat_percentage AS vat_rate, vat_amount, total AS line_total
                  FROM invoice_lines WHERE invoice_id = ? ORDER BY id ASC',
                 [$id]
             );

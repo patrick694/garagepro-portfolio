@@ -189,7 +189,7 @@ class CustomerPortalAdminController extends Controller
         $this->requirePermission('customer_portal', 'index');
         try {
             $signature = Database::fetchOne(
-                'SELECT qs.*, i.invoice_number, i.customer_name, i.total_amount,
+                'SELECT qs.*, i.invoice_number, (SELECT name FROM customers WHERE id = i.customer_id) AS customer_name, i.total AS total_amount,
                         c.name, c.first_name, c.company_name, c.email as customer_email
                  FROM quote_signatures qs
                  JOIN invoices i ON i.id = qs.invoice_id

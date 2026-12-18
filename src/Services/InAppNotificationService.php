@@ -196,7 +196,7 @@ class InAppNotificationService extends Service
     {
         $count = 0;
         $invoices = Database::fetchAll(
-            "SELECT id, invoice_number, customer_name, total_amount, due_date
+            "SELECT id, invoice_number, (SELECT name FROM customers WHERE id = invoices.customer_id) AS customer_name, total AS total_amount, due_date
              FROM invoices
              WHERE payment_status = 'verstuurd'
                AND due_date < CURDATE()
