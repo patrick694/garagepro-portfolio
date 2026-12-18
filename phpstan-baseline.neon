@@ -91,16 +91,6 @@ parameters:
 			path: src/Services/InvoiceEmailService.php
 
 		-
-			message: "#^Method GaragePro\\\\Services\\\\NotificationService\\:\\:buildKeuringHtml\\(\\) is unused\\.$#"
-			count: 1
-			path: src/Services/NotificationService.php
-
-		-
-			message: "#^Method GaragePro\\\\Services\\\\NotificationService\\:\\:buildKeuringText\\(\\) is unused\\.$#"
-			count: 1
-			path: src/Services/NotificationService.php
-
-		-
 			message: "#^Offset 'success' on array\\{old_status\\: string, new_status\\: string, notification\\: array\\|null\\} on left side of \\?\\? does not exist\\.$#"
 			count: 1
 			path: src/Services/OrderService.php
