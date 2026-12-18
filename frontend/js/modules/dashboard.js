@@ -68,7 +68,7 @@ export async function loadReportingKPIs() {
     if (!d) return;
 
     // 1. Omzet bar chart (Chart.js)
-    const labels = (d.omzet_6m || []).map(m => m.maand_label);
+    const MN = ['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec']; const labels = (d.omzet_6m || []).map(m => { const p = String(m.maand_label||'').split('-'); return p.length === 2 ? MN[parseInt(p[1],10)-1] + ' ' + p[0].slice(2) : m.maand_label; });
     const vals   = (d.omzet_6m || []).map(m => parseFloat(m.omzet_incl_btw || 0));
     const ctx    = document.getElementById('dash-omzet-chart');
     if (ctx && typeof Chart !== 'undefined') {
@@ -118,7 +118,7 @@ export async function loadReportingKPIs() {
     if (elM) elM.textContent = (m !== null && m !== undefined) ? m + '%' : '–';
     const margeBadge = document.getElementById('kpi-marge-badge');
     if (margeBadge && m !== null && m !== undefined) {
-      margeBadge.textContent = 'Gem. marge: ' + m + '%';
+      margeBadge.textContent = 'Gem. marge: ' + String(m).replace('.', ',') + '%';
       margeBadge.style.color = m >= 30 ? '#a3e635' : m >= 15 ? '#f59e0b' : '#ef4444';
     }
 

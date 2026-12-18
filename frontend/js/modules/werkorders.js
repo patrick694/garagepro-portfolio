@@ -17,7 +17,7 @@ const LABOR_VAT = 21;
 export function renderWerkorders(list) {
   const wos = list || allWO;
   const total = wos.length;
-  document.getElementById('wo-subtitle').textContent = `${total} werkorders`;
+  document.getElementById('wo-subtitle').textContent = `${total} ${total === 1 ? 'werkorder' : 'werkorders'}`;
 
   let html = '';
   WO_COLS.forEach(col => {

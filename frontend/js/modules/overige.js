@@ -228,7 +228,7 @@ export function renderLeveranciers(list) {
   document.getElementById('lev-list').innerHTML = levs.slice(0,100).map((l,i) => `
     <div class="kl-item ${i===0&&!list?'active':''}" onclick="showLeverancier(${l.id})">
       <div style="font-weight:600;font-size:13px;color:#e8e0cc">${esc(l.name)}</div>
-      ${l.category ? `<div style="font-size:11px;color:#666">${esc(l.category)}</div>` : ''}
+      ${l.category ? `<div style="font-size:11px;color:#666">${esc(l.category.replace(/_/g,' '))}</div>` : ''}
       ${l.city ? `<div style="font-size:11px;color:#555">${esc(l.city)}</div>` : ''}
     </div>`).join('');
 
@@ -241,7 +241,7 @@ export function showLeverancier(id) {
   document.getElementById('lev-detail').innerHTML = `
     <div style="padding:18px">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px">
-        <div><div style="font-size:17px;font-weight:800;color:#e8e0cc">${esc(l.name)}</div><div style="font-size:12px;color:#777">${esc(l.category||'')}${l.supplier_number?' \u00b7 '+esc(l.supplier_number):''}</div></div>
+        <div><div style="font-size:17px;font-weight:800;color:#e8e0cc">${esc(l.name)}</div><div style="font-size:12px;color:#777">${esc((l.category||'').replace(/_/g,' '))}${l.supplier_number?' \u00b7 '+esc(l.supplier_number):''}</div></div>
         <button class="btn-g" onclick="openEditLeverancier(${l.id})">Bewerken</button>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px">

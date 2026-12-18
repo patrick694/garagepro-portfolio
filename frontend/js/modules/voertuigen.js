@@ -14,7 +14,7 @@ let vtFilter = '', vtBrandstof = '';
 export function renderVoertuigen(list) {
   const vts = list !== undefined ? list : (DATA.voertuigen || []);
   const subtitleEl = document.getElementById('vt-subtitle');
-  if (subtitleEl) subtitleEl.textContent = `${vts.length} voertuigen`;
+  if (subtitleEl) subtitleEl.textContent = `${vts.length} ${vts.length === 1 ? 'voertuig' : 'voertuigen'}`;
   const tbody = document.getElementById('vt-tbody');
   if (!tbody) return;
   if (!vts.length) {
