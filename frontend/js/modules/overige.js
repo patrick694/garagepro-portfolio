@@ -26,6 +26,8 @@ let _editLevId = null;
    KASBOEK
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 export function renderKasboek() {
+  const kd = document.getElementById('kas-datum');
+  if (kd && !kd.value) kd.value = new Date().toISOString().slice(0, 10);
   const kas = DATA.kas || [];
   const inkomsten = kas.filter(k => ['in','income','ontvangst','credit'].includes((k.transaction_type||k.type||'').toLowerCase()));
   const uitgaven  = kas.filter(k => ['out','uit','expense','uitgave','debit'].includes((k.transaction_type||k.type||'').toLowerCase()));
