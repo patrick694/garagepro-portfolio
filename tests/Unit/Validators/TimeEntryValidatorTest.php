@@ -20,7 +20,7 @@ class TimeEntryValidatorTest extends TestCase
             'date'        => date('Y-m-d'),
             'start_time'  => '08:00',
             'end_time'    => '17:00',
-            'status'      => 'concept',
+            'status' => 'afgerond',
         ]);
         $this->assertTrue($result, implode(', ', $v->getErrorsFlat()));
     }

@@ -113,7 +113,7 @@ class WorkorderStatusService
         try {
             $stmt = $db->prepare('UPDATE workorders SET status = ?, updated_at = NOW() WHERE id = ? AND status = ?');
             $stmt->execute([$newStatus, $workorderId, $oldStatus]);
-            if ($stmt->rowCount() === 0 && $oldStatus !== $newStatus) {
+            if ($stmt->rowCount() === 0) {
                 throw new \RuntimeException('Status is intussen gewijzigd, probeer opnieuw');
             }
             $this->insertHistoryRecord($workorderId, $oldStatus, $newStatus, $reason, $user);
