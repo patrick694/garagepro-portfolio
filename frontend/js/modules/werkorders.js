@@ -982,7 +982,7 @@ function fillWlStockList() {
   }
   dl.innerHTML = stockItems().filter(x => stockMatchesVin(x, vin)).map(x => {
     const compat = compatibleVinsOf(x);
-    const tag = compat.length && vin && compat.includes(vin)
+    const tag = (x.used_for_vin || (compat.length && vin && compat.includes(vin)))
       ? ` · ${t('vin.compatible', { vin })}` : '';
     return `<option value="${esc(stockLabel(x))}" label="${esc(fmtEur(x.sell_price))} · ${esc(t('wo.stockInStock', { count: parseInt(x.quantity_in_stock ?? x.quantity ?? 0, 10) || 0 }))}${esc(tag)}"></option>`;
   }).join('');
@@ -990,7 +990,12 @@ function fillWlStockList() {
 async function loadWlStock() {
   fillWlStockList();
   try {
-    const r = await fetchAll('stock');
+    // Sync met backend VIN-context: /stock?vin= markeert eerder op dit
+    // voertuig gebruikte onderdelen (used_for_vin, werkorder-historiek).
+    const { vin } = currentWoVin();
+    const r = vin && vin.length === 17
+      ? await apiFetchMeta('stock', `?vin=${encodeURIComponent(vin)}&per_page=100&page=1`)
+      : await fetchAll('stock');
     const items = r?.data?.items || r?.data?.data || (Array.isArray(r?.data) ? r.data : null);
     if (Array.isArray(items) && items.length) {
       DATA.voorraad = items;
@@ -1035,9 +1040,11 @@ export function wlStockInput(input) {
   if (hint) {
     const { vin } = currentWoVin();
     const compat = compatibleVinsOf(item);
-    const vinTag = compat.length
-      ? (vin && compat.includes(vin) ? ` · ${t('vin.compatible', { vin })}` : ` · ${t('vin.compatibility')}: ${compat.join(', ')}`)
-      : ` · ${t('vin.universal')}`;
+    const vinTag = item.used_for_vin
+      ? ` · ${t('vin.compatible', { vin })}`
+      : compat.length
+        ? (vin && compat.includes(vin) ? ` · ${t('vin.compatible', { vin })}` : ` · ${t('vin.compatibility')}: ${compat.join(', ')}`)
+        : ` · ${t('vin.universal')}`;
     hint.textContent = (item.supplier_id
       ? `${stockLabel(item)} · ${fmtEur(item.sell_price)} · ${t('wo.stockInStock', { count: parseInt(item.quantity_in_stock ?? item.quantity ?? 0, 10) || 0 })}`
       : t('wo.stockNoSupplier')) + vinTag;
