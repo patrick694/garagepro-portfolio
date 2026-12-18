@@ -55,16 +55,19 @@ class CspInlineHandlersTest extends TestCase
 
     public function testChartJsVendoredLocallyWithSri(): void
     {
+        // Chart.js wordt lazy geladen door het dashboard (niet
+        // render-blocking in index.html, dus het loginscherm wacht
+        // niet op 205 KB) en de versie zit in de bestandsnaam zodat
+        // de immutable cache-header veilig is.
         $html = $this->src('frontend/index.html');
         self::assertStringNotContainsString('cdn.jsdelivr.net', $html);
-        self::assertMatchesRegularExpression(
-            '/<script src="js\/vendor\/chart\.umd\.min\.js" integrity="(sha384-[^"]+)"><\/script>/',
-            $html
-        );
-        self::assertSame(1, preg_match('/integrity="(sha384-[^"]+)"/', $html, $m));
-        $file = dirname(__DIR__, 2) . '/frontend/js/vendor/chart.umd.min.js';
+        self::assertStringNotContainsString('vendor/chart', $html);
+        $dashboard = $this->src('frontend/js/modules/dashboard.js');
+        self::assertStringContainsString('js/vendor/chart-4.4.4.umd.min.js', $dashboard);
+        self::assertSame(1, preg_match("/integrity = '(sha384-[^']+)'/", $dashboard, $m));
+        $file = dirname(__DIR__, 2) . '/frontend/js/vendor/chart-4.4.4.umd.min.js';
         self::assertFileExists($file);
-        // SRI in de HTML moet exact bij het gevendorte bestand horen.
+        // SRI in de loader moet exact bij het gevendorte bestand horen.
         $actual = 'sha384-' . base64_encode((string) hash_file('sha384', $file, true));
         self::assertSame($actual, $m[1] ?? '');
         // Licentie-header van Chart.js blijft behouden.

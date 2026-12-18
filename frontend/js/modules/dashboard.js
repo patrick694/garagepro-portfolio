@@ -10,6 +10,26 @@ import { apiFetch, apiFetchMeta } from '../api.js';
 import { esc, fmtDate, fmtEur, plateHTML, woStatusBadge } from '../utils.js';
 
 let _omzetChart = null;
+let _chartPromise = null;
+
+// Chart.js (205 KB) alleen laden als het dashboard de omzetgrafiek
+// echt rendert; het loginscherm en de eerste paint wachten er niet op.
+// De bestandsnaam bevat de versie, dus de immutable cache-header op
+// js/vendor/ is veilig; SRI bewaakt de inhoud zoals voorheen.
+function loadChartJs() {
+  if (typeof Chart !== 'undefined') return Promise.resolve(true);
+  if (!_chartPromise) {
+    _chartPromise = new Promise(resolve => {
+      const s = document.createElement('script');
+      s.src = 'js/vendor/chart-4.4.4.umd.min.js';
+      s.integrity = 'sha384-G436+Z2nlA8+PNoeRvWdxKbvOf8E/y+lYxqht2iBwNHTQDV5CJr3+AGVj8fGZi5t';
+      s.onload = () => resolve(true);
+      s.onerror = () => { _chartPromise = null; resolve(false); };
+      document.head.appendChild(s);
+    });
+  }
+  return _chartPromise;
+}
 
 export function renderDashboard() {
   const DONE_STATUSES = ['INVOICED','CANCELLED','COMPLETED','GEFACTUREERD','BETAALD','GEANNULEERD','VERVALLEN','AFGELEVERD','KLAAR'];
@@ -71,7 +91,7 @@ export async function loadReportingKPIs() {
     const MN = ['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec']; const labels = (d.omzet_6m || []).map(m => { const p = String(m.maand_label||'').split('-'); return p.length === 2 ? MN[parseInt(p[1],10)-1] + ' ' + p[0].slice(2) : m.maand_label; });
     const vals   = (d.omzet_6m || []).map(m => parseFloat(m.omzet_incl_btw || 0));
     const ctx    = document.getElementById('dash-omzet-chart');
-    if (ctx && typeof Chart !== 'undefined') {
+    if (ctx && await loadChartJs()) {
       if (_omzetChart) { _omzetChart.destroy(); _omzetChart = null; }
       _omzetChart = new Chart(ctx.getContext('2d'), {
         type: 'bar',
