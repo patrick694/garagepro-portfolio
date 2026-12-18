@@ -65,7 +65,7 @@ class HealthController extends Controller
             if (!$dbStatus['ok']) $overall = 'error';
 
             // ── Schijfruimte ──────────────────────────────────────────────
-            $uploadDir  = '/var/www/garagepro/uploads';
+            $uploadDir  = dirname(__DIR__, 2) . '/uploads';
             $diskFree   = disk_free_space($uploadDir);
             $diskTotal  = disk_total_space($uploadDir);
             $diskUsedPct = $diskTotal > 0

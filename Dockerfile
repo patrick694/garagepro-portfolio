@@ -11,7 +11,7 @@ COPY docker/000-default.conf /etc/apache2/sites-available/000-default.conf
 
 # Copy app
 COPY --chown=www-data:www-data . /var/www/html/
-RUN mkdir -p /var/www/html/logs && chown www-data:www-data /var/www/html/logs
+RUN mkdir -p /var/www/html/logs /var/www/html/uploads/invoices && chown -R www-data:www-data /var/www/html/logs /var/www/html/uploads
 
 # Composer dependencies
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
