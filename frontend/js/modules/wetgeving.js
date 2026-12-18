@@ -14,7 +14,8 @@
 
 import { API, token, allKlanten, DATA } from '../state.js';
 import { apiFetchRaw, readJson, apiErrorMessage, networkErrorMessage } from '../api.js';
-import { esc, plateHTML, plateKey, formatPlateBE } from '../utils.js';
+import { esc, plateHTML, plateKey, formatPlateBE, normalizeVin, isValidVin, vinOf, vinHTML } from '../utils.js';
+import { t } from '../i18n.js';
 
 // ── Gedeelde helpers ──────────────────────────────────────────────
 
@@ -25,6 +26,11 @@ export function beErrorMessage(status, payload, fallback) {
       'Er is niets verstuurd of gewijzigd — probeer het later opnieuw.';
   }
   if (status === 403) return 'Je hebt geen toegang tot deze actie (alleen beheerder).';
+  const vinErr = vinServerError(status, payload);
+  if (vinErr) return vinErr;
+  if (status === 409) {
+    return apiErrorMessage(payload, 'Dit conflicteert met bestaande gegevens — controleer en probeer opnieuw.');
+  }
   if (status === 422) {
     return apiErrorMessage(payload, 'Validatie mislukt — controleer de gegevens (bv. btw-nummer, adres).');
   }
@@ -43,7 +49,9 @@ export async function downloadResponseBlob(response, filename) {
 }
 
 /** Kopieer tekst; nette melding als clipboard niet beschikbaar is. */
-export async function copyText(text, label) {
+export async function copyText(text, label, event) {
+  // Kopieerknop in een klikbare rij/modal: niet mee navigeren.
+  if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
   const value = String(text ?? '');
   if (!value) { alert('Niets om te kopiëren.'); return false; }
   try {
@@ -74,6 +82,36 @@ export function pick(obj, names) {
     if (obj[n] !== undefined && obj[n] !== null && obj[n] !== '') return obj[n];
   }
   return undefined;
+}
+
+/**
+ * Serverfout (422/409) die over het chassisnummer gaat → nette
+ * i18n-melding; anders null (caller valt terug op apiErrorMessage).
+ * Tolerant: code, veldnaam in details of meldingstekst kan de VIN
+ * noemen; een 409 op een VIN-veld is per contract een duplicaat.
+ */
+export function vinServerError(status, payload) {
+  if (status !== 422 && status !== 409) return null;
+  const code = String(payload?.error?.code || payload?.code || '').toUpperCase();
+  const details = payload?.error?.details ?? payload?.details;
+  const fields = details && typeof details === 'object' && !Array.isArray(details)
+    ? Object.keys(details).join(' ') : '';
+  const text = `${code} ${fields} ${payload?.error?.message || payload?.message || ''}`.toLowerCase();
+  const aboutVin = /vin|chassis/.test(text);
+  if (!aboutVin && status === 422) return null;
+  if (status === 409 || /duplicate|exists|unique|already/.test(text)) {
+    return aboutVin ? t('vin.duplicate') : null;
+  }
+  return t('vin.serverInvalid');
+}
+
+/** VIN-veld live normaliseren (hoofdletters, geen spaties/streepjes). */
+export function vinInput(el) {
+  if (!el) return;
+  const normalized = normalizeVin(el.value).slice(0, 17);
+  if (el.value !== normalized) el.value = normalized;
+  el.setAttribute('aria-invalid',
+    normalized && !isValidVin(normalized) ? 'true' : 'false');
 }
 
 // ── Status-badges ─────────────────────────────────────────────────
@@ -157,6 +195,16 @@ function findVehiclesByPlate(raw) {
   return { exact, partial };
 }
 
+function findVehiclesByVin(raw) {
+  const key = normalizeVin(raw);
+  if (key.length < 4) return { exact: [], partial: [] };
+  const vts = DATA.voertuigen || [];
+  const exact = vts.filter(v => vinOf(v) === key);
+  const partial = exact.length ? [] : vts.filter(v =>
+    vinOf(v).includes(key)).slice(0, 5);
+  return { exact, partial };
+}
+
 function klantNaam(v) {
   if (v.customer_name) return v.customer_name;
   const k = allKlanten.find(x => x.id == v.customer_id);
@@ -169,6 +217,7 @@ function vehicleResultHTML(v) {
       ${plateHTML(formatPlateBE(v.license_plate))}
       <span class="gp-plate-hit-txt"><strong>${esc(klantNaam(v))}</strong>
       · ${esc(v.make || '')} ${esc(v.model || '')}${v.year ? ' (' + esc(v.year) + ')' : ''}</span>
+      ${vinHTML(v, { missing: true })}
     </div>
     <div class="gp-plate-actions">
       <button class="btn-p gp-touch" data-action-click="plateIntakeWO" data-args-click='[${Number(v.id)}]'>+ Werkbon</button>
@@ -178,7 +227,8 @@ function vehicleResultHTML(v) {
   </div>`;
 }
 
-function renderPlateResult(source, raw, found) {
+function renderPlateResult(source, raw, found, vinRaw = '') {
+  const vin = normalizeVin(vinRaw);
   const el = document.getElementById(`plate-result-${source}`);
   if (!el) return;
   const formatted = formatPlateBE(raw);
@@ -192,12 +242,14 @@ function renderPlateResult(source, raw, found) {
     return;
   }
   el.innerHTML = `<div class="gp-plate-hit">
-    <div class="gp-plate-hit-main">${plateHTML(formatted)}
-      <span class="gp-plate-hit-txt">Onbekende nummerplaat — nog geen voertuig met deze plaat.</span>
+    <div class="gp-plate-hit-main">${formatted ? plateHTML(formatted) : ''}
+      ${vin ? vinHTML(vin) : ''}
+      <span class="gp-plate-hit-txt">${esc(vin && !formatted ? t('vin.unknown')
+        : 'Onbekende nummerplaat — nog geen voertuig met deze plaat.')}</span>
     </div>
     <div class="gp-plate-actions">
       <button class="btn-p gp-touch" data-action-click="plateIntakeNewVehicle"
-        data-args-click='${esc(JSON.stringify([formatted]))}'>Voertuig aanmaken met deze plaat</button>
+        data-args-click='${esc(JSON.stringify([formatted, vin]))}'>Voertuig aanmaken met deze plaat/VIN</button>
     </div>
   </div>`;
 }
@@ -210,49 +262,82 @@ export function plateIntakeInput(source, value) {
   renderPlateResult(source, value, findVehiclesByPlate(value));
 }
 
-/** Enter / knop "Zoek": volledige intake-zoekopdracht. */
+/** Live zoeken op (deel van het) chassisnummer, vanaf 4 tekens. */
+export function vinIntakeInput(source, el) {
+  vinInput(el);
+  const result = document.getElementById(`plate-result-${source}`);
+  if (!result) return;
+  const vin = normalizeVin(el.value);
+  if (vin.length < 4) { result.innerHTML = ''; return; }
+  const found = findVehiclesByVin(vin);
+  if (found.exact.length || found.partial.length) {
+    renderPlateResult(source, '', found, vin);
+  } else if (vin.length === 17 && !isValidVin(vin)) {
+    result.innerHTML = `<div class="gp-plate-hint" role="alert">${esc(t('vin.invalid'))}</div>`;
+  } else {
+    result.innerHTML = '';
+  }
+}
+
+/** Enter / knop "Zoek": intake op nummerplaat én/of VIN. */
 export async function plateIntakeSearch(source) {
   const input = document.getElementById(`plate-intake-${source}`);
+  const vinEl = document.getElementById(`vin-intake-${source}`);
   const el = document.getElementById(`plate-result-${source}`);
   if (!input || !el) return;
   const raw = input.value.trim();
-  if (plateKey(raw).length < 2) {
-    el.innerHTML = '<div class="gp-plate-hint" role="alert">Geef een nummerplaat in, bv. 1-ABC-123.</div>';
+  const vin = normalizeVin(vinEl?.value || '');
+  if (vinEl) vinEl.value = vin;
+  if (vin && !isValidVin(vin)) {
+    el.innerHTML = `<div class="gp-plate-hint" role="alert">${esc(t('vin.invalid'))}</div>`;
+    vinEl.focus();
+    return;
+  }
+  if (!vin && plateKey(raw).length < 2) {
+    el.innerHTML = '<div class="gp-plate-hint" role="alert">Geef een nummerplaat of chassisnummer (VIN) in, bv. 1-ABC-123.</div>';
     input.focus();
     return;
   }
-  input.value = formatPlateBE(raw);
-  const found = findVehiclesByPlate(raw);
-  if (found.exact.length || found.partial.length) {
-    renderPlateResult(source, raw, found);
+  if (raw) input.value = formatPlateBE(raw);
+  // VIN is het kernveld: een VIN-treffer wint van de plaat.
+  const found = vin ? findVehiclesByVin(vin) : findVehiclesByPlate(raw);
+  const plateFound = vin && raw ? findVehiclesByPlate(raw) : { exact: [], partial: [] };
+  const merged = {
+    exact: [...found.exact, ...plateFound.exact.filter(v =>
+      !found.exact.some(x => x.id == v.id))],
+    partial: found.partial.length ? found.partial : plateFound.partial,
+  };
+  if (merged.exact.length || merged.partial.length) {
+    renderPlateResult(source, raw, merged, vin);
     return;
   }
   // Lokaal niets: defensief de server vragen (voertuig kan net door
   // een collega zijn aangemaakt). Stil bij fout/404: dan blijft het
-  // "onbekende plaat"-pad staan.
+  // "onbekend"-pad staan.
   const seq = ++_plateSeq;
   el.innerHTML = '<div class="gp-plate-hint">Zoeken…</div>';
   try {
+    const q = vin || plateKey(raw);
     const r = await apiFetchRaw(
-      `${API}/vehicles?search=${encodeURIComponent(plateKey(raw))}&per_page=20`,
+      `${API}/vehicles?search=${encodeURIComponent(q)}&per_page=20`,
       { headers: { Authorization: `Bearer ${token}` } });
     if (seq !== _plateSeq) return;
     if (r.ok) {
       const j = await readJson(r);
       const items = j.data?.items || j.data || j.items || [];
-      const hits = (Array.isArray(items) ? items : [])
-        .filter(v => plateKey(v.license_plate) === plateKey(raw));
+      const hits = (Array.isArray(items) ? items : []).filter(v =>
+        vin ? vinOf(v) === vin : plateKey(v.license_plate) === plateKey(raw));
       if (hits.length) {
         if (!DATA.voertuigen) DATA.voertuigen = [];
         hits.forEach(h => {
           if (!DATA.voertuigen.some(v => v.id == h.id)) DATA.voertuigen.unshift(h);
         });
-        renderPlateResult(source, raw, { exact: hits, partial: [] });
+        renderPlateResult(source, raw, { exact: hits, partial: [] }, vin);
         return;
       }
     }
-  } catch (_) { /* val terug op onbekende plaat */ }
-  if (seq === _plateSeq) renderPlateResult(source, raw, { exact: [], partial: [] });
+  } catch (_) { /* val terug op onbekend */ }
+  if (seq === _plateSeq) renderPlateResult(source, raw, { exact: [], partial: [] }, vin);
 }
 
 export function plateIntakeWO(vehicleId) {
@@ -270,8 +355,8 @@ export function plateIntakeAfspraak(vehicleId) {
   });
 }
 
-export function plateIntakeNewVehicle(plate) {
-  window.openNewVoertuig(null, formatPlateBE(plate));
+export function plateIntakeNewVehicle(plate, vin) {
+  window.openNewVoertuig(null, plate ? formatPlateBE(plate) : '', normalizeVin(vin || ''));
 }
 
 // Register globals (data-action-* allowlist in actions.js)
@@ -281,3 +366,5 @@ window.plateIntakeWO = plateIntakeWO;
 window.plateIntakeAfspraak = plateIntakeAfspraak;
 window.plateIntakeNewVehicle = plateIntakeNewVehicle;
 window.copyText = copyText;
+window.vinInput = vinInput;
+window.vinIntakeInput = vinIntakeInput;

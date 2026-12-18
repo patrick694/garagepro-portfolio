@@ -7,7 +7,7 @@
 
 import { API, token, allWO, allKlanten, allFacturen, DATA } from '../state.js';
 import { apiFetch, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
-import { esc, fmtDate, fmtEur, plateHTML, initials, woStatusBadge, invStatusBadge, isValidEmailAddress } from '../utils.js';
+import { esc, fmtDate, fmtEur, plateHTML, initials, woStatusBadge, invStatusBadge, isValidEmailAddress, vinHTML } from '../utils.js';
 import { beErrorMessage, downloadResponseBlob, guardStart, guardEnd } from './wetgeving.js';
 import { t } from '../i18n.js';
 
@@ -129,6 +129,7 @@ export function showKlantTab(tab) {
           <div>
             <div class="u29">${esc(v.license_plate||'\u2014')}</div>
             <div class="u123">${esc(v.make||'')} ${esc(v.model||'')}${v.year?' ('+esc(v.year)+')':''}</div>
+            <div>${vinHTML(v, { missing: true })}</div>
           </div>
           <div class="u414">
             ${v.fuel_type ? `<div class="u423">${esc(v.fuel_type)}</div>` : ''}

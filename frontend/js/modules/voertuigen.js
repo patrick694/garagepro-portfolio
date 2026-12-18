@@ -7,7 +7,8 @@
 
 import { API, token, allWO, allKlanten, DATA } from '../state.js';
 import { apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
-import { esc, fmtDate, fmtEur, plateHTML, woStatusBadge, formatPlateBE } from '../utils.js';
+import { esc, fmtDate, fmtEur, plateHTML, woStatusBadge, formatPlateBE, normalizeVin, isValidVin, vinOf, vinHTML } from '../utils.js';
+import { vinServerError } from './wetgeving.js';
 import { t } from '../i18n.js';
 
 let vtFilter = '', vtBrandstof = '';
@@ -19,7 +20,7 @@ export function renderVoertuigen(list) {
   const tbody = document.getElementById('vt-tbody');
   if (!tbody) return;
   if (!vts.length) {
-    tbody.innerHTML = `<tr><td colspan="8" class="u7">${esc(t('vehicles.none'))}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="9" class="u7">${esc(t('vehicles.none'))}</td></tr>`;
     return;
   }
   const now = new Date();
@@ -37,6 +38,7 @@ export function renderVoertuigen(list) {
       : (v.customer_id ? `<span class="u94">#${v.customer_id}</span>` : '\u2014');
     return `<tr class="u27" data-action-click="vtOpenDetail" data-args-click='[${v.id}]'>
       <td>${plateHTML(v.license_plate)}</td>
+      <td>${vinHTML(v, { label: false, missing: true })}</td>
       <td class="u12">${esc(v.make||'\u2014')} ${esc(v.model||'')}</td>
       <td class="u96">${esc(v.year||'\u2014')}</td>
       <td class="u125">${esc(v.fuel_type||'\u2014')}</td>
@@ -53,11 +55,15 @@ export function filterVoertuigenBrandstof(b) { vtBrandstof = b; applyVtFilter();
 function applyVtFilter() {
   let list = DATA.voertuigen || [];
   if (vtBrandstof) list = list.filter(v => (v.fuel_type||'').toLowerCase().includes(vtBrandstof));
-  if (vtFilter) list = list.filter(v => JSON.stringify(v).toLowerCase().includes(vtFilter));
+  if (vtFilter) {
+    const vinKey = normalizeVin(vtFilter);
+    list = list.filter(v => JSON.stringify(v).toLowerCase().includes(vtFilter)
+      || (vinKey.length >= 3 && vinOf(v).includes(vinKey)));
+  }
   renderVoertuigen(list);
 }
 
-export function openNewVoertuig(preKlantId, prePlate) {
+export function openNewVoertuig(preKlantId, prePlate, preVin) {
   const sel = document.getElementById('nvt-klant');
   sel.innerHTML = '<option value="">\u2014 Selecteer klant \u2014</option>' +
     allKlanten.slice(0,500).map(k => `<option value="${k.id}">${esc(k.name)}</option>`).join('');
@@ -71,6 +77,8 @@ export function openNewVoertuig(preKlantId, prePlate) {
   document.getElementById('nvt-keur').value = '';
   // Nummerplaat-intake: onbekende plaat vooraf ingevuld (Belgisch formaat).
   if (prePlate) document.getElementById('nvt-kenteken').value = formatPlateBE(prePlate);
+  // Nummerplaat/VIN-intake: onbekend chassisnummer vooraf ingevuld.
+  if (preVin) document.getElementById('nvt-vin').value = normalizeVin(preVin);
   document.getElementById('nvt-err').style.display = 'none';
   const btn = document.getElementById('nvt-btn');
   btn.disabled = false; btn.textContent = 'Voertuig toevoegen';
@@ -87,6 +95,12 @@ export async function saveNewVoertuig() {
   const kmRaw = document.getElementById('nvt-km').value;
   if (!klantId)  { errEl.textContent = 'Selecteer een klant.';         errEl.style.display = 'block'; return; }
   if (!kenteken) { errEl.textContent = 'Kenteken is verplicht.';        errEl.style.display = 'block'; return; }
+  const vin = normalizeVin(document.getElementById('nvt-vin').value);
+  document.getElementById('nvt-vin').value = vin;
+  if (vin && !isValidVin(vin)) {
+    errEl.textContent = t('vin.invalid'); errEl.style.display = 'block';
+    document.getElementById('nvt-vin').focus(); return;
+  }
   if (jaarRaw) {
     const jaar = parseInt(jaarRaw, 10);
     const thisYear = new Date().getFullYear() + 1;
@@ -110,7 +124,7 @@ export async function saveNewVoertuig() {
     year:           document.getElementById('nvt-jaar').value ? parseInt(document.getElementById('nvt-jaar').value) : undefined,
     fuel_type:      document.getElementById('nvt-brandstof').value || undefined,
     mileage:        document.getElementById('nvt-km').value ? parseInt(document.getElementById('nvt-km').value) : undefined,
-    vin:            document.getElementById('nvt-vin').value.trim() || undefined,
+    vin:            vin || undefined,
     color:          document.getElementById('nvt-kleur').value.trim() || undefined,
     keurings_datum: document.getElementById('nvt-keur').value || undefined,
     notes:          document.getElementById('nvt-note').value.trim() || undefined,
@@ -133,8 +147,9 @@ export async function saveNewVoertuig() {
       renderVoertuigen();
       window.closeModal('mo-new-vt');
     } else {
-      errEl.textContent = apiErrorMessage(j, 'Fout bij aanmaken');
+      errEl.textContent = vinServerError(r.status, j) || apiErrorMessage(j, 'Fout bij aanmaken');
       errEl.style.display = 'block';
+      if (r.status === 422 || r.status === 409) document.getElementById('nvt-vin').focus();
       btn.disabled = false; btn.textContent = 'Voertuig toevoegen';
     }
   } catch(e) {
@@ -165,7 +180,7 @@ export function vtOpenDetail(vid) {
       <div class="card u17"><div class="u11">Keuring</div><div class="u62">${fmtDate(v.keurings_datum)}</div></div>
       <div class="card u17"><div class="u11">Werkorders</div><div class="u86">${woList.length}</div></div>
     </div>
-    ${v.vin ? `<div class="u283">VIN: ${esc(v.vin)}</div>` : ''}
+    <div class="u283">${vinHTML(v, { missing: true })}</div>
     <div class="sec u81">Werkorders voor dit voertuig</div>
     ${woList.length ? `<table class="tbl"><thead><tr><th>WO#</th><th>Status</th><th>Omschrijving</th><th>Datum</th><th>Kostprijs</th></tr></thead><tbody>
       ${woList.map(w => `<tr class="u27" data-action-click="__seq" data-args-click='[[["closeModal","mo-wo"],["openWO",${w.id}]]]'>

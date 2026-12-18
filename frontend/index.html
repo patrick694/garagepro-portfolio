@@ -133,7 +133,7 @@
   <header class="u355">
     <div class="u403">
       <svg viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" width="14" height="14" class="u402"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-      <input class="inp u372" id="gs-input" type="search" name="gs-q" autocomplete="off" autocapitalize="off" spellcheck="false" readonly data-action-focus="__removeReadonly" placeholder="Zoek klant, kenteken, werkorder…" data-i18n-placeholder="nav.searchPlaceholder" data-action-input="globalSearch" data-args-input='[{"$value":1}]' data-action-blur="__blurHide" data-args-blur='["gs-drop", 200]' aria-label="Zoek klant, kenteken of werkorder" data-i18n-aria="nav.searchLabel" aria-controls="gs-drop">
+      <input class="inp u372" id="gs-input" type="search" name="gs-q" autocomplete="off" autocapitalize="off" spellcheck="false" readonly data-action-focus="__removeReadonly" placeholder="Zoek klant, kenteken, VIN, werkorder…" data-i18n-placeholder="nav.searchPlaceholder" data-action-input="globalSearch" data-args-input='[{"$value":1}]' data-action-blur="__blurHide" data-args-blur='["gs-drop", 200]' aria-label="Zoek klant, kenteken, VIN of werkorder" data-i18n-aria="nav.searchLabel" aria-controls="gs-drop">
       <div id="gs-drop" class="u266" role="listbox" aria-label="Zoekresultaten"></div>
     </div>
     <div id="keuring-alert" class="u262">
@@ -169,6 +169,14 @@
             autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12"
             aria-describedby="plate-result-dash"
             data-action-input="plateIntakeInput" data-args-input='["dash",{"$value":1}]'>
+        </div>
+        <div class="gp-intake-field gp-intake-vin">
+          <label class="lbl" for="vin-intake-dash" data-i18n="vin.intakeLabel">Of zoek op chassisnummer (VIN)</label>
+          <input id="vin-intake-dash" class="inp gp-vin-input" type="text" placeholder="17 tekens, bv. WAUZZZ…"
+            data-i18n-placeholder="vin.intakePlaceholder"
+            autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="17"
+            pattern="[A-HJ-NPR-Za-hj-npr-z0-9]{17}" aria-describedby="plate-result-dash"
+            data-action-input="vinIntakeInput" data-args-input='["dash",{"$this":1}]'>
         </div>
         <button type="submit" class="btn-p gp-touch" data-i18n="vehicles.searchVehicle">Zoek voertuig</button>
       </div>
@@ -308,6 +316,14 @@
             aria-describedby="plate-result-wo"
             data-action-input="plateIntakeInput" data-args-input='["wo",{"$value":1}]'>
         </div>
+        <div class="gp-intake-field gp-intake-vin">
+          <label class="lbl" for="vin-intake-wo" data-i18n="vin.intakeLabel">Of zoek op chassisnummer (VIN)</label>
+          <input id="vin-intake-wo" class="inp gp-vin-input" type="text" placeholder="17 tekens, bv. WAUZZZ…"
+            data-i18n-placeholder="vin.intakePlaceholder"
+            autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="17"
+            pattern="[A-HJ-NPR-Za-hj-npr-z0-9]{17}" aria-describedby="plate-result-wo"
+            data-action-input="vinIntakeInput" data-args-input='["wo",{"$this":1}]'>
+        </div>
         <button type="submit" class="btn-p gp-touch">Zoek voertuig</button>
       </div>
     </form>
@@ -359,7 +375,7 @@
   <div class="u5">
     <div><div class="sec" data-i18n="vehicles.title">Voertuigen</div><div class="u2" id="vt-subtitle">laden…</div></div>
     <div class="u9">
-      <input class="inp u88" placeholder="Zoek kenteken, merk, klant…" data-i18n-placeholder="vehicles.searchPlaceholder" data-action-input="filterVoertuigen" data-args-input='[{"$value":1}]'>
+      <input class="inp u88" placeholder="Zoek kenteken, VIN, merk, klant…" data-i18n-placeholder="vehicles.searchPlaceholder" data-action-input="filterVoertuigen" data-args-input='[{"$value":1}]'>
       <select class="inp u65" data-action-change="filterVoertuigenBrandstof" data-args-change='[{"$value":1}]'>
         <option value="" data-i18n="vehicles.allFuel">Alle brandstof</option>
         <option value="diesel" data-i18n="vehicles.fuelDiesel">Diesel</option>
@@ -381,6 +397,14 @@
             aria-describedby="plate-result-vt"
             data-action-input="plateIntakeInput" data-args-input='["vt",{"$value":1}]'>
         </div>
+        <div class="gp-intake-field gp-intake-vin">
+          <label class="lbl" for="vin-intake-vt" data-i18n="vin.intakeLabel">Of zoek op chassisnummer (VIN)</label>
+          <input id="vin-intake-vt" class="inp gp-vin-input" type="text" placeholder="17 tekens, bv. WAUZZZ…"
+            data-i18n-placeholder="vin.intakePlaceholder"
+            autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="17"
+            pattern="[A-HJ-NPR-Za-hj-npr-z0-9]{17}" aria-describedby="plate-result-vt"
+            data-action-input="vinIntakeInput" data-args-input='["vt",{"$this":1}]'>
+        </div>
         <button type="submit" class="btn-p gp-touch">Zoek voertuig</button>
       </div>
     </form>
@@ -388,8 +412,8 @@
   </div>
   <div class="card">
     <table class="tbl">
-      <thead><tr><th data-i18n="vehicles.colPlate">Kenteken</th><th data-i18n="vehicles.colMakeModel">Merk &amp; Model</th><th data-i18n="vehicles.colYear">Jaar</th><th data-i18n="vehicles.colFuel">Brandstof</th><th data-i18n="vehicles.colMileage">Km-stand</th><th data-i18n="vehicles.colCustomer">Klant</th><th data-i18n="vehicles.colInspection">Keuring</th><th></th></tr></thead>
-      <tbody id="vt-tbody"><tr><td colspan="8" class="u410"><div class="spin"></div></td></tr></tbody>
+      <thead><tr><th data-i18n="vehicles.colPlate">Kenteken</th><th data-i18n="vin.short">VIN</th><th data-i18n="vehicles.colMakeModel">Merk &amp; Model</th><th data-i18n="vehicles.colYear">Jaar</th><th data-i18n="vehicles.colFuel">Brandstof</th><th data-i18n="vehicles.colMileage">Km-stand</th><th data-i18n="vehicles.colCustomer">Klant</th><th data-i18n="vehicles.colInspection">Keuring</th><th></th></tr></thead>
+      <tbody id="vt-tbody"><tr><td colspan="9" class="u410"><div class="spin"></div></td></tr></tbody>
     </table>
   </div>
 </div>
@@ -1157,7 +1181,7 @@
         <div><label class="lbl">Model</label><input id="nvt-model" class="inp" placeholder="316d, Corolla…"></div>
         <div><label class="lbl">Bouwjaar</label><input id="nvt-jaar" class="inp" type="number" min="1950" max="2030" placeholder="2022"></div>
         <div><label class="lbl">Km-stand</label><input id="nvt-km" class="inp" type="number" placeholder="0"></div>
-        <div><label class="lbl">VIN Nummer</label><input id="nvt-vin" class="inp" placeholder="WAUZZZ…"></div>
+        <div><label class="lbl" for="nvt-vin" data-i18n="vin.label">Chassisnummer (VIN)</label><input id="nvt-vin" class="inp gp-vin-input" placeholder="WAUZZZ…" maxlength="17" pattern="[A-HJ-NPR-Za-hj-npr-z0-9]{17}" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="nvt-vin-hint" data-action-input="vinInput" data-args-input='[{"$this":1}]'><div class="gp-vin-hint" id="nvt-vin-hint" data-i18n="vin.hint">17 tekens, hoofdletters, zonder I, O of Q.</div></div>
         <div><label class="lbl">Kleur</label><input id="nvt-kleur" class="inp" placeholder="Zwart"></div>
         <div><label class="lbl">Keuringsdatum</label><input id="nvt-keur" class="inp" type="date"></div>
         <div class="u1"><label class="lbl">Notities</label>

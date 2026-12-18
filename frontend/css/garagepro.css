@@ -793,3 +793,15 @@ details.gp-section summary{cursor:pointer;font-size:13px;font-weight:700;color:#
 .gp-pay-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:4px}
 .gp-pay-field{min-width:170px}
 .gp-mt{margin-top:12px}
+
+/* VIN/chassisnummer als kernveld: zichtbaar, kopieerbaar, geen overflow. */
+.gp-vin{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:100%;vertical-align:middle}
+.gp-vin-label{font-size:11px;font-weight:700;letter-spacing:.06em;color:#a89a78}
+.gp-vin-code{font-family:ui-monospace,monospace;font-size:12px;font-weight:700;letter-spacing:.04em;word-break:break-all;color:#e8d9a0}
+.gp-vin-copy{min-height:32px;padding:4px 8px;font-size:11px;flex-shrink:0}
+.gp-vin-missing{font-size:12px;color:#fcd9a8}
+.gp-vin-input{text-transform:uppercase;font-family:ui-monospace,monospace;letter-spacing:.05em}
+.gp-vin-hint{font-size:11px;color:#a89a78;margin-top:4px}
+.gp-vin-context{margin-top:6px;font-size:12px;color:#d4cbb8}
+.gp-intake-vin{flex:1 1 240px;min-width:0}
+@media (max-width:640px){.gp-vin-copy{min-height:40px}.gp-intake-vin{flex-basis:100%}}

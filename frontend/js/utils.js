@@ -277,5 +277,57 @@ export function formatPlateBE(p) {
   if (m) return `${m[1]}-${m[2]}`;
   return String(p ?? '').trim().toUpperCase();
 }
+// ── Chassisnummer (VIN) ─────────────────────────────────────────
+// Kernveld: 17 tekens A-Z0-9 zonder I/O/Q (ISO 3779), altijd
+// genormaliseerd naar hoofdletters zonder spaties/streepjes.
+export function normalizeVin(v) {
+  return String(v ?? '').toUpperCase().replace(/[\s-]/g, '');
+}
+export function isValidVin(v) {
+  return /^[A-HJ-NPR-Z0-9]{17}$/.test(normalizeVin(v));
+}
+/** VIN uit een tolerant API-object (voertuig/werkorder/factuur/register). */
+export function vinOf(obj) {
+  if (!obj || typeof obj !== 'object') return normalizeVin(obj);
+  const direct = obj.vin ?? obj.chassis_number ?? obj.chassis
+    ?? obj.vehicle_vin ?? obj.vin_number;
+  if (direct) return normalizeVin(direct);
+  for (const nested of [obj.vehicle, obj.legal, obj.carpass, obj.car_pass]) {
+    if (nested && typeof nested === 'object') {
+      const v = nested.vin ?? nested.chassis_number ?? nested.chassis;
+      if (v) return normalizeVin(v);
+    }
+  }
+  return '';
+}
+/** Alle VIN's waarmee een artikel compatibel is (tolerant contract). */
+export function compatibleVinsOf(item) {
+  if (!item || typeof item !== 'object') return [];
+  const raw = item.compatible_vins ?? item.vin_compatibility
+    ?? item.compatible_vin ?? item.vins ?? item.vin ?? item.vehicle_vin;
+  const list = Array.isArray(raw) ? raw : (raw ? String(raw).split(/[;,\s]+/) : []);
+  return [...new Set(list.map(normalizeVin).filter(Boolean))];
+}
+/**
+ * Zichtbare + kopieerbare VIN. opts: {label=true, missing=false}.
+ * De kopieerknop stopt de klik (copyText krijgt het event mee),
+ * zodat een klikbare rij/modal eromheen niet mee opent.
+ */
+export function vinHTML(valueOrObj, opts = {}) {
+  const vin = typeof valueOrObj === 'object' && valueOrObj !== null
+    ? vinOf(valueOrObj) : normalizeVin(valueOrObj);
+  if (!vin) {
+    return opts.missing
+      ? `<span class="gp-vin gp-vin-missing" role="note">${esc(t('vin.missing'))}</span>` : '';
+  }
+  const args = esc(JSON.stringify([vin, t('vin.label'), { $event: 1 }]));
+  return `<span class="gp-vin">${opts.label === false ? '' : `<span class="gp-vin-label">${esc(t('vin.short'))}</span>`}`
+    + `<code class="gp-vin-code">${esc(vin)}</code>`
+    + `<button type="button" class="btn-g gp-vin-copy" data-action-click="copyText" data-args-click='${args}'`
+    + ` aria-label="${esc(t('vin.copy'))}: ${esc(vin)}" title="${esc(t('vin.copy'))}">⧉ ${esc(t('common.copy'))}</button></span>`;
+}
+window.normalizeVin = normalizeVin;
+window.isValidVin = isValidVin;
+window.vinOf = vinOf;
 window.plateKey = plateKey;
 window.formatPlateBE = formatPlateBE;
