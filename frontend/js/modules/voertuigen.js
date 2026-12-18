@@ -71,7 +71,7 @@ export function openNewVoertuig(preKlantId) {
   document.getElementById('nvt-err').style.display = 'none';
   const btn = document.getElementById('nvt-btn');
   btn.disabled = false; btn.textContent = 'Voertuig toevoegen';
-  document.getElementById('mo-new-vt').classList.remove('hidden');
+  window.openModal('mo-new-vt');
 }
 
 export async function saveNewVoertuig() {

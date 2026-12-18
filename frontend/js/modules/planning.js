@@ -319,7 +319,7 @@ export async function deletePlanItem(id) {
       DATA.planning = (DATA.planning||[]).filter(x => x.id != id);
       renderPlanning();
       window.closeModal('mo-wo');
-    } else { alert('Fout bij verwijderen'); }
+    } else { const j = await r.json().catch(() => ({})); alert('Fout bij verwijderen: ' + (j.error?.message || r.status)); }
   } catch(e) { alert('Verbindingsfout: ' + e.message); }
 }
 

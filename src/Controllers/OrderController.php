@@ -99,7 +99,8 @@ class OrderController extends Controller
 
             $orderId = $this->service->createOrder($data);
 
-            return $this->success(['id' => $orderId], 201);
+            $row = \GaragePro\Core\Database::fetchOne('SELECT * FROM orders WHERE id = ?', [$orderId]);
+            return $this->success($row ?? ['id' => $orderId], 201);
         } catch (ValidationException $e) {
             return $this->error($e->getMessage(), 'VALIDATION_ERROR', [], 422);
         } catch (\GaragePro\Exceptions\AuthorizationException $e) {

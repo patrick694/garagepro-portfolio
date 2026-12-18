@@ -984,7 +984,7 @@
         </div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-        <div><label class="lbl">E-mail</label><input id="nlev-email" class="inp" type="email" placeholder="info@leverancier.be"></div>
+        <div><label class="lbl">E-mail *</label><input id="nlev-email" class="inp" type="email" placeholder="info@leverancier.be"></div>
         <div><label class="lbl">Telefoon</label><input id="nlev-phone" class="inp" placeholder="+32…"></div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
@@ -1286,5 +1286,22 @@
 <!-- Keep Chart.js CDN for dashboard charts (loaded before module) -->
 
 
+
+<!-- MODAAL: GARAGEREGISTER ONTVANGST -->
+<div id="mo-new-register" class="modal-bg" onclick="if(event.target===this)closeModal('mo-new-register')">
+  <div class="modal-box" style="max-width:480px">
+    <div class="modal-hdr"><span>Ontvangst registreren</span><button class="modal-close" onclick="closeModal('mo-new-register')">✕</button></div>
+    <div style="padding:20px;display:flex;flex-direction:column;gap:12px">
+      <div><label class="lbl">Kenteken *</label><input id="ngr-kenteken" class="inp" placeholder="1-ABC-234" style="text-transform:uppercase"></div>
+      <div><label class="lbl">Chassisnummer (VIN) *</label><input id="ngr-chassis" class="inp" placeholder="WAUZZZ…" style="text-transform:uppercase"></div>
+      <div><label class="lbl">Reden / omschrijving</label><input id="ngr-desc" class="inp" placeholder="Onderhoud, herstelling…"></div>
+      <div id="ngr-err" style="color:#f87171;font-size:12px;display:none"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn-g" onclick="closeModal('mo-new-register')">Annuleren</button>
+        <button class="btn-p" onclick="saveOntvangst()">Ontvangst registreren</button>
+      </div>
+    </div>
+  </div>
+</div>
 </body>
 </html>

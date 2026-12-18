@@ -247,8 +247,8 @@ export function swReset() {
 
 export async function openNewTijdregistratie() {
   document.getElementById('ntijd-datum').value = new Date().toISOString().slice(0,10);
-  document.getElementById('ntijd-start').value = '08:00';
-  document.getElementById('ntijd-eind').value = '17:00';
+  document.getElementById('ntijd-start').value = '09:00';
+  document.getElementById('ntijd-eind').value = '10:00';
   document.getElementById('ntijd-desc').value = '';
   document.getElementById('ntijd-err').style.display = 'none';
   document.getElementById('ntijd-save-btn').disabled = false;

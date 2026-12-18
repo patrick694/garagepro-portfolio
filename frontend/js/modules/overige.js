@@ -466,7 +466,7 @@ export async function saveNewBestelling() {
     if (j.success) {
       const saved = j.data || j.order || {};
       allBestellingen.unshift({
-        id: saved.id || Date.now(), order_number: saved.order_number || 'NIEUW',
+        id: saved.id || Date.now(), order_number: saved.order_number || ('#' + (saved.id || '')),
         supplier_name: lev ? lev.name : '', supplier_id: levId, status: payload.status,
         expected_delivery: payload.expected_delivery, ordered_at: new Date().toISOString().slice(0,10), ...saved,
       });
@@ -602,7 +602,7 @@ export async function saveNewMedewerker() {
     const j = await r.json();
     if (j.success) {
       if (!DATA.personeel) DATA.personeel = [];
-      DATA.personeel.push(j.data || { ...payload, id: Date.now() });
+      DATA.personeel.push({ ...payload, ...(j.data || {}), id: j.data?.id || Date.now() });
       renderPersoneel();
       window.closeModal('mo-new-medewerker');
     } else {
@@ -1124,22 +1124,31 @@ export function exportRegisterCSV() {
   URL.revokeObjectURL(a.href);
 }
 
-export async function nieuweOntvangst() {
-  const plate = prompt('Kenteken van ontvangen voertuig:');
-  if (!plate) return;
-  const chassis = prompt('Chassisnummer (VIN):');
-  if (!chassis) return;
-  const desc = prompt('Reden / omschrijving:') || '';
+export function nieuweOntvangst() {
+  ['ngr-kenteken','ngr-chassis','ngr-desc'].forEach(id => { document.getElementById(id).value = ''; });
+  document.getElementById('ngr-err').style.display = 'none';
+  window.openModal('mo-new-register');
+}
+
+export async function saveOntvangst() {
+  const plate = document.getElementById('ngr-kenteken').value.trim().toUpperCase();
+  const chassis = document.getElementById('ngr-chassis').value.trim().toUpperCase();
+  const desc = document.getElementById('ngr-desc').value.trim();
+  const errEl = document.getElementById('ngr-err');
+  if (!plate || !chassis) { errEl.textContent = 'Kenteken en chassisnummer zijn verplicht.'; errEl.style.display = 'block'; return; }
   try {
     const r = await fetch(`${API}/garage-register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-      body: JSON.stringify({ license_plate: plate.trim().toUpperCase(), chassis_number: chassis.trim().toUpperCase(), description: desc, date_in: new Date().toISOString().slice(0, 10), code: 1 }),
+      body: JSON.stringify({ license_plate: plate, chassis_number: chassis, description: desc, date_in: new Date().toISOString().slice(0, 10), code: 1 }),
     });
     const j = await r.json();
     if (!j.success) throw new Error(j.error?.message || 'Aanmaken mislukt');
-    alert('Ontvangst geregistreerd. Ververs de pagina om het register bij te werken.');
-  } catch (e) { alert('Fout: ' + e.message); }
+    if (!DATA.garageregister) DATA.garageregister = [];
+    DATA.garageregister.unshift(j.data || { license_plate: plate, chassis_number: chassis, description: desc, date_in: new Date().toISOString().slice(0, 10) });
+    renderGarageregister();
+    window.closeModal('mo-new-register');
+  } catch (e) { errEl.textContent = 'Fout: ' + e.message; errEl.style.display = 'block'; }
 }
 
 /* ──── Register all on window ──── */
@@ -1186,3 +1195,4 @@ window.updateStats          = updateStats;
 
 window.exportRegisterCSV = exportRegisterCSV;
 window.nieuweOntvangst = nieuweOntvangst;
+window.saveOntvangst = saveOntvangst;

@@ -72,7 +72,7 @@ class CustomerController extends ResourceController
 
             $id = $this->getRepo()->create($data);
 
-            return $this->success(['id' => $id], 201);
+            return $this->success($this->getRepo()->findById((int) $id) ?? ['id' => $id], 201);
         } catch (\GaragePro\Exceptions\AuthenticationException $e) {
             return $this->error($e->getMessage(), 'AUTH_ERROR', [], 401);
         } catch (\GaragePro\Exceptions\AuthorizationException $e) {

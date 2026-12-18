@@ -50,7 +50,7 @@ export function showKlant(id) {
             <div style="font-size:12px;color:#777">Klant #${k.id}${k.customer_number ? ' \xb7 '+esc(k.customer_number) : ''}</div>
           </div>
         </div>
-        <div style="display:flex;gap:8px"><button class="btn-g" onclick="openEditKlant(${k.id})">Bewerken</button><button class="btn-p" onclick="openNewWO();document.getElementById('nwo-klant').value=${k.id};nwoLoadVoertuigen()">+ Werkorder</button></div>
+        <div style="display:flex;gap:8px"><button class="btn-g" onclick="openEditKlant(${k.id})">Bewerken</button><button class="btn-g" onclick="openNewVoertuig(${k.id})">+ Voertuig</button><button class="btn-p" onclick="openNewWO();document.getElementById('nwo-klant').value=${k.id};nwoLoadVoertuigen()">+ Werkorder</button></div>
       </div>
       <div style="display:flex;gap:4px">
         <button onclick="showKlantTab('info')"        id="ktab-info"        ${tabStyle('info', true)}>Info</button>
@@ -234,7 +234,7 @@ export async function saveKlant() {
         const idx = allKlanten.findIndex(x => x.id == id);
         if (idx >= 0) allKlanten[idx] = { ...allKlanten[idx], ...saved, ...payload };
       } else {
-        const newKl = { id: saved.id || saved.customer_id || Date.now(), ...payload, ...saved };
+        const newKl = { id: saved.id || saved.customer_id || Date.now(), is_active: 1, ...payload, ...saved };
         allKlanten.unshift(newKl);
       }
       renderKlanten();
