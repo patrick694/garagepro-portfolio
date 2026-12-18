@@ -524,6 +524,20 @@ class PeppolService extends Service
             );
             $originalNumber = (string) ($original['invoice_number'] ?? '');
         }
+        // Chassisnummer: eigen factuurkolom, anders werkorder-voertuig.
+        $vin = $invoice['vin'] ?? null;
+        if (empty($vin) && !empty($invoice['workorder_id'])) {
+            try {
+                $vehicle = Database::fetchOne(
+                    'SELECT v.vin FROM workorders w
+                     JOIN vehicles v ON v.id = w.vehicle_id WHERE w.id = ?',
+                    [(int) $invoice['workorder_id']]
+                );
+                $vin = $vehicle['vin'] ?? null;
+            } catch (\Throwable) {
+                $vin = null;
+            }
+        }
         $customerCountry = $this->getCountryFromVat($this->normalizeVat((string) ($customer['vat_number'] ?? '')));
         if ($customerCountry === '') {
             $raw = (string) ($customer['country'] ?? 'BE');
@@ -543,6 +557,7 @@ class PeppolService extends Service
                 'vat_regime' => $invoice['vat_regime'] ?? 'standaard',
                 'original_invoice_number' => $originalNumber,
                 'notes' => $invoice['notes'] ?? null,
+                'vin' => $vin,
             ],
             'lines' => $lines,
             'supplier' => [

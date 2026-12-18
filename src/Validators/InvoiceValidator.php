@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace GaragePro\Validators;
 
+use GaragePro\Utils\Vin;
+
 class InvoiceValidator extends BaseValidator
 {
     private const TYPES = ['factuur', 'offerte', 'creditnota'];
@@ -88,6 +90,22 @@ class InvoiceValidator extends BaseValidator
         }
         $this->maxLength($data, 'customer_name', 255);
         $this->maxLength($data, 'notes', 5000);
+
+        // Chassisnummer: formaat hard zodra ingevuld; verplicht bij
+        // margeregeling (verkoop gebruikt voertuig/goed), anders is
+        // de verkoop niet aan een voertuig te koppelen.
+        if (!empty($data['vin']) && ($vinError = Vin::errorMessage($data['vin'])) !== null) {
+            $this->addError('vin', $vinError);
+        } elseif (
+            ($data['vat_regime'] ?? null) === 'margeregeling'
+            && Vin::normalize($data['vin'] ?? null) === null
+        ) {
+            $this->addError(
+                'vin',
+                'Chassisnummer (VIN) is verplicht bij margeregeling'
+                . ' (verkoop gebruikt voertuig)'
+            );
+        }
     }
 
     public function validateUpdate(array $data): bool
@@ -140,6 +158,19 @@ class InvoiceValidator extends BaseValidator
 
         $this->maxLength($data, 'customer_name', 255);
         $this->maxLength($data, 'notes', 5000);
+
+        if (!empty($data['vin']) && ($vinError = Vin::errorMessage($data['vin'])) !== null) {
+            $this->addError('vin', $vinError);
+        } elseif (
+            ($data['vat_regime'] ?? null) === 'margeregeling'
+            && array_key_exists('vin', $data) && Vin::normalize($data['vin']) === null
+        ) {
+            $this->addError(
+                'vin',
+                'Chassisnummer (VIN) is verplicht bij margeregeling'
+                . ' (verkoop gebruikt voertuig)'
+            );
+        }
 
         return empty($this->errors);
     }

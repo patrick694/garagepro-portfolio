@@ -15,6 +15,7 @@ use GaragePro\Services\BelgianInvoice;
 use GaragePro\Services\CompanySettings;
 use GaragePro\Services\CodaService;
 use GaragePro\Services\InvoiceService;
+use GaragePro\Utils\Vin;
 use GaragePro\Validators\InvoiceValidator;
 
 class InvoiceController extends ResourceController
@@ -24,13 +25,13 @@ class InvoiceController extends ResourceController
     protected string $resourceName = 'invoice';
     protected ?string $validatorClass = InvoiceValidator::class;
     protected array $filterableColumns = ['type', 'payment_status', 'customer_id', 'tracked_status'];
-    protected array $searchColumns = ['id', 'invoice_number', 'customer_id', 'workorder_id', 'notes'];
+    protected array $searchColumns = ['id', 'invoice_number', 'customer_id', 'workorder_id', 'notes', 'vin'];
     protected array $allowedColumns = [
         'invoice_number', 'type', 'customer_id', 'workorder_id',
         'subtotal', 'vat_amount', 'total', 'payment_status', 'payment_type',
         'issue_date', 'due_date', 'paid_date', 'sent_date',
         'notes', 'tracked_status',
-        'service_date', 'vat_regime', 'original_invoice_id',
+        'service_date', 'vat_regime', 'original_invoice_id', 'vin',
     ];
 
     private ?InvoiceService $invoiceService = null;
@@ -196,6 +197,22 @@ class InvoiceController extends ResourceController
         $data['vat_amount'] = $totals['vat_amount'];
         $data['total'] = $totals['total'];
 
+        if (array_key_exists('vin', $data)) {
+            $data['vin'] = Vin::normalize($data['vin']);
+        }
+        // Chassisnummer automatisch overnemen van het werkorder-
+        // voertuig, zodat legal/PDF/UBL het vermelden en een
+        // margeregeling-verkoop meteen identificeerbaar is.
+        if (empty($data['vin']) && !empty($data['workorder_id'])) {
+            $vehicleVin = Database::fetchOne(
+                'SELECT v.vin FROM workorders w
+                 JOIN vehicles v ON v.id = w.vehicle_id WHERE w.id = ?',
+                [(int) $data['workorder_id']]
+            );
+            if (!empty($vehicleVin['vin'])) {
+                $data['vin'] = Vin::normalize($vehicleVin['vin']);
+            }
+        }
         if ($validationError = $this->validatePayload($data, true)) {
             return $validationError;
         }
@@ -377,6 +394,28 @@ class InvoiceController extends ResourceController
         unset($data['subtotal'], $data['vat_amount'], $data['total'], $data['total_amount'], $data['invoice_number'], $data['workorder_id']);
         if (($existing['payment_status'] ?? '') !== 'concept') {
             unset($data['customer_id'], $data['type']);
+        }
+        if (array_key_exists('vin', $data)) {
+            $data['vin'] = Vin::normalize($data['vin']);
+        }
+        // Verkoop onder margeregeling mag niet uitgegeven worden
+        // zonder chassisnummer (concepten van vóór v42 incluis).
+        $mergedRegime = (string) ($data['vat_regime'] ?? $existing['vat_regime'] ?? 'standaard');
+        $mergedVin = array_key_exists('vin', $data)
+            ? $data['vin'] : Vin::normalize($existing['vin'] ?? null);
+        if (
+            $mergedRegime === 'margeregeling' && $mergedVin === null
+            && $from === 'concept' && $to !== 'concept'
+        ) {
+            return $this->error(
+                'Validatie mislukt',
+                'VALIDATION_ERROR',
+                ['vin' => [
+                    'Chassisnummer (VIN) is verplicht bij margeregeling'
+                    . ' (verkoop gebruikt voertuig)',
+                ]],
+                422
+            );
         }
         if ($validationError = $this->validatePayload($data, false)) {
             return $validationError;
@@ -638,6 +677,17 @@ class InvoiceController extends ResourceController
         );
         $customerName = ($customer['company_name'] ?? '')
             ?: trim(($customer['first_name'] ?? '') . ' ' . ($customer['name'] ?? ''));
+        // Voertuigvermelding: chassisnummer van de factuur zelf,
+        // anders van het gekoppelde werkorder-voertuig.
+        $vehicle = is_array($invoice['vehicle'] ?? null) ? $invoice['vehicle'] : [];
+        $vin = Vin::normalize($invoice['vin'] ?? $vehicle['vin'] ?? null);
+        $vehicleData = Vin::decorate([
+            'id' => isset($vehicle['id']) ? (int) $vehicle['id'] : null,
+            'license_plate' => $vehicle['license_plate'] ?? null,
+            'vin' => $vin,
+            'make' => $vehicle['make'] ?? null,
+            'model' => $vehicle['model'] ?? null,
+        ]);
         return [
             'invoice_id' => (int) ($invoice['id'] ?? 0),
             'invoice_number' => $invoice['invoice_number'] ?? null,
@@ -684,6 +734,8 @@ class InvoiceController extends ResourceController
             'vat_amount' => (float) ($invoice['vat_amount'] ?? 0),
             'total_incl_vat' => $total,
             'vat_regime' => $regime,
+            'vin' => $vin,
+            'vehicle' => $vehicleData,
             'legal_mentions' => BelgianInvoice::legalMentions($regime),
             'structured_reference' => $reference,
             'epc_payload' => $epc['payload'] !== '' ? $epc['payload'] : null,
@@ -811,8 +863,8 @@ class InvoiceController extends ResourceController
                     'INSERT INTO invoices
                         (invoice_number, type, customer_id, workorder_id, subtotal,
                          vat_amount, total, payment_status, issue_date, due_date,
-                         service_date, vat_regime, original_invoice_id, notes)
-                     VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                         service_date, vat_regime, original_invoice_id, notes, vin)
+                     VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                     [
                         'TMP-' . bin2hex(random_bytes(8)),
                         'creditnota',
@@ -827,6 +879,7 @@ class InvoiceController extends ResourceController
                         $original['vat_regime'] ?? 'standaard',
                         $id,
                         'Creditnota bij factuur ' . $original['invoice_number'],
+                        $original['vin'] ?? null,
                     ]
                 );
                 $creditId = (int) Database::getInstance()->lastInsertId();

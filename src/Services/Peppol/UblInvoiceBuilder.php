@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace GaragePro\Services\Peppol;
 
 use GaragePro\Services\BelgianInvoice;
+use GaragePro\Utils\Vin;
 
 /**
  * UblInvoiceBuilder — Peppol BIS Billing 3.0 (UBL 2.1, EN 16931)
@@ -18,6 +19,12 @@ use GaragePro\Services\BelgianInvoice;
  *
  * Belgische Peppol-identificatie: EndpointID schemeID="0208" met het
  * ondernemingsnummer (10 cijfers, zonder BE-prefix).
+ *
+ * Chassisnummer: als cbc:Note "Chassisnummer (VIN): ..." (BT-22,
+ * invoice note). Bewust géén AdditionalDocumentReference: die is in
+ * BIS Billing 3.0 bedoeld voor bijlagen/referentiedocumenten met
+ * een DocumentTypeCode, en een VIN daarin zetten riskeert
+ * schematron-afkeuring bij de ontvanger. Een Note is altijd geldig.
  */
 class UblInvoiceBuilder
 {
@@ -63,6 +70,11 @@ class UblInvoiceBuilder
         $reference = (string) ($invoice['structured_reference'] ?? '');
         if ($reference !== '' && !BelgianInvoice::isValidStructuredReference($reference)) {
             $errors[] = 'Gestructureerde mededeling is ongeldig (mod97-controle mislukt)';
+        }
+        if (!empty($invoice['vin'])
+            && ($vinError = Vin::errorMessage($invoice['vin'])) !== null
+        ) {
+            $errors[] = $vinError;
         }
 
         // Leverancier (eigen bedrijf)
@@ -174,6 +186,10 @@ class UblInvoiceBuilder
         $this->add($doc, $root, $isCredit ? 'cbc:CreditNoteTypeCode' : 'cbc:InvoiceTypeCode', $isCredit ? '381' : '380');
         foreach (BelgianInvoice::legalMentions($regime) as $mention) {
             $this->add($doc, $root, 'cbc:Note', $mention);
+        }
+        $vin = Vin::normalize($invoice['vin'] ?? null);
+        if ($vin !== null) {
+            $this->add($doc, $root, 'cbc:Note', 'Chassisnummer (VIN): ' . $vin);
         }
         if (!empty($invoice['notes'])) {
             $this->add($doc, $root, 'cbc:Note', (string) $invoice['notes']);
@@ -331,6 +347,7 @@ class UblInvoiceBuilder
                 $text('/*/cac:AccountingCustomerParty/cac:Party/cac:PartyTaxScheme/cbc:CompanyID')
             ),
             'iban' => $text('/*/cac:PaymentMeans/cac:PayeeFinancialAccount/cbc:ID'),
+            'vin' => null,
             'tax_exclusive' => (float) $text('/*/cac:LegalMonetaryTotal/cbc:TaxExclusiveAmount'),
             'tax_amount' => (float) $text('/*/cac:TaxTotal/cbc:TaxAmount'),
             'payable' => (float) $text('/*/cac:LegalMonetaryTotal/cbc:PayableAmount'),
@@ -374,6 +391,19 @@ class UblInvoiceBuilder
         }
         if ($data['currency'] !== 'EUR') {
             $errors[] = 'Inkomende UBL: alleen EUR wordt ondersteund';
+        }
+        // Chassisnummer uit een Note "Chassisnummer (VIN): ..." van
+        // de leverancier, alleen als het formaat klopt.
+        $noteNodes = $xpath->query('/*/cbc:Note');
+        if ($noteNodes !== false) {
+            foreach ($noteNodes as $noteNode) {
+                $noteText = (string) $noteNode->nodeValue;
+                $candidate = Vin::extractFromText($noteText);
+                if ($candidate !== null && stripos($noteText, 'chassis') !== false) {
+                    $data['vin'] = $candidate;
+                    break;
+                }
+            }
         }
         // Idempotentie-sleutel: leverancier (btw of endpoint) + nummer.
         $data['supplier_key'] = $data['supplier_vat'] !== ''

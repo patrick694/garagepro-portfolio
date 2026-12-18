@@ -5,6 +5,12 @@ declare(strict_types=1);
 namespace GaragePro\Tests\Unit;
 
 use GaragePro\Controllers\GarageRegisterController;
+use GaragePro\Controllers\InvoiceController;
+use GaragePro\Services\BelgianInvoice;
+use GaragePro\Services\Invoice\InvoiceEmailRenderer;
+use GaragePro\Services\Invoice\InvoicePdfService;
+use GaragePro\Services\Peppol\UblInvoiceBuilder;
+use GaragePro\Validators\InvoiceValidator;
 use GaragePro\Services\CarPassService;
 use GaragePro\Utils\Vin;
 use GaragePro\Validators\FleetValidator;
@@ -161,6 +167,102 @@ class VinChassisTest extends TestCase
         $id = CarPassService::identification(null, null);
         self::assertFalse($id['ok']);
         self::assertStringContainsString('geen chassisnummer', (string) $id['error']);
+    }
+
+    public function testInvoiceSaleMarginRequiresVin(): void
+    {
+        $v = new InvoiceValidator();
+        self::assertFalse($v->validate([
+            'customer_id' => 101, 'vat_regime' => 'margeregeling',
+        ]));
+        self::assertArrayHasKey('vin', $v->getErrors());
+        self::assertTrue($v->validate([
+            'customer_id' => 101, 'vat_regime' => 'margeregeling', 'vin' => self::EU_VIN,
+        ]));
+        self::assertTrue($v->validate(['customer_id' => 101, 'vat_regime' => 'standaard']));
+        self::assertFalse($v->validate(['customer_id' => 101, 'vin' => 'KORT']));
+    }
+
+    public function testLegalDataAndPdfContainVin(): void
+    {
+        $invoice = [
+            'id' => 101, 'invoice_number' => 'F-2026-0101', 'type' => 'factuur',
+            'payment_status' => 'verstuurd', 'issue_date' => '2026-12-18',
+            'due_date' => '2027-01-17', 'service_date' => '2026-12-17',
+            'subtotal' => 200.0, 'vat_amount' => 42.0, 'total' => 242.0,
+            'vin' => self::EU_VIN,
+            'vehicle' => [
+                'id' => 101, 'license_plate' => '1-ABC-101',
+                'vin' => self::EU_VIN, 'make' => 'Volkswagen', 'model' => 'Golf',
+            ],
+            'customer' => [
+                'company_name' => '', 'first_name' => 'Jan', 'name' => 'Peeters',
+                'address' => 'Kerkstraat 12', 'postal_code' => '9000',
+                'city' => 'Gent', 'country' => 'België', 'vat_number' => null,
+            ],
+            'lines' => [[
+                'description' => 'Onderhoud', 'quantity' => 1,
+                'unit_price' => 200.0, 'vat_percentage' => 21,
+            ]],
+        ];
+        $bedrijf = [
+            'naam' => 'Garage Demo BV', 'rechtsvorm' => 'BV',
+            'adres' => 'Voorbeeldstraat 1', 'postcode' => '9000', 'stad' => 'Gent',
+            'tel' => '', 'email' => '', 'btw' => 'BE0123456749',
+            'kbo' => '0123456749', 'iban' => 'BE68539007547034', 'bic' => 'BBRUBEBB',
+        ];
+        $legal = InvoiceController::legalData($invoice, $bedrijf);
+        self::assertSame(self::EU_VIN, $legal['vin']);
+        self::assertSame(self::EU_VIN, $legal['vehicle']['vin']);
+        self::assertSame('1-ABC-101', $legal['vehicle']['license_plate']);
+        self::assertFalse($legal['vehicle']['vin_check_digit_valid']);
+
+        $html = (new InvoicePdfService(new InvoiceEmailRenderer()))
+            ->renderHtml($invoice, $bedrijf, 'Factuur');
+        self::assertStringContainsString('Chassisnummer (VIN):', $html);
+        self::assertStringContainsString(self::EU_VIN, $html);
+        self::assertStringContainsString('Volkswagen Golf (1-ABC-101)', $html);
+    }
+
+    public function testUblVinNoteAndParse(): void
+    {
+        $builder = new UblInvoiceBuilder();
+        $invoice = [
+            'invoice_number' => 'F-2026-0101', 'type' => 'factuur',
+            'issue_date' => '2026-12-18', 'due_date' => '2027-01-17',
+            'service_date' => '2026-12-17',
+            'structured_reference' => BelgianInvoice::structuredReference(101),
+            'vat_regime' => 'standaard', 'vin' => self::EU_VIN,
+        ];
+        $lines = [[
+            'description' => 'Onderhoud', 'quantity' => 1,
+            'unit_price' => 100.0, 'vat_percentage' => 21,
+        ]];
+        $supplier = [
+            'name' => 'Garage Demo BV', 'street' => 'Voorbeeldstraat 1',
+            'postal_code' => '9000', 'city' => 'Gent', 'country_code' => 'BE',
+            'vat_number' => 'BE0123456749', 'enterprise_number' => '0123456749',
+            'iban' => 'BE68539007547034', 'bic' => 'BBRUBEBB', 'email' => '',
+        ];
+        $customer = [
+            'name' => 'Bakkerij Voorbeeld BV', 'street' => 'Demolaan 2',
+            'postal_code' => '2000', 'city' => 'Antwerpen', 'country_code' => 'BE',
+            'vat_number' => 'BE0987654394', 'enterprise_number' => '0987654394',
+            'email' => '',
+        ];
+        self::assertSame([], $builder->validate($invoice, $lines, $supplier, $customer));
+        $xml = $builder->build($invoice, $lines, $supplier, $customer);
+        self::assertStringContainsString(
+            '<cbc:Note>Chassisnummer (VIN): ' . self::EU_VIN . '</cbc:Note>',
+            $xml
+        );
+        self::assertStringNotContainsString('AdditionalDocumentReference', $xml);
+        $parsed = $builder->parse($xml);
+        self::assertTrue($parsed['ok']);
+        self::assertSame(self::EU_VIN, $parsed['data']['vin']);
+
+        $invoice['vin'] = 'ONGELDIG';
+        self::assertNotSame([], $builder->validate($invoice, $lines, $supplier, $customer));
     }
 
     public function testMigrationV42Contract(): void

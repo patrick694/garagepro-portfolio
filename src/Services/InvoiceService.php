@@ -194,12 +194,20 @@ class InvoiceService extends Service
         $db->beginTransaction();
 
         try {
+            // Chassisnummer van het werkorder-voertuig mee op de
+            // factuur (vermelding legal/PDF/UBL, verkoopidentificatie).
+            $vehicleVin = null;
+            if (!empty($workorder['vehicle_id'])) {
+                $vinStmt = $db->prepare('SELECT vin FROM vehicles WHERE id = ?');
+                $vinStmt->execute([(int) $workorder['vehicle_id']]);
+                $vehicleVin = $vinStmt->fetchColumn() ?: null;
+            }
             $stmt = $db->prepare('
                 INSERT INTO invoices
                     (invoice_number, type, customer_id, workorder_id,
                      subtotal, vat_amount, total, payment_status,
-                     issue_date, due_date, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+                     issue_date, due_date, vin, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
             ');
 
             $stmt->execute([
@@ -213,6 +221,7 @@ class InvoiceService extends Service
                 'concept',
                 $today,
                 $dueDate,
+                $vehicleVin,
             ]);
 
             $invoiceId = (int) $db->lastInsertId();

@@ -42,6 +42,21 @@ class InvoiceDataProvider
                 ?? $wo['actual_completion_date'] ?? null;
         }
 
+        // Voertuig via werkorder (plaat/merk/model/VIN) voor de
+        // factuurvermelding in legal/PDF; eigen vin-kolom wint.
+        $invoice['vehicle'] = null;
+        if (!empty($invoice['workorder_id'])) {
+            $invoice['vehicle'] = Database::fetchOne(
+                'SELECT v.id, v.license_plate, v.vin, v.make, v.model
+                 FROM workorders w JOIN vehicles v ON v.id = w.vehicle_id
+                 WHERE w.id = ?',
+                [(int) $invoice['workorder_id']]
+            );
+        }
+        if (empty($invoice['vin']) && !empty($invoice['vehicle']['vin'])) {
+            $invoice['vin'] = $invoice['vehicle']['vin'];
+        }
+
         $invoice['lines'] = Database::fetchAll(
             "SELECT description, quantity, unit_price, vat_percentage, vat_amount, total
              FROM invoice_lines WHERE invoice_id = ? ORDER BY id ASC",

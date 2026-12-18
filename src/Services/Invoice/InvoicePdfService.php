@@ -6,6 +6,7 @@ namespace GaragePro\Services\Invoice;
 
 use Dompdf\Dompdf;
 use GaragePro\Services\BelgianInvoice;
+use GaragePro\Utils\Vin;
 use Dompdf\Options;
 
 /**
@@ -130,6 +131,27 @@ class InvoicePdfService
         $dueDateMetaRow = $dueDate ? "<td style=\"padding:0 24px 0 0;vertical-align:top;\"><div style=\"font-size:9px;color:#888;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:3px;\">Vervaldatum</div><div style=\"font-weight:bold;font-size:12px;\">{$dueDate}</div></td>" : '';
         $notesHtml      = $notes  ? "<table style=\"width:100%;margin-top:20px;\"><tr><td style=\"padding:12px 16px;background:#fafafa;border-left:3px solid #c5d5e8;color:#666;font-style:italic;font-size:10px;\">{$notes}</td></tr></table>" : '';
 
+        // Voertuigvermelding met chassisnummer (VIN).
+        $vehicle = is_array($invoice['vehicle'] ?? null) ? $invoice['vehicle'] : [];
+        $vin = Vin::normalize($invoice['vin'] ?? $vehicle['vin'] ?? null);
+        $vehicleHtml = '';
+        if ($vin !== null || !empty($vehicle['license_plate'])) {
+            $vehicleLabel = trim(
+                trim((string) ($vehicle['make'] ?? '') . ' ' . (string) ($vehicle['model'] ?? ''))
+                . (!empty($vehicle['license_plate'])
+                    ? ' (' . (string) $vehicle['license_plate'] . ')' : '')
+            );
+            $vehicleHtml = '<table style="width:100%;margin-top:20px;"><tr>'
+                . '<td style="padding:12px 16px;background:#f7f9fc;'
+                . 'border-left:3px solid #1A3557;color:#333;font-size:10px;">'
+                . '<strong>Voertuig:</strong> ' . htmlspecialchars($vehicleLabel)
+                . ($vin !== null
+                    ? '<br><strong>Chassisnummer (VIN):</strong> '
+                        . htmlspecialchars($vin)
+                    : '')
+                . '</td></tr></table>';
+        }
+
         $paymentBox = '';
         if ($typeLabel === 'Factuur' && $bedrijfIban) {
             $dueDatePayment = $dueDate ? "<tr><td style=\"padding-top:6px;\">Vervaldatum: <strong style=\"color:#1A3557;\">{$dueDate}</strong>"
@@ -175,6 +197,7 @@ class InvoicePdfService
             . '<th style="background:#1A3557;color:#fff;padding:10px 12px;text-align:right;font-size:9px;text-transform:uppercase;letter-spacing:0.8px;font-weight:bold;width:90px;">Totaal excl. btw</th>'
             . "</tr></thead><tbody>{$linesHtml}</tbody></table>"
             . "<table style=\"width:100%;border-collapse:collapse;margin-top:0;margin-bottom:30px;\"><tr><td style=\"width:55%;\"></td><td style=\"vertical-align:top;padding-top:16px;\"><table style=\"width:100%;border-collapse:collapse;\"><tr><td style=\"padding:5px 12px 5px 0;color:#555;\">Subtotaal excl. btw</td><td style=\"padding:5px 0;text-align:right;color:#333;\">&euro;&nbsp;{$subtotal}</td></tr>{$breakdownRows}<tr><td style=\"padding:5px 12px 5px 0;color:#555;border-bottom:1px solid #e2e8f0;\">Totaal btw</td><td style=\"padding:5px 0;text-align:right;color:#333;border-bottom:1px solid #e2e8f0;\">&euro;&nbsp;{$vatAmount}</td></tr><tr><td style=\"padding:10px 12px 6px 0;font-size:15px;font-weight:bold;color:#1A3557;\">Totaal incl. btw</td><td style=\"padding:10px 0 6px 0;text-align:right;font-size:15px;font-weight:bold;color:#1A3557;\">&euro;&nbsp;{$total}</td></tr></table></td></tr></table>"
+            . $vehicleHtml
             . $paymentBox
             . $mentionsHtml
             . $notesHtml
