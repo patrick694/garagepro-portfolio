@@ -5,9 +5,9 @@
  * @module modules/facturatie
  */
 
-import { API, token, allWO, allKlanten, allFacturen } from '../state.js';
+import { API, token, allWO, allKlanten, allFacturen, DATA } from '../state.js';
 import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
-import { esc, fmtDate, fmtEur, invStatusBadge } from '../utils.js';
+import { esc, fmtDate, fmtEur, invStatusBadge, vinOf, vinHTML } from '../utils.js';
 import {
   beErrorMessage, downloadResponseBlob, guardStart, guardEnd, pick,
   peppolBadge, peppolStatusOf,
@@ -90,6 +90,12 @@ function mergeFactuurLegal(f, legal) {
   }
   if (legal.payment_days !== null && legal.payment_days !== undefined) {
     f.payment_days = legal.payment_days;
+  }
+  const legalVin = vinOf(legal);
+  if (legalVin) f.vin = f.vin || legalVin;
+  if (legal.license_plate) f.license_plate = f.license_plate || legal.license_plate;
+  if (legal.vehicle && typeof legal.vehicle === 'object') {
+    f.vehicle = f.vehicle || legal.vehicle;
   }
   return f;
 }
@@ -446,6 +452,25 @@ function factuurValidatie(f, lines, klant) {
   return meldingen;
 }
 
+/** VIN bij een factuur: eigen/legal veld of via werkorder→voertuig. */
+function vinOfFactuur(f) {
+  const direct = vinOf(f);
+  if (direct) return direct;
+  const wo = allWO.find(w => w.id == (f.workorder_id || f.work_order_id));
+  if (wo) {
+    return vinOf(wo)
+      || vinOf((DATA.voertuigen || []).find(v => v.id == wo.vehicle_id) || {});
+  }
+  return vinOf((DATA.voertuigen || []).find(v => v.id == f.vehicle_id) || {});
+}
+function plateOfFactuur(f) {
+  if (f.license_plate) return f.license_plate;
+  const wo = allWO.find(w => w.id == (f.workorder_id || f.work_order_id));
+  const v = (DATA.voertuigen || []).find(x =>
+    x.id == (f.vehicle_id || wo?.vehicle_id));
+  return v?.license_plate || wo?.license_plate || '';
+}
+
 function factuurWetgevingHTML(f, lines) {
   const klant = allKlanten.find(k => k.id == f.customer_id);
   const peppolStatus = peppolStatusOf(f);
@@ -469,7 +494,16 @@ function factuurWetgevingHTML(f, lines) {
   const isCredit = String(f.type || '').toLowerCase() === 'creditnota';
   const originalRef = pick(f, ['original_invoice_number', 'credit_for_invoice_number', 'related_invoice_number']);
 
+  const factVin = vinOfFactuur(f);
+  const factPlate = plateOfFactuur(f);
   return `
+  <div class="gp-section" aria-label="${esc(t('vin.vehicle'))}">
+    <div class="gp-section-title">${esc(t('vin.vehicle'))}</div>
+    <div class="gp-kv">
+      ${factPlate ? `<div><div class="lbl">${esc(t('common.plate'))}</div><div>${esc(factPlate)}</div></div>` : ''}
+      <div><div class="lbl">${esc(t('vin.label'))}</div><div>${vinHTML(factVin, { missing: true })}</div></div>
+    </div>
+  </div>
   <div class="gp-section" aria-label="Peppol">
     <div class="gp-section-title">Peppol (e-facturatie) ${peppolBadge(f)}
       ${isCredit ? '<span class="badge u68">Creditnota</span>' : ''}</div>

@@ -7,11 +7,22 @@
 
 import { API, token, allWO, allKlanten, allFacturen, allBestellingen, DATA, setAllWO } from '../state.js';
 import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage, fetchAll } from '../api.js';
-import { esc, fmtDate, fmtEur, plateHTML, woStatusBadge, woStatusLabel, invStatusBadge, WO_COLS, WO_STATUSES, WO_STATUS_SEQUENCE, woStatusLevel, WO_STATUS_SELECT_CLASS } from '../utils.js';
-import { beErrorMessage, copyText, guardStart, guardEnd, pick, carpassBadge, carpassStatusOf } from './wetgeving.js';
+import { esc, fmtDate, fmtEur, plateHTML, woStatusBadge, woStatusLabel, invStatusBadge, WO_COLS, WO_STATUSES, WO_STATUS_SEQUENCE, woStatusLevel, WO_STATUS_SELECT_CLASS, vinOf, vinHTML, compatibleVinsOf } from '../utils.js';
+import { beErrorMessage, copyText, guardStart, guardEnd, pick, carpassBadge, carpassStatusOf, vinServerError } from './wetgeving.js';
 import { t } from '../i18n.js';
 
 let woFilter = '', woStatusFilter = '';
+let _currentWoId = null;
+
+/** VIN van een werkorder: eigen veld of via het gekoppelde voertuig. */
+export function vinOfWo(wo) {
+  if (!wo) return '';
+  return vinOf(wo) || vinOf((DATA.voertuigen || []).find(v => v.id == wo.vehicle_id) || {});
+}
+function plateOfWo(wo) {
+  const v = (DATA.voertuigen || []).find(x => x.id == wo?.vehicle_id);
+  return v?.license_plate || wo?.license_plate || wo?.vehicle_info || '—';
+}
 let woView = 'kanban';
 let LABOR_RATE = parseInt(localStorage.getItem('gp_labor_rate')||'60',10) || 60;
 const LABOR_VAT = 21;
@@ -43,6 +54,7 @@ export function renderWerkorders(list) {
           </div>
           <div class="u341">${esc(w.customer_name || w.customer_id || '—')}</div>
           ${plateDisp ? `<span class="plate u6">${esc(plateDisp)}</span>` : ''}
+          ${vinOfWo(w) ? `<div>${vinHTML(vinOfWo(w))}</div>` : ''}
           <div class="u295">${esc(w.description ? w.description.substring(0,40) : '—')}</div>
           ${w.monteur_name ? `<div class="u366">👷 ${esc(w.monteur_name)}</div>` : ''}
         </div>`;
@@ -58,7 +70,7 @@ export function renderWerkorders(list) {
     const rows = wos.map(w => `<tr data-action-click="openWO" data-args-click='[${w.id}]' class="u27">
       <td class="u401">${esc(w.workorder_number)}</td>
       <td class="u25">${esc(w.customer_name || w.customer_id || '—')}</td>
-      <td class="u25">${esc(w.vehicle_info || w.license_plate || '—')}</td>
+      <td class="u25">${esc(w.vehicle_info || w.license_plate || '—')}${vinOfWo(w) ? `<div>${vinHTML(vinOfWo(w))}</div>` : ''}</td>
       <td class="u25">${woStatusBadge(w.status)}</td>
       <td class="u25">${fmtDate(w.planned_date || w.start_date || w.created_at)}</td>
       <td class="u400">${esc(w.description ? w.description.substring(0, 60) : '—')}</td>
@@ -83,12 +95,14 @@ export function filterWOStatus(s) { woStatusFilter = s; applyWOFilter(); }
 function applyWOFilter() {
   let list = allWO;
   if (woStatusFilter) list = list.filter(w => w.status === woStatusFilter);
-  if (woFilter) list = list.filter(w => JSON.stringify(w).toLowerCase().includes(woFilter));
+  if (woFilter) list = list.filter(w => JSON.stringify(w).toLowerCase().includes(woFilter)
+    || vinOfWo(w).toLowerCase().includes(woFilter.replace(/[\s-]/g, '')));
   renderWerkorders(list);
 }
 
 let _woDetailSeq = 0;
 export async function openWO(id) {
+  _currentWoId = id;
   const seq = ++_woDetailSeq;
   const wo = allWO.find(w => w.id == id);
   const mo = document.getElementById('mo-wo');
@@ -122,6 +136,7 @@ export async function openWO(id) {
       <div>
         <div class="u59">Werkorder ${esc(wo.workorder_number||'#'+wo.id)}</div>
         <div class="u126">${esc(wo.customer_name||'—')} · ${esc(wo.vehicle_info||'—')}</div>
+        <div>${vinHTML(vinOfWo(wo), { missing: true })}</div>
       </div>
       <div class="u51">
         <div class="u273">Handmatige<br>correctie</div>
@@ -152,6 +167,7 @@ export async function openWO(id) {
           placeholder="${esc(t('wo.stockSearchPlaceholder'))}"
           data-action-input="wlStockInput" data-args-input='[{"$this":1}]'>
         <datalist id="wl-stock-list"></datalist>
+        <div id="wl-stock-vin" class="gp-vin-context" aria-live="polite"></div>
         <div id="wl-stock-hint" class="gp-stock-hint">${esc(t('wo.stockHint'))}</div>
       </div>
       <div class="u254">
@@ -297,6 +313,7 @@ export function openNewWO(vehicleId) {
   } else {
     document.getElementById('nwo-voertuig').innerHTML = '<option value="">— Selecteer eerst klant —</option>';
   }
+  nwoVehicleChange();
   ['nwo-desc', 'nwo-note', 'nwo-km', 'nwo-uren', 'nwo-klaar'].forEach(id => {
     const el = document.getElementById(id); if (el) el.value = '';
   });
@@ -313,7 +330,17 @@ export function nwoLoadVoertuigen(preSelectId) {
   if (!klantId) { vSel.innerHTML = '<option value="">— Selecteer eerst klant —</option>'; return; }
   const vts = (DATA.voertuigen||[]).filter(v => v.customer_id == klantId);
   vSel.innerHTML = '<option value="">— Geen voertuig —</option>' +
-    vts.map(v => `<option value="${v.id}" ${v.id==preSelectId?'selected':''}>${esc(v.license_plate)} – ${esc(v.make||'')} ${esc(v.model||'')}</option>`).join('');
+    vts.map(v => `<option value="${v.id}" ${v.id==preSelectId?'selected':''}>${esc(v.license_plate)} – ${esc(v.make||'')} ${esc(v.model||'')}${vinOf(v) ? ' · VIN ' + esc(vinOf(v)) : ''}</option>`).join('');
+  nwoVehicleChange();
+}
+
+/** Toon de VIN van het gekozen voertuig bij werkorder-aanmaak. */
+export function nwoVehicleChange() {
+  const el = document.getElementById('nwo-vin-context');
+  if (!el) return;
+  const vid = document.getElementById('nwo-voertuig')?.value;
+  const v = (DATA.voertuigen || []).find(x => x.id == vid);
+  el.innerHTML = v ? vinHTML(v, { missing: true }) : '';
 }
 
 export async function saveNewWO() {
@@ -360,7 +387,7 @@ export async function saveNewWO() {
       window.closeModal('mo-new-wo');
       if (newWO?.id) setTimeout(() => openWO(newWO.id), 200);
     } else {
-      errEl.textContent = apiErrorMessage(j, 'Onbekende fout.');
+      errEl.textContent = vinServerError(r.status, j) || apiErrorMessage(j, 'Onbekende fout.');
       errEl.style.display = 'block';
       btn.disabled = false; btn.textContent = 'Werkorder aanmaken';
     }
@@ -596,6 +623,7 @@ function woWetgevingHTML(wo) {
   return `
   <div class="gp-section" aria-label="Car-Pass en afronding">
     <div class="gp-section-title">Afronding &amp; Car-Pass ${carpassBadge(wo)}</div>
+    <div>${vinHTML(vinOfWo(wo), { missing: true })}</div>
     <div class="gp-kv">
       <div><div class="lbl">Km in</div><div>${wo.km_in ? parseInt(wo.km_in).toLocaleString() + ' km' : '—'}</div></div>
       <div><label class="lbl" for="wo-km-out">Km uit</label>
@@ -687,7 +715,7 @@ export async function carpassSave(id, btn) {
         : `Car-Pass klaargezet — status: ${status}. De worker verstuurt de observatie.`);
       setTimeout(() => openWO(id), 600);
     } else {
-      woMsg(beErrorMessage(r.status, j, 'Car-Pass doorsturen mislukt.'), 'gp-err');
+      woMsg(vinServerError(r.status, j) || beErrorMessage(r.status, j, 'Car-Pass doorsturen mislukt.'), 'gp-err');
       if (btn) btn.disabled = false;
     }
   } catch (e) {
@@ -725,7 +753,7 @@ export async function carpassRetry(id, btn) {
       woMsg(`Car-Pass opnieuw klaargezet — status: ${status}.`);
       setTimeout(() => openWO(id), 600);
     } else {
-      woMsg(beErrorMessage(r.status, j, 'Car-Pass opnieuw proberen mislukt.'), 'gp-err');
+      woMsg(vinServerError(r.status, j) || beErrorMessage(r.status, j, 'Car-Pass opnieuw proberen mislukt.'), 'gp-err');
       if (btn) btn.disabled = false;
     }
   } catch (e) {
@@ -933,12 +961,31 @@ function stockCodeOf(id) {
   const x = stockItems().find(v => v.id == id);
   return x ? stockLabel(x) : '#' + id;
 }
+function currentWoVin() {
+  const wo = allWO.find(w => w.id == _currentWoId);
+  return wo ? { wo, vin: vinOfWo(wo), plate: plateOfWo(wo) } : { wo: null, vin: '', plate: '—' };
+}
+/** Artikel past bij de VIN als er geen koppeling is of de VIN matcht. */
+function stockMatchesVin(x, vin) {
+  const compat = compatibleVinsOf(x);
+  return !compat.length || !vin || compat.includes(vin);
+}
 function fillWlStockList() {
   const dl = document.getElementById('wl-stock-list');
   if (!dl) return;
-  dl.innerHTML = stockItems().map(x =>
-    `<option value="${esc(stockLabel(x))}" label="${esc(fmtEur(x.sell_price))} · ${esc(t('wo.stockInStock', { count: parseInt(x.quantity_in_stock ?? x.quantity ?? 0, 10) || 0 }))}"></option>`
-  ).join('');
+  const { vin, plate } = currentWoVin();
+  const ctx = document.getElementById('wl-stock-vin');
+  if (ctx) {
+    ctx.innerHTML = vin
+      ? `${esc(t('vin.context', { plate, vin }))} ${vinHTML(vin)}`
+      : esc(t('vin.contextMissing', { plate }));
+  }
+  dl.innerHTML = stockItems().filter(x => stockMatchesVin(x, vin)).map(x => {
+    const compat = compatibleVinsOf(x);
+    const tag = compat.length && vin && compat.includes(vin)
+      ? ` · ${t('vin.compatible', { vin })}` : '';
+    return `<option value="${esc(stockLabel(x))}" label="${esc(fmtEur(x.sell_price))} · ${esc(t('wo.stockInStock', { count: parseInt(x.quantity_in_stock ?? x.quantity ?? 0, 10) || 0 }))}${esc(tag)}"></option>`;
+  }).join('');
 }
 async function loadWlStock() {
   fillWlStockList();
@@ -986,9 +1033,14 @@ export function wlStockInput(input) {
     vatSel.value = v;
   }
   if (hint) {
-    hint.textContent = item.supplier_id
+    const { vin } = currentWoVin();
+    const compat = compatibleVinsOf(item);
+    const vinTag = compat.length
+      ? (vin && compat.includes(vin) ? ` · ${t('vin.compatible', { vin })}` : ` · ${t('vin.compatibility')}: ${compat.join(', ')}`)
+      : ` · ${t('vin.universal')}`;
+    hint.textContent = (item.supplier_id
       ? `${stockLabel(item)} · ${fmtEur(item.sell_price)} · ${t('wo.stockInStock', { count: parseInt(item.quantity_in_stock ?? item.quantity ?? 0, 10) || 0 })}`
-      : t('wo.stockNoSupplier');
+      : t('wo.stockNoSupplier')) + vinTag;
   }
 }
 
@@ -1003,7 +1055,7 @@ export function registerFromWO(woId) {
   window.closeModal('mo-wo');
   window.nieuweOntvangst({
     plate,
-    chassis: vehicle.vin || '',
+    chassis: vinOfWo(wo) || vinOf(vehicle),
     desc: [wo.workorder_number, wo.description].filter(Boolean).join(' — '),
   });
 }
@@ -1047,6 +1099,7 @@ window.wlTypeChange = function (select) {
 };
 window.wlStockInput = wlStockInput;
 window.registerFromWO = registerFromWO;
+window.nwoVehicleChange = nwoVehicleChange;
 window.bestelOnderdelenFromWO = bestelOnderdelenFromWO;
 window.carpassSave = carpassSave;
 window.carpassRetry = carpassRetry;

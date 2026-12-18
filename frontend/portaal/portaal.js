@@ -29,6 +29,59 @@ function apiErrorMessage(json, fallback) {
     return json?.error?.message || json?.message || fallback;
 }
 
+// ── Chassisnummer (VIN) ────────────────────────────────────────
+// Tolerant: voertuig kan op dashboard/profile/factuur/offerte
+// meekomen als vin, chassis_number of genest vehicle-object.
+function normalizeVin(v) {
+    return String(v ?? '').toUpperCase().replace(/[\s-]/g, '');
+}
+function vinOf(obj) {
+    if (!obj || typeof obj !== 'object') return normalizeVin(obj);
+    const direct = obj.vin ?? obj.chassis_number ?? obj.chassis ?? obj.vehicle_vin;
+    if (direct) return normalizeVin(direct);
+    if (obj.vehicle && typeof obj.vehicle === 'object') return vinOf(obj.vehicle);
+    return '';
+}
+function vinHTML(obj) {
+    const vin = vinOf(obj);
+    if (!vin) return '';
+    const args = escHtml(JSON.stringify([vin, { $event: 1 }]));
+    return `<span class="gp-portal-vin"><span class="text-xs font-medium text-gray-500 uppercase">VIN</span> `
+        + `<code class="gp-portal-vin-code">${escHtml(vin)}</code> `
+        + `<button type="button" class="text-xs text-blue-600 hover:text-blue-800 underline" `
+        + `data-action-click="portalCopyVin" data-args-click='${args}' `
+        + `aria-label="VIN kopiëren: ${escHtml(vin)}">Kopiëren</button></span>`;
+}
+function vehicleHTML(v) {
+    if (!v || typeof v !== 'object') return '';
+    const plate = v.license_plate || v.plate || '';
+    const name = [v.make, v.model, v.year ? '(' + v.year + ')' : ''].filter(Boolean).join(' ');
+    if (!plate && !name && !vinOf(v)) return '';
+    return `<div class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 border-b border-gray-100 last:border-0">
+        ${plate ? `<span class="font-medium text-gray-900">${escHtml(plate)}</span>` : ''}
+        ${name ? `<span class="text-sm text-gray-600">${escHtml(name)}</span>` : ''}
+        ${vinHTML(v)}
+    </div>`;
+}
+function vehiclesSectionHTML(source) {
+    const list = Array.isArray(source?.vehicles) ? source.vehicles
+        : (source?.vehicle ? [source.vehicle] : []);
+    const rows = list.map(vehicleHTML).filter(Boolean).join('');
+    if (!rows) return '';
+    return `<div class="bg-white rounded-xl border border-gray-200 p-6 mt-6">
+        <h3 class="font-semibold text-gray-900 mb-2">Mijn voertuig(en)</h3>${rows}</div>`;
+}
+async function portalCopyVin(vin, event) {
+    if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+    try {
+        await navigator.clipboard.writeText(vin);
+        alert('Chassisnummer (VIN) gekopieerd: ' + vin);
+    } catch (_) {
+        prompt('Chassisnummer (VIN) — kopieer handmatig:', vin);
+    }
+}
+window.portalCopyVin = portalCopyVin;
+
 // ── State ──────────────────────────────────────────────────────
 function storedCustomer() {
     try { return JSON.parse(localStorage.getItem('portal_customer') || 'null'); }
@@ -617,7 +670,8 @@ function renderDashboard() {
             </div>
         </div>` : ''}
 
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        ${vehiclesSectionHTML(d)}
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
             <div class="bg-white rounded-xl border border-gray-200 p-6">
                 <h3 class="font-semibold text-gray-900 mb-4">Snelle links</h3>
                 <div class="space-y-2">
@@ -688,6 +742,7 @@ function renderInvoiceDetail() {
                 <div>
                     <h2 class="text-xl font-bold text-gray-900">Factuur ${escHtml(inv.invoice_number)}</h2>
                     <p class="text-sm text-gray-500 mt-1">${fmtDate(inv.issue_date)}</p>
+                    ${vinOf(inv) ? `<p class="mt-1">${vinHTML(inv)}</p>` : ''}
                 </div>
                 ${statusBadge(inv.payment_status)}
             </div>
@@ -771,6 +826,7 @@ function renderQuoteDetail() {
                 <div>
                     <h2 class="text-xl font-bold text-gray-900">Offerte ${escHtml(q.invoice_number)}</h2>
                     <p class="text-sm text-gray-500 mt-1">${fmtDate(q.issue_date)}</p>
+                    ${vinOf(q) ? `<p class="mt-1">${vinHTML(q)}</p>` : ''}
                 </div>
                 ${isSigned
                     ? '<span class="inline-flex items-center gap-1 bg-green-100 text-green-800 px-3 py-1 rounded-full text-sm font-medium">✅ Ondertekend</span>'
@@ -875,6 +931,7 @@ function renderProfile() {
             </div>
         </div>
 
+        ${vehiclesSectionHTML(p)}
         <div class="bg-white rounded-xl border border-gray-200 p-6 mt-6">
             <h3 class="font-semibold text-gray-900 mb-4">Wachtwoord wijzigen</h3>
             <form id="changePasswordForm" class="space-y-4 max-w-md">

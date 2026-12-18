@@ -6,7 +6,7 @@
  */
 
 import { API, token } from './state.js';
-import { esc } from './utils.js';
+import { esc, vinOf, vinHTML } from './utils.js';
 import { apiFetchRaw } from './api.js';
 
 // ── Navigation ──
@@ -168,11 +168,12 @@ export function globalSearch(q) {
         const icon = iconMap[type] || '🔍';
         const label = it.label || it.name || it.description || it.invoice_number || it.license_plate || it.plate || `#${it.id}`;
         const sub = it.email || it.customer_name || it.status || '';
+        const vin = vinOf(it);
         // type/id komen uit de API: nooit ruw in een attribuut interpoleren.
         const args = esc(JSON.stringify([type, Number(it.id) || 0]));
         return `<div class="u376 gs-item" tabindex="0" role="option" data-action-click="__searchNav" data-args-click='${args}' data-action-mouseover="__hoverStyle" data-args-mouseover='["#2a2a2a",null]' data-action-mouseout="__hoverStyle" data-args-mouseout='["",null]'>
           <span class="u322">${icon}</span>
-          <div><div class="u318">${esc(String(label).substring(0, 45))}</div>${sub ? `<div class="u57">${esc(String(sub).substring(0, 40))}</div>` : ''}</div>
+          <div><div class="u318">${esc(String(label).substring(0, 45))}</div>${sub ? `<div class="u57">${esc(String(sub).substring(0, 40))}</div>` : ''}${vin ? `<div>${vinHTML(vin)}</div>` : ''}</div>
         </div>`;
       }).join('') || '<div class="u138">Geen resultaten</div>';
     } catch (e) {

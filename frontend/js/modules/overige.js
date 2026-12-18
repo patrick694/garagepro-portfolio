@@ -17,8 +17,9 @@ import { apiFetch, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, network
 import {
   esc, fmtDate, fmtEur, plateHTML,
   initials, avatarColor, isValidEmailAddress, invStatusBadge, csvCell,
+  normalizeVin, isValidVin, vinOf, vinHTML, compatibleVinsOf,
 } from '../utils.js';
-import { beErrorMessage, downloadResponseBlob, guardStart, guardEnd, pick } from './wetgeving.js';
+import { beErrorMessage, downloadResponseBlob, guardStart, guardEnd, pick, vinServerError } from './wetgeving.js';
 import { t } from '../i18n.js';
 
 /* ──── local state ──── */
@@ -131,6 +132,7 @@ export function renderVoorraad(list) {
   document.getElementById('vr-subtitle').textContent = t('stock.subtitle', { count: vr.length, low: low.length });
 
   document.getElementById('vr-tbody').innerHTML = vr.length ? vr.map(a => {
+    const compat = compatibleVinsOf(a);
     const qty = parseFloat(a.quantity||a.stock_quantity||0);
     const min = parseFloat(a.min_quantity||a.minimum_quantity||0);
     const isLow = qty < min;
@@ -138,6 +140,7 @@ export function renderVoorraad(list) {
     return `<tr>
       <td class="u347">${esc(a.part_code||a.article_number||a.sku||a.id)}</td>
       <td class="u28">${esc(a.part_name||a.description||a.name||'\u2014')}</td>
+      <td>${compat.length ? compat.map(v => vinHTML(v, { label: false })).join(' ') : `<span class="u186">${esc(t('vin.universal'))}</span>`}</td>
       <td class="u4">${esc((a.category||'\u2014').replace(/_/g,' '))}</td>
       <td class="u12">${qty} ${esc(a.unit||'st')}</td>
       <td class="u8">${min} ${esc(a.unit||'st')}</td>
@@ -146,14 +149,32 @@ export function renderVoorraad(list) {
       <td class="u12">${fmtEur(a.sell_price||a.sale_price||a.selling_price)}</td>
       <td>${status}</td>
     </tr>`;
-  }).join('') : `<tr><td colspan="9" class="u7">${esc(t('stock.none'))}</td></tr>`;
+  }).join('') : `<tr><td colspan="10" class="u7">${esc(t('stock.none'))}</td></tr>`;
 }
 
+let _vrQuery = '', _vrVin = '';
+function applyVoorraadFilter() {
+  let list = DATA.voorraad || [];
+  if (_vrQuery) {
+    list = list.filter(a => JSON.stringify(a).toLowerCase().includes(_vrQuery));
+  }
+  if (_vrVin) {
+    // Onderdelen zoeken op VIN: compatibele + universele artikelen.
+    list = list.filter(a => {
+      const compat = compatibleVinsOf(a);
+      return !compat.length || compat.some(v => v.includes(_vrVin));
+    });
+  }
+  renderVoorraad(list);
+}
 export function filterVoorraad(q) {
-  const filtered = (DATA.voorraad || []).filter(a =>
-    JSON.stringify(a).toLowerCase().includes(q.toLowerCase())
-  );
-  renderVoorraad(filtered);
+  _vrQuery = String(q || '').toLowerCase();
+  applyVoorraadFilter();
+}
+export function filterVoorraadVin(el) {
+  if (el) el.value = normalizeVin(el.value).slice(0, 17);
+  _vrVin = normalizeVin(el?.value || '');
+  applyVoorraadFilter();
 }
 
 export function openNewArtikel() {
@@ -451,7 +472,10 @@ export function openNewBestelling() {
   document.getElementById('nbes-lev').innerHTML = '<option value="">\u2014 Selecteer \u2014</option>' +
     allLeveranciers.map(l => `<option value="${l.id}">${esc(l.name)}</option>`).join('');
   document.getElementById('nbes-wo').innerHTML = '<option value="">\u2014 Optioneel \u2014</option>' +
-    allWO.slice(0,100).map(w => `<option value="${w.id}">#${w.id} ${esc((w.description||'').substring(0,30))}</option>`).join('');
+    allWO.slice(0,100).map(w => {
+      const vin = vinOf(w) || vinOf((DATA.voertuigen || []).find(v => v.id == w.vehicle_id) || {});
+      return `<option value="${w.id}">#${w.id} ${esc((w.description||'').substring(0,30))}${vin ? ' · VIN ' + esc(vin) : ''}</option>`;
+    }).join('');
   document.getElementById('nbes-datum').value  = '';
   document.getElementById('nbes-note').value   = '';
   document.getElementById('nbes-err').style.display = 'none';
@@ -549,6 +573,12 @@ export async function openBestelling(id) {
       </div>
       <span class="badge ${statusClass[b.status] || 'u477'}">${esc(statusMap[b.status] || b.status || '—')}</span>
     </div>
+    ${(() => {
+      const wo = allWO.find(w => w.id == (b.workorder_id || b.work_order_id));
+      const vin = vinOf(b) || vinOf(wo || {})
+        || vinOf((DATA.voertuigen || []).find(v => v.id == wo?.vehicle_id) || {});
+      return vin ? `<div>${vinHTML(vin)}</div>` : '';
+    })()}
     <div class="u247">
       <div><div class="lbl">Besteldatum</div>${fmtDate(b.ordered_at || b.order_date || b.date || b.created_at)}</div>
       <div><div class="lbl">${esc(t('orders.colExpected'))}</div>${fmtDate(b.expected_delivery)}</div>
@@ -819,6 +849,7 @@ export function renderVervangwagens() {
         ${statusBadge}
       </div>
       ${v.license_plate ? plateHTML(v.license_plate) : ''}
+      <div>${vinHTML(v, { missing: true })}</div>
       ${v.mileage ? `<div class="u290">${parseInt(v.mileage).toLocaleString()} km</div>` : ''}
       <div class="u361">
         <button class="btn-p u121" data-action-click="openNewReservering" data-args-click='[${v.id}]'>Reserveer</button>
@@ -863,7 +894,7 @@ export function openNewReservering(vehicleId) {
   (DATA.vervangwagens || []).filter(v => v.status === 'beschikbaar').forEach(v => {
     const opt = document.createElement('option');
     opt.value = v.id;
-    opt.textContent = `${v.make||''} ${v.model||''} \u2014 ${v.license_plate||''}`.trim();
+    opt.textContent = `${v.make||''} ${v.model||''} \u2014 ${v.license_plate||''}${vinOf(v) ? ' · VIN ' + vinOf(v) : ''}`.trim();
     sel.appendChild(opt);
   });
   if (vehicleId) sel.value = vehicleId;
@@ -937,7 +968,7 @@ export function renderContracten() {
     const active = ['active','actief'].includes((c.status||'').toLowerCase()) || c.is_active == 1;
     return `<tr>
       <td class="u29">${esc(c.contract_number||c.id)}</td>
-      <td class="u28">${esc(c.customer_name||c.customer_id||'\u2014')}</td>
+      <td class="u28">${esc(c.customer_name||c.customer_id||'\u2014')}${vinOf(c) ? `<div>${vinHTML(c)}</div>` : ''}</td>
       <td class="u4">${esc(((c.type||c.contract_type||'\u2014')+'').replace(/^./, ch => ch.toUpperCase()))}</td>
       <td class="u125">${esc(c.frequency||'\u2014')}</td>
       <td class="u8">${fmtDate(c.start_date)}</td>
@@ -1032,16 +1063,17 @@ export function renderFleet() {
   document.getElementById('fleet-tbody').innerHTML = fleet.length ? fleet.map(f => `
     <tr>
       <td>${plateHTML(f.license_plate)}</td>
+      <td>${vinHTML(f, { label: false, missing: true })}</td>
       <td class="u28">${esc(f.make||'')} ${esc(f.model||'')} ${f.year?esc(String(f.year)):''}</td>
       <td>${esc(f.customer_name||f.fleet_name||'\u2014')}</td>
       <td class="u79">${f.mileage ? parseInt(f.mileage).toLocaleString()+' km' : '\u2014'}</td>
       <td class="u304">${fmtEur((parseFloat(f.monthly_fuel||0)+parseFloat(f.monthly_maintenance||0)+parseFloat(f.monthly_insurance||0)+parseFloat(f.monthly_depreciation||0)).toFixed(2))}</td>
       <td><span class="badge ${f.status==='onderhoud' ? 'u34' : f.status==='inactief' ? 'u477' : 'u32'}">${esc(((f.status||'actief')+'').replace(/^./, ch => ch.toUpperCase()))}</span></td>
-    </tr>`).join('') : `<tr><td colspan="6" class="u7">${esc(t('fleet.none'))}</td></tr>`;
+    </tr>`).join('') : `<tr><td colspan="7" class="u7">${esc(t('fleet.none'))}</td></tr>`;
 }
 
 export function openNewVlootvoertuig() {
-  ['nvl-kenteken','nvl-merk','nvl-model','nvl-jaar','nvl-klant','nvl-km'].forEach(id => {
+  ['nvl-kenteken','nvl-merk','nvl-model','nvl-jaar','nvl-klant','nvl-km','nvl-vin'].forEach(id => {
     const el = document.getElementById(id); if (el) el.value = '';
   });
   const errEl = document.getElementById('nvl-err'); if (errEl) errEl.style.display = 'none';
@@ -1057,6 +1089,11 @@ export async function saveNewVlootvoertuig() {
   const yearRaw    = document.getElementById('nvl-jaar').value;
   const mileageRaw = document.getElementById('nvl-km').value;
   if (!plate) { if (errEl) { errEl.textContent = 'Kenteken is verplicht'; errEl.style.display = 'block'; } return; }
+  const fleetVin = normalizeVin(document.getElementById('nvl-vin')?.value || '');
+  if (fleetVin && !isValidVin(fleetVin)) {
+    if (errEl) { errEl.textContent = t('vin.invalid'); errEl.style.display = 'block'; }
+    document.getElementById('nvl-vin')?.focus(); return;
+  }
   if (yearRaw) {
     const year = parseInt(yearRaw, 10);
     const thisYear = new Date().getFullYear() + 1;
@@ -1073,6 +1110,7 @@ export async function saveNewVlootvoertuig() {
     model:      document.getElementById('nvl-model').value.trim()||undefined,
     year:       parseInt(document.getElementById('nvl-jaar').value)||undefined,
     customer_name: document.getElementById('nvl-klant').value.trim()||undefined,
+    vin:        fleetVin || undefined,
     mileage:    parseInt(document.getElementById('nvl-km').value)||undefined,
   };
   Object.keys(payload).forEach(k => payload[k] === undefined && delete payload[k]);
@@ -1089,7 +1127,7 @@ export async function saveNewVlootvoertuig() {
       renderFleet();
       window.closeModal('mo-new-vlootvoertuig');
     } else {
-      if (errEl) { errEl.textContent = j.error?.message || j.message || 'Fout'; errEl.style.display = 'block'; }
+      if (errEl) { errEl.textContent = vinServerError(r.status, j) || j.error?.message || j.message || 'Fout'; errEl.style.display = 'block'; }
       if (btn) { btn.disabled = false; btn.textContent = 'Toevoegen'; }
     }
   } catch(e) {
@@ -1249,7 +1287,7 @@ export function renderGarageregister() {
       <td class="u29">${esc(regNr(g, i))}</td>
       <td class="u8">${fmtDate(g.date_in||g.entry_date||g.received_at||g.checkin_date||g.created_at)}</td>
       <td>${plateHTML(g.license_plate)}</td>
-      <td class="u28">${esc(g.chassis_number||g.customer_name||'\u2014')}</td>
+      <td class="u28">${vinOf(g) ? vinHTML(g, { label: false }) : esc(g.customer_name||'\u2014')}</td>
       <td class="u4">${esc(g.description||g.reason||g.workorder_number||'\u2014')}</td>
       <td class="u4">${esc(g.invoice_number||'\u2014')}</td>
       <td class="u4">${fmtDate(g.date_out||g.expected_completion||g.expected_ready)}</td>
@@ -1269,7 +1307,7 @@ export function exportRegisterCSV() {
   gr.forEach((g, i) => rows.push([
     pick(g, ['register_number', 'sequence_number', 'volgnummer', 'number']) ?? g.id ?? (i + 1),
     g.date_in || g.entry_date || g.created_at || '', g.license_plate || '',
-    g.chassis_number || '', g.code ?? '', g.invoice_number || '',
+    vinOf(g), g.code ?? '', g.invoice_number || '',
     g.description || g.reason || '',
     g.date_out || g.departure_date || g.returned_at || '',
     (g.date_out || g.departure_date || g.returned_at) ? 'Afgeleverd' : 'Aanwezig',
@@ -1310,7 +1348,7 @@ export async function exportRegisterServer(btn) {
 
 export function nieuweOntvangst(prefill) {
   document.getElementById('ngr-kenteken').value = (prefill?.plate || '').toUpperCase();
-  document.getElementById('ngr-chassis').value = (prefill?.chassis || '').toUpperCase();
+  document.getElementById('ngr-chassis').value = normalizeVin(prefill?.chassis || prefill?.vin || '');
   document.getElementById('ngr-desc').value = prefill?.desc || '';
   document.getElementById('ngr-err').style.display = 'none';
   window.openModal('mo-new-register');
@@ -1318,10 +1356,13 @@ export function nieuweOntvangst(prefill) {
 
 export async function saveOntvangst() {
   const plate = document.getElementById('ngr-kenteken').value.trim().toUpperCase();
-  const chassis = document.getElementById('ngr-chassis').value.trim().toUpperCase();
+  const chassis = normalizeVin(document.getElementById('ngr-chassis').value);
+  document.getElementById('ngr-chassis').value = chassis;
   const desc = document.getElementById('ngr-desc').value.trim();
   const errEl = document.getElementById('ngr-err');
-  if (!plate || !chassis) { errEl.textContent = 'Kenteken en chassisnummer zijn verplicht.'; errEl.style.display = 'block'; return; }
+  if (!plate) { errEl.textContent = 'Kenteken is verplicht.'; errEl.style.display = 'block'; return; }
+  if (!chassis) { errEl.textContent = t('vin.required'); errEl.style.display = 'block'; document.getElementById('ngr-chassis').focus(); return; }
+  if (!isValidVin(chassis)) { errEl.textContent = t('vin.invalid'); errEl.style.display = 'block'; document.getElementById('ngr-chassis').focus(); return; }
   const btn = document.querySelector('#mo-new-register [data-action-click="saveOntvangst"]');
   if (btn?.disabled) return;
   if (btn) btn.disabled = true;
@@ -1333,7 +1374,12 @@ export async function saveOntvangst() {
       body: JSON.stringify(payload),
     });
     const j = await readJson(r);
-    if (!isApiSuccess(r, j)) { errEl.textContent = apiErrorMessage(j, 'Aanmaken mislukt'); errEl.style.display = 'block'; return; }
+    if (!isApiSuccess(r, j)) {
+      errEl.textContent = vinServerError(r.status, j) || apiErrorMessage(j, 'Aanmaken mislukt');
+      errEl.style.display = 'block';
+      if (r.status === 422 || r.status === 409) document.getElementById('ngr-chassis').focus();
+      return;
+    }
     // POST-response bevat alleen {id, sequence_number}: de volledige
     // rij ophalen, anders toont de tabel een lege kenteken/chassis.
     // Valt de refetch uit, dan vult de payload de rij alsnog.
@@ -1362,6 +1408,7 @@ window.saveKasboekEntry     = saveKasboekEntry;
 window.exportKasboekCODA    = exportKasboekCODA;
 window.renderVoorraad       = renderVoorraad;
 window.filterVoorraad       = filterVoorraad;
+window.filterVoorraadVin    = filterVoorraadVin;
 window.openNewArtikel       = openNewArtikel;
 window.saveNewArtikel       = saveNewArtikel;
 window.renderLeveranciers   = renderLeveranciers;

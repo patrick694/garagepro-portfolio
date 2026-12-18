@@ -649,7 +649,8 @@
     <div class="u9"><button class="btn-g" data-action-click="exportRegisterServer" data-args-click='[{"$this":1}]' data-i18n="register.exportServer">Export (server)</button><button class="btn-g" data-action-click="exportRegisterCSV" data-i18n="common.exportCsv">Export CSV</button><button class="btn-p" data-action-click="nieuweOntvangst" data-i18n="register.new">+ Ontvangst</button></div>
   </div>
   <div class="card">
-    <table class="tbl"><thead><tr><th>Nr.</th><th data-i18n="register.colReceived">Datum ontvangst</th><th data-i18n="common.plate">Kenteken</th><th data-i18n="register.colChassis">Chassisnr.</th><th data-i18n="common.description">Omschrijving</th><th data-i18n="register.colInvoice">Factuur</th><th data-i18n="register.colOut">Datum uit</th><th data-i18n="common.status">Status</th></tr></thead>
+    <div class="gp-vin-hint" data-i18n="vin.registerHint">Chassisnummer (VIN) is verplicht in het registerboek en gaat mee in de export.</div>
+    <table class="tbl"><thead><tr><th>Nr.</th><th data-i18n="register.colReceived">Datum ontvangst</th><th data-i18n="common.plate">Kenteken</th><th><span data-i18n="register.colChassis">Chassisnr.</span> *</th><th data-i18n="common.description">Omschrijving</th><th data-i18n="register.colInvoice">Factuur</th><th data-i18n="register.colOut">Datum uit</th><th data-i18n="common.status">Status</th></tr></thead>
     <tbody id="gr-tbody"><tr><td colspan="8" class="u7"><div class="spin"></div></td></tr></tbody></table>
   </div>
 </div>
@@ -660,12 +661,13 @@
     <div><div class="sec" data-i18n="stock.title">Voorraad</div><div class="u2" id="vr-subtitle">laden…</div></div>
     <div class="u9">
       <input class="inp u88" placeholder="Zoek artikel…" data-i18n-placeholder="stock.searchPlaceholder" data-action-input="filterVoorraad" data-args-input='[{"$value":1}]'>
+      <input class="inp u88 gp-vin-input" id="vr-vin-filter" placeholder="Filter onderdelen op VIN…" data-i18n-placeholder="vin.stockSearchPlaceholder" aria-label="Filter onderdelen op VIN" data-i18n-aria="vin.stockSearchPlaceholder" maxlength="17" autocomplete="off" autocapitalize="characters" spellcheck="false" data-action-input="filterVoorraadVin" data-args-input='[{"$this":1}]'>
       <button class="btn-p" data-action-click="openNewArtikel" data-i18n="stock.new">+ Artikel</button>
     </div>
   </div>
   <div class="card">
-    <table class="tbl"><thead><tr><th data-i18n="stock.colArticle">Art.nr</th><th data-i18n="common.description">Omschrijving</th><th data-i18n="common.category">Categorie</th><th data-i18n="stock.colStock">Voorraad</th><th data-i18n="stock.colMin">Min.</th><th data-i18n="common.location">Locatie</th><th data-i18n="stock.colPurchase">Inkoop</th><th data-i18n="stock.colSale">Verkoop</th><th data-i18n="common.status">Status</th></tr></thead>
-    <tbody id="vr-tbody"><tr><td colspan="9" class="u7"><div class="spin"></div></td></tr></tbody></table>
+    <table class="tbl"><thead><tr><th data-i18n="stock.colArticle">Art.nr</th><th data-i18n="common.description">Omschrijving</th><th data-i18n="vin.compatibility">VIN-compatibiliteit</th><th data-i18n="common.category">Categorie</th><th data-i18n="stock.colStock">Voorraad</th><th data-i18n="stock.colMin">Min.</th><th data-i18n="common.location">Locatie</th><th data-i18n="stock.colPurchase">Inkoop</th><th data-i18n="stock.colSale">Verkoop</th><th data-i18n="common.status">Status</th></tr></thead>
+    <tbody id="vr-tbody"><tr><td colspan="10" class="u7"><div class="spin"></div></td></tr></tbody></table>
   </div>
 </div>
 
@@ -762,8 +764,8 @@
     <div class="u9"><button class="btn-p" data-action-click="openNewVlootvoertuig" data-i18n="fleet.new">+ Vlootvoertuig</button></div>
   </div>
   <div class="card">
-    <table class="tbl"><thead><tr><th data-i18n="common.plate">Kenteken</th><th data-i18n="fleet.colMakeModel">Merk / Model</th><th data-i18n="common.customer">Klant</th><th data-i18n="common.mileage">Km-stand</th><th data-i18n="fleet.colCostMonth">Kosten / maand</th><th data-i18n="common.status">Status</th></tr></thead>
-    <tbody id="fleet-tbody"><tr><td colspan="6" class="u7"><div class="spin"></div></td></tr></tbody></table>
+    <table class="tbl"><thead><tr><th data-i18n="common.plate">Kenteken</th><th data-i18n="vin.short">VIN</th><th data-i18n="fleet.colMakeModel">Merk / Model</th><th data-i18n="common.customer">Klant</th><th data-i18n="common.mileage">Km-stand</th><th data-i18n="fleet.colCostMonth">Kosten / maand</th><th data-i18n="common.status">Status</th></tr></thead>
+    <tbody id="fleet-tbody"><tr><td colspan="7" class="u7"><div class="spin"></div></td></tr></tbody></table>
   </div>
 </div>
 
@@ -1210,7 +1212,7 @@
     <div class="sec u21">+ Nieuw Werkorder</div>
     <div class="u20">
       <div><label class="lbl">Klant *</label><select class="inp" id="nwo-klant" title="Klant" data-action-change="nwoLoadVoertuigen"><option value="">— Selecteer klant —</option></select></div>
-      <div><label class="lbl">Voertuig</label><select class="inp" id="nwo-voertuig" title="Voertuig"><option value="">— Selecteer eerst klant —</option></select></div>
+      <div><label class="lbl" for="nwo-voertuig">Voertuig</label><select class="inp" id="nwo-voertuig" title="Voertuig" data-action-change="nwoVehicleChange"><option value="">— Selecteer eerst klant —</option></select><div id="nwo-vin-context" class="gp-vin-context" aria-live="polite"></div></div>
       <div><label class="lbl">Prioriteit</label><select class="inp" id="nwo-prioriteit" title="Prioriteit"><option value="LOW">Laag</option><option value="MEDIUM" selected>Normaal</option><option value="HIGH">Hoog</option><option value="URGENT">Urgent</option></select></div>
       <div><label class="lbl">Monteur</label><select class="inp" id="nwo-monteur" title="Monteur"><option value="" data-i18n="common.noneDash">— Geen —</option></select></div>
       <div><label class="lbl">Geplande datum</label><input class="inp" type="date" id="nwo-datum" title="Geplande datum"></div>
@@ -1335,6 +1337,7 @@
       <div><label class="lbl">Model</label><input class="inp" id="nvl-model" placeholder="Transporter"></div>
       <div><label class="lbl">Jaar</label><input class="inp" type="number" id="nvl-jaar" placeholder="2020"></div>
       <div><label class="lbl">Km-stand</label><input class="inp" type="number" id="nvl-km" placeholder="50000"></div>
+      <div><label class="lbl" for="nvl-vin" data-i18n="vin.label">Chassisnummer (VIN)</label><input class="inp gp-vin-input" id="nvl-vin" placeholder="WAUZZZ…" maxlength="17" pattern="[A-HJ-NPR-Za-hj-npr-z0-9]{17}" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="nvl-vin-hint" data-action-input="vinInput" data-args-input='[{"$this":1}]'><div class="gp-vin-hint" id="nvl-vin-hint" data-i18n="vin.hint">17 tekens, hoofdletters, zonder I, O of Q.</div></div>
       <div class="u1"><label class="lbl">Vlootbeheerder / Klant</label><input class="inp" id="nvl-klant" placeholder="Bedrijfsnaam"></div>
     </div>
     <div id="nvl-err" class="u19"></div>
@@ -1413,7 +1416,7 @@
     <div class="modal-hdr"><span>Ontvangst registreren</span><button class="modal-close" aria-label="Sluiten" data-i18n-aria="common.close" data-action-click="closeModal" data-args-click='["mo-new-register"]'>✕</button></div>
     <div class="u40">
       <div><label class="lbl">Kenteken *</label><input id="ngr-kenteken" class="inp u63" placeholder="1-ABC-234"></div>
-      <div><label class="lbl">Chassisnummer (VIN) *</label><input id="ngr-chassis" class="inp u63" placeholder="WAUZZZ…"></div>
+      <div><label class="lbl" for="ngr-chassis"><span data-i18n="vin.label">Chassisnummer (VIN)</span> *</label><input id="ngr-chassis" class="inp u63 gp-vin-input" placeholder="WAUZZZ…" required maxlength="17" pattern="[A-HJ-NPR-Za-hj-npr-z0-9]{17}" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="ngr-chassis-hint" data-action-input="vinInput" data-args-input='[{"$this":1}]'><div class="gp-vin-hint" id="ngr-chassis-hint" data-i18n="vin.registerHint">Chassisnummer (VIN) is verplicht in het registerboek en gaat mee in de export.</div></div>
       <div><label class="lbl">Reden / omschrijving</label><input id="ngr-desc" class="inp" placeholder="Onderhoud, herstelling…"></div>
       <div id="ngr-err" class="u35"></div>
       <div class="u23">
