@@ -96,11 +96,6 @@ parameters:
 			path: src/Jobs/SubmitCarPassJob.php
 
 		-
-			message: "#^Class GaragePro\\\\Core\\\\Logger constructor invoked with 1 parameter, 0 required\\.$#"
-			count: 1
-			path: src/Services/AutomationService.php
-
-		-
 			message: "#^Parameter \\#1 \\$filename of function file_exists expects string, false given\\.$#"
 			count: 1
 			path: src/Services/AutomationService.php
@@ -134,11 +129,6 @@ parameters:
 			message: "#^Method GaragePro\\\\Services\\\\CodaService\\:\\:createCashbookEntry\\(\\) never returns null so it can be removed from the return type\\.$#"
 			count: 1
 			path: src/Services/CodaService.php
-
-		-
-			message: "#^Class GaragePro\\\\Core\\\\Logger constructor invoked with 1 parameter, 0 required\\.$#"
-			count: 1
-			path: src/Services/EmailService.php
 
 		-
 			message: "#^Call to method loadHtml\\(\\) on an unknown class Dompdf\\\\Dompdf\\.$#"

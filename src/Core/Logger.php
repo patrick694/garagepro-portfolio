@@ -23,10 +23,10 @@ class Logger
 
     private string $logPath;
 
-    public function __construct()
+    public function __construct(?string $channel = null)
     {
         $config        = Config::getInstance();
-        $this->logPath = rtrim($config->get('logging.path'), '/') . '/app.log';
+        $this->logPath = rtrim($config->get('logging.path'), '/') . '/' . ($channel ? preg_replace('/[^a-z0-9_-]/i', '', $channel) : 'app') . '.log';
 
         $dir = dirname($this->logPath);
         if (!is_dir($dir)) {
