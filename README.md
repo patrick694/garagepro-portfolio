@@ -51,6 +51,22 @@ The database is created from scratch on first start: schema plus all
 migrations, seeded with work-order statuses and the demo admin account.
 No production dump is involved anywhere.
 
+### Public demo stack
+
+A separate, hardened demo stack (own database volume, port 8100, production
+mode, generated secrets) is defined in `docker-compose.demo.yml`. Copy
+`.env.example` to `.env.demo`, replace every secret and set `APP_URL` to the
+public URL, then:
+
+```bash
+docker compose --env-file .env.demo -f docker-compose.demo.yml -p garagepro-demo up -d --build
+```
+
+Expose only `127.0.0.1:8100` through a tunnel or reverse proxy (for example
+Tailscale Funnel). `garagepro-demo-reset.sh` resets the demo database to the
+seeded state; schedule it daily (systemd timer/cron) so visitors cannot leave
+the demo in a broken state.
+
 ## Screenshots
 
 ![Dashboard](docs/screenshots/dashboard.png)

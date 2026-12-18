@@ -1,0 +1,63 @@
+# GaragePro public live demo stack (separate from the local dev demo on :8099).
+# Usage:
+#   cp .env.example .env.demo   # then replace every secret, set APP_URL etc.
+#   docker compose --env-file .env.demo -f docker-compose.demo.yml -p garagepro-demo up -d --build
+# Expose only 127.0.0.1:8100 through your tunnel/reverse proxy of choice.
+services:
+  db:
+    image: mariadb:10.11
+    container_name: garagepro-demo-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set in .env.demo}
+      MYSQL_DATABASE: garagepro
+      MYSQL_USER: garagepro_user
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set in .env.demo}
+    volumes:
+      - demo_db_data:/var/lib/mysql
+      - ./database/docker_init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./config/my-docker.cnf:/etc/mysql/conf.d/garagepro.cnf:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    container_name: garagepro-demo-app
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8100:80"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_TIMEZONE: Europe/Brussels
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_NAME: garagepro
+      DB_USER: garagepro_user
+      DB_PASSWORD: ${DB_PASSWORD:?set in .env.demo}
+      JWT_SECRET: ${JWT_SECRET:?set in .env.demo}
+      JWT_ALGORITHM: HS256
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+      LOG_LEVEL: WARNING
+      LOG_PATH: /var/www/html/logs
+      CORS_ALLOWED_ORIGINS: ${APP_URL:?set in .env.demo}
+      CRON_SECRET: ${CRON_SECRET:?set in .env.demo}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:?set in .env.demo}
+      API_BASE_URL: ${APP_URL}/api/v1
+      FRONTEND_URL: ${APP_URL}/app
+      APP_URL: ${APP_URL}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost/app/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  demo_db_data:
