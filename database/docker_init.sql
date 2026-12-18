@@ -898,12 +898,44 @@ DROP TABLE IF EXISTS `schema_migrations`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE `schema_migrations` (
-  `version` varchar(50) NOT NULL,
-  `description` varchar(255) NOT NULL,
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `filename` varchar(255) NOT NULL,
   `applied_at` timestamp NULL DEFAULT current_timestamp(),
-  `checksum` varchar(64) DEFAULT NULL COMMENT 'SHA-256 van migration file',
-  PRIMARY KEY (`version`)
+  `checksum` varchar(64) DEFAULT NULL,
+  `execution_time_ms` int(11) DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `filename` (`filename`),
+  KEY `idx_filename` (`filename`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- docker_init bevat het volledige schema t/m de laatste migratie: markeer ze als applied
+INSERT IGNORE INTO `schema_migrations` (`filename`) VALUES
+  ('migration_v3.sql'),
+  ('migration_v4_google_calendar.sql'),
+  ('migration_v9_missing_tables.sql'),
+  ('migration_v10_data_integrity.sql'),
+  ('migration_v11_company_settings.sql'),
+  ('migration_v12_gdpr_columns.sql'),
+  ('migration_v13_customer_portal.sql'),
+  ('migration_v14_coda_bank_import.sql'),
+  ('migration_v15_foreign_keys.sql'),
+  ('migration_v16_notifications_email.sql'),
+  ('migration_v17_bidirectional_workflow.sql'),
+  ('migration_v18_job_queue.sql'),
+  ('migration_v19_rate_limits.sql'),
+  ('migration_v19_workorder_indexes.sql'),
+  ('migration_v20_inkoop_schema.sql'),
+  ('migration_v21_performance_indexes.sql'),
+  ('migration_v22_fix_role_enum.sql'),
+  ('migration_v23_customer_number.sql'),
+  ('migration_v24_keurings_datum.sql'),
+  ('migration_v25_missing_columns.sql'),
+  ('migration_v26_invoice_enum.sql'),
+  ('migration_v27_order_status.sql'),
+  ('migration_v28_missing_tables.sql'),
+  ('migration_v29_stock_link.sql'),
+  ('migration_v30_p2_settings.sql'),
+  ('migration_v31_settings_tables.sql'),
+  ('migration_v32_refresh_tokens.sql');
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `sepay_transactions`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;

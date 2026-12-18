@@ -120,6 +120,11 @@ class Database
         self::getInstance()->beginTransaction();
     }
 
+    public static function inTransaction(): bool
+    {
+        return self::getInstance()->inTransaction();
+    }
+
     /**
      * Commit transaction
      */
@@ -133,7 +138,9 @@ class Database
      */
     public static function rollback(): void
     {
-        self::getInstance()->rollBack();
+        if (self::getInstance()->inTransaction()) {
+            self::getInstance()->rollBack();
+        }
     }
 
     /**

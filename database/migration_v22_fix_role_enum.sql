@@ -35,6 +35,6 @@ ALTER TABLE `employees`
   MODIFY COLUMN `role` ENUM('admin', 'monteur', 'receptie', 'boekhouding') NOT NULL DEFAULT 'monteur';
 
 -- Log de migration
-INSERT INTO `schema_migrations` (`version`, `description`, `applied_at`)
-VALUES ('v22', 'Fix role ENUM boekhouder → boekhouding', NOW())
+INSERT INTO `schema_migrations` (`filename`, `applied_at`)
+VALUES ('migration_v22_fix_role_enum.sql', NOW())
 ON DUPLICATE KEY UPDATE `applied_at` = NOW();

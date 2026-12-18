@@ -112,24 +112,26 @@ ALTER TABLE vehicles
 -- ============================================================================
 
 CREATE TABLE IF NOT EXISTS `schema_migrations` (
-  `version` VARCHAR(50) PRIMARY KEY,
-  `description` VARCHAR(255) NOT NULL,
+  `id` INT PRIMARY KEY AUTO_INCREMENT,
+  `filename` VARCHAR(255) NOT NULL UNIQUE,
   `applied_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  `checksum` VARCHAR(64) DEFAULT NULL COMMENT 'SHA-256 van migration file'
+  `checksum` VARCHAR(64) DEFAULT NULL,
+  `execution_time_ms` INT DEFAULT 0,
+  INDEX idx_filename (filename)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Registreer alle bekende migraties retroactief
-INSERT IGNORE INTO schema_migrations (version, description) VALUES
-  ('v1', 'Initial schema'),
-  ('v2', 'Leveranciers & Bestellingen uitgebreid'),
-  ('v3', 'Volledige data-integratie 16 collecties'),
-  ('v4', 'Google Calendar integratie'),
-  ('v5', 'Updated_at kolommen'),
-  ('v6', 'Peppol e-Invoicing'),
-  ('v7', 'Car-Pass integratie'),
-  ('v8', 'Sepay betaalterminal'),
-  ('v9', 'Werkorder mileage'),
-  ('v10', 'Data-integriteit: soft-delete, audit RESTRICT, indexen, kasboek immutabiliteit');
+-- Registreer eerdere migraties retroactief (canoniek filename-schema)
+INSERT IGNORE INTO schema_migrations (filename) VALUES
+  ('legacy_v1'),
+  ('legacy_v2'),
+  ('migration_v3.sql'),
+  ('migration_v4_google_calendar.sql'),
+  ('legacy_v5'),
+  ('legacy_v6'),
+  ('legacy_v7'),
+  ('legacy_v8'),
+  ('migration_v9_missing_tables.sql'),
+  ('migration_v10_data_integrity.sql');
 
 -- ============================================================================
 -- 6. KASBOEK IMMUTABILITEIT (boekhoudkundige integriteit)

@@ -388,7 +388,12 @@ class CodaService
             return; // idempotent: al geboekt
         }
 
-        Database::beginTransaction();
+        // Tx-aware: tijdens CODA-import loopt er al een transactie; een
+        // geneste beginTransaction() crasht dan (PDO) en rolt de import terug.
+        $ownTx = !Database::inTransaction();
+        if ($ownTx) {
+            Database::beginTransaction();
+        }
         try {
             // Claim eerst atomair, daarna pas boeken
             $claim = Database::execute(
@@ -396,7 +401,9 @@ class CodaService
                 [$userId, $txId]
             );
             if ($claim->rowCount() === 0) {
-                Database::rollback();
+                if ($ownTx) {
+                    Database::rollback();
+                }
                 return;
             }
             $entryId = $this->createCashbookEntry($tx);
@@ -404,15 +411,18 @@ class CodaService
                 'UPDATE coda_transactions SET cashbook_entry_id = ? WHERE id = ?',
                 [$entryId, $txId]
             );
-            Database::commit();
+            // Factuurstatus binnen dezelfde transactie bijwerken
+            if (!empty($tx['matched_invoice_id'])) {
+                $this->updateInvoicePaymentStatus((int) $tx['matched_invoice_id'], (float) $tx['amount'], $tx['transaction_date'] ?? null);
+            }
+            if ($ownTx) {
+                Database::commit();
+            }
         } catch (\Throwable $e) {
-            Database::rollback();
+            if ($ownTx) {
+                Database::rollback();
+            }
             throw $e;
-        }
-
-        // Update factuurstatus indien gematcht
-        if (!empty($tx['matched_invoice_id'])) {
-            $this->updateInvoicePaymentStatus((int) $tx['matched_invoice_id'], (float) $tx['amount'], $tx['transaction_date'] ?? null);
         }
     }
 
@@ -429,20 +439,27 @@ class CodaService
         $reverse = $tx;
         $reverse['amount'] = -1 * (float)$tx['amount'];
         $reverse['communication'] = 'Tegenboeking reconciliatie #' . $txId;
-        Database::beginTransaction();
+        $ownTx = !Database::inTransaction();
+        if ($ownTx) {
+            Database::beginTransaction();
+        }
         try {
             $this->createCashbookEntry($reverse);
             Database::execute(
                 'UPDATE coda_transactions SET is_reconciled = 0, reconciled_at = NULL, reconciled_by = NULL, cashbook_entry_id = NULL WHERE id = ?',
                 [$txId]
             );
-            Database::commit();
+            if (!empty($tx['matched_invoice_id'])) {
+                $this->updateInvoicePaymentStatus((int)$tx['matched_invoice_id'], (float)$tx['amount'], $tx['transaction_date'] ?? null);
+            }
+            if ($ownTx) {
+                Database::commit();
+            }
         } catch (\Throwable $e) {
-            Database::rollback();
+            if ($ownTx) {
+                Database::rollback();
+            }
             throw $e;
-        }
-        if (!empty($tx['matched_invoice_id'])) {
-            $this->updateInvoicePaymentStatus((int)$tx['matched_invoice_id'], (float)$tx['amount'], $tx['transaction_date'] ?? null);
         }
     }
 
