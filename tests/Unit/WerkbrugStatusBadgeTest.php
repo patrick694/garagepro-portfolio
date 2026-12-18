@@ -38,7 +38,7 @@ class WerkbrugStatusBadgeTest extends TestCase
             preg_match('/export const WO_STATUSES = \[(.*?)\];/s', $utils, $listMatch)
         );
         preg_match_all(
-            "/code: '([A-Z_]+)', label: '[^']+', color: '(#[0-9a-f]{6})', cls: '(u\\d+)'/",
+            "/code: '([A-Z_]+)', (?:labelKey: '[^']+', )?label: '[^']+', color: '(#[0-9a-f]{6})', cls: '(u\\d+)'/",
             $listMatch[1] ?? '',
             $entries,
             PREG_SET_ORDER
