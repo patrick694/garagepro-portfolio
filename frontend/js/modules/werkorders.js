@@ -6,7 +6,7 @@
  */
 
 import { API, token, allWO, allKlanten, allFacturen, allBestellingen, DATA, setAllWO } from '../state.js';
-import { apiFetch, apiFetchMeta, apiErrorMessage } from '../api.js';
+import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw } from '../api.js';
 import { esc, fmtDate, fmtEur, plateHTML, woStatusBadge, invStatusBadge, WO_COLS, WO_STATUSES, WO_STATUS_SEQUENCE, woStatusLevel, WO_STATUS_COLORS } from '../utils.js';
 
 let woFilter = '', woStatusFilter = '';
@@ -213,7 +213,7 @@ export async function saveWoLijn(woId) {
 
   btn.disabled = true; btn.textContent = 'Opslaan…';
   try {
-    const r = await fetch(`${API}/workorder-lines`, {
+    const r = await apiFetchRaw(`${API}/workorder-lines`, {
       method: 'POST',
       headers: {Authorization: `Bearer ${token}`, 'Content-Type': 'application/json'},
       body: JSON.stringify(payload),
@@ -304,7 +304,7 @@ export async function saveNewWO() {
     status: 'OPEN',
   };
   try {
-    const r = await fetch(`${API}/workorders`, {
+    const r = await apiFetchRaw(`${API}/workorders`, {
       method: 'POST',
       headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
       body: JSON.stringify(body),
@@ -346,7 +346,7 @@ export async function updateWOStatus(id, newStatus, withWarning = false) {
     }
   }
   try {
-    const r = await fetch(`${API}/workorders/${id}`, {
+    const r = await apiFetchRaw(`${API}/workorders/${id}`, {
       method: 'PUT',
       headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
       body: JSON.stringify({status: newStatus}),
@@ -421,7 +421,7 @@ export async function bestelOnderdelenFromWO(woId) {
 export async function createInvoiceFromWO(woId) {
   if (!confirm('Factuur aanmaken vanuit werkorder? Alle werkregels worden gekopieerd als factuurregels.')) return;
   try {
-    const r = await fetch(`${API}/invoices/from-workorder/${woId}`, {
+    const r = await apiFetchRaw(`${API}/invoices/from-workorder/${woId}`, {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
     });

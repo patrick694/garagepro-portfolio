@@ -6,7 +6,7 @@
  */
 
 import { API, token, allWO, allKlanten, DATA } from '../state.js';
-import { apiErrorMessage } from '../api.js';
+import { apiErrorMessage, apiFetchRaw } from '../api.js';
 import { esc, fmtDate, fmtEur, plateHTML, woStatusBadge } from '../utils.js';
 
 let vtFilter = '', vtBrandstof = '';
@@ -115,7 +115,7 @@ export async function saveNewVoertuig() {
   Object.keys(payload).forEach(k => payload[k] === undefined && delete payload[k]);
   btn.disabled = true; btn.textContent = 'Opslaan\u2026';
   try {
-    const r = await fetch(`${API}/vehicles`, {
+    const r = await apiFetchRaw(`${API}/vehicles`, {
       method: 'POST',
       headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
       body: JSON.stringify(payload),

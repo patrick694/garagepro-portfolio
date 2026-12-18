@@ -6,7 +6,7 @@
  */
 
 import { API, token, allWO, DATA } from '../state.js';
-import { apiErrorMessage } from '../api.js';
+import { apiErrorMessage, apiFetchRaw } from '../api.js';
 import { esc, fmtDate } from '../utils.js';
 import { addLaborLine } from './werkbrug.js';
 
@@ -193,7 +193,7 @@ export async function swStop() {
   stopBtn.disabled = true; stopBtn.textContent = 'Opslaan\u2026';
 
   try {
-    const r = await fetch(`${API}/time-entries`, {
+    const r = await apiFetchRaw(`${API}/time-entries`, {
       method: 'POST',
       headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
       body: JSON.stringify(payload),
@@ -302,7 +302,7 @@ export async function saveNewTijdregistratie() {
 
   btn.disabled = true; btn.textContent = 'Opslaan\u2026';
   try {
-    const r = await fetch(`${API}/time-entries`, {
+    const r = await apiFetchRaw(`${API}/time-entries`, {
       method: 'POST',
       headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
       body: JSON.stringify(payload),

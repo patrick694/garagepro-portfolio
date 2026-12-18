@@ -1017,7 +1017,7 @@
 <div id="mo-new-gebruiker" class="modal-bg" onclick="if(event.target===this)closeModal('mo-new-gebruiker')">
   <div class="modal-box" style="max-width:440px">
     <div class="modal-hdr"><span>Gebruiker toevoegen</span><button class="modal-close" onclick="closeModal('mo-new-gebruiker')">✕</button></div>
-    <form onsubmit="saveNewGebruiker();return false" autocomplete="off" style="padding:20px;display:flex;flex-direction:column;gap:12px">
+    <form onsubmit="saveGebruiker();return false" autocomplete="off" style="padding:20px;display:flex;flex-direction:column;gap:12px">
       <div><label class="lbl">Naam *</label><input id="ngb-name" class="inp" placeholder="Volledige naam"></div>
       <div><label class="lbl">E-mail *</label><input id="ngb-email" class="inp" type="email" placeholder="medewerker@garage.be"></div>
       <div><label class="lbl">Tijdelijk wachtwoord *</label><input id="ngb-pass" class="inp" type="password" placeholder="Min. 8 tekens"></div>
@@ -1036,7 +1036,7 @@
       <div id="ngb-err" style="color:#f87171;font-size:12px;display:none"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end">
         <button type="button" class="btn-g" onclick="closeModal('mo-new-gebruiker')">Annuleren</button>
-        <button class="btn-p" id="ngb-btn" onclick="saveNewGebruiker()">Gebruiker aanmaken</button>
+        <button type="submit" class="btn-p" id="ngb-btn">Gebruiker aanmaken</button>
       </div>
     </form>
   </div>

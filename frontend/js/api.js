@@ -76,6 +76,27 @@ export async function apiFetch(endpoint, params = '', method = 'GET', body = nul
   }
 }
 
+/**
+ * Raw-response variant van apiFetch voor callers die zelf de Response
+ * nodig hebben (blob-downloads, eigen foutafhandeling). Zelfde
+ * refresh-flow: bij 401 één keer token vernieuwen en opnieuw proberen
+ * met het verse token; lukt dat niet, dan uitloggen. De Authorization-
+ * header wordt altijd vers gezet, zodat een retry nooit het verlopen
+ * token van de caller hergebruikt.
+ */
+export async function apiFetchRaw(url, options = {}, _retried = false) {
+  const headers = { ...(options.headers || {}) };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const r = await fetch(url, { ...options, headers });
+  if (r.status === 401) {
+    if (!_retried && await tryRefresh()) {
+      return apiFetchRaw(url, options, true);
+    }
+    doLogout();
+  }
+  return r;
+}
+
 export async function apiFetchMeta(endpoint, params = '', _retried = false) {
   try {
     const r = await fetch(buildApiUrl(endpoint, params), {
@@ -124,6 +145,7 @@ export async function fetchAllVehicles() {
 
 // ── Register globals for inline onclick handlers ──
 window.apiFetch = apiFetch;
+window.apiFetchRaw = apiFetchRaw;
 window.apiFetchMeta = apiFetchMeta;
 window.apiErrorMessage = apiErrorMessage;
 window.buildApiUrl = buildApiUrl;

@@ -7,7 +7,7 @@
  */
 
 import { API, token, DATA } from '../state.js';
-import { apiFetch, apiFetchMeta, apiErrorMessage } from '../api.js';
+import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw } from '../api.js';
 import { esc, fmtDate, isValidEmailAddress } from '../utils.js';
 
 let instInitialized = false;
@@ -115,7 +115,7 @@ export async function saveInstProfiel() {
   }
   saveWerkplaatsSettings();
   try {
-    const r = await fetch(`${API}/settings`, {
+    const r = await apiFetchRaw(`${API}/settings`, {
       method:'PUT', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
       body: JSON.stringify(payload),
     });
@@ -160,15 +160,34 @@ async function renderInstGebruikers() {
 }
 
 export function openNewGebruiker() {
+  _editGebId = null;
   ['ngb-name','ngb-email','ngb-pass'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('ngb-pass').placeholder = 'Min. 8 tekens';
   document.getElementById('ngb-role').value = 'monteur';
   document.getElementById('ngb-active').checked = true;
   document.getElementById('ngb-err').style.display = 'none';
   const btn = document.getElementById('ngb-btn');
-  btn.disabled = false; btn.textContent = 'Gebruiker aanmaken'; btn.onclick = saveNewGebruiker;
+  btn.disabled = false; btn.textContent = 'Gebruiker aanmaken';
   document.querySelector('#mo-new-gebruiker .modal-hdr span').textContent = 'Gebruiker toevoegen';
   window.openModal('mo-new-gebruiker');
+}
+
+/**
+ * Enige submit-route van het gebruiker-formulier (form onsubmit).
+ * Dispatch op edit-id: bewerken kan zo nooit per ongeluk een nieuwe
+ * gebruiker aanmaken, en de in-flight guard voorkomt dubbele submits
+ * (klik + Enter, dubbelklik) tijdens het opslaan.
+ */
+let _gebSaving = false;
+export async function saveGebruiker() {
+  if (_gebSaving) return;
+  _gebSaving = true;
+  try {
+    if (_editGebId) await saveEditGebruiker();
+    else await saveNewGebruiker();
+  } finally {
+    _gebSaving = false;
+  }
 }
 
 export async function saveNewGebruiker() {
@@ -185,7 +204,7 @@ export async function saveNewGebruiker() {
   const payload = { name, email, password: pass, role: document.getElementById('ngb-role').value, is_active: document.getElementById('ngb-active').checked ? 1 : 0 };
   btn.disabled = true; btn.textContent = 'Aanmaken\u2026';
   try {
-    const r = await fetch(`${API}/users`, { method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+    const r = await apiFetchRaw(`${API}/users`, { method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'}, body:JSON.stringify(payload) });
     const j = await r.json();
     if (j.success || r.ok) { window.closeModal('mo-new-gebruiker'); renderInstGebruikers(); }
     else { errEl.textContent = apiErrorMessage(j, 'Fout bij aanmaken'); errEl.style.display = 'block'; btn.disabled = false; btn.textContent = 'Gebruiker aanmaken'; }
@@ -206,7 +225,7 @@ export function openEditGebruiker(id) {
   document.querySelector('#mo-new-gebruiker .modal-hdr span').textContent = 'Gebruiker bewerken';
   document.getElementById('ngb-err').style.display = 'none';
   const btn = document.getElementById('ngb-btn');
-  btn.disabled = false; btn.textContent = 'Opslaan'; btn.onclick = saveEditGebruiker;
+  btn.disabled = false; btn.textContent = 'Opslaan';
   window.openModal('mo-new-gebruiker');
 }
 
@@ -225,12 +244,12 @@ export async function saveEditGebruiker() {
   if (pass) payload.password = pass;
   btn.disabled = true; btn.textContent = 'Opslaan\u2026';
   try {
-    const r = await fetch(`${API}/users/${_editGebId}`, { method:'PUT', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+    const r = await apiFetchRaw(`${API}/users/${_editGebId}`, { method:'PUT', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'}, body:JSON.stringify(payload) });
     const j = await r.json();
     if (j.success || r.ok) {
       window.closeModal('mo-new-gebruiker');
       document.querySelector('#mo-new-gebruiker .modal-hdr span').textContent = 'Gebruiker toevoegen';
-      btn.textContent = 'Gebruiker aanmaken'; btn.onclick = saveNewGebruiker;
+      btn.textContent = 'Gebruiker aanmaken'; _editGebId = null;
       renderInstGebruikers();
     } else { errEl.textContent = apiErrorMessage(j, 'Fout bij opslaan'); errEl.style.display = 'block'; btn.disabled = false; btn.textContent = 'Opslaan'; }
   } catch(e) { errEl.textContent = 'Verbindingsfout: ' + e.message; errEl.style.display = 'block'; btn.disabled = false; btn.textContent = 'Opslaan'; }
@@ -290,7 +309,7 @@ export async function saveInstFacturatie() {
     payment_note:     document.getElementById('isf-note').value.trim(),
   };
   try {
-    const r = await fetch(`${API}/settings`, { method:'PUT', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+    const r = await apiFetchRaw(`${API}/settings`, { method:'PUT', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'}, body:JSON.stringify(payload) });
     const j = await r.json();
     msg.style.display = 'block';
     if (j.success) { msg.style.color = '#16a34a'; msg.textContent = '\u2713 Facturatie-instellingen opgeslagen'; }
@@ -416,7 +435,7 @@ export async function triggerAutomation(endpoint, ev) {
   const orig = btn.textContent;
   btn.disabled = true; btn.textContent = '\u2026';
   try {
-    const r = await fetch(`${API}/${endpoint}`, {method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'}});
+    const r = await apiFetchRaw(`${API}/${endpoint}`, {method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'}});
     const j = await r.json();
     btn.textContent = j.success ? '\u2713' : '\u2717';
     setTimeout(() => { btn.textContent = orig; btn.disabled = false; }, 2500);
@@ -503,7 +522,7 @@ export async function testIntegration(endpoint, ev) {
   const orig = btn.textContent;
   btn.disabled = true; btn.textContent = '\u2026';
   try {
-    const r = await fetch(`${API}/${endpoint}`, {method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'}});
+    const r = await apiFetchRaw(`${API}/${endpoint}`, {method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'}});
     const j = await r.json();
     btn.textContent = j.success ? '\u2713 OK' : '\u2717 Fout';
     btn.style.color = j.success ? '#16a34a' : '#ef4444';
@@ -527,7 +546,7 @@ export async function saveDivSettings() {
   const body = { enterprise_number:document.getElementById('div-ent').value.trim(), webdiv_username:document.getElementById('div-user').value.trim(), is_active:document.getElementById('div-active').checked?1:0 };
   const pwd = document.getElementById('div-pwd').value; if (pwd) body.webdiv_password = pwd;
   const btn = document.getElementById('div-save-btn'); btn.disabled=true; btn.textContent='\u2026';
-  try { const r = await fetch(`${API}/div/settings`,{method:'PUT',headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(body)}); const j=await r.json();
+  try { const r = await apiFetchRaw(`${API}/div/settings`,{method:'PUT',headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(body)}); const j=await r.json();
     if(j.success||r.ok){document.getElementById('mo-div-settings').classList.add('hidden');renderInstIntegraties();}else{errEl.textContent=apiErrorMessage(j,'Fout bij opslaan');}
   }catch(e){errEl.textContent='Verbindingsfout: '+e.message;}
   btn.disabled=false; btn.textContent='Opslaan';
@@ -546,7 +565,7 @@ export async function saveSepaySettings() {
   const apiKey=document.getElementById('sepay-apikey').value.trim(); const secret=document.getElementById('sepay-secret').value;
   if(apiKey)body.api_key=apiKey; if(secret)body.api_secret=secret;
   const btn=document.getElementById('sepay-save-btn'); btn.disabled=true; btn.textContent='\u2026';
-  try{const r=await fetch(`${API}/sepay/settings`,{method:'PUT',headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();
+  try{const r=await apiFetchRaw(`${API}/sepay/settings`,{method:'PUT',headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();
     if(j.success||r.ok){document.getElementById('mo-sepay-settings').classList.add('hidden');renderInstIntegraties();}else{errEl.textContent=apiErrorMessage(j,'Fout bij opslaan');}
   }catch(e){errEl.textContent='Verbindingsfout: '+e.message;}
   btn.disabled=false; btn.textContent='Opslaan';
@@ -564,7 +583,7 @@ export async function saveCarpassSettings() {
   const body={enterprise_number:document.getElementById('carpass-ent').value.trim(),username:document.getElementById('carpass-user').value.trim(),is_active:document.getElementById('carpass-active').checked?1:0,sandbox:document.getElementById('carpass-sandbox').checked?1:0};
   const password=document.getElementById('carpass-pass').value; if(password)body.password=password;
   const btn=document.getElementById('carpass-save-btn'); btn.disabled=true; btn.textContent='\u2026';
-  try{const r=await fetch(`${API}/carpass/settings`,{method:'PUT',headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();
+  try{const r=await apiFetchRaw(`${API}/carpass/settings`,{method:'PUT',headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();
     if(j.success||r.ok){document.getElementById('mo-carpass-settings').classList.add('hidden');renderInstIntegraties();}else{errEl.textContent=apiErrorMessage(j,'Fout bij opslaan');}
   }catch(e){errEl.textContent='Verbindingsfout: '+e.message;}
   btn.disabled=false; btn.textContent='Opslaan';
@@ -582,7 +601,7 @@ export async function savePeppolSettings() {
   const body={peppol_id:document.getElementById('peppol-id').value.trim(),api_endpoint:document.getElementById('peppol-endpoint').value.trim(),is_active:document.getElementById('peppol-active').checked?1:0,sandbox:document.getElementById('peppol-sandbox').checked?1:0};
   const key=document.getElementById('peppol-key').value.trim(); if(key)body.api_key=key;
   const btn=document.getElementById('peppol-save-btn'); btn.disabled=true; btn.textContent='\u2026';
-  try{const r=await fetch(`${API}/peppol/settings`,{method:'PUT',headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();
+  try{const r=await apiFetchRaw(`${API}/peppol/settings`,{method:'PUT',headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();
     if(j.success||r.ok){document.getElementById('mo-peppol-settings').classList.add('hidden');renderInstIntegraties();}else{errEl.textContent=apiErrorMessage(j,'Fout bij opslaan');}
   }catch(e){errEl.textContent='Verbindingsfout: '+e.message;}
   btn.disabled=false; btn.textContent='Opslaan';
@@ -612,7 +631,7 @@ export async function saveCodaSettings() {
   if(Number.isNaN(retentionYears)||retentionYears<7||retentionYears>20){errEl.textContent='Bewaartermijn moet tussen 7 en 20 jaar liggen';return;}
   const payload={auto_match_enabled:document.getElementById('coda-auto-match').checked?'1':'0',duplicate_check:document.getElementById('coda-duplicate').checked?'1':'0',ogm_match_enabled:document.getElementById('coda-ogm').checked?'1':'0',reference_match_enabled:document.getElementById('coda-ref').checked?'1':'0',amount_match_enabled:document.getElementById('coda-amount').checked?'1':'0',auto_reconcile_threshold:String(threshold),default_account_number:document.getElementById('coda-default-account').value.trim(),amount_match_days:String(matchDays),retention_years:String(retentionYears)};
   btn.disabled=true; btn.textContent='\u2026';
-  try{const r=await fetch(`${API}/coda/settings`,{method:'PUT',headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(payload)});const j=await r.json();
+  try{const r=await apiFetchRaw(`${API}/coda/settings`,{method:'PUT',headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(payload)});const j=await r.json();
     if(j.success||r.ok){document.getElementById('mo-coda-settings').classList.add('hidden');renderInstIntegraties();}else{errEl.textContent=apiErrorMessage(j,'Fout bij opslaan');}
   }catch(e){errEl.textContent='Verbindingsfout: '+e.message;}
   btn.disabled=false; btn.textContent='Opslaan';
@@ -678,6 +697,7 @@ window.saveInstFacturatie = saveInstFacturatie;
 window.saveWerkplaatsSettings = saveWerkplaatsSettings;
 window.openNewGebruiker = openNewGebruiker;
 window.saveNewGebruiker = saveNewGebruiker;
+window.saveGebruiker = saveGebruiker;
 window.openEditGebruiker = openEditGebruiker;
 window.saveEditGebruiker = saveEditGebruiker;
 window.renderInstProfiel = renderInstProfiel;
@@ -700,7 +720,7 @@ window.saveCodaSettings = saveCodaSettings;
 
 export async function downloadBackup(ev) {
   ev?.preventDefault();
-  const r = await fetch(`${API}/backup`, { headers: { Authorization: `Bearer ${token}` } });
+  const r = await apiFetchRaw(`${API}/backup`, { headers: { Authorization: `Bearer ${token}` } });
   if (!r.ok) { alert('Backup download mislukt'); return; }
   const blob = await r.blob();
   const a = document.createElement('a');

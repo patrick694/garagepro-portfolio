@@ -6,7 +6,7 @@
  */
 
 import { API, token, allWO, DATA } from '../state.js';
-import { apiFetch, apiFetchMeta, apiErrorMessage } from '../api.js';
+import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw } from '../api.js';
 import { esc, fmtDate } from '../utils.js';
 import { doLogout } from '../auth.js';
 
@@ -143,7 +143,7 @@ export async function openNewAfspraak(preDate) {
   let personeel = DATA.personeel || [];
   if (personeel.length === 0) {
     try {
-      const r = await fetch(`${API}/employees?per_page=100`, {
+      const r = await apiFetchRaw(`${API}/employees?per_page=100`, {
         headers: {'Authorization': `Bearer ${token}`}
       });
       if (r.status === 401) {
@@ -199,7 +199,7 @@ export async function saveNewAfspraak() {
 
   btn.disabled = true; btn.textContent = 'Opslaan\u2026';
   try {
-    const r = await fetch(`${API}/planning`, {
+    const r = await apiFetchRaw(`${API}/planning`, {
       method: 'POST',
       headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
       body: JSON.stringify(payload),
@@ -285,7 +285,7 @@ export async function savePlanEdit(id) {
   Object.keys(payload).forEach(k => payload[k] === undefined && delete payload[k]);
   btn.disabled = true; btn.textContent = 'Opslaan\u2026';
   try {
-    const r = await fetch(`${API}/planning/${id}`, {
+    const r = await apiFetchRaw(`${API}/planning/${id}`, {
       method: 'PUT',
       headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
       body: JSON.stringify(payload),
@@ -311,7 +311,7 @@ export async function savePlanEdit(id) {
 export async function deletePlanItem(id) {
   if (!confirm('Afspraak verwijderen?')) return;
   try {
-    const r = await fetch(`${API}/planning/${id}`, {
+    const r = await apiFetchRaw(`${API}/planning/${id}`, {
       method: 'DELETE',
       headers: {'Authorization': `Bearer ${token}`},
     });

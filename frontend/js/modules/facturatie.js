@@ -6,7 +6,7 @@
  */
 
 import { API, token, allWO, allKlanten, allFacturen } from '../state.js';
-import { apiFetch, apiFetchMeta, apiErrorMessage } from '../api.js';
+import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw } from '../api.js';
 import { esc, fmtDate, fmtEur, invStatusBadge } from '../utils.js';
 
 export function renderFacturen(list) {
@@ -43,8 +43,8 @@ export async function openFactuurDetail(id) {
   mo.classList.remove('hidden');
   try {
     const [fr, lr] = await Promise.all([
-      fetch(`${API}/invoices/${id}`,                              {headers:{Authorization:`Bearer ${token}`}}),
-      fetch(`${API}/invoice-lines?invoice_id=${id}&per_page=50`, {headers:{Authorization:`Bearer ${token}`}})
+      apiFetchRaw(`${API}/invoices/${id}`,                              {headers:{Authorization:`Bearer ${token}`}}),
+      apiFetchRaw(`${API}/invoice-lines?invoice_id=${id}&per_page=50`, {headers:{Authorization:`Bearer ${token}`}})
     ]);
     const fj = await fr.json();
     const lj = await lr.json();
@@ -115,7 +115,7 @@ export async function openFactuurDetail(id) {
 
 export async function updateFactuurStatus(id, status) {
   try {
-    const r = await fetch(`${API}/invoices/${id}`, {
+    const r = await apiFetchRaw(`${API}/invoices/${id}`, {
       method: 'PUT',
       headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},
       body: JSON.stringify({payment_status: status})
@@ -135,7 +135,7 @@ export async function updateFactuurStatus(id, status) {
 export async function downloadFactuurPdf(id, e) {
   if (e) e.stopPropagation();
   try {
-    const r = await fetch(`${API}/invoices/${id}/pdf`, {headers:{'Authorization':`Bearer ${token}`}});
+    const r = await apiFetchRaw(`${API}/invoices/${id}/pdf`, {headers:{'Authorization':`Bearer ${token}`}});
     if (!r.ok) { alert('PDF niet beschikbaar'); return; }
     const blob = await r.blob();
     const url  = URL.createObjectURL(blob);
@@ -235,7 +235,7 @@ export async function saveNewFactuur() {
 
   btn.disabled = true; btn.textContent = 'Aanmaken\u2026';
   try {
-    const r = await fetch(`${API}/invoices`, {
+    const r = await apiFetchRaw(`${API}/invoices`, {
       method: 'POST',
       headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
       body: JSON.stringify(payload),

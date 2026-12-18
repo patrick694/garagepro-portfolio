@@ -13,7 +13,7 @@ import {
   allWO, allKlanten, allFacturen,
   allLeveranciers, allBestellingen,
 } from '../state.js';
-import { apiFetch, apiErrorMessage } from '../api.js';
+import { apiFetch, apiErrorMessage, apiFetchRaw } from '../api.js';
 import {
   esc, fmtDate, fmtEur, plateHTML,
   initials, avatarColor, isValidEmailAddress, invStatusBadge,
@@ -78,7 +78,7 @@ export async function saveKasboekEntry() {
 
   btn.disabled = true; btn.textContent = 'Boeken\u2026';
   try {
-    const r = await fetch(`${API}/cashbook`, {
+    const r = await apiFetchRaw(`${API}/cashbook`, {
       method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
       body: JSON.stringify(payload),
     });
@@ -107,7 +107,7 @@ export async function saveKasboekEntry() {
 
 export async function exportKasboekCODA() {
   try {
-    const r = await fetch(`${API}/coda/export`, {headers:{'Authorization':`Bearer ${token}`}});
+    const r = await apiFetchRaw(`${API}/coda/export`, {headers:{'Authorization':`Bearer ${token}`}});
     if (r.ok) {
       const blob = await r.blob();
       const url = URL.createObjectURL(blob);
@@ -198,7 +198,7 @@ export async function saveNewArtikel() {
 
   btn.disabled = true; btn.textContent = 'Aanmaken\u2026';
   try {
-    const r = await fetch(`${API}/stock`, {
+    const r = await apiFetchRaw(`${API}/stock`, {
       method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
       body: JSON.stringify(payload),
     });
@@ -302,7 +302,7 @@ export async function saveNewLeverancier() {
 
   btn.disabled = true; btn.textContent = 'Toevoegen\u2026';
   try {
-    const r = await fetch(`${API}/suppliers`, {
+    const r = await apiFetchRaw(`${API}/suppliers`, {
       method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
       body: JSON.stringify(payload),
     });
@@ -372,7 +372,7 @@ export async function saveEditLeverancier() {
   Object.keys(payload).forEach(k => payload[k] === undefined && delete payload[k]);
   btn.disabled = true; btn.textContent = 'Opslaan\u2026';
   try {
-    const r = await fetch(`${API}/suppliers/${_editLevId}`, {
+    const r = await apiFetchRaw(`${API}/suppliers/${_editLevId}`, {
       method:'PUT', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
       body: JSON.stringify(payload),
     });
@@ -458,7 +458,7 @@ export async function saveNewBestelling() {
 
   btn.disabled = true; btn.textContent = 'Aanmaken\u2026';
   try {
-    const r = await fetch(`${API}/orders`, {
+    const r = await apiFetchRaw(`${API}/orders`, {
       method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
       body: JSON.stringify(payload),
     });
@@ -520,7 +520,7 @@ export async function updateBestStatus(id, newStatus, btn) {
   const origText = btn.textContent;
   btn.disabled = true; btn.textContent = '\u2026';
   try {
-    const r = await fetch(`${API}/orders/${id}/status`, {
+    const r = await apiFetchRaw(`${API}/orders/${id}/status`, {
       method:'PATCH', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
       body: JSON.stringify({ status: newStatus }),
     });
@@ -595,7 +595,7 @@ export async function saveNewMedewerker() {
   Object.keys(payload).forEach(k => payload[k] === undefined && delete payload[k]);
   btn.disabled = true; btn.textContent = 'Aanmaken\u2026';
   try {
-    const r = await fetch(`${API}/employees`, {
+    const r = await apiFetchRaw(`${API}/employees`, {
       method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
       body: JSON.stringify(payload),
     });
@@ -685,7 +685,7 @@ export async function toggleVCStatus(id, ev) {
   const btn = ev && ev.currentTarget;
   if (btn) { btn.disabled = true; btn.textContent = '\u2026'; }
   try {
-    const r = await fetch(`${API}/replacement-vehicles/${id}`, {
+    const r = await apiFetchRaw(`${API}/replacement-vehicles/${id}`, {
       method:'PUT', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
       body: JSON.stringify({ status: newStatus }),
     });
@@ -752,7 +752,7 @@ export async function saveNewReservering() {
 
   btn.disabled = true; btn.textContent = 'Registreren\u2026';
   try {
-    const r = await fetch(`${API}/replacement-vehicles/${vehicleId}`, {
+    const r = await apiFetchRaw(`${API}/replacement-vehicles/${vehicleId}`, {
       method:'PUT', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
       body: JSON.stringify(payload),
     });
@@ -847,7 +847,7 @@ export async function saveNewContract() {
 
   btn.disabled = true; btn.textContent = 'Aanmaken\u2026';
   try {
-    const r = await fetch(`${API}/contracts`, {
+    const r = await apiFetchRaw(`${API}/contracts`, {
       method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
       body: JSON.stringify(payload),
     });
@@ -924,7 +924,7 @@ export async function saveNewVlootvoertuig() {
   Object.keys(payload).forEach(k => payload[k] === undefined && delete payload[k]);
   if (btn) { btn.disabled = true; btn.textContent = 'Toevoegen\u2026'; }
   try {
-    const r = await fetch(`${API}/fleet`, {
+    const r = await apiFetchRaw(`${API}/fleet`, {
       method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
       body: JSON.stringify(payload),
     });
@@ -1020,7 +1020,7 @@ export async function saveNewCarHotel() {
 
   btn.disabled = true; btn.textContent = 'Registreren\u2026';
   try {
-    const r = await fetch(_editCarHotelId ? `${API}/car-hotel/${_editCarHotelId}` : `${API}/car-hotel`, {
+    const r = await apiFetchRaw(_editCarHotelId ? `${API}/car-hotel/${_editCarHotelId}` : `${API}/car-hotel`, {
       method: _editCarHotelId ? 'PUT' : 'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
       body: JSON.stringify(payload),
     });
@@ -1137,7 +1137,7 @@ export async function saveOntvangst() {
   const errEl = document.getElementById('ngr-err');
   if (!plate || !chassis) { errEl.textContent = 'Kenteken en chassisnummer zijn verplicht.'; errEl.style.display = 'block'; return; }
   try {
-    const r = await fetch(`${API}/garage-register`, {
+    const r = await apiFetchRaw(`${API}/garage-register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
       body: JSON.stringify({ license_plate: plate, chassis_number: chassis, description: desc, date_in: new Date().toISOString().slice(0, 10), code: 1 }),

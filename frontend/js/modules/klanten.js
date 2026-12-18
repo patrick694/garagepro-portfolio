@@ -6,7 +6,7 @@
  */
 
 import { API, token, allWO, allKlanten, allFacturen, DATA } from '../state.js';
-import { apiFetch, apiErrorMessage } from '../api.js';
+import { apiFetch, apiErrorMessage, apiFetchRaw } from '../api.js';
 import { esc, fmtDate, fmtEur, plateHTML, initials, woStatusBadge, invStatusBadge, isValidEmailAddress } from '../utils.js';
 
 export function renderKlanten(list) {
@@ -222,7 +222,7 @@ export async function saveKlant() {
   try {
     const method = id ? 'PUT' : 'POST';
     const url = id ? `${API}/customers/${id}` : `${API}/customers`;
-    const r = await fetch(url, {
+    const r = await apiFetchRaw(url, {
       method,
       headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
       body: JSON.stringify(payload),

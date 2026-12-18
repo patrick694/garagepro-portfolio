@@ -7,6 +7,7 @@
 
 import { API, token } from './state.js';
 import { esc } from './utils.js';
+import { apiFetchRaw } from './api.js';
 
 // ── Navigation ──
 
@@ -58,7 +59,7 @@ export function globalSearch(q) {
     drop.style.display = 'block';
     drop.innerHTML = '<div style="padding:12px 16px;color:#777;font-size:12px">Zoeken…</div>';
     try {
-      const r = await fetch(`${API}/search/quick?q=${encodeURIComponent(q)}`, {
+      const r = await apiFetchRaw(`${API}/search/quick?q=${encodeURIComponent(q)}`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       const j = await r.json();
