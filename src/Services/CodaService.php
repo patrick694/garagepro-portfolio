@@ -115,7 +115,7 @@ class CodaService
                 $totalCredit = 0.0;
                 foreach ($stmt['transactions'] ?? [] as $tx) {
                     if ($tx['amount'] < 0) {
-                        $totalDebit += abs($tx['amount']);
+                        $totalDebit += abs((float)$tx['amount']);
                     } else {
                         $totalCredit += $tx['amount'];
                     }
@@ -453,14 +453,14 @@ class CodaService
             $description .= ' - ' . substr(trim($tx['communication']), 0, 100);
         }
 
-        $type = $tx['amount'] >= 0 ? 'in' : 'uit';
+        $type = (float)$tx['amount'] >= 0 ? 'in' : 'uit';
 
         Database::execute(
             'INSERT INTO cashbook_entries (date, description, amount, type, category, payment_method, reference, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, NOW())',
             [
                 $tx['transaction_date'],
                 $description,
-                abs($tx['amount']),
+                abs((float)$tx['amount']),
                 $type,
                 'bank_import',
                 'bank',
