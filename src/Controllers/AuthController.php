@@ -10,6 +10,7 @@ use GaragePro\Core\Auth;
 use GaragePro\Core\Database;
 use GaragePro\Core\Request;
 use GaragePro\Services\RefreshTokenService;
+use GaragePro\Services\TwoFactorService;
 
 /**
  * Auth Controller - Echte database authenticatie
@@ -86,46 +87,66 @@ class AuthController extends Controller
                 return $this->error('Ongeldige inloggegevens', 'AUTH_ERROR', [], 401);
             }
 
-            // Update last_login + reset rate limit tellers na succesvolle
-            // login. Ook de per-email teller: anders sluit een legitieme
-            // gebruiker zichzelf buiten na 10 geslaagde logins in 5 min.
-            $updateStmt = $db->prepare('UPDATE users SET last_login = NOW() WHERE id = :id');
-            $updateStmt->execute([':id' => $user['id']]);
+            // Wachtwoord klopt: rate-limit tellers resetten (ook de
+            // per-email teller, anders sluit een legitieme gebruiker
+            // zichzelf buiten na 10 geslaagde logins in 5 min).
             \GaragePro\Utils\RateLimiter::reset("login:{$ip}");
             \GaragePro\Utils\RateLimiter::reset('login-email:' . strtolower($email));
 
-            // Genereer JWT token
-            $payload = [
-                'user_id' => (int)$user['id'],
-                'email' => $user['email'],
-                'role' => $user['role'],
-            ];
+            // 2FA actief? Dan nog géén tokens: eerst een kortlevende
+            // challenge die via /auth/2fa/verify met TOTP- of
+            // recovery-code wordt ingewisseld.
+            $twoFactor = new TwoFactorService($db);
+            if ($twoFactor->isEnabled((int) $user['id'])) {
+                $challenge = $twoFactor->createChallenge((int) $user['id']);
+                return $this->success([
+                    'two_factor_required' => true,
+                    'challenge_token' => $challenge,
+                    'expires_in' => TwoFactorService::CHALLENGE_TTL_SECONDS,
+                ], 200);
+            }
 
-            $token = $this->auth->generateToken($payload);
-            $refresh = (new RefreshTokenService($db))->issue(
-                (int) $user['id'],
-                $_SERVER['HTTP_USER_AGENT'] ?? null,
-                $ip
-            );
-
-            $this->getLogger()->info('Gebruiker ingelogd', ['user_id' => $user['id'], 'email' => $user['email']]);
-
-            return $this->success([
-                'token' => $token,
-                'refresh_token' => $refresh['token'],
-                'expires_in' => (int) \GaragePro\Config\Config::getInstance()->get('jwt.expiration', 3600),
-                'refresh_expires_in' => RefreshTokenService::TTL_SECONDS,
-                'user' => [
-                    'user_id' => (int)$user['id'],
-                    'email' => $user['email'],
-                    'name' => $user['name'],
-                    'role' => $user['role'],
-                ],
-            ], 200);
+            return $this->issueLoginResponse($user, $ip);
         } catch (\Exception $e) {
             $this->getLogger()->error('Login fout', ['error' => $e->getMessage()]);
             return $this->error('Authenticatie mislukt', 'AUTH_ERROR', [], 500);
         }
+    }
+
+    /**
+     * Geef volledige login-tokens uit (na wachtwoord, en indien
+     * actief na 2FA-verificatie). Gedeeld met TwoFactorController.
+     *
+     * @param array<string, mixed> $user users-rij (id, email, name, role)
+     */
+    public function issueLoginResponse(array $user, string $ip): Response
+    {
+        $db = Database::getInstance();
+        $db->prepare('UPDATE users SET last_login = NOW() WHERE id = :id')
+            ->execute([':id' => $user['id']]);
+        $token = $this->auth->generateToken([
+            'user_id' => (int) $user['id'],
+            'email' => $user['email'],
+            'role' => $user['role'],
+        ]);
+        $refresh = (new RefreshTokenService($db))->issue(
+            (int) $user['id'],
+            $_SERVER['HTTP_USER_AGENT'] ?? null,
+            $ip
+        );
+        $this->getLogger()->info('Gebruiker ingelogd', ['user_id' => $user['id'], 'email' => $user['email']]);
+        return $this->success([
+            'token' => $token,
+            'refresh_token' => $refresh['token'],
+            'expires_in' => (int) \GaragePro\Config\Config::getInstance()->get('jwt.expiration', 3600),
+            'refresh_expires_in' => RefreshTokenService::TTL_SECONDS,
+            'user' => [
+                'user_id' => (int) $user['id'],
+                'email' => $user['email'],
+                'name' => $user['name'],
+                'role' => $user['role'],
+            ],
+        ], 200);
     }
 
     /**
@@ -333,6 +354,8 @@ class AuthController extends Controller
         }
         $user['id'] = (int) $user['id'];
         $user['is_active'] = (bool) $user['is_active'];
+        $user['two_factor_enabled'] = (new TwoFactorService(Database::getInstance()))
+            ->isEnabled((int) $user['id']);
         return $this->success($user);
     }
 

@@ -7,6 +7,8 @@ namespace GaragePro\Services;
 use GaragePro\Core\Database;
 use GaragePro\Core\Service;
 use GaragePro\Services\Peppol\MockPeppolAccessPoint;
+use GaragePro\Services\Peppol\SmpLookupService;
+use GaragePro\Services\Peppol\StorecoveAccessPoint;
 use GaragePro\Services\Peppol\PeppolAccessPoint;
 use GaragePro\Services\Peppol\UblInvoiceBuilder;
 use GaragePro\Utils\Crypto;
@@ -19,8 +21,8 @@ use GaragePro\Utils\Crypto;
  *   - GET  /document_submissions/{guid} → check status
  *
  * Flow:
- * 1. Build UBL 2.1 XML from invoice data
- * 2. Submit to Storecove API
+ * 1. Build UBL BIS 3.0 XML from invoice data (validated)
+ * 2. Submit raw UBL to Storecove (rawDocumentData, base64)
  * 3. Store document GUID + track delivery status
  *
  * @see https://www.storecove.com/docs
@@ -108,9 +110,11 @@ class PeppolService extends Service
 
     private function accessPoint(): PeppolAccessPoint
     {
-        // Storecove verstuurt via de bestaande JSON-API (buildStorecovePayload);
-        // de UBL wordt altijd gegenereerd, gevalideerd en gelogd.
-        return new MockPeppolAccessPoint();
+        // Mock (demo/test) of Storecove met ruwe UBL-submission:
+        // exact de gevalideerde UBL vertrekt, geen JSON-herbouw.
+        return $this->accessPointName() === 'mock'
+            ? new MockPeppolAccessPoint()
+            : new StorecoveAccessPoint($this->getSettings());
     }
 
     /** Normaliseer legacy statussen naar queued|sent|delivered|failed. */
@@ -222,62 +226,59 @@ class PeppolService extends Service
                 . ' peppol_last_attempt_at = NOW() WHERE id = ?',
                 [$invoiceId]
             );
-            if ($this->accessPointName() === 'mock') {
-                $sent = $this->accessPoint()->sendUbl($ublXml, [
-                    'invoice_number' => $invoice['invoice_number'],
-                    'receiver_vat' => $customer['vat_number'],
-                ]);
-                $documentId = (string) ($sent['document_id'] ?? '');
+            $accessPoint = $this->accessPointName();
+            $sent = $this->accessPoint()->sendUbl($ublXml, [
+                'invoice_number' => $invoice['invoice_number'],
+                'document_type' => $invoice['type'] === 'creditnota' ? 'creditnote' : 'invoice',
+                'receiver_vat' => (string) $customer['vat_number'],
+                'receiver_enterprise_number' => BelgianInvoice::enterpriseNumber(
+                    (string) ($customer['peppol_id'] ?? $customer['vat_number'])
+                ) ?? '',
+                'idempotency_guid' => StorecoveAccessPoint::uuidFromHash(
+                    $this->generateIdempotencyKey($invoice)
+                ),
+            ]);
+            $logPayload = is_array($sent['payload'] ?? null)
+                ? $sent['payload']
+                : ['ubl_sha256' => hash('sha256', $ublXml)];
+            if (!empty($sent['success']) && !empty($sent['document_id'])) {
+                $documentId = (string) $sent['document_id'];
                 Database::execute(
                     "UPDATE invoices SET peppol_status = 'sent', peppol_document_id = ?,"
                     . ' peppol_sent_at = NOW(), peppol_error = NULL WHERE id = ?',
                     [$documentId, $invoiceId]
                 );
-                $this->logPeppol($invoiceId, 'send_mock', $documentId, ['ubl_sha256' => hash('sha256', $ublXml)], $sent);
-                return [
-                    'success' => true,
-                    'document_id' => $documentId,
-                    'status' => 'sent',
-                    'access_point' => 'mock',
-                    'message' => "Factuur {$invoice['invoice_number']} verstuurd via Peppol (mock Access Point)",
-                ];
-            }
-            // Build Storecove document submission payload
-            $payload = $this->buildStorecovePayload($invoice, $lines, $customer);
-
-            // Submit to Storecove
-            $response = $this->storecoveRequest('POST', '/document_submissions', $payload);
-
-            if (isset($response['guid'])) {
-                $documentId = $response['guid'];
-
-                // Update invoice
-                Database::execute(
-                    "UPDATE invoices SET peppol_status = 'sent', peppol_document_id = ?, peppol_sent_at = NOW(), peppol_error = NULL WHERE id = ?",
-                    [$documentId, $invoiceId]
+                $this->logPeppol(
+                    $invoiceId,
+                    $accessPoint === 'mock' ? 'send_mock' : 'send',
+                    $documentId,
+                    $logPayload,
+                    is_array($sent['response'] ?? null) ? $sent['response'] : $sent
                 );
-
-                // Log
-                $this->logPeppol($invoiceId, 'send', $documentId, $payload, $response);
-
                 $this->logInfo("Peppol invoice {$invoice['invoice_number']} sent, doc ID: {$documentId}");
-
                 return [
                     'success' => true,
                     'document_id' => $documentId,
                     'status' => 'sent',
-                    'access_point' => 'storecove',
-                    'message' => "Factuur {$invoice['invoice_number']} verstuurd via Peppol",
+                    'access_point' => $accessPoint,
+                    'message' => $accessPoint === 'mock'
+                        ? "Factuur {$invoice['invoice_number']} verstuurd via Peppol (mock Access Point)"
+                        : "Factuur {$invoice['invoice_number']} verstuurd via Peppol",
                 ];
             }
-
-            $error = $response['error'] ?? $response['message'] ?? 'Onbekende fout bij Storecove';
+            $error = (string) ($sent['error'] ?? 'Onbekende fout bij Access Point');
             Database::execute(
                 "UPDATE invoices SET peppol_status = 'failed', peppol_error = ? WHERE id = ?",
                 [$error, $invoiceId]
             );
-            $this->logPeppol($invoiceId, 'error', null, $payload, $response, $error);
-
+            $this->logPeppol(
+                $invoiceId,
+                'error',
+                null,
+                $logPayload,
+                is_array($sent['response'] ?? null) ? $sent['response'] : null,
+                $error
+            );
             return ['success' => false, 'error' => $error];
         } catch (\Exception $e) {
             $errorMsg = $e->getMessage();
@@ -337,48 +338,41 @@ class PeppolService extends Service
             ];
         }
 
-        try {
-            $response = $this->storecoveRequest(
-                'GET',
-                '/document_submissions/' . $invoice['peppol_document_id']
-            );
-
-            $status = $response['status'] ?? 'unknown';
-            $peppolStatus = $this->mapStorecoveStatus($status);
-
-            // Update if status changed
-            if ($peppolStatus !== $invoice['peppol_status']) {
-                $updates = ['peppol_status' => $peppolStatus];
-                $sql = "UPDATE invoices SET peppol_status = ?";
-                $params = [$peppolStatus];
-
-                if ($peppolStatus === 'delivered') {
-                    $sql .= ", peppol_delivered_at = NOW()";
-                }
-                if ($peppolStatus === 'failed') {
-                    $error = $response['error_message'] ?? 'Aflevering mislukt';
-                    $sql .= ", peppol_error = ?";
-                    $params[] = $error;
-                }
-
-                $sql .= " WHERE id = ?";
-                $params[] = $invoiceId;
-                Database::execute($sql, $params);
-
-                $this->logPeppol($invoiceId, 'status_check', $invoice['peppol_document_id'], null, $response);
-            }
-
-            return [
-                'success' => true,
-                'status' => $peppolStatus,
-                'storecove_status' => $status,
-                'document_id' => $invoice['peppol_document_id'],
-                'sent_at' => $invoice['peppol_sent_at'],
-                'delivered_at' => $invoice['peppol_delivered_at'] ?? null,
-            ];
-        } catch (\Exception $e) {
-            return ['success' => false, 'error' => $e->getMessage()];
+        $result = $this->accessPoint()->status((string) $invoice['peppol_document_id']);
+        if (empty($result['success'])) {
+            return ['success' => false, 'error' => (string) ($result['error'] ?? 'Status ophalen mislukt')];
         }
+        $status = (string) ($result['storecove_status'] ?? 'unknown');
+        $peppolStatus = (string) ($result['status'] ?? 'queued');
+        if ($peppolStatus !== $invoice['peppol_status']) {
+            $sql = 'UPDATE invoices SET peppol_status = ?';
+            $params = [$peppolStatus];
+            if ($peppolStatus === 'delivered') {
+                $sql .= ', peppol_delivered_at = NOW()';
+            }
+            if ($peppolStatus === 'failed') {
+                $sql .= ', peppol_error = ?';
+                $params[] = 'Aflevering mislukt';
+            }
+            $sql .= ' WHERE id = ?';
+            $params[] = $invoiceId;
+            Database::execute($sql, $params);
+            $this->logPeppol(
+                $invoiceId,
+                'status_check',
+                $invoice['peppol_document_id'],
+                null,
+                is_array($result['response'] ?? null) ? $result['response'] : $result
+            );
+        }
+        return [
+            'success' => true,
+            'status' => $peppolStatus,
+            'storecove_status' => $status,
+            'document_id' => $invoice['peppol_document_id'],
+            'sent_at' => $invoice['peppol_sent_at'],
+            'delivered_at' => $invoice['peppol_delivered_at'] ?? null,
+        ];
     }
 
     /**
@@ -391,159 +385,6 @@ class PeppolService extends Service
              FROM peppol_log WHERE invoice_id = ? ORDER BY created_at DESC LIMIT 50",
             [$invoiceId]
         );
-    }
-
-    /**
-     * Build Storecove document submission payload
-     *
-     * Storecove accepts JSON with embedded invoice data.
-     * They convert to UBL and send via Peppol network.
-     *
-     * @see https://www.storecove.com/docs/#_document_submissions
-     */
-    private function buildStorecovePayload(array $invoice, array $lines, array $customer): array
-    {
-        $settings = $this->getSettings();
-
-        // Normalize VAT numbers (strip spaces, dots)
-        $senderVat = $this->normalizeVat($settings['vat_number']);
-        $receiverVat = $this->normalizeVat($customer['vat_number'] ?? '');
-
-        // Determine receiver country from VAT prefix or customer data
-        $receiverCountry = $this->getCountryFromVat($receiverVat) ?: ($customer['country'] ?? 'BE');
-        if (strlen($receiverCountry) > 2) {
-            // Map full name to code
-            $countryMap = ['België' => 'BE', 'Nederland' => 'NL', 'Duitsland' => 'DE', 'Frankrijk' => 'FR', 'Luxemburg' => 'LU'];
-            $receiverCountry = $countryMap[$receiverCountry] ?? 'BE';
-        }
-
-        // Build invoice lines
-        $invoiceLines = [];
-        foreach ($lines as $i => $line) {
-            $lineNet = round((float)$line['quantity'] * (float)$line['unit_price'], 2);
-            $vatRate = (float)$line['vat_percentage'];
-
-            $invoiceLines[] = [
-                'lineId' => (string)($i + 1),
-                'description' => $line['description'],
-                'quantity' => (float)$line['quantity'],
-                'quantityUnitCode' => 'C62', // Unit (stuks)
-                'amountExcludingVat' => $lineNet,
-                'itemPrice' => (float)$line['unit_price'],
-                'tax' => [
-                    'percentage' => $vatRate,
-                    'country' => $settings['country_code'] ?? 'BE',
-                ],
-            ];
-        }
-
-        // Build payment info
-        $paymentMeans = [
-            'code' => '30', // Credit transfer
-            'iban' => preg_replace('/\s+/', '', $settings['iban'] ?? ''),
-            'holder' => $settings['company_name'],
-        ];
-
-        // Payment reference (gestructureerde mededeling)
-        $paymentId = $this->generateOGM($invoice['id']);
-
-        // Document type
-        $documentType = $invoice['type'] === 'creditnota' ? 'creditnote' : 'invoice';
-
-        // Bepaal tax subtotals per percentage
-        $taxSubtotals = [];
-        foreach ($lines as $line) {
-            $rate = (float)$line['vat_percentage'];
-            $lineNet = round((float)$line['quantity'] * (float)$line['unit_price'], 2);
-            $lineVat = round($lineNet * $rate / 100, 2);
-            $key = (string)$rate;
-            if (!isset($taxSubtotals[$key])) {
-                $taxSubtotals[$key] = ['percentage' => $rate, 'taxableAmount' => 0, 'taxAmount' => 0];
-            }
-            $taxSubtotals[$key]['taxableAmount'] += $lineNet;
-            $taxSubtotals[$key]['taxAmount'] += $lineVat;
-        }
-
-        $payload = [
-            'legalEntityId' => (int)$settings['sender_id'],
-            'idempotencyGuid' => $this->generateIdempotencyKey($invoice),
-            'routing' => [
-                'eIdentifiers' => [],
-                'emails' => [$customer['email'] ?? ''],
-            ],
-            'document' => [
-                'documentType' => $documentType,
-                'invoice' => [
-                    'invoiceNumber' => $invoice['invoice_number'],
-                    'issueDate' => $invoice['issue_date'],
-                    'dueDate' => $invoice['due_date'],
-                    'invoiceCurrencyCode' => 'EUR',
-                    'accountingSupplierParty' => [
-                        'party' => [
-                            'companyName' => $settings['company_name'],
-                            'address' => [
-                                'street1' => $settings['street'],
-                                'zip' => $settings['postal_code'],
-                                'city' => $settings['city'],
-                                'country' => $settings['country_code'],
-                            ],
-                        ],
-                    ],
-                    'accountingCustomerParty' => [
-                        'party' => [
-                            'companyName' => $customer['company_name'] ?: trim(($customer['first_name'] ?? '') . ' ' . ($customer['name'] ?? '')),
-                            'address' => [
-                                'street1' => $customer['address'] ?? '',
-                                'zip' => $customer['postal_code'] ?? '',
-                                'city' => $customer['city'] ?? '',
-                                'country' => $receiverCountry,
-                            ],
-                        ],
-                    ],
-                    'invoiceLines' => $invoiceLines,
-                    'paymentMeansArray' => [$paymentMeans],
-                    'paymentTerms' => [
-                        'note' => "Betaling binnen " . $this->daysBetween($invoice['issue_date'], $invoice['due_date']) . " dagen",
-                    ],
-                    'amountIncludingVat' => (float)($invoice['total'] ?? 0),
-                    'taxSubtotals' => array_values(array_map(function ($t) use ($settings) {
-                        return [
-                            'taxableAmount' => round($t['taxableAmount'], 2),
-                            'taxAmount' => round($t['taxAmount'], 2),
-                            'percentage' => $t['percentage'],
-                            'country' => $settings['country_code'] ?? 'BE',
-                        ];
-                    }, $taxSubtotals)),
-                ],
-            ],
-        ];
-
-        // Add receiver Peppol eIdentifier if available
-        if (!empty($customer['peppol_id'])) {
-            $payload['routing']['eIdentifiers'][] = [
-                'scheme' => 'BE:EN',
-                'id' => $customer['peppol_id'],
-            ];
-        } elseif (!empty($receiverVat)) {
-            // Use VAT number as identifier
-            $scheme = $this->getPeppolScheme($receiverCountry);
-            $payload['routing']['eIdentifiers'][] = [
-                'scheme' => $scheme,
-                'id' => $receiverVat,
-            ];
-        }
-
-        // Add payment reference
-        if ($paymentId) {
-            $payload['document']['invoice']['paymentMeansArray'][0]['paymentId'] = $paymentId;
-        }
-
-        // For creditnota: add reference to original invoice
-        if ($invoice['type'] === 'creditnota') {
-            $payload['document']['invoice']['documentType'] = 'creditnote';
-        }
-
-        return $payload;
     }
 
     /**
@@ -595,18 +436,6 @@ class PeppolService extends Service
         return $response;
     }
 
-    /**
-     * Map Storecove delivery status to our peppol_status enum
-     */
-    private function mapStorecoveStatus(string $status): string
-    {
-        return match (strtolower($status)) {
-            'sent', 'sending'     => 'sent',
-            'delivered', 'received' => 'delivered',
-            'error', 'failed', 'rejected' => 'failed',
-            default => 'pending',
-        };
-    }
 
     /**
      * Log Peppol action to audit trail
@@ -652,30 +481,7 @@ class PeppolService extends Service
         return '';
     }
 
-    /**
-     * Get Peppol scheme for a country
-     */
-    private function getPeppolScheme(string $countryCode): string
-    {
-        return match (strtoupper($countryCode)) {
-            'BE' => 'BE:EN',    // Belgian Enterprise Number
-            'NL' => 'NL:KVK',   // Dutch KVK
-            'DE' => 'DE:LWID',
-            'FR' => 'FR:SIRENE',
-            'IT' => 'IT:IVA',
-            'ES' => 'ES:VAT',
-            default => 'EU:VAT',
-        };
-    }
 
-    /**
-     * Generate OGM/gestructureerde mededeling (Belgian structured payment reference)
-     * Format: +++XXX/XXXX/XXXXX+++
-     */
-    private function generateOGM(int $invoiceId): string
-    {
-        return BelgianInvoice::structuredReference($invoiceId);
-    }
 
     /**
      * Generate idempotency key to prevent duplicate submissions
@@ -685,15 +491,6 @@ class PeppolService extends Service
         return md5('garagepro_' . $invoice['id'] . '_' . $invoice['invoice_number'] . '_' . ($invoice['updated_at'] ?? ''));
     }
 
-    /**
-     * Calculate days between two dates
-     */
-    private function daysBetween(string $from, string $to): int
-    {
-        $d1 = new \DateTime($from);
-        $d2 = new \DateTime($to);
-        return max(0, (int)$d1->diff($d2)->days);
-    }
 
 
     // ── UBL / validatie / queue / lookup / inkomend (v39) ─────────────
@@ -885,19 +682,47 @@ class PeppolService extends Service
         return ['success' => true, 'status' => 'queued', 'job_id' => $jobId];
     }
 
-    /** Peppol-first check op btw-nummer (formaat + adapter-lookup). */
+    /**
+     * Peppol-first check op btw-nummer: formaat + echte SML/SMP-
+     * lookup (met cache). Netwerkfout → registered=null,
+     * source='unknown' (nooit verzonnen). Werkt ook in mock-modus:
+     * de lookup is alleen-lezen en heeft geen account nodig.
+     */
     public function lookupParticipant(string $vatNumber): array
     {
-        if ($this->accessPointName() === 'mock' || !$this->isConfigured()) {
-            $result = (new MockPeppolAccessPoint())->lookupParticipant($vatNumber);
-            $result['access_point'] = $this->accessPointName();
-            return $result;
+        try {
+            $db = Database::getInstance();
+        } catch (\Throwable) {
+            $db = null;
         }
-        // Storecove heeft geen gratis SMP-lookup in deze integratie;
-        // formaat/checksum blijft de Peppol-first check, registered=null.
-        $result = (new MockPeppolAccessPoint())->lookupParticipant($vatNumber);
-        $result['source'] = 'format_check';
-        $result['access_point'] = 'storecove';
+        $result = (new SmpLookupService($db))->lookup($vatNumber);
+        $result['access_point'] = $this->accessPointName();
+        return $result;
+    }
+
+    /**
+     * Peppol-lookup voor de klant van een factuur.
+     *
+     * @return array<string, mixed>|null null als factuur niet bestaat
+     */
+    public function lookupForInvoice(int $invoiceId): ?array
+    {
+        $invoice = Database::fetchOne(
+            'SELECT i.id, i.invoice_number, c.vat_number, c.peppol_id
+             FROM invoices i LEFT JOIN customers c ON c.id = i.customer_id
+             WHERE i.id = ? LIMIT 1',
+            [$invoiceId]
+        );
+        if (!$invoice) {
+            return null;
+        }
+        $vat = (string) ($invoice['vat_number'] ?? '');
+        if (($vat === '' || $vat === '/') && !empty($invoice['peppol_id'])) {
+            $vat = 'BE' . preg_replace('/\D/', '', (string) $invoice['peppol_id']);
+        }
+        $result = $this->lookupParticipant($vat);
+        $result['invoice_id'] = (int) $invoice['id'];
+        $result['invoice_number'] = $invoice['invoice_number'];
         return $result;
     }
 

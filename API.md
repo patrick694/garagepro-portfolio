@@ -1,6 +1,6 @@
 # GARAGEPRO — REST API Documentatie
 
-> Standalone PHP API (geen WordPress): 310 routes over 18 route-bestanden
+> Standalone PHP API (geen WordPress): 325 routes over 18 route-bestanden
 > in `routes/`, allemaal onder `/api/v1/`. Auth: JWT Bearer (1u access +
 > roterende refresh tokens), RBAC via `src/Config/Permissions.php`.
 > Database: MariaDB, schema + migraties v3–v40 in `database/`.
@@ -67,24 +67,24 @@ kan structureel aan hooguit één CODA-transactie hangen
 
 | Bestand | Module | # Routes |
 |---|---|---|
-| `routes/auth.php` | Authenticatie | 7 |
+| `routes/auth.php` | Authenticatie | 12 |
 | `routes/customers.php` | Klanten | 9 |
 | `routes/vehicles.php` | Voertuigen | 12 |
 | `routes/workorders.php` | Werkorders + Revisies | 31 |
-| `routes/invoices.php` | Facturatie | 16 |
+| `routes/invoices.php` | Facturatie | 20 |
 | `routes/suppliers.php` | Leveranciers | 26 |
 | `routes/stock.php` | Voorraad | 7 |
-| `routes/employees.php` | Personeel + Tijdregistratie | 18 |
+| `routes/employees.php` | Personeel + Tijdregistratie | 22 |
 | `routes/fleet.php` | Fleet + Car Hotel | 30 |
 | `routes/integrations.php` | Google Calendar, Sepay, Peppol | 68 |
 | `routes/coda.php` | CODA bankimport | 16 |
 | `routes/automation.php` | Automatiseringsregels | 16 |
 | `routes/portal.php` | Klantenportaal | 19 |
 | `routes/import.php` | Data import | 7 |
-| `routes/users.php` | Gebruikersbeheer | 10 |
+| `routes/users.php` | Gebruikersbeheer | 11 |
 | `routes/status.php` | Status definities | 13 |
 | `routes/migrations.php` | Schema migraties | 3 |
-| `routes/reports.php` | Rapporten | 2 |
+| `routes/reports.php` | Rapporten | 3 |
 
 ### Migratie naar WordPress REST API
 

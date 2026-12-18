@@ -18,12 +18,15 @@ interface PeppolAccessPoint
     /**
      * @param array<string, mixed> $context invoice_number, receiver_vat,
      *        receiver_endpoint (0208), storecove_payload (alleen Storecove)
-     * @return array{success: bool, document_id?: string, status?: string, error?: string}
+     * @return array{success: bool, document_id?: string, status?: string,
+     *               error?: string, payload?: array<string, mixed>,
+     *               response?: array<string, mixed>}
      */
     public function sendUbl(string $ublXml, array $context): array;
 
     /**
-     * @return array{success: bool, status?: string, error?: string}
+     * @return array{success: bool, status?: string, error?: string,
+     *               storecove_status?: string, response?: array<string, mixed>}
      *         status: queued|sent|delivered|failed
      */
     public function status(string $documentId): array;

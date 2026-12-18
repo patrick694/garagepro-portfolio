@@ -21,3 +21,7 @@ $router->post('/api/v1/planning', 'PlanningController@store');
 $router->get('/api/v1/planning/{id}', 'PlanningController@show');
 $router->put('/api/v1/planning/{id}', 'PlanningController@update');
 $router->delete('/api/v1/planning/{id}', 'PlanningController@destroy');
+$router->get('/api/v1/public/booking/slots', 'BookingController@slots');
+$router->post('/api/v1/public/booking', 'BookingController@create');
+$router->get('/api/v1/bookings', 'BookingController@index');
+$router->put('/api/v1/bookings/{id}', 'BookingController@update');

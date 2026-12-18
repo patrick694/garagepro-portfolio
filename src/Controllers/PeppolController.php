@@ -265,7 +265,22 @@ class PeppolController extends Controller
         };
     }
 
-    /** GET /api/v1/peppol/lookup?vat=BE0123456749 — Peppol-first check. */
+    /** GET /api/v1/invoices/{id}/peppol-lookup — SMP-check voor factuurklant. */
+    public function invoiceLookup(): Response
+    {
+        $this->requirePermission('peppol', 'lookup');
+        $invoiceId = (int) $this->request->getParam('id');
+        if (!$invoiceId) {
+            return $this->error('Geen factuur ID opgegeven', 'VALIDATION_ERROR', [], 422);
+        }
+        $result = $this->peppol->lookupForInvoice($invoiceId);
+        if ($result === null) {
+            return $this->notFound('Factuur niet gevonden');
+        }
+        return $this->success($result);
+    }
+
+    /** GET /api/v1/peppol/lookup?vat=BE0123456749 — Peppol-first check (SML/SMP). */
     public function lookup(): Response
     {
         $this->requirePermission('peppol', 'lookup');

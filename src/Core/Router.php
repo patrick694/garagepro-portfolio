@@ -20,6 +20,8 @@ class Router
         '/api/v1/auth/login',
         '/api/v1/auth/refresh',  // Beveiligd via refresh token (rotatie)
         '/api/v1/auth/logout',   // Idempotent, trekt refresh-family in
+        '/api/v1/auth/2fa/verify', // Beveiligd via challenge-token + TOTP/recovery
+        '/api/v1/public/',         // Anonieme betaalpagina + online boeken (rate-limited)
         '/api/v1/webhooks/',
         '/api/v1/google/callback',
         '/api/v1/notifications/process-reminders',  // Beveiligd via cron secret

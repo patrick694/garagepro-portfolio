@@ -67,6 +67,7 @@ class MigrationRunner
         'migration_v37_notifications_deleted_at.sql' => ['column', 'notifications', 'deleted_at'],
         'migration_v39_belgian_legislation.sql' => ['table', 'incoming_invoices', ''],
         'migration_v40_workorder_inspections.sql' => ['table', 'workorder_inspections', ''],
+        'migration_v41_remaining_points.sql' => ['table', 'user_two_factor', ''],
     ];
 
     public function __construct(?Logger $logger = null, ?string $migrationsDir = null)

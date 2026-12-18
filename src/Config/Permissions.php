@@ -70,6 +70,9 @@ class Permissions
         // ── Planning ───────────────────────────────────────
         'planning.*'           => ['receptie', 'monteur'],
 
+        // ── Online boekingen (staff-beheer) ────────────────
+        'booking.*'            => ['receptie'],
+
         // ── Time entries ───────────────────────────────────
         'time_entry.*'         => ['receptie', 'monteur', 'boekhouding'],
 

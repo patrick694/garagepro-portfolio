@@ -19,7 +19,7 @@ use GaragePro\Core\Response;
 class AuditLogController extends Controller
 {
     /** @var string[] */
-    public const SOURCES = ['all', 'garage_register', 'peppol', 'invoice_email'];
+    public const SOURCES = ['all', 'garage_register', 'peppol', 'invoice_email', 'security'];
 
     public function index(): Response
     {
@@ -89,6 +89,30 @@ class AuditLogController extends Controller
                     'actor' => $row['sent_to'],
                     'created_at' => $row['sent_at'],
                 ];
+            }
+        }
+        if ($source === 'all' || $source === 'security') {
+            try {
+                foreach (
+                    Database::fetchAll(
+                        "SELECT id, actor_user_id, target_user_id, action, created_at
+                     FROM security_audit_log ORDER BY id DESC LIMIT {$limit}"
+                    ) as $row
+                ) {
+                    $items[] = [
+                        'source' => 'security',
+                        'id' => (int) $row['id'],
+                        'entity_id' => $row['target_user_id'] !== null
+                            ? (int) $row['target_user_id'] : null,
+                        'action' => $row['action'],
+                        'actor' => $row['actor_user_id'] !== null
+                            ? (int) $row['actor_user_id'] : null,
+                        'created_at' => $row['created_at'],
+                    ];
+                }
+            } catch (\Throwable) {
+                // security_audit_log bestaat vanaf v41; oudere DB's
+                // geven de andere bronnen gewoon terug.
             }
         }
         usort(

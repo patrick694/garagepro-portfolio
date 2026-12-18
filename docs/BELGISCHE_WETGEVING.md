@@ -9,9 +9,9 @@ envelop: `{success, data, timestamp}` of
 
 - Peppol: `PUT /api/v1/peppol/settings` met `access_point: "mock"` +
   `is_active: 1` = Mock Access Point (deterministisch, geen netwerk).
-  `access_point: "storecove"` (default) = bestaande Storecove-integratie;
-  de UBL wordt dan óók gegenereerd/gevalideerd/gelogd, Storecove ontvangt
-  de bestaande JSON-submission. Een echt Access Point blijft vereist voor
+  `access_point: "storecove"` (default) = Storecove-integratie; sinds v41
+  ontvangt Storecove de ruwe UBL XML (`rawDocumentData`, base64) in plaats
+  van een JSON-factuur. Een echt Access Point blijft vereist voor
   productie-Peppol; er zijn geen credentials in de repo.
 - Car-Pass: `PUT /api/v1/carpass/settings` met `mock_mode: 1` +
   `is_active: 1` simuleert observatie + werkbeschrijving.
@@ -50,10 +50,12 @@ status wordt `failed` (retry mogelijk). Conceptfacturen kunnen niet
 verstuurd worden.
 
 Lookup-response: `{vat_number, format_valid, enterprise_number,
-endpoint_scheme:"0208", endpoint_id, registered:null, source,
-access_point, errors[]}`. `registered` is `null` omdat een echte
-SMP-lookup een Access Point vereist; formaat + mod97-checksum worden
-altijd gecontroleerd.
+endpoint_scheme:"0208", endpoint_id, registered, source, smp_url,
+access_point, errors[]}`. Sinds v41 is dit een echte SML/SMP-lookup
+(met cache): `registered:true/false` met `source:"smp"|"cache"`, of
+`registered:null` met `source:"unknown"` bij netwerkfout en
+`source:"format_check"` bij een ongeldig btw-nummer. Zie
+`docs/RESTERENDE_PUNTEN.md`.
 
 Inkomend: body is ruwe XML (`Content-Type: application/xml`) of JSON
 `{"xml": "..."}`. Response 201 `{duplicate:false, incoming:{...}}`;
@@ -137,9 +139,9 @@ Nieuw: `GET /api/v1/audit-log?source=all|garage_register|peppol|
 invoice_email&limit=100` (admin) → genormaliseerde
 `{items[{source, id, entity_id, action, actor, created_at}], total}`.
 
-Niet gedaan (bewust): 2FA TOTP — raakt de volledige auth-flow en
-hoort in een aparte ronde; echte SMP-lookup en QR-afbeelding vereisen
-een Access Point resp. een QR-library (payload is er wel).
+Niet gedaan (bewust): QR-afbeelding vereist een QR-library (payload
+is er wel). 2FA TOTP en echte SMP-lookup zijn in v41 gedaan; zie
+`docs/RESTERENDE_PUNTEN.md`.
 
 ## Werkbon-sync (integratie frontend/backend, v40)
 

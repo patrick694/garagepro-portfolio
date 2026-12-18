@@ -1,0 +1,124 @@
+<?php
+
+declare(strict_types=1);
+
+namespace GaragePro\Controllers;
+
+use GaragePro\Core\Controller;
+use GaragePro\Core\Database;
+use GaragePro\Core\Response;
+use GaragePro\Services\PaymentLinkService;
+use GaragePro\Utils\RateLimiter;
+use GaragePro\Utils\SecurityHelper;
+
+/**
+ * PublicPaymentController — anonieme betaalpagina (v41).
+ *
+ *   POST   /api/v1/invoices/{id}/payment-link  (auth) {ttl_days?}
+ *          → {url, token, token_expires_at} (nieuwe link trekt oude in)
+ *   DELETE /api/v1/invoices/{id}/payment-link  (auth) → {revoked: true}
+ *   GET    /api/v1/public/payment/{token}      (publiek, rate-limited)
+ *          → minimale factuurinfo, geen klant-PII
+ */
+class PublicPaymentController extends Controller
+{
+    private function service(): PaymentLinkService
+    {
+        return new PaymentLinkService(Database::getInstance());
+    }
+
+    public function createLink(): Response
+    {
+        $auth = $this->requirePermission('invoice', 'update');
+        $invoiceId = (int) $this->getRequest()->getParam('id');
+        $data = $this->getRequest()->getJson();
+        if ($unknownError = $this->unknownFieldsError($data, ['ttl_days'])) {
+            return $unknownError;
+        }
+        $ttlDays = PaymentLinkService::DEFAULT_TTL_DAYS;
+        if (array_key_exists('ttl_days', $data)) {
+            if (
+                !is_int($data['ttl_days']) || $data['ttl_days'] < 1
+                || $data['ttl_days'] > PaymentLinkService::MAX_TTL_DAYS
+            ) {
+                return $this->error(
+                    'ttl_days moet een geheel getal tussen 1 en '
+                    . PaymentLinkService::MAX_TTL_DAYS . ' zijn',
+                    'VALIDATION_ERROR',
+                    [],
+                    422
+                );
+            }
+            $ttlDays = $data['ttl_days'];
+        }
+        $invoice = Database::fetchOne(
+            'SELECT id, payment_status FROM invoices WHERE id = ? AND deleted_at IS NULL LIMIT 1',
+            [$invoiceId]
+        );
+        if (!$invoice) {
+            return $this->notFound('Factuur niet gevonden');
+        }
+        if (($invoice['payment_status'] ?? '') === 'concept') {
+            return $this->error(
+                'Een conceptfactuur heeft nog geen betaallink; geef de factuur eerst uit',
+                'VALIDATION_ERROR',
+                [],
+                422
+            );
+        }
+        $link = $this->service()->create($invoiceId, (int) $auth['user_id'], $ttlDays);
+        return $this->success([
+            'url' => '/betaal/' . $link['token'],
+            'token' => $link['token'],
+            'token_expires_at' => $link['expires_at'],
+        ], 201);
+    }
+
+    public function revokeLink(): Response
+    {
+        $this->requirePermission('invoice', 'update');
+        $invoiceId = (int) $this->getRequest()->getParam('id');
+        $invoice = Database::fetchOne(
+            'SELECT id FROM invoices WHERE id = ? AND deleted_at IS NULL LIMIT 1',
+            [$invoiceId]
+        );
+        if (!$invoice) {
+            return $this->notFound('Factuur niet gevonden');
+        }
+        $revoked = $this->service()->revoke($invoiceId);
+        return $this->success(['revoked' => true, 'revoked_count' => $revoked]);
+    }
+
+    /** GET /api/v1/public/payment/{token} — anoniem, minimale info. */
+    public function show(): Response
+    {
+        $ip = SecurityHelper::getClientIp();
+        [$allowed, , $retryAfter] = RateLimiter::check("public-payment:{$ip}", 60, 300);
+        if (!$allowed) {
+            return $this->error(
+                'Te veel verzoeken. Probeer later opnieuw.',
+                'RATE_LIMITED',
+                ['retry_after' => $retryAfter],
+                429
+            )->setHeader('Retry-After', (string) $retryAfter);
+        }
+        $token = (string) $this->getRequest()->getParam('token');
+        $invoiceId = $this->service()->resolve($token);
+        if ($invoiceId === null) {
+            return $this->notFound('Betaallink niet gevonden of verlopen');
+        }
+        $invoice = Database::fetchOne(
+            'SELECT id, invoice_number, total, payment_status, due_date,
+                    structured_reference
+             FROM invoices WHERE id = ? AND deleted_at IS NULL LIMIT 1',
+            [$invoiceId]
+        );
+        if (!$invoice) {
+            return $this->notFound('Betaallink niet gevonden of verlopen');
+        }
+        $company = Database::fetchOne(
+            'SELECT company_name, iban, bic FROM company_settings WHERE id = 1'
+        ) ?: [];
+        return $this->success(PaymentLinkService::publicPayload($invoice, $company));
+    }
+}
