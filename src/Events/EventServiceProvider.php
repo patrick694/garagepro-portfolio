@@ -72,7 +72,7 @@ class EventServiceProvider
                 } catch (\Exception $e) {
                     $this->logger->error('Event listener failed: update last_visit', [
                         'error' => $e->getMessage(),
-                        'customer_id' => $data['customer_id'] ?? null,
+                        'customer_id' => $data['customer_id'],
                     ]);
                 }
             }

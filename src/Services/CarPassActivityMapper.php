@@ -115,7 +115,7 @@ class CarPassActivityMapper
 
         foreach (self::KEYWORD_MAP as $keyword => [$main, $sub, $label]) {
             if (in_array($keyword, $tokens, true) || str_contains(mb_strtolower($description), $keyword)) {
-                if (!isset($scores[$main]) || $scores[$main]['score'] < 1) {
+                if (!isset($scores[$main])) {
                     $scores[$main] = ['sub' => $sub, 'label' => $label, 'score' => 1];
                 }
             }

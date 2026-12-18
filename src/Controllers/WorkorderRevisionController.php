@@ -287,7 +287,7 @@ class WorkorderRevisionController extends Controller
     {
         try {
             $user = $this->requirePermission('workorder', 'update');
-            $data = $this->getRequest()->getJson() ?? [];
+            $data = $this->getRequest()->getJson();
             $db   = $this->db();
 
             $stmt = $db->prepare('SELECT id, status, workorder_id, to_status FROM ' . self::TABLE . ' WHERE id = ?');
@@ -338,7 +338,7 @@ class WorkorderRevisionController extends Controller
     {
         try {
             $user = $this->requirePermission('workorder', 'update');
-            $data = $this->getRequest()->getJson() ?? [];
+            $data = $this->getRequest()->getJson();
             $db   = $this->db();
 
             $stmt = $db->prepare('SELECT id, status, workorder_id, from_status FROM ' . self::TABLE . ' WHERE id = ?');

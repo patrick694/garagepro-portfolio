@@ -49,7 +49,7 @@ class AutomationService
                    AND due_date < CURDATE()
                    AND deleted_at IS NULL"
             );
-            $stats['marked'] = $result ? $result->rowCount() : 0;
+            $stats['marked'] = $result->rowCount();
 
             if ($stats['marked'] > 0) {
                 $this->logger->info("Facturen als vervallen gemarkeerd", ['count' => $stats['marked']]);
@@ -189,7 +189,7 @@ class AutomationService
                    AND auto_renewal = 0
                    AND end_date < CURDATE()"
             );
-            $stats['expired'] = $expiredResult ? $expiredResult->rowCount() : 0;
+            $stats['expired'] = $expiredResult->rowCount();
 
             // 2c) Auto-renewal: vernieuw contract met dezelfde periode
             $renewableContracts = Database::fetchAll("
@@ -333,7 +333,7 @@ class AutomationService
     public function processBackup(): array
     {
         $stats = ['success' => false, 'filename' => '', 'size' => 0, 'errors' => 0, 'cleaned' => 0];
-        $defaultsFile = null;
+        $defaultsFile = '';
 
         try {
             $backupDir = dirname(__DIR__, 2) . '/backups';
@@ -352,10 +352,11 @@ class AutomationService
             $dbPass = $config->get('database.password', '');
 
             // Write temporary defaults file to avoid password in process list (ps aux)
-            $defaultsFile = tempnam(sys_get_temp_dir(), 'gp_backup_');
-            if ($defaultsFile === false) {
+            $tmpDefaults = tempnam(sys_get_temp_dir(), 'gp_backup_');
+            if ($tmpDefaults === false) {
                 throw new \RuntimeException('Kan geen tijdelijk bestand aanmaken voor backup');
             }
+            $defaultsFile = $tmpDefaults;
             file_put_contents($defaultsFile, "[mysqldump]\nuser={$dbUser}\npassword={$dbPass}\nhost={$dbHost}\n");
             chmod($defaultsFile, 0600);
 
@@ -458,10 +459,6 @@ class AutomationService
                 }
             }
         } catch (\Exception $e) {
-            // Zorg dat defaults file altijd opgeruimd wordt
-            if ($defaultsFile && file_exists($defaultsFile)) {
-                @unlink($defaultsFile);
-            }
             $stats['errors']++;
             $this->logger->error("processBackup fout", ['error' => $e->getMessage()]);
         }
@@ -493,7 +490,7 @@ class AutomationService
                    AND recipient_email != 'anonymized@retention'
                    AND recipient_email != 'gdpr-erased@removed'"
             );
-            $stats['anonymized']['notifications_log'] = $result ? $result->rowCount() : 0;
+            $stats['anonymized']['notifications_log'] = $result->rowCount();
         } catch (\Exception $e) {
             $stats['errors']++;
             $this->logger->error("GDPR anonimisatie fout", ['table' => 'notifications_log', 'error' => $e->getMessage()]);
@@ -508,7 +505,7 @@ class AutomationService
                  WHERE created_at < DATE_SUB(CURDATE(), INTERVAL 6 MONTH)
                    AND ip_address != '0.0.0.0'"
             );
-            $stats['anonymized']['customer_portal_log'] = $result ? $result->rowCount() : 0;
+            $stats['anonymized']['customer_portal_log'] = $result->rowCount();
         } catch (\Exception $e) {
             $stats['errors']++;
             $this->logger->error("GDPR anonimisatie fout", ['table' => 'customer_portal_log', 'error' => $e->getMessage()]);
@@ -531,7 +528,7 @@ class AutomationService
                 $result = Database::execute(
                     "DELETE FROM `{$table}` WHERE `{$column}` < DATE_SUB(CURDATE(), INTERVAL 12 MONTH)"
                 );
-                $count = $result ? $result->rowCount() : 0;
+                $count = $result->rowCount();
                 $stats['deleted'][$table] = $count;
 
                 if ($count > 0) {
