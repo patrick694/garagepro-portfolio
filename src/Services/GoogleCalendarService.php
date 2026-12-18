@@ -15,7 +15,7 @@ use GaragePro\Core\Service;
 /**
  * GoogleCalendarService — handles OAuth2 and calendar sync
  *
- * Google Cloud Project: garagepro-487414 (1068389135817)
+ * Google Cloud Project: your-google-project (000000000000)
  *
  * Workflow:
  * 1. User clicks "Koppel Google Agenda" → redirected to Google OAuth2

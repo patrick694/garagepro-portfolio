@@ -60,7 +60,7 @@ echo ""
 # Google OAuth opmerking
 echo -e "${COLOR_YELLOW}# ── Google OAuth ─────────────────────────────────────────────────${COLOR_RESET}"
 echo -e "${COLOR_YELLOW}# Genereer nieuwe credentials via: https://console.cloud.google.com${COLOR_RESET}"
-echo -e "${COLOR_YELLOW}# Project: garagepro-487414${COLOR_RESET}"
+echo -e "${COLOR_YELLOW}# Project: your-google-project${COLOR_RESET}"
 echo -e "${COLOR_YELLOW}# APIs & Services → Credentials → OAuth 2.0 Client IDs${COLOR_RESET}"
 echo ""
 

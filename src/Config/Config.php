@@ -125,8 +125,8 @@ class Config
         // Google Cloud
         $appUrl = $_ENV['APP_URL'] ?? 'https://garagepro.local';
         $this->config['google'] = [
-            'project_id' => $_ENV['GOOGLE_PROJECT_ID'] ?? 'garagepro-487414',
-            'project_number' => $_ENV['GOOGLE_PROJECT_NUMBER'] ?? '1068389135817',
+            'project_id' => $_ENV['GOOGLE_PROJECT_ID'] ?? 'your-google-project',
+            'project_number' => $_ENV['GOOGLE_PROJECT_NUMBER'] ?? '000000000000',
             'client_id' => $_ENV['GOOGLE_CLIENT_ID'] ?? '',
             'client_secret' => $_ENV['GOOGLE_CLIENT_SECRET'] ?? '',
             'redirect_uri' => $_ENV['GOOGLE_REDIRECT_URI']
