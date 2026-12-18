@@ -41,7 +41,7 @@ jobs:
         run: vendor/bin/phpunit --testdox --no-coverage
 
       - name: PHPStan statische analyse
-        run: vendor/bin/phpstan analyse src --level=5 --no-progress
+        run: vendor/bin/phpstan analyse src --level=6 --no-progress
 
       - name: PHP_CodeSniffer
         run: vendor/bin/phpcs src --standard=PSR12 --warning-severity=0 --extensions=php --ignore=vendor
