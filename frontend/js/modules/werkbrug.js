@@ -94,7 +94,7 @@ export function brugGoS1() {
   const emps = DATA.personeel || [];
   grid.innerHTML = emps.length ? emps.map(p => {
     const nm = p.name || [p.first_name, p.last_name].filter(Boolean).join(' ') || '#'+p.id;
-    return `<button onclick="brugSelectEmp(${p.id},'${nm.replace(/'/g,"&#39;")}')" style="background:#1a1a1e;border:2px solid #3a3a3e;border-radius:14px;padding:30px 20px;font-size:22px;font-weight:800;color:#e8e0cc;cursor:pointer;transition:all .15s;width:100%" onmouseover="this.style.borderColor='#D4AF37';this.style.background='#25251a'" onmouseout="this.style.borderColor='#3a3a3e';this.style.background='#1a1a1e'">${esc(nm)}</button>`;
+    return `<button onclick="brugSelectEmp(${p.id})" style="background:#1a1a1e;border:2px solid #3a3a3e;border-radius:14px;padding:30px 20px;font-size:22px;font-weight:800;color:#e8e0cc;cursor:pointer;transition:all .15s;width:100%" onmouseover="this.style.borderColor='#D4AF37';this.style.background='#25251a'" onmouseout="this.style.borderColor='#3a3a3e';this.style.background='#1a1a1e'">${esc(nm)}</button>`;
   }).join('') : '<div style="color:#555;font-size:16px;padding:40px;text-align:center">Geen medewerkers gevonden &mdash; herlaad de pagina</div>';
   document.getElementById('brug-s0').style.display = 'none';
   document.getElementById('brug-s1').style.display = 'flex';
@@ -103,7 +103,9 @@ export function brugGoS1() {
 }
 
 export function brugSelectEmp(id, name) {
-  brugEmpId = id; brugEmpName = String(name).trim();
+  const emp = (DATA.personeel || []).find(p => p.id == id);
+  brugEmpId = id;
+  brugEmpName = String(name || (emp ? [emp.first_name, emp.name].filter(Boolean).join(' ') : '') || ('#' + id)).trim();
   document.getElementById('brug-emp-label').textContent = brugEmpName;
   brugGoS2();
 }

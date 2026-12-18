@@ -82,6 +82,22 @@ export async function apiFetchMeta(endpoint, params = '') {
   } catch (e) { return { data: [], meta: {} }; }
 }
 
+export async function fetchAll(endpoint) {
+  const first = await apiFetchMeta(endpoint, '?per_page=100&page=1');
+  if (!first?.data) return { data: { items: [] } };
+  const items0 = first.data.items || first.data.data || [];
+  const total = first.data.total ?? items0.length;
+  const pages = Math.ceil(total / 100);
+  if (pages <= 1) return { data: { items: items0, total } };
+  const rest = await Promise.all(
+    Array.from({ length: pages - 1 }, (_, i) =>
+      apiFetchMeta(endpoint, `?per_page=100&page=${i + 2}`))
+  );
+  const all = [...items0];
+  rest.forEach(r => { const it = r?.data?.items || r?.data?.data; if (it) all.push(...it); });
+  return { data: { items: all, total } };
+}
+
 export async function fetchAllVehicles() {
   const first = await apiFetchMeta('vehicles', '?per_page=100&page=1');
   if (!first?.data) return [];

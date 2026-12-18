@@ -162,7 +162,7 @@ async function renderInstGebruikers() {
 export function openNewGebruiker() {
   ['ngb-name','ngb-email','ngb-pass'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('ngb-pass').placeholder = 'Min. 8 tekens';
-  document.getElementById('ngb-role').value = 'medewerker';
+  document.getElementById('ngb-role').value = 'monteur';
   document.getElementById('ngb-active').checked = true;
   document.getElementById('ngb-err').style.display = 'none';
   const btn = document.getElementById('ngb-btn');
@@ -200,7 +200,7 @@ export function openEditGebruiker(id) {
     document.getElementById('ngb-email').value = u.email || '';
     document.getElementById('ngb-pass').value  = '';
     document.getElementById('ngb-pass').placeholder = 'Leeg = wachtwoord ongewijzigd';
-    document.getElementById('ngb-role').value  = u.role  || 'medewerker';
+    document.getElementById('ngb-role').value  = u.role  || 'monteur';
     document.getElementById('ngb-active').checked = !!u.is_active;
   }
   document.querySelector('#mo-new-gebruiker .modal-hdr span').textContent = 'Gebruiker bewerken';
@@ -242,7 +242,7 @@ async function renderInstFacturatie() {
   el.innerHTML = '<div style="text-align:center;padding:40px"><div class="spin" style="margin:0 auto 10px"></div>Laden\u2026</div>';
   const r = await apiFetchMeta('settings');
   const s = r.data || {};
-  const vatVal = parseInt(s.default_vat_rate) || 21;
+  const vatVal = Number.isNaN(parseInt(s.default_vat_rate)) ? 21 : parseInt(s.default_vat_rate);
   el.innerHTML = `
     <div class="sec" style="font-size:15px;margin-bottom:16px">Facturatie &amp; BTW</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px">
@@ -370,7 +370,7 @@ async function renderInstAutomatie() {
   const health = data.cron_health || {};
   const summary = data.summary || {};
   const taskDefs = [
-    ['keuring_reminder','\ud83d\udd14','Keuring Herinneringen','automation/overdue-invoices'],
+    ['keuring_reminder','\ud83d\udd14','Keuring Herinneringen','automation/keuring-reminders'],
     ['invoice_overdue_reminder','\ud83d\udcb6','Vervallen Facturen','automation/overdue-invoices'],
     ['contract_expiry_warning','\ud83d\udccb','Contract Verloop','automation/contract-expiry'],
     ['low_stock_alert','\ud83d\udce6','Lage Voorraad Alert','automation/low-stock'],
@@ -491,7 +491,7 @@ async function renderInstIntegraties() {
         peppolActions)}
       ${integCard('\ud83c\udfe6','CODA (Bankimport)', true,
         `Auto-match: ${codaAuto ? 'Ja' : 'Nee'} \u00b7 Standaard IBAN: ${codaIban}`,
-        `<button class="btn-g" style="font-size:11px" onclick="openCodaSettings()">Instellingen</button><button class="btn-g" style="font-size:11px" onclick="show('coda',null)">Open CODA</button>`)}
+        `<button class="btn-g" style="font-size:11px" onclick="openCodaSettings()">Instellingen</button><button class="btn-g" style="font-size:11px" onclick="show('kasboek',null)">Open CODA</button>`)}
       ${integCard('\ud83d\ude97','DIV (Voertuiginschrijving)', divActive,
         div.webdiv_username ? `Gebruiker: ${div.webdiv_username} \u00b7 KBO: ${div.enterprise_number||'\u2014'} \u00b7 Paswoord: ${div.has_password?'\u2713 Ingesteld':'Niet ingesteld'}` : 'WebDIV portaal voor inschrijving van voertuigen',
         divActions)}

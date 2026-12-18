@@ -86,7 +86,7 @@ export function renderPlanning() {
         const pdH = p.start_time ? parseInt(p.start_time.split(':')[0]) : (pd.getHours() || 9);
         return pd.getDate() === d.getDate() && pd.getMonth() === d.getMonth() && pdH === h;
       });
-      const cellDateStr = d.toISOString().slice(0,10);
+      const cellDateStr = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
       let cellContent = '';
       cellItems.forEach(p => {
         const pal = palettes[(weekItems.indexOf(p)) % palettes.length];

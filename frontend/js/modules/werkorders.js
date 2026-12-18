@@ -148,7 +148,7 @@ export async function openWO(id) {
         <td style="font-size:12px">${esc(l.description||'—')}</td>
         <td style="text-align:center">${parseFloat(l.quantity||1).toFixed(2)}</td>
         <td style="text-align:right">${fmtEur(l.unit_price)}</td>
-        <td style="text-align:center;color:#777">${parseFloat(l.vat_percentage||21).toFixed(0)}%</td>
+        <td style="text-align:center;color:#777">${parseFloat(l.vat_percentage ?? 21).toFixed(0)}%</td>
         <td style="text-align:right;font-weight:700;color:${l.from_stock?'#a3e635':'inherit'}">${fmtEur(l.total)}</td>
       </tr>`).join('')}
     </tbody><tfoot>
@@ -195,7 +195,7 @@ export async function saveWoLijn(woId) {
 
   const qty   = parseFloat(document.getElementById('wl-qty').value) || 1;
   const price = parseFloat(document.getElementById('wl-price').value) || 0;
-  const vat   = parseFloat(document.getElementById('wl-vat').value) || 21;
+  const vatRaw = parseFloat(document.getElementById('wl-vat').value); const vat = Number.isNaN(vatRaw) ? 21 : vatRaw;
   if (qty <= 0) { errEl.textContent = 'Aantal moet groter dan 0 zijn'; errEl.style.display = 'block'; return; }
   if (price < 0) { errEl.textContent = 'Prijs mag niet negatief zijn'; errEl.style.display = 'block'; return; }
   if (vat < 0 || vat > 100) { errEl.textContent = 'BTW moet tussen 0 en 100 liggen'; errEl.style.display = 'block'; return; }

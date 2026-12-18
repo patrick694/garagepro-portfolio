@@ -88,7 +88,7 @@ export async function openFactuurDetail(id) {
             <td>${esc(l.description||'\u2014')}</td>
             <td style="text-align:right">${parseFloat(l.quantity||1).toFixed(2)}</td>
             <td style="text-align:right">${fmtEur(l.unit_price)}</td>
-            <td style="text-align:right;color:#777">${parseFloat(l.vat_percentage||21).toFixed(0)}%</td>
+            <td style="text-align:right;color:#777">${parseFloat(l.vat_percentage ?? 21).toFixed(0)}%</td>
             <td style="text-align:right;font-weight:600">${fmtEur(l.total)}</td>
           </tr>`).join('') : '<tr><td colspan="5" style="text-align:center;color:#555;padding:16px">Geen factuurlijnen</td></tr>'}
         </tbody>

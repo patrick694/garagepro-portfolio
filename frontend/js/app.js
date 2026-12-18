@@ -10,7 +10,7 @@ import {
   setAllWO, setAllKlanten, setAllFacturen,
   setAllLeveranciers, setAllBestellingen,
 } from './state.js';
-import { apiFetchMeta, fetchAllVehicles } from './api.js';
+import { apiFetchMeta, fetchAll, fetchAllVehicles } from './api.js';
 import { checkAuth, doLogin, doLogout } from './auth.js';
 import { show, openModal, closeModal, globalSearch } from './ui.js';
 import {
@@ -124,21 +124,21 @@ export async function initApp() {
     voorraadResp, grResp, persResp, planResp, vcResp,
     conResp, fleetResp, tijdResp, chResp, voertuigenResp,
   ] = await Promise.all([
-    apiFetchMeta('workorders',           '?per_page=200'),
-    apiFetchMeta('customers',            '?per_page=500'),
-    apiFetchMeta('invoices',             '?per_page=200'),
-    apiFetchMeta('cashbook',             '?per_page=200'),
-    apiFetchMeta('suppliers',            '?per_page=300'),
-    apiFetchMeta('orders',               '?per_page=200'),
-    apiFetchMeta('stock',                '?per_page=200'),
-    apiFetchMeta('garage-register',      '?per_page=200'),
-    apiFetchMeta('employees',            '?per_page=50'),
-    apiFetchMeta('planning',             '?per_page=200'),
-    apiFetchMeta('replacement-vehicles', '?per_page=50'),
-    apiFetchMeta('contracts',            '?per_page=200'),
-    apiFetchMeta('fleet',                '?per_page=200'),
-    apiFetchMeta('time-entries',         '?per_page=200'),
-    apiFetchMeta('car-hotel',            '?per_page=100'),
+    fetchAll('workorders'),
+    fetchAll('customers'),
+    fetchAll('invoices'),
+    fetchAll('cashbook'),
+    fetchAll('suppliers'),
+    fetchAll('orders'),
+    fetchAll('stock'),
+    fetchAll('garage-register'),
+    fetchAll('employees'),
+    fetchAll('planning'),
+    fetchAll('replacement-vehicles'),
+    fetchAll('contracts'),
+    fetchAll('fleet'),
+    fetchAll('time-entries'),
+    fetchAll('car-hotel'),
     fetchAllVehicles(),
   ]);
 

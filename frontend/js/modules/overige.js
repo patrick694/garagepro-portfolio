@@ -190,7 +190,7 @@ export async function saveNewArtikel() {
     minimum_quantity: parseFloat(document.getElementById('nar-min').value) || 0,
     purchase_price:   parseFloat(document.getElementById('nar-inkoop').value) || undefined,
     sell_price:       parseFloat(document.getElementById('nar-verkoop').value) || undefined,
-    vat_percentage:   parseInt(document.getElementById('nar-btw').value) || 21,
+    vat_percentage:   (() => { const v = parseInt(document.getElementById('nar-btw').value); return Number.isNaN(v) ? 21 : v; })(),
     location:         document.getElementById('nar-loc').value.trim() || undefined,
   };
   if (levId) payload.supplier_id = parseInt(levId);
@@ -551,7 +551,7 @@ export function renderPersoneel() {
     <div class="card" style="padding:16px">
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
         <div style="width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;${avatarColor(i)}">${initials(p.name||p.first_name)}</div>
-        <div><div style="font-weight:700;font-size:13px;color:#e8e0cc">${esc(p.name || [p.first_name,p.last_name].filter(Boolean).join(' '))}</div><div style="font-size:11px;color:#666">${esc(p.role||p.job_title||'Medewerker')}</div></div>
+        <div><div style="font-weight:700;font-size:13px;color:#e8e0cc">${esc([p.first_name, p.name].filter(Boolean).join(' ') || p.name || '')}</div><div style="font-size:11px;color:#666">${esc(p.role||p.job_title||'Medewerker')}</div></div>
       </div>
       ${p.email ? `<div style="font-size:11px;color:#777;margin-bottom:4px">${esc(p.email)}</div>` : ''}
       ${p.phone ? `<div style="font-size:11px;color:#777;margin-bottom:4px">${esc(p.phone)}</div>` : ''}
