@@ -9,6 +9,7 @@ use Google\Service\Gmail as GoogleGmail;
 use Google\Service\Gmail\Message as GmailMessage;
 use Google\Service\Calendar as GoogleCalendar;
 use GaragePro\Config\Config;
+use GaragePro\Utils\Crypto;
 use GaragePro\Core\Database;
 use GaragePro\Core\Service;
 
@@ -55,6 +56,8 @@ class GmailService extends Service
         if (!$row) {
             return false;
         }
+        $row['access_token'] = Crypto::decrypt($row['access_token']);
+        $row['refresh_token'] = Crypto::decrypt($row['refresh_token']);
 
         $this->client->setAccessToken([
             'access_token'  => $row['access_token'],
@@ -83,7 +86,7 @@ class GmailService extends Service
                 "UPDATE google_calendar_tokens
                  SET access_token = ?, expires_at = ?, updated_at = NOW()
                  WHERE user_id = ?",
-                [$newToken['access_token'], $expiresAt, $userId]
+                [Crypto::encrypt($newToken['access_token']), $expiresAt, $userId]
             );
         }
 
@@ -108,6 +111,8 @@ class GmailService extends Service
         if (!$row) {
             return false;
         }
+        $row['access_token'] = Crypto::decrypt($row['access_token']);
+        $row['refresh_token'] = Crypto::decrypt($row['refresh_token']);
 
         return str_contains($row['scope'] ?? '', 'gmail.send');
     }

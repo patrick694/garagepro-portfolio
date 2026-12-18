@@ -37,7 +37,7 @@ class QuotePortalService extends Service
     private const PASSWORD_LENGTH = 12;
 
     /** Portaal URL basis */
-    private const PORTAL_URL = 'https://garagepro.local/garagepro/portaal/';
+    private function portalUrl(): string { return rtrim($_ENV['APP_URL'] ?? 'http://127.0.0.1:8099', '/') . '/app/portaal/'; }
 
     public function __construct()
     {
@@ -297,7 +297,7 @@ class QuotePortalService extends Service
 
     private function buildNewAccountPlainEmail(string $klantNaam, string $invoiceNumber, string $totalAmount, string $email, string $tempPassword, string $bedrijfNaam): string
     {
-        $portalUrl = self::PORTAL_URL;
+        $portalUrl = $this->portalUrl();
         return "Geachte {$klantNaam},\n\n"
             . "Er staat een nieuwe offerte voor u klaar in ons klantenportaal.\n\n"
             . "OFFERTE DETAILS\n"
@@ -319,7 +319,7 @@ class QuotePortalService extends Service
 
     private function buildNewAccountHtmlEmail(string $klantNaam, string $invoiceNumber, string $totalAmount, string $email, string $tempPassword, string $bedrijfNaam, ?array $bedrijf): string
     {
-        $portalUrl = self::PORTAL_URL;
+        $portalUrl = $this->portalUrl();
         $adres = trim(($bedrijf['address'] ?? '') . ', ' . ($bedrijf['postal_code'] ?? '') . ' ' . ($bedrijf['city'] ?? ''), ', ');
         $tel = htmlspecialchars($bedrijf['phone'] ?? '', ENT_QUOTES, 'UTF-8');
         $mail = htmlspecialchars($bedrijf['email'] ?? '', ENT_QUOTES, 'UTF-8');
@@ -370,7 +370,7 @@ class QuotePortalService extends Service
 
     private function buildExistingAccountPlainEmail(string $klantNaam, string $invoiceNumber, string $totalAmount, string $bedrijfNaam): string
     {
-        $portalUrl = self::PORTAL_URL;
+        $portalUrl = $this->portalUrl();
         return "Geachte {$klantNaam},\n\n"
             . "Er staat een nieuwe offerte voor u klaar in ons klantenportaal.\n\n"
             . "OFFERTE DETAILS\n"
@@ -385,7 +385,7 @@ class QuotePortalService extends Service
 
     private function buildExistingAccountHtmlEmail(string $klantNaam, string $invoiceNumber, string $totalAmount, string $bedrijfNaam, ?array $bedrijf): string
     {
-        $portalUrl = self::PORTAL_URL;
+        $portalUrl = $this->portalUrl();
         $adres = trim(($bedrijf['address'] ?? '') . ', ' . ($bedrijf['postal_code'] ?? '') . ' ' . ($bedrijf['city'] ?? ''), ', ');
         $tel = htmlspecialchars($bedrijf['phone'] ?? '', ENT_QUOTES, 'UTF-8');
         $mail = htmlspecialchars($bedrijf['email'] ?? '', ENT_QUOTES, 'UTF-8');

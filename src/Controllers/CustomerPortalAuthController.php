@@ -102,8 +102,8 @@ class CustomerPortalAuthController extends Controller
             }
 
             $account = Database::fetchOne(
-                'SELECT * FROM customer_portal_accounts WHERE invite_token = ? AND invite_expires > NOW() LIMIT 1',
-                [$token]
+                'SELECT * FROM customer_portal_accounts WHERE invite_token IN (?, ?) AND invite_expires > NOW() LIMIT 1',
+                 [hash('sha256', $token), $token]
             );
 
             if (!$account) {
@@ -153,11 +153,11 @@ class CustomerPortalAuthController extends Controller
                 $resetToken = bin2hex(random_bytes(32));
                 Database::execute(
                     'UPDATE customer_portal_accounts SET reset_token = ?, reset_expires = DATE_ADD(NOW(), INTERVAL 1 HOUR) WHERE id = ?',
-                    [$resetToken, $account['id']]
+                    [hash('sha256', $resetToken), $account['id']]
                 );
 
                 // Build reset link
-                $resetLink = "https://garagepro.local/garagepro/portaal/?reset={$resetToken}";
+                $resetLink = rtrim($_ENV['APP_URL'] ?? 'http://127.0.0.1:8099', '/') . "/app/portaal/?reset={$resetToken}";
 
                 // Klantweergavenaam
                 $klantNaam = $account['company_name'] ?: trim(($account['first_name'] ?? '') . ' ' . ($account['customer_name'] ?? ''));
@@ -217,8 +217,8 @@ class CustomerPortalAuthController extends Controller
             }
 
             $account = Database::fetchOne(
-                'SELECT * FROM customer_portal_accounts WHERE reset_token = ? AND reset_expires > NOW() LIMIT 1',
-                [$token]
+                'SELECT * FROM customer_portal_accounts WHERE reset_token IN (?, ?) AND reset_expires > NOW() LIMIT 1',
+                 [hash('sha256', $token), $token]
             );
 
             if (!$account) {

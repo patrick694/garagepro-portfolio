@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace GaragePro\Services;
 
 use GaragePro\Core\Database;
+use GaragePro\Utils\Crypto;
 use GaragePro\Core\Service;
 use GaragePro\Services\CarPassActivityMapper;
 
@@ -53,6 +54,9 @@ class CarPassService extends Service
             $this->settings = Database::fetchOne(
                 "SELECT * FROM carpass_settings WHERE id = 1"
             ) ?: [];
+            if (!empty($this->settings['password'])) {
+                $this->settings['password'] = Crypto::decrypt($this->settings['password']);
+            }
         }
         return $this->settings;
     }
@@ -72,7 +76,7 @@ class CarPassService extends Service
         foreach ($data as $key => $value) {
             if (in_array($key, $allowed, true)) {
                 $sets[] = "{$key} = ?";
-                $params[] = $value;
+                $params[] = $key === 'password' ? Crypto::encrypt((string) $value) : $value;
             }
         }
 

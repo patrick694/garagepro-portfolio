@@ -9,6 +9,7 @@ use Google\Service\Calendar as GoogleCalendar;
 use Google\Service\Calendar\Event as GoogleEvent;
 use Google\Service\Calendar\EventDateTime;
 use GaragePro\Config\Config;
+use GaragePro\Utils\Crypto;
 use GaragePro\Core\Database;
 use GaragePro\Core\Service;
 
@@ -144,8 +145,8 @@ class GoogleCalendarService extends Service
 
         Database::execute($sql, [
             $userId,
-            $token['access_token'],
-            $token['refresh_token'] ?? '',
+            Crypto::encrypt($token['access_token']),
+            Crypto::encrypt($token['refresh_token'] ?? ''),
             $token['token_type'] ?? 'Bearer',
             $expiresAt,
             $token['scope'] ?? '',
@@ -168,6 +169,8 @@ class GoogleCalendarService extends Service
         if (!$row) {
             return false;
         }
+        $row['access_token'] = Crypto::decrypt($row['access_token']);
+        $row['refresh_token'] = Crypto::decrypt($row['refresh_token']);
 
         $this->client->setAccessToken([
             'access_token'  => $row['access_token'],

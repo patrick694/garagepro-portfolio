@@ -56,16 +56,16 @@ class CustomerPortalAdminController extends Controller
             if ($existing) {
                 Database::execute(
                     'UPDATE customer_portal_accounts SET email = ?, invite_token = ?, invite_expires = ?, is_active = 0 WHERE id = ?',
-                    [$email, $inviteToken, $inviteExpires, $existing['id']]
+                    [$email, hash('sha256', $inviteToken), $inviteExpires, $existing['id']]
                 );
             } else {
                 Database::execute(
                     'INSERT INTO customer_portal_accounts (customer_id, email, password_hash, is_active, invite_token, invite_expires) VALUES (?, ?, ?, 0, ?, ?)',
-                    [$customerId, $email, '', $inviteToken, $inviteExpires]
+                    [$customerId, $email, '', hash('sha256', $inviteToken), $inviteExpires]
                 );
             }
 
-            $inviteLink = "https://garagepro.local/garagepro/portaal/activeren?token={$inviteToken}";
+            $inviteLink = rtrim($_ENV['APP_URL'] ?? 'http://127.0.0.1:8099', '/') . "/app/portaal/activeren?token={$inviteToken}";
 
             return $this->success([
                 'message' => 'Uitnodiging aangemaakt',

@@ -6,6 +6,7 @@ namespace GaragePro\Services;
 
 use GaragePro\Core\Database;
 use GaragePro\Core\Service;
+use GaragePro\Utils\Crypto;
 
 /**
  * PeppolService — Peppol e-Invoicing via Storecove Access Point
@@ -37,6 +38,9 @@ class PeppolService extends Service
             $this->settings = Database::fetchOne(
                 "SELECT * FROM peppol_settings WHERE id = 1"
             ) ?: [];
+            if (!empty($this->settings['api_key'])) {
+                $this->settings['api_key'] = Crypto::decrypt($this->settings['api_key']);
+            }
         }
         return $this->settings;
     }
@@ -57,7 +61,7 @@ class PeppolService extends Service
         foreach ($data as $key => $value) {
             if (in_array($key, $allowed, true)) {
                 $sets[] = "{$key} = ?";
-                $params[] = $value;
+                $params[] = $key === 'api_key' ? Crypto::encrypt((string) $value) : $value;
             }
         }
 

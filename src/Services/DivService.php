@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace GaragePro\Services;
 
 use GaragePro\Core\Database;
+use GaragePro\Utils\Crypto;
 
 /**
  * DivService — DIV (Dienst Inschrijving Voertuigen) integration service
@@ -88,6 +89,10 @@ class DivService
                             'Ongeldig ondernemingsnummer. Een Belgisch KBO-nummer heeft 10 cijfers.'
                         );
                     }
+                }
+
+                if ($field === 'webdiv_password') {
+                    $value = Crypto::encrypt((string) $value);
                 }
 
                 if (in_array($field, ['is_active', 'auto_check'])) {

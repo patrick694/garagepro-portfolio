@@ -3,6 +3,7 @@
 namespace GaragePro\Services;
 
 use GaragePro\Core\Database;
+use GaragePro\Utils\Crypto;
 
 /**
  * SepayService - WECR (Wireless Electronic Cash Register) integratie
@@ -88,7 +89,7 @@ CiomXPrKbr6nkxHM1EMuP47kCBf/LsQP
         // Allow setting keys directly
         if (isset($data['private_key'])) {
             $fields[] = "private_key = ?";
-            $params[] = $data['private_key'];
+            $params[] = Crypto::encrypt((string) $data['private_key']);
         }
         if (isset($data['public_cert'])) {
             $fields[] = "public_cert = ?";
@@ -174,7 +175,7 @@ CiomXPrKbr6nkxHM1EMuP47kCBf/LsQP
 
         $stringToSign = implode(';', $fields);
 
-        $privateKey = openssl_pkey_get_private($settings['private_key']);
+        $privateKey = openssl_pkey_get_private(Crypto::decrypt($settings['private_key']) ?? '');
         if (!$privateKey) {
             throw new \RuntimeException('Ongeldige privésleutel: ' . openssl_error_string());
         }
