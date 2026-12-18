@@ -101,41 +101,6 @@ parameters:
 			path: src/Services/CodaService.php
 
 		-
-			message: "#^Call to method loadHtml\\(\\) on an unknown class Dompdf\\\\Dompdf\\.$#"
-			count: 1
-			path: src/Services/Invoice/InvoicePdfService.php
-
-		-
-			message: "#^Call to method output\\(\\) on an unknown class Dompdf\\\\Dompdf\\.$#"
-			count: 1
-			path: src/Services/Invoice/InvoicePdfService.php
-
-		-
-			message: "#^Call to method render\\(\\) on an unknown class Dompdf\\\\Dompdf\\.$#"
-			count: 1
-			path: src/Services/Invoice/InvoicePdfService.php
-
-		-
-			message: "#^Call to method set\\(\\) on an unknown class Dompdf\\\\Options\\.$#"
-			count: 4
-			path: src/Services/Invoice/InvoicePdfService.php
-
-		-
-			message: "#^Call to method setPaper\\(\\) on an unknown class Dompdf\\\\Dompdf\\.$#"
-			count: 1
-			path: src/Services/Invoice/InvoicePdfService.php
-
-		-
-			message: "#^Instantiated class Dompdf\\\\Dompdf not found\\.$#"
-			count: 1
-			path: src/Services/Invoice/InvoicePdfService.php
-
-		-
-			message: "#^Instantiated class Dompdf\\\\Options not found\\.$#"
-			count: 1
-			path: src/Services/Invoice/InvoicePdfService.php
-
-		-
 			message: "#^Method GaragePro\\\\Services\\\\GmailService\\:\\:sendEmail\\(\\) invoked with 6 parameters, 4\\-5 required\\.$#"
 			count: 1
 			path: src/Services/InvoiceEmailService.php
