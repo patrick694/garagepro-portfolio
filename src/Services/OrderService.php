@@ -48,9 +48,18 @@ class OrderService extends Service
         $this->workorderStatusService = $workorderStatusService;
     }
 
-    protected function beginTx(): void { Database::beginTransaction(); }
-    protected function commitTx(): void { Database::commit(); }
-    protected function rollbackTx(): void { Database::rollback(); }
+    protected function beginTx(): void
+    {
+        Database::beginTransaction();
+    }
+    protected function commitTx(): void
+    {
+        Database::commit();
+    }
+    protected function rollbackTx(): void
+    {
+        Database::rollback();
+    }
 
     // ── CRUD ────────────────────────────────────────────────────────────
 
@@ -423,62 +432,62 @@ class OrderService extends Service
 
         $this->beginTx();
         try {
-        foreach ($receivedItems as $entry) {
-            $itemId = (int)($entry['item_id'] ?? 0);
-            $qty    = (int)($entry['quantity'] ?? 0);
+            foreach ($receivedItems as $entry) {
+                $itemId = (int)($entry['item_id'] ?? 0);
+                $qty    = (int)($entry['quantity'] ?? 0);
 
-            if ($qty <= 0 || !isset($itemMap[$itemId])) {
-                continue;
-            }
+                if ($qty <= 0 || !isset($itemMap[$itemId])) {
+                    continue;
+                }
 
-            $existing        = $itemMap[$itemId];
-            $orderedQty      = (int)$existing['quantity'];
-            $qty             = min($qty, max(0, $orderedQty - (int)$existing['received_quantity']));
-            if ($qty <= 0) {
-                continue;
-            }
-            $newReceived     = (int)$existing['received_quantity'] + $qty;
-            $isFullyReceived = $newReceived >= $orderedQty;
+                $existing        = $itemMap[$itemId];
+                $orderedQty      = (int)$existing['quantity'];
+                $qty             = min($qty, max(0, $orderedQty - (int)$existing['received_quantity']));
+                if ($qty <= 0) {
+                    continue;
+                }
+                $newReceived     = (int)$existing['received_quantity'] + $qty;
+                $isFullyReceived = $newReceived >= $orderedQty;
 
-            // Boek ontvangst in order_items
-            $this->repository->updateItem($itemId, [
+                // Boek ontvangst in order_items
+                $this->repository->updateItem($itemId, [
                 'received_quantity' => $newReceived,
                 'is_received'       => $isFullyReceived ? 1 : 0,
-            ]);
+                ]);
 
-            // In-memory map bijwerken voor completion-check hieronder
-            $itemMap[$itemId]['received_quantity'] = $newReceived;
-            $itemMap[$itemId]['is_received']        = $isFullyReceived;
+                // In-memory map bijwerken voor completion-check hieronder
+                $itemMap[$itemId]['received_quantity'] = $newReceived;
+                $itemMap[$itemId]['is_received']        = $isFullyReceived;
 
-            // Voorraad ophogen (niet fataal als part_code onbekend)
-            $partCode = $existing['part_code'] ?? '';
-            if ($partCode !== '') {
-                $this->stockService->incrementQuantity($partCode, $qty, $orderId);
+                // Voorraad ophogen (niet fataal als part_code onbekend)
+                $partCode = $existing['part_code'] ?? '';
+                if ($partCode !== '') {
+                    $this->stockService->incrementQuantity($partCode, $qty, $orderId);
+                }
+
+                $receivedCount++;
             }
 
-            $receivedCount++;
-        }
-
         // Volledigheidcheck
-        $allReceived = !empty($itemMap) && array_reduce(
-            $itemMap,
-            fn(bool $carry, array $item) => $carry && ((int)$item['received_quantity'] >= (int)$item['quantity']),
-            true
-        );
-        $anyReceived = array_reduce(
-            $itemMap,
-            fn(bool $carry, array $item) => $carry || ((int)$item['received_quantity'] > 0),
-            false
-        );
+            $allReceived = !empty($itemMap) && array_reduce(
+                $itemMap,
+                fn(bool $carry, array $item) => $carry && ((int)$item['received_quantity'] >= (int)$item['quantity']),
+                true
+            );
+            $anyReceived = array_reduce(
+                $itemMap,
+                fn(bool $carry, array $item) => $carry || ((int)$item['received_quantity'] > 0),
+                false
+            );
 
         // Order-status bijwerken
-        if ($allReceived) {
-            $this->updateOrderStatus($orderId, 'DELIVERED', $changedBy, 'Alle items ontvangen via bulk-ontvangst');
-        } elseif ($anyReceived && in_array($order['status'], ['ORDERED', 'CONFIRMED', 'SHIPPED'], true)) {
-            $this->updateOrderStatus($orderId, 'PARTIALLY_DELIVERED', $changedBy, 'Deels ontvangen via bulk-ontvangst');
-        }
+            if ($allReceived) {
+                $this->updateOrderStatus($orderId, 'DELIVERED', $changedBy, 'Alle items ontvangen via bulk-ontvangst');
+            } elseif ($anyReceived && in_array($order['status'], ['ORDERED', 'CONFIRMED', 'SHIPPED'], true)) {
+                $this->updateOrderStatus($orderId, 'PARTIALLY_DELIVERED', $changedBy, 'Deels ontvangen via bulk-ontvangst');
+            }
 
-        $this->commitTx();
+            $this->commitTx();
         } catch (\Throwable $e) {
             $this->rollbackTx();
             throw $e;

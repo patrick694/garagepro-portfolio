@@ -43,7 +43,7 @@ class OrderServiceTest extends TestCase
             'id'          => 10,
             'status'      => $status,
             'supplier_id' => 3,
-            'workorder_id'=> $workorderId,
+            'workorder_id' => $workorderId,
         ];
     }
 
@@ -89,7 +89,7 @@ class OrderServiceTest extends TestCase
     ): OrderService {
         $stock ??= $this->createMock(StockService::class);
 
-        return new class($lines, $repo, $stock, $wos) extends OrderService {
+        return new class ($lines, $repo, $stock, $wos) extends OrderService {
             private array $fixedLines;
 
             public function __construct(
@@ -111,9 +111,15 @@ class OrderServiceTest extends TestCase
             {
                 // Geen DB-aanroep in tests
             }
-            protected function beginTx(): void {}
-            protected function commitTx(): void {}
-            protected function rollbackTx(): void {}
+            protected function beginTx(): void
+            {
+            }
+            protected function commitTx(): void
+            {
+            }
+            protected function rollbackTx(): void
+            {
+            }
         };
     }
 
@@ -126,10 +132,16 @@ class OrderServiceTest extends TestCase
         ?WorkorderStatusService $wos = null
     ): OrderService {
         $stock ??= $this->createMock(StockService::class);
-        return new class($repo, $stock, $wos) extends OrderService {
-            protected function beginTx(): void {}
-            protected function commitTx(): void {}
-            protected function rollbackTx(): void {}
+        return new class ($repo, $stock, $wos) extends OrderService {
+            protected function beginTx(): void
+            {
+            }
+            protected function commitTx(): void
+            {
+            }
+            protected function rollbackTx(): void
+            {
+            }
         };
     }
 
