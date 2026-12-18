@@ -28,10 +28,8 @@ class SendEmailJob extends AbstractJob
         $service->send(
             to:          $this->to,
             subject:     $this->subject,
-            htmlBody:    $this->bodyHtml,
-            textBody:    $this->bodyText,
-            replyTo:     $this->replyTo,
-            attachments: $this->attachments
+            html:        $this->bodyHtml,
+            text:        $this->bodyText ?: null
         );
     }
 

@@ -41,31 +41,6 @@ parameters:
 			path: src/Events/EventServiceProvider.php
 
 		-
-			message: "#^Missing parameter \\$html \\(string\\) in call to method GaragePro\\\\Services\\\\EmailService\\:\\:send\\(\\)\\.$#"
-			count: 1
-			path: src/Jobs/SendEmailJob.php
-
-		-
-			message: "#^Unknown parameter \\$attachments in call to method GaragePro\\\\Services\\\\EmailService\\:\\:send\\(\\)\\.$#"
-			count: 1
-			path: src/Jobs/SendEmailJob.php
-
-		-
-			message: "#^Unknown parameter \\$htmlBody in call to method GaragePro\\\\Services\\\\EmailService\\:\\:send\\(\\)\\.$#"
-			count: 1
-			path: src/Jobs/SendEmailJob.php
-
-		-
-			message: "#^Unknown parameter \\$replyTo in call to method GaragePro\\\\Services\\\\EmailService\\:\\:send\\(\\)\\.$#"
-			count: 1
-			path: src/Jobs/SendEmailJob.php
-
-		-
-			message: "#^Unknown parameter \\$textBody in call to method GaragePro\\\\Services\\\\EmailService\\:\\:send\\(\\)\\.$#"
-			count: 1
-			path: src/Jobs/SendEmailJob.php
-
-		-
 			message: "#^Unsafe usage of new static\\(\\)\\.$#"
 			count: 1
 			path: src/Jobs/SendEmailJob.php
