@@ -55,6 +55,19 @@ function fmtAmount(amount, currency) {
 
 const PAID_STATUSES = ['betaald', 'paid', 'afgehandeld', 'completed'];
 
+// Statuscode van de server is NL (verstuurd/vervallen/...): vertaal
+// voor FR/EN in plaats van de kale code te tonen.
+const STATUS_KEYS = {
+  open: 'payment.statusOpen', verstuurd: 'payment.statusSent',
+  betaald: 'payment.statusPaid', paid: 'payment.statusPaid',
+  vervallen: 'payment.statusOverdue', deels_betaald: 'payment.statusPartlyPaid',
+  concept: 'payment.statusConcept', geannuleerd: 'payment.statusCancelled',
+};
+function statusLabel(status) {
+  const key = STATUS_KEYS[String(status || '').toLowerCase()];
+  return key ? t(key) : String(status || '');
+}
+
 async function render() {
   const el = document.getElementById('pay-content');
   if (!el) return;
@@ -88,7 +101,7 @@ async function render() {
       ${d.due_date ? `<div><div class="lbl">${esc(t('payment.dueDate'))}</div>
         <div>${esc(fmtDate(d.due_date))}</div></div>` : ''}
       ${d.status ? `<div><div class="lbl">${esc(t('payment.status'))}</div>
-        <div>${esc(d.status)}</div></div>` : ''}
+        <div>${esc(statusLabel(d.status))}</div></div>` : ''}
     </div>
     ${paid ? `<div class="gp-ok" role="status">${esc(t('payment.paid'))}</div>` : `
       ${d.epc_payload ? `

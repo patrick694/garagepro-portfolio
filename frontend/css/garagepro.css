@@ -775,6 +775,7 @@ details.gp-section summary{cursor:pointer;font-size:13px;font-weight:700;color:#
 .gp-slot input:focus-visible+label{outline:2px solid #D4AF37;outline-offset:2px}
 .gp-slot label.gp-slot-off{opacity:.4;cursor:not-allowed;text-decoration:line-through}
 .gp-honeypot{position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden}
+.gp-honeypot input{width:0;height:0;border:0;padding:0;opacity:0}
 @media (max-width:560px){
   .gp-public{padding:14px 10px 36px}
   .gp-public-card{padding:16px}

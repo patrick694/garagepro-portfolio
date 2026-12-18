@@ -892,6 +892,14 @@ export async function checkPeppolLookup(id, btn, force = true) {
     setPeppolLookupText(peppolLookupLabel(_peppolLookupCache[cacheKey]));
     return;
   }
+  // Eerder in deze sessie 403 gekregen (rol zonder peppol.lookup):
+  // niet opnieuw proberen bij elke factuur die opent, en de knop
+  // blijft uitgeschakeld met een eerlijke melding.
+  if (_peppolLookupCache.__forbidden) {
+    setPeppolLookupText('? Onbekend — geen toegang tot de Peppol-lookup voor jouw rol');
+    if (btn) btn.disabled = true;
+    return;
+  }
   setPeppolLookupText('Controleren…');
   if (btn) btn.disabled = true;
   try {
@@ -910,16 +918,26 @@ export async function checkPeppolLookup(id, btn, force = true) {
         : data.registered === false ? false : null;
       _peppolLookupCache[cacheKey] = registered;
       setPeppolLookupText(peppolLookupLabel(registered));
+    } else if (r.status === 403) {
+      // Geen permissie (peppol.lookup): opnieuw proberen helpt niet.
+      // Onthoud het voor de sessie zodat de auto-check bij het openen
+      // van een factuur geen 403 blijft herhalen.
+      _peppolLookupCache.__forbidden = true;
+      setPeppolLookupText('? Onbekend — geen toegang tot de Peppol-lookup voor jouw rol');
+      if (btn) btn.dataset.peppolForbidden = '1';
     } else {
       // Eerlijk onbekend: een mislukte lookup is géén "niet geregistreerd".
       setPeppolLookupText(r.status === 404
         ? '? Onbekend — lookup nog niet beschikbaar op de server'
-        : '? Onbekend — lookup mislukt, probeer opnieuw');
+        : r.status === 429
+          ? '? Onbekend — te veel lookups, wacht even en probeer opnieuw'
+          : '? Onbekend — lookup mislukt, probeer opnieuw');
     }
   } catch (_) {
     setPeppolLookupText('? Onbekend — lookup mislukt, probeer opnieuw');
   } finally {
-    if (btn) btn.disabled = false;
+    // Bij 403 blijft de knop uit: de rol mag de lookup niet doen.
+    if (btn) btn.disabled = !!btn.dataset.peppolForbidden;
   }
 }
 

@@ -224,55 +224,71 @@ function showLogin() {
 }
 
 // ── Data Loading ───────────────────────────────────────────────
+// Volgnummer per loader-aanroep: een traag antwoord van een vorige
+// pagina/detail mag de huidige niet overschrijven (bv. offerte A
+// traag, intussen offerte B geopend -> B bleef A tonen).
+let _loadSeq = 0;
 async function loadDashboard() {
+    const seq = ++_loadSeq;
     state.loading = true;
     render();
     const data = await api('/dashboard');
+    if (seq !== _loadSeq) return;
     if (data) state.data.dashboard = data;
     state.loading = false;
     render();
 }
 
 async function loadInvoices() {
+    const seq = ++_loadSeq;
     state.loading = true;
     render();
     const data = await api('/invoices');
+    if (seq !== _loadSeq) return;
     if (data) state.data.invoices = data.invoices;
     state.loading = false;
     render();
 }
 
 async function loadInvoiceDetail(id) {
+    const seq = ++_loadSeq;
     state.loading = true;
     render();
     const data = await api(`/invoices/${encodeURIComponent(id)}`);
+    if (seq !== _loadSeq) return;
     if (data) state.data.currentInvoice = data.invoice;
     state.loading = false;
     render();
 }
 
 async function loadQuotes() {
+    const seq = ++_loadSeq;
     state.loading = true;
     render();
     const data = await api('/quotes');
+    if (seq !== _loadSeq) return;
     if (data) state.data.quotes = data.quotes;
     state.loading = false;
     render();
 }
 
 async function loadQuoteDetail(id) {
+    const seq = ++_loadSeq;
     state.loading = true;
     render();
     const data = await api(`/quotes/${encodeURIComponent(id)}`);
+    if (seq !== _loadSeq) return;
     if (data) state.data.currentQuote = data.quote;
     state.loading = false;
     render();
 }
 
 async function loadProfile() {
+    const seq = ++_loadSeq;
     state.loading = true;
     render();
     const data = await api('/profile');
+    if (seq !== _loadSeq) return;
     if (data) state.data.profile = data.profile;
     state.loading = false;
     render();
@@ -820,7 +836,7 @@ function renderQuoteDetail() {
             <div class="mb-4">
                 <label class="block text-sm font-medium text-gray-700 mb-2">Uw handtekening</label>
                 <div class="border-2 border-dashed border-gray-300 rounded-lg bg-white p-1">
-                    <canvas id="signatureCanvas" width="600" height="200" class="signature-pad w-full rounded"></canvas>
+                    <canvas id="signatureCanvas" width="600" height="200" class="signature-pad w-full rounded" role="img" aria-label="Handtekeningveld — teken met muis of vinger"></canvas>
                 </div>
                 <div class="flex justify-between mt-2">
                     <p class="text-xs text-gray-400">Teken met uw muis of vinger</p>

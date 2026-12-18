@@ -274,6 +274,21 @@ function initAccessibility() {
 }
 initAccessibility();
 
+// Dynamisch gerenderde schermen (instellingen, klantdetail, online
+// boekingen, ...) kwamen na initAccessibility in de DOM en hun labels
+// bleven ongekoppeld. Observer herstelt dat gede-bounced; alleen
+// childList (associateLabels zet alleen attributen, dus geen loop).
+let _labelTimer = null;
+new MutationObserver(() => {
+  clearTimeout(_labelTimer);
+  _labelTimer = setTimeout(() => {
+    associateLabels(document);
+    document.querySelectorAll('.modal-close').forEach(b => {
+      if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', 'Sluiten');
+    });
+  }, 150);
+}).observe(document.body, { childList: true, subtree: true });
+
 document.addEventListener('keydown', e => {
   if (e.key !== 'Enter' && e.key !== ' ') return;
   const el = e.target;

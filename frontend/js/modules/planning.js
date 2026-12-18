@@ -186,6 +186,8 @@ export function renderPlanning() {
       listEl.innerHTML = sorted.slice(0, 30).map(renderCard).join('');
     }
   }
+  // Online aanvragen meeladen (gethrottled, 403 = sectie verborgen).
+  loadOnlineBookings();
 }
 
 // ── Drag & drop verplaatsen (HTML5, geen lib, CSP-safe) ──
@@ -480,8 +482,136 @@ export async function deletePlanItem(id) {
   finally { _deletingPlan = false; }
 }
 
+
+// ── Online boekingen (staff-beheer) ──────────────────────────────
+// Backend: GET bookings -> {items:[{booking_id,date,start,end,name,
+// email,phone,license_plate,service,notes,status}]} (permissie
+// booking.index, receptie/admin), PUT bookings/{id} {status:
+// confirmed|rejected|cancelled}. Alle velden komen van het publieke
+// formulier (anoniem!) — dus alles escapen, nooit ruw in HTML.
+const BOOKING_SERVICE_LABELS = {
+  onderhoud: 'Onderhoud', herstelling: 'Herstelling',
+  keuring: 'Keuring voorbereiden', banden: 'Banden',
+  andere: 'Andere / weet ik niet',
+};
+const BOOKING_STATUS_LABELS = {
+  pending: 'In afwachting', confirmed: 'Bevestigd',
+  rejected: 'Geweigerd', cancelled: 'Geannuleerd',
+};
+let _bookingsAt = 0;
+let _bookingsBusy = false;
+let _bookingsForbidden = false;
+const _bookingActionBusy = new Set();
+
+export async function loadOnlineBookings(force = false) {
+  const el = document.getElementById('online-bookings');
+  if (!el || _bookingsBusy || _bookingsForbidden) return;
+  if (!force && Date.now() - _bookingsAt < 30_000) return;
+  _bookingsBusy = true;
+  try {
+    const r = await apiFetchRaw(`${API}/bookings`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (r.status === 403) {
+      // Rol zonder booking-permissie (bv. monteur): sectie stil
+      // verbergen en deze sessie niet opnieuw proberen.
+      _bookingsForbidden = true;
+      el.classList.add('hidden');
+      el.innerHTML = '';
+      return;
+    }
+    const j = await readJson(r);
+    _bookingsAt = Date.now();
+    if (!isApiSuccess(r, j)) {
+      el.classList.remove('hidden');
+      el.innerHTML = `<div class="gp-section">
+        <div class="gp-section-title">Online boekingen</div>
+        <div class="gp-err" role="alert">Boekingen laden mislukt — ${esc(apiErrorMessage(j, 'HTTP ' + r.status))}</div>
+        <div class="gp-actions"><button class="btn-g gp-touch" data-action-click="loadOnlineBookings" data-args-click='[true]'>Opnieuw proberen</button></div>
+      </div>`;
+      return;
+    }
+    const items = Array.isArray(j.data?.items) ? j.data.items : [];
+    const today = new Date().toISOString().slice(0, 10);
+    const pending = items.filter(b => b.status === 'pending');
+    const confirmed = items.filter(b => b.status === 'confirmed' && String(b.date || '') >= today);
+    const shown = [...pending, ...confirmed].slice(0, 20);
+    el.classList.remove('hidden');
+    el.innerHTML = `<div class="gp-section">
+      <div class="gp-section-title">Online boekingen
+        ${pending.length ? `<span class="badge u68">${pending.length} in afwachting</span>` : ''}</div>
+      ${shown.length ? shown.map(b => {
+        const id = Number(b.booking_id) || 0;
+        const isPending = b.status === 'pending';
+        return `<div class="gp-section">
+          <div class="gp-kv">
+            <div><div class="lbl">Wanneer</div><div>${fmtDate(b.date)} · ${esc(String(b.start || '').slice(0, 5))}${b.end ? '–' + esc(String(b.end).slice(0, 5)) : ''}</div></div>
+            <div><div class="lbl">Status</div><div>${esc(BOOKING_STATUS_LABELS[b.status] || b.status || '—')}</div></div>
+            <div><div class="lbl">Naam</div><div>${esc(b.name || '—')}</div></div>
+            <div><div class="lbl">Contact</div><div>${esc(b.email || '—')}<br>${esc(b.phone || '—')}</div></div>
+            <div><div class="lbl">Nummerplaat</div><div>${esc(b.license_plate || '—')}</div></div>
+            <div><div class="lbl">Waarvoor</div><div>${esc(BOOKING_SERVICE_LABELS[b.service] || b.service || '—')}</div></div>
+          </div>
+          ${b.notes ? `<div class="gp-plate-hint">Extra info: ${esc(b.notes)}</div>` : ''}
+          <div class="gp-actions">
+            ${isPending ? `<button class="btn-p gp-touch" data-action-click="updateOnlineBooking" data-args-click='[${id},"confirmed",{"$this":1}]'>Bevestigen</button>
+            <button class="btn-g gp-touch" data-action-click="updateOnlineBooking" data-args-click='[${id},"rejected",{"$this":1}]'>Weigeren</button>`
+            : `<button class="btn-g gp-touch" data-action-click="updateOnlineBooking" data-args-click='[${id},"cancelled",{"$this":1}]'>Annuleren</button>`}
+          </div>
+        </div>`;
+      }).join('') : '<div class="gp-plate-hint">Geen online boekingsaanvragen in afwachting.</div>'}
+      ${pending.length + confirmed.length > shown.length
+        ? `<div class="gp-plate-hint">Eerste ${shown.length} van ${pending.length + confirmed.length} getoond.</div>` : ''}
+    </div>`;
+  } catch (e) {
+    el.classList.remove('hidden');
+    el.innerHTML = `<div class="gp-section">
+      <div class="gp-section-title">Online boekingen</div>
+      <div class="gp-err" role="alert">${esc(networkErrorMessage(e))}</div>
+      <div class="gp-actions"><button class="btn-g gp-touch" data-action-click="loadOnlineBookings" data-args-click='[true]'>Opnieuw proberen</button></div>
+    </div>`;
+  } finally { _bookingsBusy = false; }
+}
+
+export async function updateOnlineBooking(id, status, btn) {
+  const key = `${id}:${status}`;
+  if (_bookingActionBusy.has(key)) return;
+  const labels = { confirmed: 'bevestigen', rejected: 'weigeren', cancelled: 'annuleren' };
+  if (status !== 'confirmed'
+      && !confirm(`Deze online boeking ${labels[status] || status}? De klant wordt hierover niet automatisch verwittigd.`)) return;
+  _bookingActionBusy.add(key);
+  if (btn) btn.disabled = true;
+  try {
+    const r = await apiFetchRaw(`${API}/bookings/${Number(id) || 0}`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status }),
+    });
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
+      await loadOnlineBookings(true);
+    } else if (r.status === 403) {
+      _bookingsForbidden = true;
+      const el = document.getElementById('online-bookings');
+      if (el) { el.classList.add('hidden'); el.innerHTML = ''; }
+      alert('Je hebt geen toegang om online boekingen te beheren.');
+    } else {
+      alert('Boeking bijwerken mislukt: ' + apiErrorMessage(j, 'HTTP ' + r.status));
+      // 409 BOOKING_FINAL / stale lijst: ververs zodat de echte
+      // status zichtbaar wordt in plaats van de oude knoppen.
+      if (r.status === 409 || r.status === 404) await loadOnlineBookings(true);
+      else if (btn) btn.disabled = false;
+    }
+  } catch (e) {
+    alert(networkErrorMessage(e));
+    if (btn) btn.disabled = false;
+  } finally { _bookingActionBusy.delete(key); }
+}
+
 // Register globals
 window.renderPlanning = renderPlanning;
+window.loadOnlineBookings = loadOnlineBookings;
+window.updateOnlineBooking = updateOnlineBooking;
 window.planWeekOffset = planWeekOffset;
 window.openNewAfspraak = openNewAfspraak;
 window.saveNewAfspraak = saveNewAfspraak;

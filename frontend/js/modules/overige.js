@@ -574,7 +574,7 @@ export function renderPersoneel() {
   document.getElementById('pers-grid').innerHTML = pers.length ? pers.map((p,i) => `
     <div class="card u394">
       <div class="u208">
-        <div class="u539 ${avatarColor(i)}">${initials(p.name||p.first_name)}</div>
+        <div class="u539 ${avatarColor(i)}">${esc(initials(p.name||p.first_name))}</div>
         <div><div class="u349">${esc([p.first_name, p.name].filter(Boolean).join(' ') || p.name || '')}</div><div class="u2">${esc(p.role||p.job_title||'Medewerker')}</div></div>
       </div>
       ${p.email ? `<div class="u77">${esc(p.email)}</div>` : ''}
@@ -646,7 +646,7 @@ export function openPersDetail(id) {
   document.getElementById('mo-wo-content').innerHTML = `
     <button data-action-click="closeModal" data-args-click='["mo-wo"]' class="u10">\u2715</button>
     <div class="u211">
-      <div class="u437">${initials(name)}</div>
+      <div class="u437">${esc(initials(name))}</div>
       <div>
         <div class="u59">${esc(name)}</div>
         <div class="u8">${esc(p.role||p.job_title||'Medewerker')}</div>

@@ -8,6 +8,7 @@
 import { allWO, allKlanten, allFacturen, allBestellingen } from '../state.js';
 import { apiFetch, apiFetchMeta } from '../api.js';
 import { esc, fmtDate, fmtEur, plateHTML, woStatusBadge } from '../utils.js';
+import { t } from '../i18n.js';
 
 let _omzetChart = null;
 let _chartPromise = null;
@@ -35,18 +36,18 @@ export function renderDashboard() {
   const DONE_STATUSES = ['INVOICED','CANCELLED','COMPLETED','GEFACTUREERD','BETAALD','GEANNULEERD','VERVALLEN','AFGELEVERD','KLAAR'];
   const activeWO = allWO.filter(w => !DONE_STATUSES.includes(w.status));
   document.getElementById('kpi-wo').textContent = activeWO.length;
-  document.getElementById('kpi-wo-sub').textContent = `${allWO.length} werkorders totaal`;
+  document.getElementById('kpi-wo-sub').textContent = t('dash.woTotal', { count: allWO.length });
 
   document.getElementById('kpi-klanten').textContent = allKlanten.length;
 
   const openFact = allFacturen.filter(f => ['concept','open','verstuurd','vervallen','deels_betaald'].includes(f.payment_status));
   const openTotal = openFact.reduce((s,f) => s + parseFloat(f.total_amount||f.total||0), 0);
   document.getElementById('kpi-facturen').textContent = openFact.length;
-  document.getElementById('kpi-facturen-sub').textContent = `${fmtEur(openTotal)} openstaand`;
+  document.getElementById('kpi-facturen-sub').textContent = t('dash.openAmount', { amount: fmtEur(openTotal) });
 
   const openBest = allBestellingen.filter(b => !['DELIVERED','CANCELLED'].includes(b.status));
   document.getElementById('kpi-orders').textContent = openBest.length;
-  document.getElementById('kpi-orders-sub').textContent = `${allBestellingen.length} bestellingen totaal`;
+  document.getElementById('kpi-orders-sub').textContent = t('dash.ordersTotal', { count: allBestellingen.length });
 
   // Nav badge for active WOs
   const badge = document.getElementById('nav-wo-badge');
@@ -63,7 +64,7 @@ export function renderDashboard() {
       <td>${woStatusBadge(w.status)}</td>
       <td class="u197">${esc(w.monteur_name || '—')}</td>
       <td class="u196">${fmtDate(w.created_at)}</td>
-    </tr>`).join('') : '<tr><td colspan="6" class="u7">Geen werkorders gevonden</td></tr>';
+    </tr>`).join('') : `<tr><td colspan="6" class="u7">${esc(t('dash.noWorkorders'))}</td></tr>`;
 
   // Open invoices in dashboard (max 5)
   const dashFact = allFacturen.filter(f => ['concept','open','verstuurd','vervallen','deels_betaald'].includes(f.payment_status)).slice(0,5);
@@ -77,10 +78,10 @@ export function renderDashboard() {
       </div>
       <div class="u31">
         <div class="${isOverdue ? 'u528' : 'u527'}">${fmtEur(f.total_amount||f.total)}</div>
-        <div class="u271">${isOverdue ? daysOpen+' dg te laat' : 'open'}</div>
+        <div class="u271">${esc(isOverdue ? t('dash.daysLate', { days: daysOpen }) : t('dash.open'))}</div>
       </div>
     </div>`;
-  }).join('') : '<div class="u188">Geen openstaande facturen</div>';
+  }).join('') : `<div class="u188">${esc(t('dash.noOpenInvoices'))}</div>`;
 }
 
 export async function loadReportingKPIs() {
@@ -99,7 +100,7 @@ export async function loadReportingKPIs() {
         data: {
           labels,
           datasets: [{
-            label: 'Omzet incl. BTW (€)',
+            label: t('dash.revenueLabel'),
             data: vals,
             backgroundColor: 'rgba(193,142,31,0.70)',
             borderColor: '#c18e1f',
@@ -139,7 +140,7 @@ export async function loadReportingKPIs() {
     if (elM) elM.textContent = (m !== null && m !== undefined) ? String(m).replace('.', ',') + '%' : '–';
     const margeBadge = document.getElementById('kpi-marge-badge');
     if (margeBadge && m !== null && m !== undefined) {
-      margeBadge.textContent = 'Gem. marge: ' + String(m).replace('.', ',') + '%';
+      margeBadge.textContent = t('dash.avgMargin', { pct: String(m).replace('.', ',') });
       margeBadge.style.color = m >= 30 ? '#a3e635' : m >= 15 ? '#f59e0b' : '#ef4444';
     }
 
@@ -149,8 +150,8 @@ export async function loadReportingKPIs() {
     const elHMS = document.getElementById('kpi-maandomzet-sub');
     if (elHM)  elHM.textContent  = hm ? fmtEur(hm.omzet_incl_btw) : '–';
     if (elHMS) elHMS.textContent = hm
-      ? `${hm.aantal_facturen} facturen • ${hm.totaal_gewerkte_uren}u gewerkt`
-      : 'huidige maand';
+      ? t('dash.invoicesWorked', { invoices: hm.aantal_facturen, hours: hm.totaal_gewerkte_uren })
+      : t('dash.currentMonth');
 
   } catch (e) {
     console.warn('Dashboard KPIs: ophalen mislukt:', e.message || e);

@@ -8,17 +8,18 @@
 import { API, token, allWO, allKlanten, DATA } from '../state.js';
 import { apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
 import { esc, fmtDate, fmtEur, plateHTML, woStatusBadge, formatPlateBE } from '../utils.js';
+import { t } from '../i18n.js';
 
 let vtFilter = '', vtBrandstof = '';
 
 export function renderVoertuigen(list) {
   const vts = list !== undefined ? list : (DATA.voertuigen || []);
   const subtitleEl = document.getElementById('vt-subtitle');
-  if (subtitleEl) subtitleEl.textContent = `${vts.length} ${vts.length === 1 ? 'voertuig' : 'voertuigen'}`;
+  if (subtitleEl) subtitleEl.textContent = t(vts.length === 1 ? 'vehicles.countOne' : 'vehicles.countMany', { count: vts.length });
   const tbody = document.getElementById('vt-tbody');
   if (!tbody) return;
   if (!vts.length) {
-    tbody.innerHTML = '<tr><td colspan="8" class="u7">Geen voertuigen gevonden</td></tr>';
+    tbody.innerHTML = `<tr><td colspan="8" class="u7">${esc(t('vehicles.none'))}</td></tr>`;
     return;
   }
   const now = new Date();

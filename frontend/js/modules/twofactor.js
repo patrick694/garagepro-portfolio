@@ -131,7 +131,11 @@ export async function twoFactorSetup(btn) {
       return;
     }
     _setupSecret = String(data.secret);
-    const otpauth = data.otpauth_url ? String(data.otpauth_url) : '';
+    // Alleen otpauth:// als href/QR: een onverwachte scheme
+    // (javascript:, https-phishing) uit een foute/compromised
+    // backend-response mag geen klikbare link worden.
+    const otpauthRaw = data.otpauth_url ? String(data.otpauth_url) : '';
+    const otpauth = otpauthRaw.startsWith('otpauth://') ? otpauthRaw : '';
     const grouped = _setupSecret.replace(/(.{4})/g, '$1 ').trim();
     const body = document.getElementById('tfa-body');
     body.innerHTML = `

@@ -42,12 +42,12 @@ test('boekingspagina: slots, honeypot verborgen, aanvraag pending', async ({ pag
 
   await page.goto('/app/booking.html');
   await expect(page.locator('#book-title')).toContainText('Online afspraak boeken');
-  await expect(page.locator('#book-slots label', { hasText: '09:00' })).toBeVisible();
+  await expect(page.locator('#book-slots label', { hasText: '09:00–10:00' })).toBeVisible();
   // Volzet slot is disabled, honeypot is onzichtbaar voor mensen.
   await expect(page.locator('#book-slots input[value="10:00"]')).toBeDisabled();
   await expect(page.locator('#book-website')).toBeHidden();
 
-  await page.locator('#book-slots label', { hasText: '09:00' }).click();
+  await page.locator('#book-slots label', { hasText: '09:00–10:00' }).click();
   await page.locator('#book-name').fill('Test Klant');
   await page.locator('#book-email').fill('test@example.be');
   await page.locator('#book-phone').fill('+32470000000');
@@ -71,10 +71,11 @@ test('boekingspagina: slot net genomen (409) ververst slots', async ({ page }) =
       body: JSON.stringify({ success: false, error: { message: 'conflict' } }),
     }));
   await page.goto('/app/booking.html');
-  await page.locator('#book-slots label', { hasText: '11:00' }).click();
+  await page.locator('#book-slots label', { hasText: '11:00–12:00' }).click();
   await page.locator('#book-name').fill('Test Klant');
   await page.locator('#book-email').fill('test@example.be');
   await page.locator('#book-phone').fill('+32470000000');
+  await page.locator('#book-plate').fill('1-ABC-123');
   await page.waitForTimeout(1600);
   await page.locator('#book-submit').click();
   await expect(page.locator('#book-msg')).toContainText('net door iemand anders genomen');

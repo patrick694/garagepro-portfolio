@@ -9,13 +9,15 @@ import { API, token, allWO, allKlanten, allFacturen, DATA } from '../state.js';
 import { apiFetch, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
 import { esc, fmtDate, fmtEur, plateHTML, initials, woStatusBadge, invStatusBadge, isValidEmailAddress } from '../utils.js';
 import { beErrorMessage, downloadResponseBlob, guardStart, guardEnd } from './wetgeving.js';
+import { t } from '../i18n.js';
 
 let _selectedKlantId = null;
 
 export function renderKlanten(list) {
   const klanten = list || allKlanten;
-  document.getElementById('klanten-subtitle').textContent = `${klanten.length} ${klanten.length === 1 ? 'klant' : 'klanten'}`;
-  document.getElementById('klanten-list-header').textContent = `Klanten (${klanten.length})`;
+  document.getElementById('klanten-subtitle').textContent =
+    t(klanten.length === 1 ? 'customers.countOne' : 'customers.countMany', { count: klanten.length });
+  document.getElementById('klanten-list-header').textContent = `${t('customers.title')} (${klanten.length})`;
 
   document.getElementById('klanten-list').innerHTML = (klanten.length
     ? klanten.slice(0,100).map(k => `
@@ -25,8 +27,8 @@ export function renderKlanten(list) {
       ${k.phone ? `<div class="u119">${esc(k.phone)}</div>` : ''}
     </div>`).join('')
       + (klanten.length > 100
-        ? `<div class="u69">Eerste 100 van ${klanten.length} — verfijn je zoekopdracht</div>` : '')
-    : '<div class="u69">Geen klanten gevonden</div>');
+        ? `<div class="u69">${esc(t('customers.first100', { count: klanten.length }))}</div>` : '')
+    : `<div class="u69">${esc(t('customers.none'))}</div>`);
 
   if (!list) {
     // Refresh mag de geopende klant niet terugzetten naar de eerste;
@@ -37,7 +39,7 @@ export function renderKlanten(list) {
     else {
       _selectedKlantId = null;
       document.getElementById('klant-detail').innerHTML =
-        '<div class="u69">Geen klanten — maak er een aan met “+ Nieuwe Klant”.</div>';
+        `<div class="u69">${esc(t('customers.empty'))}</div>`;
     }
   }
 }
@@ -64,7 +66,7 @@ export function showKlant(id) {
     <div class="u390">
       <div class="u241">
         <div class="u223">
-          <div class="u435">${ini}</div>
+          <div class="u435">${esc(ini)}</div>
           <div>
             <div class="u83">${esc(k.name)}</div>
             <div class="u8">Klant #${k.id}${k.customer_number ? ' \xb7 '+esc(k.customer_number) : ''}</div>

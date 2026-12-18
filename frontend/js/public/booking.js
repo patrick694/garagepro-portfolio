@@ -25,7 +25,7 @@ const MIN_FILL_MS = 1500;
 const _loadedAt = Date.now();
 let _slots = [];
 let _selectedStart = '';
-let _slotsState = 'loading'; // loading | ok | error
+let _slotsState = 'loading'; // loading | ok | error | disabled
 let _submitting = false;
 
 const $ = id => document.getElementById(id);
@@ -57,9 +57,21 @@ function renderSlots() {
     el.innerHTML = `<div class="gp-warn" role="alert">${esc(t('booking.slotsUnavailable'))}</div>`;
     return;
   }
+  if (_slotsState === 'disabled') {
+    // booking_enabled=false op de server: eerlijk melden i.p.v.
+    // "geen vrije tijdstippen" + een formulier dat toch 409 geeft.
+    el.innerHTML = `<div class="gp-warn" role="alert">${esc(t('booking.disabled'))}</div>`;
+    const btn = $('book-submit');
+    if (btn) btn.disabled = true;
+    return;
+  }
   const available = _slots.filter(s => s.available !== false);
   if (!_slots.length || !available.length) {
-    el.innerHTML = `<div class="gp-plate-hint">${esc(t('booking.noSlots'))}</div>`;
+    // Zondag is structureel gesloten (server geeft dan geen slots):
+    // dat is iets anders dan "volzet".
+    const d = $('book-date')?.value;
+    const isSunday = d && new Date(d + 'T00:00:00').getDay() === 0;
+    el.innerHTML = `<div class="gp-plate-hint">${esc(t(isSunday ? 'booking.sundayClosed' : 'booking.noSlots'))}</div>`;
     return;
   }
   el.innerHTML = _slots.map((s, i) => {
@@ -99,7 +111,7 @@ async function loadSlots() {
     } else {
       const data = j?.data ?? j ?? {};
       _slots = Array.isArray(data.slots) ? data.slots : [];
-      _slotsState = 'ok';
+      _slotsState = data.booking_enabled === false ? 'disabled' : 'ok';
     }
   } catch (_) {
     if (seq !== _slotsSeq) return;
@@ -128,6 +140,11 @@ async function submit(e) {
   if (!_selectedStart) { msg(t('booking.pickSlot'), 'gp-warn'); return; }
   if (!name || !email || !phone) { msg(t('booking.fillRequired'), 'gp-warn'); return; }
   if (!isValidEmailAddress(email)) { msg(t('booking.invalidEmail'), 'gp-warn'); $('book-email').focus(); return; }
+  // Zelfde regels als de server (OnlineBookingService::validate):
+  // zonder deze checks kreeg de bezoeker pas na versturen een
+  // generieke NL-422, ook in de FR/EN-UI.
+  if (!/^[+0-9][0-9\s/().-]{5,24}$/.test(phone)) { msg(t('booking.invalidPhone'), 'gp-warn'); $('book-phone').focus(); return; }
+  if (!$('book-plate').value.trim()) { msg(t('booking.plateRequired'), 'gp-warn'); $('book-plate').focus(); return; }
   if (Date.now() - _loadedAt < MIN_FILL_MS) { msg(t('booking.tooFast'), 'gp-warn'); return; }
 
   const payload = {
@@ -168,8 +185,20 @@ async function submit(e) {
       return;
     }
     if (r.status === 409) {
-      msg(t('booking.conflict'), 'gp-warn');
-      await loadSlots();
+      // 409 is niet altijd "slot genomen": uitgeschakeld of
+      // dubbele aanvraag vragen een andere melding (en geen
+      // slot-refresh die de keuze van de bezoeker wist).
+      const code = j?.error?.code || j?.code;
+      if (code === 'BOOKING_DISABLED') {
+        _slotsState = 'disabled';
+        renderSlots();
+        msg(t('booking.disabled'), 'gp-warn');
+      } else if (code === 'BOOKING_DUPLICATE') {
+        msg(t('booking.duplicate'), 'gp-warn');
+      } else {
+        msg(t('booking.conflict'), 'gp-warn');
+        await loadSlots();
+      }
     } else if (r.status === 429) {
       msg(t('booking.rateLimited'), 'gp-warn');
     } else if (r.status === 422) {
@@ -186,7 +215,7 @@ async function submit(e) {
     msg(t('common.networkError'));
   } finally {
     _submitting = false;
-    btn.disabled = false;
+    btn.disabled = _slotsState === 'disabled';
     btn.textContent = t('booking.submit');
   }
 }

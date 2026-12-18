@@ -254,4 +254,13 @@ document.getElementById('login-pass').addEventListener('keydown', e => {
 // Taalkeuze (NL default) toepassen op statische labels vóór eerste paint
 // van login/navigatie; onvertaalde schermen blijven NL.
 applyI18n();
+// Vertaalde dynamische schermen her-renderen bij taalwissel
+// (statische labels doet applyI18n al); alleen als er data is,
+// anders overschrijft dit de laad-spinner vóór login.
+window.addEventListener('gp:lang-change', () => {
+  if (!token) return;
+  renderDashboard();
+  renderKlanten();
+  renderVoertuigen();
+});
 checkAuth();

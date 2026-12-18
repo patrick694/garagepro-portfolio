@@ -170,7 +170,7 @@
             aria-describedby="plate-result-dash"
             data-action-input="plateIntakeInput" data-args-input='["dash",{"$value":1}]'>
         </div>
-        <button type="submit" class="btn-p gp-touch">Zoek voertuig</button>
+        <button type="submit" class="btn-p gp-touch" data-i18n="vehicles.searchVehicle">Zoek voertuig</button>
       </div>
     </form>
     <div id="plate-result-dash" class="gp-plate-result" aria-live="polite"></div>
@@ -335,10 +335,10 @@
 <!-- ══════ KLANTEN ══════ -->
 <div id="klanten" class="module">
   <div class="u5">
-    <div><div class="sec">Klanten</div><div class="u2" id="klanten-subtitle">laden…</div></div>
+    <div><div class="sec" data-i18n="customers.title">Klanten</div><div class="u2" id="klanten-subtitle">laden…</div></div>
     <div class="u9">
-      <input class="inp u132" placeholder="Zoek naam, email…" data-action-input="filterKlanten" data-args-input='[{"$value":1}]'>
-      <button class="btn-p" data-action-click="openNewKlant">+ Nieuwe Klant</button>
+      <input class="inp u132" placeholder="Zoek naam, email…" data-i18n-placeholder="customers.searchPlaceholder" data-action-input="filterKlanten" data-args-input='[{"$value":1}]'>
+      <button class="btn-p" data-action-click="openNewKlant" data-i18n="customers.new">+ Nieuwe Klant</button>
     </div>
   </div>
   <div class="u110">
@@ -349,7 +349,7 @@
       </div>
     </div>
     <div class="card" id="klant-detail">
-      <div class="u141">Selecteer een klant uit de lijst</div>
+      <div class="u141" data-i18n="customers.select">Selecteer een klant uit de lijst</div>
     </div>
   </div>
 </div>
@@ -357,17 +357,17 @@
 <!-- ══════ VOERTUIGEN ══════ -->
 <div id="voertuigen" class="module">
   <div class="u5">
-    <div><div class="sec">Voertuigen</div><div class="u2" id="vt-subtitle">laden…</div></div>
+    <div><div class="sec" data-i18n="vehicles.title">Voertuigen</div><div class="u2" id="vt-subtitle">laden…</div></div>
     <div class="u9">
-      <input class="inp u88" placeholder="Zoek kenteken, merk, klant…" data-action-input="filterVoertuigen" data-args-input='[{"$value":1}]'>
+      <input class="inp u88" placeholder="Zoek kenteken, merk, klant…" data-i18n-placeholder="vehicles.searchPlaceholder" data-action-input="filterVoertuigen" data-args-input='[{"$value":1}]'>
       <select class="inp u65" data-action-change="filterVoertuigenBrandstof" data-args-change='[{"$value":1}]'>
-        <option value="">Alle brandstof</option>
-        <option value="diesel">Diesel</option>
-        <option value="benzine">Benzine</option>
-        <option value="elektrisch">Elektrisch</option>
-        <option value="hybride">Hybride</option>
+        <option value="" data-i18n="vehicles.allFuel">Alle brandstof</option>
+        <option value="diesel" data-i18n="vehicles.fuelDiesel">Diesel</option>
+        <option value="benzine" data-i18n="vehicles.fuelPetrol">Benzine</option>
+        <option value="elektrisch" data-i18n="vehicles.fuelElectric">Elektrisch</option>
+        <option value="hybride" data-i18n="vehicles.fuelHybrid">Hybride</option>
       </select>
-      <button class="btn-g" data-action-click="openNewVoertuig">+ Voertuig</button>
+      <button class="btn-g" data-action-click="openNewVoertuig" data-i18n="vehicles.new">+ Voertuig</button>
       <button class="btn-p" data-action-click="openNewWO">+ Werkorder</button>
     </div>
   </div>
@@ -375,7 +375,7 @@
     <form data-action-submit="plateIntakeSearch" data-args-submit='["vt"]' data-prevent="1">
       <div class="gp-intake-row">
         <div class="gp-intake-field">
-          <label class="lbl" for="plate-intake-vt">Nummerplaat-intake — voertuig opzoeken</label>
+          <label class="lbl" for="plate-intake-vt" data-i18n="vehicles.plateIntake">Nummerplaat-intake — voertuig opzoeken</label>
           <input id="plate-intake-vt" class="inp gp-plate-input" type="text" placeholder="1-ABC-123"
             autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12"
             aria-describedby="plate-result-vt"
@@ -388,7 +388,7 @@
   </div>
   <div class="card">
     <table class="tbl">
-      <thead><tr><th>Kenteken</th><th>Merk &amp; Model</th><th>Jaar</th><th>Brandstof</th><th>Km-stand</th><th>Klant</th><th>Keuring</th><th></th></tr></thead>
+      <thead><tr><th data-i18n="vehicles.colPlate">Kenteken</th><th data-i18n="vehicles.colMakeModel">Merk &amp; Model</th><th data-i18n="vehicles.colYear">Jaar</th><th data-i18n="vehicles.colFuel">Brandstof</th><th data-i18n="vehicles.colMileage">Km-stand</th><th data-i18n="vehicles.colCustomer">Klant</th><th data-i18n="vehicles.colInspection">Keuring</th><th></th></tr></thead>
       <tbody id="vt-tbody"><tr><td colspan="8" class="u410"><div class="spin"></div></td></tr></tbody>
     </table>
   </div>
@@ -418,6 +418,12 @@
   </div>
   <!-- Lijst onder kalender voor deze week -->
   <div class="u362" id="planning-list"></div>
+  <!-- Online boekingsaanvragen (publieke boekingspagina): pending
+       aanvragen wachten hier op bevestiging; zonder dit blok waren
+       ze nergens in de staff-UI zichtbaar. Wordt gevuld door
+       loadOnlineBookings() in planning.js; verborgen zonder
+       booking-permissie (403). -->
+  <div id="online-bookings" class="hidden" aria-live="polite"></div>
 </div>
 
 <!-- ══════ TIJDREGISTRATIE ══════ -->
