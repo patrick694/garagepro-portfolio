@@ -108,7 +108,7 @@ export async function openWO(id) {
         <div style="font-size:13px;color:#9a9a9a;margin-top:4px">${esc(wo.customer_name||'—')} · ${esc(wo.vehicle_info||'—')}</div>
       </div>
       <div style="display:flex;align-items:center;gap:8px">
-        <div style="font-size:10px;color:#777;text-align:right;margin-right:4px">Manual<br>Override</div>
+        <div style="font-size:10px;color:#777;text-align:right;margin-right:4px">Handmatige<br>correctie</div>
         <select id="wo-status-sel-${wo.id}" class="inp" style="width:auto;font-size:12px;background:${_sbg};color:${_sfg};border-color:${_sfg};font-weight:700" onchange="updateWOStatus(${wo.id},this.value,true)">${statusOptions}</select>
       </div>
     </div>
@@ -337,7 +337,7 @@ export async function updateWOStatus(id, newStatus, withWarning = false) {
       const newLvl = woStatusLevel(newStatus);
       const labelOf = s => (WO_STATUSES.find(x=>x.code===s)||{label:s}).label;
       if (newLvl < curLvl) {
-        const ok = confirm(`⚠️ Manual Override — Terug in de flow\n\nVan: ${labelOf(wo.status)}\nNaar: ${labelOf(newStatus)}\n\nJe gaat terug in de workflow. Dit is toegestaan als de situatie het vereist.\nKlik OK om te bevestigen.`);
+        const ok = confirm(`⚠️ Handmatige correctie — Terug in de flow\n\nVan: ${labelOf(wo.status)}\nNaar: ${labelOf(newStatus)}\n\nJe gaat terug in de workflow. Dit is toegestaan als de situatie het vereist.\nKlik OK om te bevestigen.`);
         if (!ok) { const sel = document.getElementById('wo-status-sel-'+id); if (sel) sel.value = wo.status; return; }
       } else if (newLvl - curLvl > 3) {
         const ok = confirm(`⚠️ Statussprong — ${newLvl - curLvl - 1} stap(pen) overgeslagen\n\nVan: ${labelOf(wo.status)}\nNaar: ${labelOf(newStatus)}\n\nWeet je zeker dat je deze stappen wilt overslaan?\nKlik OK om te bevestigen.`);
