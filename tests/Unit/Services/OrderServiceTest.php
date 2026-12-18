@@ -145,9 +145,9 @@ class OrderServiceTest extends TestCase
     public function testCreateFromWorkOrderGroupsBySupplierAndCreatesOneOrderPerSupplier(): void
     {
         $lines = [
-            ['supplier_id' => 1, 'part_code' => 'OIL-1L',  'description' => 'Motorolie',       'quantity' => 2, 'buy_price_unit' => 8.50],
-            ['supplier_id' => 1, 'part_code' => 'FILT-A',  'description' => 'Oliefilter',       'quantity' => 1, 'buy_price_unit' => 12.00],
-            ['supplier_id' => 2, 'part_code' => 'PAD-FR',  'description' => 'Remblokken voor',  'quantity' => 4, 'buy_price_unit' => 25.00],
+            ['id' => 11, 'supplier_id' => 1, 'part_code' => 'OIL-1L',  'description' => 'Motorolie',       'quantity' => 2, 'buy_price_unit' => 8.50],
+            ['id' => 12, 'supplier_id' => 1, 'part_code' => 'FILT-A',  'description' => 'Oliefilter',       'quantity' => 1, 'buy_price_unit' => 12.00],
+            ['id' => 13, 'supplier_id' => 2, 'part_code' => 'PAD-FR',  'description' => 'Remblokken voor',  'quantity' => 4, 'buy_price_unit' => 25.00],
         ];
 
         /** @var OrderRepositoryInterface&MockObject $repo */
@@ -173,7 +173,7 @@ class OrderServiceTest extends TestCase
         $this->assertSame(1, $result[1]['items_count']);
     }
 
-    public function testCreateFromWorkOrderGroupsLinesWithoutSupplierAsNull(): void
+    public function testCreateFromWorkOrderSkipsLinesWithoutSupplier(): void
     {
         $lines = [
             ['supplier_id' => null, 'part_code' => 'MISC-1', 'description' => 'Borgring',   'quantity' => 10, 'buy_price_unit' => 0.50],
@@ -190,16 +190,14 @@ class OrderServiceTest extends TestCase
         $service = $this->makeServiceWithFixtureLines($lines, $repo);
         $result  = $service->createFromWorkOrder(7);
 
-        // Alles in één groep omdat beide geen leverancier hebben
-        $this->assertCount(1, $result);
-        $this->assertNull($result[0]['supplier_id']);
-        $this->assertSame(2, $result[0]['items_count']);
+        // Zonder leverancier geen order (supplier_id NOT NULL)
+        $this->assertCount(0, $result);
     }
 
     public function testCreateFromWorkOrderReturnsOrderIds(): void
     {
         $lines = [
-            ['supplier_id' => 5, 'part_code' => 'X1', 'description' => 'Onderdeel X', 'quantity' => 1, 'buy_price_unit' => 10.00],
+            ['id' => 21, 'supplier_id' => 5, 'part_code' => 'X1', 'description' => 'Onderdeel X', 'quantity' => 1, 'buy_price_unit' => 10.00],
         ];
 
         /** @var OrderRepositoryInterface&MockObject $repo */

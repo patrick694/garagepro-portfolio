@@ -1285,9 +1285,13 @@ CREATE TABLE `workorder_lines` (
   `total` decimal(10,2) GENERATED ALWAYS AS (`quantity` * `unit_price`) STORED,
   `created_at` timestamp NULL DEFAULT current_timestamp(),
   `from_stock` tinyint(1) DEFAULT 0,
+  `stock_item_id` int(11) DEFAULT NULL,
+  `is_ordered` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_wol_workorder` (`workorder_id`),
-  CONSTRAINT `fk_workorder_lines_workorder` FOREIGN KEY (`workorder_id`) REFERENCES `workorders` (`id`) ON DELETE CASCADE
+  KEY `idx_wol_stock` (`stock_item_id`),
+  CONSTRAINT `fk_workorder_lines_workorder` FOREIGN KEY (`workorder_id`) REFERENCES `workorders` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_wol_stock` FOREIGN KEY (`stock_item_id`) REFERENCES `stock_items` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB AUTO_INCREMENT=110 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `workorder_revisions`;

@@ -44,9 +44,9 @@ class MySQLStockRepository extends Repository implements StockRepositoryInterfac
 
     public function updateQuantity(int $id, int $quantity): bool
     {
-        $sql = "UPDATE {$this->table} SET quantity = quantity + ?, last_updated = NOW() WHERE id = ?";
-        Database::execute($sql, [$quantity, $id]);
-        return true;
+        $sql = "UPDATE {$this->table} SET quantity = quantity + ?, quantity_in_stock = quantity + ?, last_updated = NOW() WHERE id = ? AND quantity + ? >= 0";
+        $stmt = Database::execute($sql, [$quantity, $quantity, $id, $quantity]);
+        return $stmt->rowCount() > 0;
     }
 
     public function recordMovement(int $stockId, int $quantity, string $type): ?int

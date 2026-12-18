@@ -47,7 +47,9 @@ class StockService extends Service
             return false;
         }
 
-        $this->repo->updateQuantity((int)$item['id'], $quantity);
+        if (!$this->repo->updateQuantity((int)$item['id'], $quantity)) {
+            return false;
+        }
         $movementId = $this->repo->recordMovement((int)$item['id'], $quantity, 'IN');
 
         if ($orderId && $movementId) {
@@ -79,7 +81,9 @@ class StockService extends Service
             return false;
         }
 
-        $this->repo->updateQuantity((int)$item['id'], -$quantity);
+        if (!$this->repo->updateQuantity((int)$item['id'], -$quantity)) {
+            return false; // onvoldoende voorraad, nooit negatief
+        }
         $this->repo->recordMovement((int)$item['id'], $quantity, 'OUT');
 
         return true;

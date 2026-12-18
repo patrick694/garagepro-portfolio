@@ -270,9 +270,9 @@ class OrderService extends Service
 
         // Automatische statusovergang
         if ($allReceived) {
-            $this->updateOrderStatus($orderId, 'GELEVERD', $changedBy, 'Alle items ontvangen');
+            $this->updateOrderStatus($orderId, 'DELIVERED', $changedBy, 'Alle items ontvangen');
         } elseif ($anyReceived && in_array($order['status'], ['ORDERED', 'CONFIRMED', 'SHIPPED'], true)) {
-            $this->updateOrderStatus($orderId, 'DEELS_GELEVERD', $changedBy, 'Deels ontvangen');
+            $this->updateOrderStatus($orderId, 'PARTIALLY_DELIVERED', $changedBy, 'Deels ontvangen');
         }
 
         return true;
@@ -309,12 +309,21 @@ class OrderService extends Service
 
         foreach ($bySupplier as $supplierKey => $items) {
             $supplierId = ($supplierKey === '__none__') ? null : (int)$supplierKey;
+            if ($supplierId === null) {
+                $this->logWarning('createFromWorkOrder: regels zonder leverancier overgeslagen', [
+                    'workorder_id' => $workorderId, 'lines' => count($items),
+                ]);
+                continue;
+            }
 
             $orderItems = array_map(fn(array $l) => [
-                'part_code'       => $l['part_code'] ?? '',
-                'part_name'       => (!empty($l['description']) ? $l['description'] : ($l['part_code'] ?? 'Onderdeel')),
-                'quantity'        => max(1, (int)($l['quantity'] ?? 1)),
-                'unit_price'      => (float)($l['buy_price_unit'] ?? 0.00),
+                'part_code'         => !empty($l['part_code']) ? $l['part_code'] : 'WO-LINE-' . $l['id'],
+                'part_name'         => $l['description'] ?? 'Onderdeel',
+                'quantity'          => max(1, (int)ceil((float)($l['quantity'] ?? 1))),
+                'unit_price'        => (float)($l['purchase_price'] ?? $l['unit_price'] ?? 0.00),
+                'stock_item_id'     => !empty($l['stock_item_id']) ? (int)$l['stock_item_id'] : null,
+                'workorder_line_id' => (int)$l['id'],
+                'is_on_workorder'   => 1,
             ], $items);
 
             $orderId = $this->createOrder([
@@ -350,8 +359,11 @@ class OrderService extends Service
     protected function fetchWorkorderLines(int $workorderId): array
     {
         return Database::fetchAll(
-            'SELECT * FROM workorder_lines WHERE workorder_id = ? AND is_ordered = 0',
-            [$workorderId]
+            'SELECT wl.*, si.part_code, si.supplier_id, si.purchase_price
+             FROM workorder_lines wl
+             LEFT JOIN stock_items si ON si.id = wl.stock_item_id
+             WHERE wl.workorder_id = ? AND wl.is_ordered = 0 AND wl.type = ?',
+            [$workorderId, 'onderdeel']
         );
     }
 
@@ -361,19 +373,11 @@ class OrderService extends Service
      */
     protected function markWorkorderLinesOrdered(int $workorderId, ?int $supplierId, int $orderId): void
     {
-        if ($supplierId !== null) {
-            Database::execute(
-                'UPDATE workorder_lines SET is_ordered = 1, order_item_id = ?
-                  WHERE workorder_id = ? AND supplier_id = ? AND is_ordered = 0',
-                [$orderId, $workorderId, $supplierId]
-            );
-        } else {
-            Database::execute(
-                'UPDATE workorder_lines SET is_ordered = 1, order_item_id = ?
-                  WHERE workorder_id = ? AND supplier_id IS NULL AND is_ordered = 0',
-                [$orderId, $workorderId]
-            );
-        }
+        Database::execute(
+            'UPDATE workorder_lines wl JOIN order_items oi ON oi.workorder_line_id = wl.id
+             SET wl.is_ordered = 1 WHERE oi.order_id = ? AND wl.workorder_id = ?',
+            [$orderId, $workorderId]
+        );
     }
 
     /**
@@ -413,6 +417,8 @@ class OrderService extends Service
 
         $receivedCount = 0;
 
+        Database::beginTransaction();
+        try {
         foreach ($receivedItems as $entry) {
             $itemId = (int)($entry['item_id'] ?? 0);
             $qty    = (int)($entry['quantity'] ?? 0);
@@ -422,8 +428,12 @@ class OrderService extends Service
             }
 
             $existing        = $itemMap[$itemId];
-            $newReceived     = (int)$existing['received_quantity'] + $qty;
             $orderedQty      = (int)$existing['quantity'];
+            $qty             = min($qty, max(0, $orderedQty - (int)$existing['received_quantity']));
+            if ($qty <= 0) {
+                continue;
+            }
+            $newReceived     = (int)$existing['received_quantity'] + $qty;
             $isFullyReceived = $newReceived >= $orderedQty;
 
             // Boek ontvangst in order_items
@@ -462,6 +472,12 @@ class OrderService extends Service
             $this->updateOrderStatus($orderId, 'DELIVERED', $changedBy, 'Alle items ontvangen via bulk-ontvangst');
         } elseif ($anyReceived && in_array($order['status'], ['ORDERED', 'CONFIRMED', 'SHIPPED'], true)) {
             $this->updateOrderStatus($orderId, 'PARTIALLY_DELIVERED', $changedBy, 'Deels ontvangen via bulk-ontvangst');
+        }
+
+        Database::commit();
+        } catch (\Throwable $e) {
+            Database::rollback();
+            throw $e;
         }
 
         // Werkorder van WAITING_PARTS naar IN_PROGRESS bij volledige ontvangst

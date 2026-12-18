@@ -16,7 +16,7 @@ class WorkorderLineController extends ResourceController
     protected array $searchColumns = ['description'];
     protected array $allowedColumns = [
         'workorder_id', 'type', 'description', 'quantity',
-        'unit_price', 'vat_percentage', 'from_stock',
+        'unit_price', 'vat_percentage', 'from_stock', 'stock_item_id',
     ];
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -31,50 +31,57 @@ class WorkorderLineController extends ResourceController
     {
         try {
             $this->requirePermission('workorder_line', 'update');
-
             $lineId = (int)$this->getRequest()->getParam('id');
             if ($lineId <= 0) {
                 return $this->error('Ongeldig lijn-ID', 'VALIDATION_ERROR', [], 422);
             }
-
-            $repo = $this->getRepo();
-            $line = $repo->findById($lineId);
+            $line = $this->getRepo()->findById($lineId);
             if (!$line) {
                 return $this->notFound('Werkorderlijn niet gevonden');
             }
-
             if (($line['type'] ?? '') !== 'onderdeel') {
-                return $this->error(
-                    'Alleen onderdeel-regels kunnen als eigen voorraad worden gemarkeerd',
-                    'VALIDATION_ERROR',
-                    [],
-                    422
-                );
+                return $this->error('Alleen onderdeel-regels kunnen uit voorraad', 'VALIDATION_ERROR', [], 422);
             }
-
-            // Zet flag
-            $line['from_stock'] = 1;
-            $repo->updateRecord($lineId, $line);
-
-            // Poging tot stock-vermindering via omschrijving
-            $stockResult = 'Geen stock-item gevonden op omschrijving (log handmatig)';
+            if ((int)($line['from_stock'] ?? 0) === 1) {
+                return $this->success(['line_id' => $lineId, 'from_stock' => 1, 'stock_result' => 'Al afgeboekt (idempotent)']);
+            }
+            $data = $this->getRequest()->getJson();
+            $stockId = (int)($data['stock_item_id'] ?? $line['stock_item_id'] ?? 0);
+            $partCode = (string)($data['part_code'] ?? '');
+            $stock = null;
+            if ($stockId > 0) {
+                $stock = \GaragePro\Core\Database::fetchOne('SELECT * FROM stock_items WHERE id = ?', [$stockId]);
+            } elseif ($partCode !== '') {
+                $stock = (new \GaragePro\Services\StockService())->findByPartCode($partCode);
+            } else {
+                // Alleen exacte part_code-match op omschrijving, geen vrije-tekst gok
+                $stock = (new \GaragePro\Services\StockService())->findByPartCode((string)$line['description']);
+            }
+            if (!$stock) {
+                return $this->error('Geen voorraaditem gekoppeld (stock_item_id/part_code vereist)', 'VALIDATION_ERROR', [], 422);
+            }
+            $qty = max(1, (int)round((float)($line['quantity'] ?? 1)));
+            \GaragePro\Core\Database::beginTransaction();
             try {
-                $stockService = new \GaragePro\Services\StockService();
-                $qty = max(1, (int)round((float)($line['quantity'] ?? 1)));
-                $ok  = $stockService->decrementQuantity($line['description'], $qty);
-                if ($ok) {
-                    $stockResult = 'Voorraad verminderd met ' . $qty . ' stuks';
+                $claim = \GaragePro\Core\Database::execute(
+                    'UPDATE workorder_lines SET from_stock = 1, stock_item_id = ? WHERE id = ? AND from_stock = 0',
+                    [(int)$stock['id'], $lineId]
+                );
+                if ($claim->rowCount() === 0) {
+                    \GaragePro\Core\Database::rollback();
+                    return $this->success(['line_id' => $lineId, 'from_stock' => 1, 'stock_result' => 'Al afgeboekt (idempotent)']);
                 }
-            } catch (\Exception $se) {
-                $stockResult = 'Stock niet bijgewerkt (zie logs)';
-                $this->logger->error('Stock decrement failed', ['error' => $se->getMessage()]);
+                $ok = (new \GaragePro\Services\StockService())->decrementQuantity((string)$stock['part_code'], $qty);
+                if (!$ok) {
+                    \GaragePro\Core\Database::rollback();
+                    return $this->error('Onvoldoende voorraad', 'VALIDATION_ERROR', [], 422);
+                }
+                \GaragePro\Core\Database::commit();
+            } catch (\Throwable $e) {
+                \GaragePro\Core\Database::rollback();
+                throw $e;
             }
-
-            return $this->success([
-                'line_id'      => $lineId,
-                'from_stock'   => 1,
-                'stock_result' => $stockResult,
-            ]);
+            return $this->success(['line_id' => $lineId, 'from_stock' => 1, 'stock_result' => 'Voorraad verminderd met ' . $qty . ' stuks']);
         } catch (\GaragePro\Exceptions\AuthorizationException $e) {
             throw $e;
         } catch (\Exception $e) {
