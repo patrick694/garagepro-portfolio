@@ -103,7 +103,7 @@ class CustomerPortalAuthController extends Controller
 
             $account = Database::fetchOne(
                 'SELECT * FROM customer_portal_accounts WHERE invite_token IN (?, ?) AND invite_expires > NOW() LIMIT 1',
-                 [hash('sha256', $token), $token]
+                [hash('sha256', $token), $token]
             );
 
             if (!$account) {
@@ -218,7 +218,7 @@ class CustomerPortalAuthController extends Controller
 
             $account = Database::fetchOne(
                 'SELECT * FROM customer_portal_accounts WHERE reset_token IN (?, ?) AND reset_expires > NOW() LIMIT 1',
-                 [hash('sha256', $token), $token]
+                [hash('sha256', $token), $token]
             );
 
             if (!$account) {

@@ -37,7 +37,10 @@ class QuotePortalService extends Service
     private const PASSWORD_LENGTH = 12;
 
     /** Portaal URL basis */
-    private function portalUrl(): string { return rtrim($_ENV['APP_URL'] ?? 'http://127.0.0.1:8099', '/') . '/app/portaal/'; }
+    private function portalUrl(): string
+    {
+        return rtrim($_ENV['APP_URL'] ?? 'http://127.0.0.1:8099', '/') . '/app/portaal/';
+    }
 
     public function __construct()
     {
