@@ -17,10 +17,10 @@ class InvoiceController extends ResourceController
     protected string $resourceName = 'invoice';
     protected ?string $validatorClass = InvoiceValidator::class;
     protected array $filterableColumns = ['type', 'payment_status', 'customer_id', 'tracked_status'];
-    protected array $searchColumns = ['id', 'invoice_number', 'customer_id', 'customer_name', 'workorder_id', 'notes'];
+    protected array $searchColumns = ['id', 'invoice_number', 'customer_id', 'workorder_id', 'notes'];
     protected array $allowedColumns = [
-        'invoice_number', 'type', 'customer_id', 'customer_name', 'workorder_id',
-        'subtotal', 'vat_amount', 'total_amount', 'payment_status', 'payment_type',
+        'invoice_number', 'type', 'customer_id', 'workorder_id',
+        'subtotal', 'vat_amount', 'total', 'payment_status', 'payment_type',
         'issue_date', 'due_date', 'paid_date', 'sent_date',
         'notes', 'tracked_status',
     ];
