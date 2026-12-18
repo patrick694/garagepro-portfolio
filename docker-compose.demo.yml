@@ -2,6 +2,9 @@
 # Usage:
 #   cp .env.example .env.demo   # then replace every secret, set APP_URL etc.
 #   docker compose --env-file .env.demo -f docker-compose.demo.yml -p garagepro-demo up -d --build
+# WARNING: always pass --env-file .env.demo. Without it compose interpolates
+# the dev .env (weak demo secrets) into this production stack and the app
+# fails closed with BOOT_ERROR (BootGuard) on every API call.
 # Public access runs through the Tailscale sidecar below (Funnel). The app
 # port stays bound to 127.0.0.1:8100 for local checks and the reset script.
 services:
@@ -63,7 +66,7 @@ services:
       FRONTEND_URL: ${APP_URL}/app
       APP_URL: ${APP_URL}
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost/app/ || exit 1"]
+      test: ["CMD-SHELL", "curl -sf http://localhost/api/v1/health/ping || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 3
