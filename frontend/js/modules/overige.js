@@ -132,14 +132,14 @@ export function renderVoorraad(list) {
     const isLow = qty < min;
     const status = isLow ? '<span class="badge" style="background:#fef3c7;color:#92400e">Laag</span>' : '<span class="badge" style="background:#f0fdf4;color:#14532d">OK</span>';
     return `<tr>
-      <td style="font-weight:700;font-size:12px;color:#2563eb">${esc(a.article_number||a.sku||a.id)}</td>
-      <td style="font-weight:500">${esc(a.description||a.name||'\u2014')}</td>
-      <td style="font-size:12px">${esc(a.category||'\u2014')}</td>
+      <td style="font-weight:700;font-size:12px;color:#2563eb">${esc(a.part_code||a.article_number||a.sku||a.id)}</td>
+      <td style="font-weight:500">${esc(a.part_name||a.description||a.name||'\u2014')}</td>
+      <td style="font-size:12px">${esc((a.category||'\u2014').replace(/_/g,' '))}</td>
       <td style="font-weight:600">${qty} ${esc(a.unit||'st')}</td>
       <td style="font-size:12px;color:#777">${min} ${esc(a.unit||'st')}</td>
       <td style="font-size:12px;color:#777">${esc(a.location||a.storage_location||'\u2014')}</td>
       <td>${fmtEur(a.purchase_price||a.cost_price)}</td>
-      <td style="font-weight:600">${fmtEur(a.sale_price||a.selling_price)}</td>
+      <td style="font-weight:600">${fmtEur(a.sell_price||a.sale_price||a.selling_price)}</td>
       <td>${status}</td>
     </tr>`;
   }).join('') : '<tr><td colspan="9" style="text-align:center;color:#555;padding:20px">Geen artikelen</td></tr>';
