@@ -155,6 +155,10 @@ class CustomerPortalController extends Controller
     {
         $ctx = $this->requirePortalAuth();
         try {
+            $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->unknownFieldsError($data, ['signature_data', 'signer_name'])) {
+                return $unknownError;
+            }
             $quote = Database::fetchOne(
                 'SELECT id, invoice_number, signature_requested, signature_received_at
                  FROM invoices WHERE id = ? AND customer_id = ? AND type = "offerte" AND portal_visible = 1 AND deleted_at IS NULL',
@@ -170,7 +174,6 @@ class CustomerPortalController extends Controller
                 return $this->error('Deze offerte is al ondertekend', 'ALREADY_SIGNED', [], 400);
             }
 
-            $data = $this->getRequest()->getJson();
             $signatureData = $data['signature_data'] ?? '';
             $signerName = trim($data['signer_name'] ?? '');
 
@@ -240,6 +243,9 @@ class CustomerPortalController extends Controller
         $ctx = $this->requirePortalAuth();
         try {
             $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->unknownFieldsError($data, ['current_password', 'new_password'])) {
+                return $unknownError;
+            }
             $currentPassword = $data['current_password'] ?? '';
             $newPassword = $data['new_password'] ?? '';
 

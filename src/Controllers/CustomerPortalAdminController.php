@@ -22,6 +22,9 @@ class CustomerPortalAdminController extends Controller
         $this->requirePermission('customer_portal', 'store');
         try {
             $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->unknownFieldsError($data, ['customer_id', 'email'])) {
+                return $unknownError;
+            }
             $customerId = (int)($data['customer_id'] ?? 0);
             $email = trim($data['email'] ?? '');
 
@@ -120,6 +123,10 @@ class CustomerPortalAdminController extends Controller
     {
         $this->requirePermission('customer_portal', 'store');
         try {
+            $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->unknownFieldsError($data, [])) {
+                return $unknownError;
+            }
             $invoice = Database::fetchOne(
                 'SELECT * FROM invoices WHERE id = ? AND type = "offerte" AND deleted_at IS NULL',
                 [$invoiceId]
@@ -161,6 +168,10 @@ class CustomerPortalAdminController extends Controller
     {
         $this->requirePermission('customer_portal', 'update');
         try {
+            $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->unknownFieldsError($data, ['visible'])) {
+                return $unknownError;
+            }
             $invoice = Database::fetchOne(
                 'SELECT id, invoice_number FROM invoices WHERE id = ? AND deleted_at IS NULL',
                 [$id]
@@ -169,7 +180,6 @@ class CustomerPortalAdminController extends Controller
                 return $this->notFound('Factuur/offerte niet gevonden');
             }
 
-            $data = $this->getRequest()->getJson();
             $visible = (bool)($data['visible'] ?? false);
             Database::execute('UPDATE invoices SET portal_visible = ? WHERE id = ?', [$visible ? 1 : 0, $id]);
 

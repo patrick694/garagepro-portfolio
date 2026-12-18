@@ -30,6 +30,9 @@ class CustomerPortalAuthController extends Controller
             }
 
             $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->unknownFieldsError($data, ['email', 'password'])) {
+                return $unknownError;
+            }
             if (!is_string($data['email'] ?? null) || !is_string($data['password'] ?? null)) {
                 return $this->error('Email en wachtwoord zijn verplicht', 'VALIDATION_ERROR', [], 422);
             }
@@ -108,6 +111,9 @@ class CustomerPortalAuthController extends Controller
                 return $this->error('Te veel pogingen. Probeer later opnieuw.', 'RATE_LIMITED', [], 429);
             }
             $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->unknownFieldsError($data, ['token', 'password'])) {
+                return $unknownError;
+            }
             if (!is_string($data['token'] ?? null) || !is_string($data['password'] ?? null)) {
                 return $this->error('Token en wachtwoord zijn verplicht', 'VALIDATION_ERROR', [], 422);
             }
@@ -149,6 +155,9 @@ class CustomerPortalAuthController extends Controller
     {
         try {
             $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->unknownFieldsError($data, ['email'])) {
+                return $unknownError;
+            }
             $email = is_string($data['email'] ?? null) ? trim($data['email']) : '';
 
             if (!$email) {
@@ -230,6 +239,9 @@ class CustomerPortalAuthController extends Controller
                 return $this->error('Te veel pogingen. Probeer later opnieuw.', 'RATE_LIMITED', [], 429);
             }
             $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->unknownFieldsError($data, ['token', 'password'])) {
+                return $unknownError;
+            }
             if (!is_string($data['token'] ?? null) || !is_string($data['password'] ?? null)) {
                 return $this->error('Token en nieuw wachtwoord zijn verplicht', 'VALIDATION_ERROR', [], 422);
             }

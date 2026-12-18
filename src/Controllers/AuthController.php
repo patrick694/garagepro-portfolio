@@ -8,6 +8,7 @@ use GaragePro\Core\Controller;
 use GaragePro\Core\Response;
 use GaragePro\Core\Auth;
 use GaragePro\Core\Database;
+use GaragePro\Core\Request;
 use GaragePro\Services\RefreshTokenService;
 
 /**
@@ -17,9 +18,9 @@ class AuthController extends Controller
 {
     private Auth $auth;
 
-    public function __construct()
+    public function __construct(?Request $request = null)
     {
-        parent::__construct();
+        parent::__construct($request);
         $this->auth = new Auth();
     }
 
@@ -43,6 +44,9 @@ class AuthController extends Controller
             }
 
             $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->unknownFieldsError($data, ['email', 'password'])) {
+                return $unknownError;
+            }
             $email = $data['email'] ?? null;
             $password = $data['password'] ?? null;
 
@@ -117,6 +121,9 @@ class AuthController extends Controller
             $this->requireRole('admin');
 
             $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->unknownFieldsError($data, ['email', 'password', 'name', 'role'])) {
+                return $unknownError;
+            }
             $email = $data['email'] ?? null;
             $password = $data['password'] ?? null;
             $name = $data['name'] ?? null;
@@ -223,6 +230,9 @@ class AuthController extends Controller
             }
 
             $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->unknownFieldsError($data, ['refresh_token'])) {
+                return $unknownError;
+            }
             $refreshToken = $data['refresh_token'] ?? null;
             if (!$refreshToken || !is_string($refreshToken)) {
                 return $this->unauthorized('Refresh token is verplicht');
@@ -304,6 +314,9 @@ class AuthController extends Controller
     {
         try {
             $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->unknownFieldsError($data, ['refresh_token'])) {
+                return $unknownError;
+            }
             $refreshToken = $data['refresh_token'] ?? null;
             if ($refreshToken && is_string($refreshToken)) {
                 (new RefreshTokenService(Database::getInstance()))->revokeByToken($refreshToken);
