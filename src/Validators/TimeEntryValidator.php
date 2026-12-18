@@ -6,7 +6,7 @@ namespace GaragePro\Validators;
 
 class TimeEntryValidator extends BaseValidator
 {
-    private const STATUSES = ['concept', 'goedgekeurd', 'afgekeurd', 'ingediend'];
+    private const STATUSES = ['actief', 'afgerond'];
 
     public function __construct(private bool $isNew = true)
     {

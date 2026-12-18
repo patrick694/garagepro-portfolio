@@ -42,6 +42,14 @@ class WorkorderService extends Service
             throw new ValidationException('Validatie mislukt');
         }
 
+        $data['status'] = 'OPEN';
+        if (!empty($data['vehicle_id']) && !empty($data['customer_id'])) {
+            $veh = Database::fetchOne('SELECT customer_id FROM vehicles WHERE id = ?', [(int)$data['vehicle_id']]);
+            if ($veh && !empty($veh['customer_id']) && (int)$veh['customer_id'] !== (int)$data['customer_id']) {
+                throw new ValidationException('Voertuig hoort niet bij deze klant');
+            }
+        }
+
         if (empty($data['workorder_number'])) {
             $data['workorder_number'] = $this->generateWorkorderNumber();
         }
@@ -228,14 +236,27 @@ class WorkorderService extends Service
             unset($data['status'], $data['status_change_reason']);
         }
 
-        if (!empty($data)) {
-            $this->repository->updateRecord($id, $data);
+        if ($statusChanged) {
+            $validation = $this->statusService->validateTransition((string)$oldStatus, (string)$newStatus);
+            if (!$validation['valid']) {
+                throw new ValidationException($validation['message']);
+            }
         }
 
-        $notificationResult = null;
-        if ($statusChanged) {
-            $result = $this->statusService->change($id, (string) $newStatus, $user, $reason);
-            $notificationResult = $result['notification'] ?? null;
+        Database::beginTransaction();
+        try {
+            if (!empty($data)) {
+                $this->repository->updateRecord($id, $data);
+            }
+            $notificationResult = null;
+            if ($statusChanged) {
+                $result = $this->statusService->change($id, (string) $newStatus, $user, $reason);
+                $notificationResult = $result['notification'] ?? null;
+            }
+            Database::commit();
+        } catch (\Throwable $e) {
+            Database::rollback();
+            throw $e;
         }
 
         $response = [

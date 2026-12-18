@@ -77,7 +77,7 @@ class TimeEntryValidatorTest extends TestCase
 
     public static function validStatusProvider(): array
     {
-        return [['concept'], ['ingediend'], ['goedgekeurd'], ['afgekeurd']];
+        return [['actief'], ['afgerond']];
     }
 
     public function testInvalidDate(): void

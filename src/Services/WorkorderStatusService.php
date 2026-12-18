@@ -104,12 +104,28 @@ class WorkorderStatusService
             throw new \InvalidArgumentException($validation['message']);
         }
 
-        // 3. UPDATE workorders
-        $stmt = $db->prepare('UPDATE workorders SET status = ?, updated_at = NOW() WHERE id = ?');
-        $stmt->execute([$newStatus, $workorderId]);
-
-        // 4. Log naar history
-        $this->insertHistoryRecord($workorderId, $oldStatus, $newStatus, $reason, $user);
+        // 3+4. UPDATE (optimistische lock op oude status) + history atomair.
+        // Als caller al een transactie open heeft, daarin meedoen.
+        $ownTx = !$db->inTransaction();
+        if ($ownTx) {
+            $db->beginTransaction();
+        }
+        try {
+            $stmt = $db->prepare('UPDATE workorders SET status = ?, updated_at = NOW() WHERE id = ? AND status = ?');
+            $stmt->execute([$newStatus, $workorderId, $oldStatus]);
+            if ($stmt->rowCount() === 0 && $oldStatus !== $newStatus) {
+                throw new \RuntimeException('Status is intussen gewijzigd, probeer opnieuw');
+            }
+            $this->insertHistoryRecord($workorderId, $oldStatus, $newStatus, $reason, $user);
+            if ($ownTx) {
+                $db->commit();
+            }
+        } catch (\Throwable $e) {
+            if ($ownTx && $db->inTransaction()) {
+                $db->rollBack();
+            }
+            throw $e;
+        }
 
         // 5. Notificatie (nooit fataal)
         $notification = $this->sendNotification($workorderId, $newStatus, $oldStatus);

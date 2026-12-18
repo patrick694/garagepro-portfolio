@@ -148,6 +148,31 @@ class InvoiceService extends Service
         $stmt = $db->prepare('SELECT * FROM workorder_lines WHERE workorder_id = ? ORDER BY id');
         $stmt->execute([$workorderId]);
         $workorderLines = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+
+        // L9: arbeid uit tijdregistratie als er geen arbeidslijn is
+        $hasLabor = false;
+        foreach ($workorderLines as $l) {
+            if (($l['type'] ?? '') === 'arbeid') {
+                $hasLabor = true;
+            }
+        }
+        if (!$hasLabor) {
+            $stmt = $db->prepare(
+                "SELECT COALESCE(SUM(total_hours),0) FROM time_entries WHERE workorder_id = ? AND status = 'afgerond'"
+            );
+            $stmt->execute([$workorderId]);
+            $hours = round((float)$stmt->fetchColumn(), 2);
+            if ($hours > 0) {
+                $workorderLines[] = [
+                    'description' => 'Arbeid (' . $hours . 'u)',
+                    'quantity' => $hours,
+                    'unit_price' => 60.00,
+                    'vat_percentage' => 21.0,
+                    'type' => 'arbeid',
+                ];
+            }
+        }
+
         if (empty($workorderLines)) {
             throw new ValidationException('Werkorder heeft geen lijnen om te factureren');
         }
