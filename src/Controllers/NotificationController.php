@@ -40,6 +40,9 @@ class NotificationController extends Controller
         if (!$this->verifyCronOrAuth()) {
             return $this->forbidden('Geen toegang — ongeldige cron key of auth token');
         }
+        if ($unknownError = $this->unknownFieldsError($this->request->getJson(), [])) {
+            return $unknownError;
+        }
 
         try {
             $stats = $this->notifications->processReminders();
@@ -73,6 +76,14 @@ class NotificationController extends Controller
         $this->requirePermission('notification', 'werkorder_status');
 
         $data = $this->request->getJson();
+        if (
+            $unknownError = $this->unknownFieldsError(
+                $data,
+                ['werkorder_id', 'new_status', 'old_status']
+            )
+        ) {
+            return $unknownError;
+        }
 
         $werkorderId = is_numeric($data['werkorder_id'] ?? null) ? (int) $data['werkorder_id'] : 0;
         if (

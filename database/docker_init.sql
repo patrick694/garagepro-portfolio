@@ -648,6 +648,7 @@ CREATE TABLE `notifications` (
   `reference_id` int(11) DEFAULT NULL,
   `dedup_key` varchar(255) DEFAULT NULL,
   `read_at` timestamp NULL DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `idx_notif_user_unread` (`user_id`,`read_at`),
@@ -935,7 +936,8 @@ INSERT IGNORE INTO `schema_migrations` (`filename`) VALUES
   ('migration_v33_revision_transitions.sql'),
   ('migration_v34_batch6.sql'),
   ('migration_v35_data_integrity.sql'),
-  ('migration_v36_coda_cashbook_unique.sql');
+  ('migration_v36_coda_cashbook_unique.sql'),
+  ('migration_v37_notifications_deleted_at.sql');
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `sepay_transactions`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -1893,3 +1895,9 @@ ALTER TABLE vehicles
 -- staat hij al, dit dekt DB's die uit een oudere dump komen).
 ALTER TABLE coda_transactions
   ADD UNIQUE INDEX IF NOT EXISTS uq_coda_cashbook_entry (cashbook_entry_id);
+
+-- v37: notifications.deleted_at (soft-delete in InAppNotificationService;
+-- zie migration_v37_notifications_deleted_at.sql; in de CREATE hierboven
+-- staat hij al, dit dekt DB's die uit een oudere dump komen).
+ALTER TABLE notifications
+  ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP NULL DEFAULT NULL AFTER read_at;

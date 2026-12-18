@@ -123,6 +123,9 @@ class ImportIncomingController extends Controller
         try {
             $this->requirePermission('invoice', 'store');
             $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->unknownFieldsError($data, ['filenames', 'limit', 'type'])) {
+                return $unknownError;
+            }
 
             $limitRaw  = $data['limit'] ?? 10;
             $limit     = is_numeric($limitRaw) ? max(1, min(50, (int) $limitRaw)) : 10;

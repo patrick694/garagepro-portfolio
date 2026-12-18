@@ -181,6 +181,19 @@ class BackupController extends Controller
         try {
             $this->requireRole('admin');
             $data = $this->getRequest()->getJson();
+            // Strikte top-level velden. De export-metadata blijft toegestaan
+            // zodat een gedownloade backup ongewijzigd teruggestuurd kan
+            // worden (export -> restore roundtrip). Rij-kolommen worden
+            // apart gesaneerd (sanitizeRestoreRow) zodat een backup van een
+            // oudere/nieuwere schema-versie blijft werken.
+            if (
+                $unknownError = $this->unknownFieldsError($data, [
+                    'tables', 'mode',
+                    'version', 'created_at', 'created_by', 'tables_included', 'note',
+                ])
+            ) {
+                return $unknownError;
+            }
 
             if (empty($data['tables']) || !is_array($data['tables'])) {
                 return $this->error('Geen data om te herstellen', 'VALIDATION_ERROR', [], 422);

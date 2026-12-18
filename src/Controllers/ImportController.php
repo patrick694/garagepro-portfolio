@@ -47,6 +47,15 @@ class ImportController extends Controller
         try {
             $this->requirePermission('invoice', 'store');
 
+            // Strikte multipart-velden: alleen het file-veld, geen extra
+            // POST-velden die stil genegeerd zouden worden.
+            if ($unknownError = $this->unknownFieldsError($_POST, [])) {
+                return $unknownError;
+            }
+            if ($unknownError = $this->unknownFieldsError($_FILES, ['file'])) {
+                return $unknownError;
+            }
+
             if (empty($_FILES['file'])) {
                 return $this->error('Geen bestand geüpload', 'VALIDATION_ERROR', [], 400);
             }
@@ -125,7 +134,10 @@ class ImportController extends Controller
     {
         try {
             $this->requirePermission('invoice', 'store');
-            $data     = $this->getRequest()->getJson();
+            $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->unknownFieldsError($data, ['filename'])) {
+                return $unknownError;
+            }
             $filename = $data['filename'] ?? '';
 
             if (!is_string($filename) || $filename === '') {

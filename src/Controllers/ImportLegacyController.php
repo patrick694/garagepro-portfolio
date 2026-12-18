@@ -45,7 +45,10 @@ class ImportLegacyController extends Controller
     {
         try {
             $this->requirePermission('invoice', 'update');
-            $data    = $this->getRequest()->getJson();
+            $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->unknownFieldsError($data, ['execute'])) {
+                return $unknownError;
+            }
             $execute = (bool)($data['execute'] ?? false);
 
             if (!file_exists(self::LEGACY_SCRIPT)) {

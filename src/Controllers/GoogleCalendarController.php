@@ -102,6 +102,9 @@ class GoogleCalendarController extends Controller
     {
         $payload = $this->requirePermission('google', 'sync');
         $userId = (int) $payload['user_id'];
+        if ($unknownError = $this->unknownFieldsError($this->request->getJson(), [])) {
+            return $unknownError;
+        }
 
         $result = $this->gcal->syncAll($userId);
 
@@ -125,6 +128,9 @@ class GoogleCalendarController extends Controller
     {
         $payload = $this->requirePermission('google', 'sync');
         $userId = (int) $payload['user_id'];
+        if ($unknownError = $this->unknownFieldsError($this->request->getJson(), [])) {
+            return $unknownError;
+        }
         $itemId = (int) $this->request->getParam('id');
 
         $item = \GaragePro\Core\Database::fetchOne(
@@ -159,6 +165,9 @@ class GoogleCalendarController extends Controller
         $userId = (int) $payload['user_id'];
 
         $body = $this->request->getJson();
+        if ($unknownError = $this->unknownFieldsError($body, ['dateFrom', 'dateTo'])) {
+            return $unknownError;
+        }
         $dateFrom = $body['dateFrom'] ?? date('Y-m-01');
         $dateTo = $body['dateTo'] ?? date('Y-m-t');
         if (!is_string($dateFrom) || !is_string($dateTo)) {
@@ -186,6 +195,9 @@ class GoogleCalendarController extends Controller
     {
         $payload = $this->requirePermission('google', 'disconnect');
         $userId = (int) $payload['user_id'];
+        if ($unknownError = $this->unknownFieldsError($this->request->getJson(), [])) {
+            return $unknownError;
+        }
 
         $this->gcal->disconnect($userId);
 

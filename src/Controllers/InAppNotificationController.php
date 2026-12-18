@@ -62,6 +62,9 @@ class InAppNotificationController extends Controller
     {
         $payload = $this->requirePermission('notification', 'show');
         $userId = (int)($payload['user_id'] ?? 0);
+        if ($unknownError = $this->unknownFieldsError($this->getRequest()->getJson(), [])) {
+            return $unknownError;
+        }
         $id = (int)$this->getRequest()->getParam('id');
 
         $result = $this->service->markRead($id, $userId);
@@ -78,6 +81,9 @@ class InAppNotificationController extends Controller
     {
         $payload = $this->requirePermission('notification', 'show');
         $userId = (int)($payload['user_id'] ?? 0);
+        if ($unknownError = $this->unknownFieldsError($this->getRequest()->getJson(), [])) {
+            return $unknownError;
+        }
 
         $count = $this->service->markAllRead($userId);
         return $this->success(['message' => "{$count} notificaties als gelezen gemarkeerd"]);
@@ -90,6 +96,9 @@ class InAppNotificationController extends Controller
     {
         $payload = $this->requirePermission('notification', 'show');
         $userId = (int)($payload['user_id'] ?? 0);
+        if ($unknownError = $this->unknownFieldsError($this->getRequest()->getJson(), [])) {
+            return $unknownError;
+        }
         $id = (int)$this->getRequest()->getParam('id');
 
         $deleted = $this->service->delete($id, $userId);
@@ -110,6 +119,9 @@ class InAppNotificationController extends Controller
         if ($role !== 'admin') {
             return $this->error('Alleen admin kan notificaties genereren', 'FORBIDDEN', [], 403);
         }
+        if ($unknownError = $this->unknownFieldsError($this->getRequest()->getJson(), [])) {
+            return $unknownError;
+        }
 
         $stats = $this->service->generateAutoNotifications();
         return $this->success(['message' => 'Notificaties gegenereerd', 'stats' => $stats]);
@@ -128,6 +140,9 @@ class InAppNotificationController extends Controller
         }
 
         $body = $this->getRequest()->getJson();
+        if ($unknownError = $this->unknownFieldsError($body, ['days_old'])) {
+            return $unknownError;
+        }
         $daysOld = (int)($body['days_old'] ?? 30);
         $daysOld = max($daysOld, 7);
 

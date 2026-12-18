@@ -62,6 +62,14 @@ class EmailController extends Controller
         $userId = (int) $payload['user_id'];
 
         $data = $this->request->getJson();
+        if ($unknownError = $this->unknownFieldsError($data, ['to', 'subject', 'body', 'html'])) {
+            return $unknownError;
+        }
+        foreach (['to', 'subject', 'body', 'html'] as $field) {
+            if (isset($data[$field]) && !is_string($data[$field])) {
+                return $this->error("{$field} moet tekst zijn", 'VALIDATION_ERROR', [], 422);
+            }
+        }
 
         $to = trim($data['to'] ?? '');
         $subject = trim($data['subject'] ?? '');

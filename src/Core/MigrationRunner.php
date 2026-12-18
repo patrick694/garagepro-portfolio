@@ -64,6 +64,7 @@ class MigrationRunner
         'migration_v34_batch6.sql' => ['column', 'company_settings', 'labor_rate'],
         'migration_v35_data_integrity.sql' => ['constraint', 'workorder_lines', 'chk_wol_quantity'],
         'migration_v36_coda_cashbook_unique.sql' => ['index', 'coda_transactions', 'uq_coda_cashbook_entry'],
+        'migration_v37_notifications_deleted_at.sql' => ['column', 'notifications', 'deleted_at'],
     ];
 
     public function __construct(?Logger $logger = null, ?string $migrationsDir = null)

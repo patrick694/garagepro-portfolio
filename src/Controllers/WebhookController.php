@@ -40,6 +40,19 @@ class WebhookController extends Controller
                 return $this->error('Invalid signature', 'INVALID_SIGNATURE', [], 401);
             }
 
+            // Strikte payload ná de handtekeningcontrole: alleen de
+            // vastgelegde leveranciersvelden. Extra velden wijzen op een
+            // afzender die een ander contract verwacht; stil negeren zou
+            // dat maskeren zodra verwerking echt geïmplementeerd wordt.
+            if (
+                $unknownError = $this->unknownFieldsError(
+                    $data,
+                    ['event_type', 'order_reference', 'status']
+                )
+            ) {
+                return $unknownError;
+            }
+
             // Process webhook based on event type
             $eventType = $data['event_type'] ?? null;
 
