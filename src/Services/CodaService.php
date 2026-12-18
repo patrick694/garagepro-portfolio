@@ -262,28 +262,24 @@ class CodaService
 
     private function matchByOGM(string $ogm): ?int
     {
-        // Zoek in facturen op gestructureerde mededeling
-        $ogmClean = preg_replace('/[^0-9]/', '', $ogm);
-
-        // Zoek in invoices tabel
-        $invoice = Database::fetchOne(
-            "SELECT id FROM invoices WHERE REPLACE(REPLACE(REPLACE(structured_communication, '+', ''), '/', ''), ' ', '') = ? AND status IN ('sent', 'overdue') LIMIT 1",
-            [$ogmClean]
-        );
-        if ($invoice) {
-            return (int) $invoice['id'];
+        // OGM = 10-cijferige factuur-id (zero-padded) + mod97, zie PeppolService::generateOGM
+        $clean = preg_replace('/[^0-9]/', '', $ogm) ?? '';
+        if (strlen($clean) !== 12) {
+            return null;
         }
-
-        // Zoek ook op factuurnummer als OGM
-        $invoice = Database::fetchOne(
-            "SELECT id FROM invoices WHERE ogm_reference = ? AND status IN ('sent', 'overdue') LIMIT 1",
-            [$ogm]
-        );
-        if ($invoice) {
-            return (int) $invoice['id'];
+        $base = substr($clean, 0, 10);
+        $mod = (int)$base % 97;
+        if ($mod === 0) {
+            $mod = 97;
         }
-
-        return null;
+        if ((int)substr($clean, 10, 2) !== $mod) {
+            return null;
+        }
+        $invoice = Database::fetchOne(
+            "SELECT id FROM invoices WHERE id = ? AND payment_status IN ('open', 'verstuurd', 'vervallen', 'deels_betaald') LIMIT 1",
+            [(int)$base]
+        );
+        return $invoice ? (int)$invoice['id'] : null;
     }
 
     private function matchByReference(string $communication): ?int
@@ -300,7 +296,7 @@ class CodaService
             if (preg_match($pattern, $communication, $matches)) {
                 $ref = $matches[1];
                 $invoice = Database::fetchOne(
-                    "SELECT id FROM invoices WHERE (invoice_number = ? OR invoice_number LIKE ?) AND status IN ('sent', 'overdue') LIMIT 1",
+                    "SELECT id FROM invoices WHERE (invoice_number = ? OR invoice_number LIKE ?) AND payment_status IN ('open', 'verstuurd', 'vervallen', 'deels_betaald') LIMIT 1",
                     [$ref, '%' . SecurityHelper::escapeSqlLike($ref) . '%']
                 );
                 if ($invoice) {
@@ -350,19 +346,24 @@ class CodaService
             throw new \RuntimeException('Factuur niet gevonden');
         }
 
-        $this->setMatch($txId, $invoiceId, 'manual', 100.0, $userId);
+        $amountOk = abs(abs((float)$tx['amount']) - (float)$invoice['total']) < 0.01;
+        $this->setMatch($txId, $invoiceId, 'manual', $amountOk ? 100.0 : 50.0, $userId);
 
         return [
             'transaction_id' => $txId,
             'invoice_id' => $invoiceId,
             'invoice_number' => $invoice['invoice_number'],
             'match_type' => 'manual',
-            'confidence' => 100.0,
+            'confidence' => $amountOk ? 100.0 : 50.0,
         ];
     }
 
     public function unmatch(int $txId): void
     {
+        $tx = Database::fetchOne('SELECT is_reconciled FROM coda_transactions WHERE id = ?', [$txId]);
+        if ($tx && (int)$tx['is_reconciled'] === 1) {
+            $this->unreconcileTransaction($txId);
+        }
         Database::execute(
             'UPDATE coda_transactions SET matched_invoice_id = NULL, match_type = ?, match_confidence = NULL, matched_at = NULL, matched_by = NULL WHERE id = ?',
             ['none', $txId]
@@ -380,14 +381,31 @@ class CodaService
         if (!$tx) {
             throw new \RuntimeException('Transactie niet gevonden');
         }
+        if ((int)($tx['is_reconciled'] ?? 0) === 1) {
+            return; // idempotent: al geboekt
+        }
 
-        // Maak kasboekboeking
-        $entryId = $this->createCashbookEntry($tx);
-
-        Database::execute(
-            'UPDATE coda_transactions SET is_reconciled = 1, reconciled_at = NOW(), reconciled_by = ?, cashbook_entry_id = ? WHERE id = ?',
-            [$userId, $entryId, $txId]
-        );
+        Database::beginTransaction();
+        try {
+            // Claim eerst atomair, daarna pas boeken
+            $claim = Database::execute(
+                'UPDATE coda_transactions SET is_reconciled = 1, reconciled_at = NOW(), reconciled_by = ? WHERE id = ? AND is_reconciled = 0',
+                [$userId, $txId]
+            );
+            if ($claim->rowCount() === 0) {
+                Database::rollback();
+                return;
+            }
+            $entryId = $this->createCashbookEntry($tx);
+            Database::execute(
+                'UPDATE coda_transactions SET cashbook_entry_id = ? WHERE id = ?',
+                [$entryId, $txId]
+            );
+            Database::commit();
+        } catch (\Throwable $e) {
+            Database::rollback();
+            throw $e;
+        }
 
         // Update factuurstatus indien gematcht
         if (!empty($tx['matched_invoice_id'])) {
@@ -397,14 +415,32 @@ class CodaService
 
     public function unreconcileTransaction(int $txId): void
     {
-        $tx = Database::fetchOne('SELECT cashbook_entry_id FROM coda_transactions WHERE id = ?', [$txId]);
-        if ($tx && !empty($tx['cashbook_entry_id'])) {
-            Database::execute('DELETE FROM cashbook_entries WHERE id = ?', [$tx['cashbook_entry_id']]);
-        }
-        Database::execute(
-            'UPDATE coda_transactions SET is_reconciled = 0, reconciled_at = NULL, reconciled_by = NULL, cashbook_entry_id = NULL WHERE id = ?',
+        $tx = Database::fetchOne(
+            'SELECT ct.*, cs.account_number FROM coda_transactions ct JOIN coda_statements cs ON ct.statement_id = cs.id WHERE ct.id = ?',
             [$txId]
         );
+        if (!$tx || (int)($tx['is_reconciled'] ?? 0) !== 1) {
+            return;
+        }
+        // Kasboek is immutable (trigger): tegenboeking i.p.v. DELETE
+        $reverse = $tx;
+        $reverse['amount'] = -1 * (float)$tx['amount'];
+        $reverse['communication'] = 'Tegenboeking reconciliatie #' . $txId;
+        Database::beginTransaction();
+        try {
+            $this->createCashbookEntry($reverse);
+            Database::execute(
+                'UPDATE coda_transactions SET is_reconciled = 0, reconciled_at = NULL, reconciled_by = NULL, cashbook_entry_id = NULL WHERE id = ?',
+                [$txId]
+            );
+            Database::commit();
+        } catch (\Throwable $e) {
+            Database::rollback();
+            throw $e;
+        }
+        if (!empty($tx['matched_invoice_id'])) {
+            $this->updateInvoicePaymentStatus((int)$tx['matched_invoice_id'], (float)$tx['amount']);
+        }
     }
 
     private function createCashbookEntry(array $tx): int
@@ -417,10 +453,10 @@ class CodaService
             $description .= ' - ' . substr(trim($tx['communication']), 0, 100);
         }
 
-        $type = $tx['amount'] >= 0 ? 'income' : 'expense';
+        $type = $tx['amount'] >= 0 ? 'in' : 'uit';
 
         Database::execute(
-            'INSERT INTO cashbook_entries (date, description, amount, type, category, payment_method, reference, notes, source, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())',
+            'INSERT INTO cashbook_entries (date, description, amount, type, category, payment_method, reference, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, NOW())',
             [
                 $tx['transaction_date'],
                 $description,
@@ -429,8 +465,6 @@ class CodaService
                 'bank_import',
                 'bank',
                 $tx['bank_reference'] ?? null,
-                'Automatisch aangemaakt via CODA import',
-                'coda',
             ]
         );
 
@@ -516,13 +550,13 @@ class CodaService
             throw new \RuntimeException('CODA bestand niet gevonden');
         }
 
-        // Verwijder gerelateerde kasboekboekingen
-        $entries = Database::fetchAll(
-            'SELECT cashbook_entry_id FROM coda_transactions WHERE coda_file_id = ? AND cashbook_entry_id IS NOT NULL',
+        // Kasboekboekingen blijven staan (immutable); eerst ontkoppelen via unreconcile
+        $reconciled = Database::fetchAll(
+            'SELECT id FROM coda_transactions WHERE coda_file_id = ? AND is_reconciled = 1',
             [$id]
         );
-        foreach ($entries as $entry) {
-            Database::execute('DELETE FROM cashbook_entries WHERE id = ?', [$entry['cashbook_entry_id']]);
+        foreach ($reconciled as $row) {
+            $this->unreconcileTransaction((int)$row['id']);
         }
 
         Database::execute('DELETE FROM coda_files WHERE id = ?', [$id]);
