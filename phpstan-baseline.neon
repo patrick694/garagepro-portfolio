@@ -36,11 +36,6 @@ parameters:
 			path: src/Events/EventServiceProvider.php
 
 		-
-			message: "#^Unsafe usage of new static\\(\\)\\.$#"
-			count: 1
-			path: src/Jobs/SendEmailJob.php
-
-		-
 			message: "#^Offset 'error' on \\*NEVER\\* on left side of \\?\\? always exists and is not nullable\\.$#"
 			count: 1
 			path: src/Jobs/SendPeppolJob.php
@@ -49,16 +44,6 @@ parameters:
 			message: "#^Offset 'success' on array\\{success\\: bool, document_id\\?\\: string, error\\?\\: string\\} on left side of \\?\\? always exists and is not nullable\\.$#"
 			count: 1
 			path: src/Jobs/SendPeppolJob.php
-
-		-
-			message: "#^Unsafe usage of new static\\(\\)\\.$#"
-			count: 1
-			path: src/Jobs/SendPeppolJob.php
-
-		-
-			message: "#^Unsafe usage of new static\\(\\)\\.$#"
-			count: 1
-			path: src/Jobs/SubmitCarPassJob.php
 
 		-
 			message: "#^Left side of && is always false\\.$#"

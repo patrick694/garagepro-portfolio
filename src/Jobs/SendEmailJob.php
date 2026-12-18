@@ -8,7 +8,7 @@ use GaragePro\Services\EmailService;
  * Verzendt een e-mail asynchroon.
  * Gebruik: JobQueue::dispatch(new SendEmailJob($to, $subject, $body, $html));
  */
-class SendEmailJob extends AbstractJob
+final class SendEmailJob extends AbstractJob
 {
     public function __construct(
         private string  $to,

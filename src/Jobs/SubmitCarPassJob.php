@@ -8,7 +8,7 @@ use GaragePro\Services\CarPassService;
  * Stuurt een werkorder asynchroon naar CarPass.
  * Gebruik: JobQueue::dispatch(new SubmitCarPassJob($workorderId));
  */
-class SubmitCarPassJob extends AbstractJob
+final class SubmitCarPassJob extends AbstractJob
 {
     public function __construct(private int $workorderId) {}
 

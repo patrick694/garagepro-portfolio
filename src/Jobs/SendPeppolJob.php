@@ -8,7 +8,7 @@ use GaragePro\Services\PeppolService;
  * Verzendt een Peppol e-factuur asynchroon.
  * Gebruik: JobQueue::dispatch(new SendPeppolJob($invoiceId));
  */
-class SendPeppolJob extends AbstractJob
+final class SendPeppolJob extends AbstractJob
 {
     public function __construct(private int $invoiceId) {}
 
