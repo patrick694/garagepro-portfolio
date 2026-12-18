@@ -250,7 +250,7 @@ export function showLeverancier(id) {
         <div><div class="lbl">Telefoon</div><div style="font-size:13px">${esc(l.phone||'\u2014')}</div></div>
         <div><div class="lbl">BTW</div><div style="font-size:13px">${esc(l.vat_number||'\u2014')}</div></div>
         <div><div class="lbl">Stad</div><div style="font-size:13px">${esc([l.city, l.country].filter(Boolean).join(', ')||'\u2014')}</div></div>
-        <div><div class="lbl">Betaaltermijn</div><div style="font-size:13px">${esc(l.payment_terms||'\u2014')}</div></div>
+        <div><div class="lbl">Betaaltermijn</div><div style="font-size:13px">${l.payment_terms ? esc(l.payment_terms)+' dagen' : '\u2014'}</div></div>
       </div>
     </div>`;
 }
