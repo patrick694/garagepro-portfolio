@@ -877,8 +877,8 @@ export function renderFleet() {
       <td style="font-weight:500">${esc(f.make||'')} ${esc(f.model||'')} ${f.year?esc(String(f.year)):''}</td>
       <td>${esc(f.customer_name||f.fleet_name||'\u2014')}</td>
       <td style="font-size:12px;color:#9a9a9a">${f.mileage ? parseInt(f.mileage).toLocaleString()+' km' : '\u2014'}</td>
-      <td style="font-size:12px">${fmtDate(f.next_service_date||f.next_maintenance)}</td>
-      <td><span class="badge" style="background:#f0fdf4;color:#14532d">OK</span></td>
+      <td style="font-size:12px;font-weight:600">${fmtEur((parseFloat(f.monthly_fuel||0)+parseFloat(f.monthly_maintenance||0)+parseFloat(f.monthly_insurance||0)+parseFloat(f.monthly_depreciation||0)).toFixed(2))}</td>
+      <td><span class="badge" style="${f.status==='onderhoud' ? 'background:#fef2f2;color:#991b1b' : f.status==='inactief' ? 'background:#f1f5f9;color:#475569' : 'background:#f0fdf4;color:#14532d'}">${esc(((f.status||'actief')+'').replace(/^./, ch => ch.toUpperCase()))}</span></td>
     </tr>`).join('') : '<tr><td colspan="6" style="text-align:center;color:#555;padding:20px">Geen vlootvoertuigen</td></tr>';
 }
 
