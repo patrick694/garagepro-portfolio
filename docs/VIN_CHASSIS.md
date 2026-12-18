@@ -116,3 +116,5 @@ normaliseert bestaande VINs, maakt latere actieve dubbels leeg
 `vin`-kolommen op `fleet_vehicles`/`invoices` toe, backfillt
 fictieve demo-VINs en zet de register-seed recht. Bestaande
 installaties draaien hem via `POST /api/v1/migrations/run`.
+Migratie v43 herstelt de register-backfill collation-veilig voor
+installaties waar v42 daarop faalde.

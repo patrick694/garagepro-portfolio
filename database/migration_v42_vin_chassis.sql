@@ -57,7 +57,9 @@ UPDATE fleet_vehicles SET vin = 'VF3YBBMFB00000303' WHERE id = 103 AND (vin IS N
 -- Registerboek-seed had placeholder-chassisnummers met een I erin,
 -- zet ze recht naar het VIN van het voertuig met dezelfde plaat.
 UPDATE garage_register gr
-  JOIN vehicles v ON v.license_plate = gr.license_plate
+  JOIN vehicles v
+    ON v.license_plate COLLATE utf8mb4_unicode_ci
+       = gr.license_plate COLLATE utf8mb4_unicode_ci
   SET gr.chassis_number = v.vin
   WHERE gr.chassis_number LIKE 'DEMOVIN%' AND v.vin IS NOT NULL;
 

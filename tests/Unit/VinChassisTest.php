@@ -290,6 +290,12 @@ class VinChassisTest extends TestCase
         self::assertStringContainsString('invoices', $migration);
         $init = (string) file_get_contents($root . '/database/docker_init.sql');
         self::assertStringContainsString("'migration_v42_vin_chassis.sql'", $init);
+        self::assertStringContainsString("'migration_v43_vin_register_fix.sql'", $init);
+        $fix = (string) file_get_contents(
+            $root . '/database/migration_v43_vin_register_fix.sql'
+        );
+        self::assertStringContainsString('COLLATE utf8mb4_unicode_ci', $fix);
+        self::assertStringContainsString('idx_gr_chassis_plate', $fix);
         self::assertStringContainsString('uk_vehicles_vin_active', $init);
         self::assertStringNotContainsString("'DEMOVIN000", $init);
         // Seed-VINs zijn formaat-geldig (fictief).
