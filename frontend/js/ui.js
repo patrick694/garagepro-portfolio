@@ -15,12 +15,19 @@ export function show(mod, el) {
   document.querySelectorAll('.module').forEach(m => m.classList.remove('active'));
   const target = document.getElementById(mod);
   if (target) target.classList.add('active');
-  document.querySelectorAll('#nav .nav-item').forEach(n => n.classList.remove('active'));
+  document.querySelectorAll('#nav .nav-item').forEach(n => {
+    n.classList.remove('active');
+    n.removeAttribute('aria-current');
+  });
   if (el) {
     el.classList.add('active');
+    el.setAttribute('aria-current', 'page');
   } else {
     document.querySelectorAll('#nav .nav-item').forEach(n => {
-      if (n.getAttribute('onclick') && n.getAttribute('onclick').includes("'" + mod + "'")) n.classList.add('active');
+      if (n.getAttribute('onclick') && n.getAttribute('onclick').includes("'" + mod + "'")) {
+        n.classList.add('active');
+        n.setAttribute('aria-current', 'page');
+      }
     });
   }
   // Data verversen bij modulewissel (gethrottled in refreshData),
@@ -35,11 +42,23 @@ export function show(mod, el) {
 
 // ── Modals ──
 
+let _lastFocused = null;
+
 export function openModal(id) {
   const el = document.getElementById(id);
   if (!el) return;
+  _lastFocused = document.activeElement;
   el.classList.remove('hidden');
   el.classList.add('open');
+  // Toegankelijkheid: dialoog-semantiek + focus naar eerste veld/knop,
+  // zodat toetsenbord- en schermlezergebruikers in de modal landen.
+  const box = el.querySelector('.modal-box') || el;
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  const first = box.querySelector(
+    'input:not([type="hidden"]), select, textarea, button:not(.modal-close)'
+  );
+  if (first) first.focus();
 }
 
 export function closeModal(id) {
@@ -47,6 +66,8 @@ export function closeModal(id) {
   if (!el) return;
   el.classList.add('hidden');
   el.classList.remove('open');
+  if (_lastFocused && typeof _lastFocused.focus === 'function') _lastFocused.focus();
+  _lastFocused = null;
 }
 
 // ── Global Search ──
@@ -119,6 +140,35 @@ document.addEventListener('click', e => {
   const drop = document.getElementById('gs-drop');
   if (drop && !e.target.closest('#gs-drop') && !e.target.closest('#gs-input')) {
     drop.style.display = 'none';
+  }
+});
+
+// ── Toegankelijkheid ──
+
+// Nav-items en tabs zijn divs met onclick: maak ze focusbaar en
+// bedienbaar met Enter/Spatie; sluitknoppen krijgen een aria-label.
+function initAccessibility() {
+  document.querySelectorAll('#nav .nav-item').forEach(n => {
+    n.setAttribute('tabindex', '0');
+    n.setAttribute('role', 'button');
+    if (n.classList.contains('active')) n.setAttribute('aria-current', 'page');
+  });
+  document.querySelectorAll('.tab').forEach(t => {
+    t.setAttribute('tabindex', '0');
+    t.setAttribute('role', 'button');
+  });
+  document.querySelectorAll('.modal-close').forEach(b => {
+    if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', 'Sluiten');
+  });
+}
+initAccessibility();
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const el = e.target;
+  if (el.classList?.contains('nav-item') || el.classList?.contains('tab')) {
+    e.preventDefault();
+    el.click();
   }
 });
 

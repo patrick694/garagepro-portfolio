@@ -57,30 +57,69 @@ export async function doLogin() {
 
 let refreshPromise = null;
 
-/** Vernieuw access token via refresh-rotatie. Retourneert true bij succes. */
+/**
+ * Neem tokens over die een ander tabblad in localStorage heeft gezet.
+ * Retourneert true als er een (nieuw) refresh token is overgenomen.
+ * Dit voorkomt multi-tab reuse: tab A roteert, tab B gebruikt daarna het
+ * verse token in plaats van het oude (dat de server als reuse ziet en de
+ * hele tokenfamilie intrekt → iedereen uitgelogd).
+ */
+function adoptStoredTokens() {
+  const storedRefresh = localStorage.getItem('refresh_token');
+  const storedToken = localStorage.getItem('auth_token');
+  if (storedRefresh && storedRefresh !== refreshToken) {
+    setRefreshToken(storedRefresh);
+    if (storedToken) setToken(storedToken);
+    return true;
+  }
+  return false;
+}
+
+async function refreshOnce() {
+  try {
+    const r = await fetch(buildApiUrl('auth/refresh'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: refreshToken })
+    });
+    const j = await r.json().catch(() => null);
+    if (r.ok && j?.success && j.data?.token) {
+      setToken(j.data.token);
+      localStorage.setItem('auth_token', j.data.token);
+      if (j.data.refresh_token) {
+        setRefreshToken(j.data.refresh_token);
+        localStorage.setItem('refresh_token', j.data.refresh_token);
+      }
+      return true;
+    }
+    // Mislukt: misschien heeft een ander tabblad intussen geroteerd.
+    return adoptStoredTokens() && !!token;
+  } catch (_) {
+    return adoptStoredTokens() && !!token;
+  }
+}
+
+/**
+ * Vernieuw access token via refresh-rotatie. Retourneert true bij succes.
+ * Geserialiseerd over tabbladen met de Web Locks API (waar beschikbaar):
+ * binnen de lock wordt eerst localStorage herlezen, zodat maar één tab
+ * echt roteert en de rest het resultaat overneemt.
+ */
 export function tryRefresh() {
+  adoptStoredTokens();
   if (!refreshToken) return Promise.resolve(false);
   if (!refreshPromise) {
+    const tokenAtStart = refreshToken;
     refreshPromise = (async () => {
       try {
-        const r = await fetch(buildApiUrl('auth/refresh'), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ refresh_token: refreshToken })
-        });
-        const j = await r.json().catch(() => null);
-        if (r.ok && j?.success && j.data?.token) {
-          setToken(j.data.token);
-          localStorage.setItem('auth_token', j.data.token);
-          if (j.data.refresh_token) {
-            setRefreshToken(j.data.refresh_token);
-            localStorage.setItem('refresh_token', j.data.refresh_token);
-          }
-          return true;
+        if (navigator.locks?.request) {
+          return await navigator.locks.request('garagepro-refresh', async () => {
+            // Ander tabblad was ons voor: tokens overnemen, niet opnieuw roteren.
+            if (adoptStoredTokens() && refreshToken !== tokenAtStart) return !!token;
+            return refreshOnce();
+          });
         }
-        return false;
-      } catch (_) {
-        return false;
+        return await refreshOnce();
       } finally {
         refreshPromise = null;
       }
@@ -88,6 +127,19 @@ export function tryRefresh() {
   }
   return refreshPromise;
 }
+
+// Tokens synchroniseren tussen tabbladen: inloggen/uitloggen/roteren in
+// één tab geldt meteen voor de andere (geen stale token → geen reuse).
+window.addEventListener('storage', e => {
+  if (e.key !== 'auth_token' && e.key !== 'refresh_token') return;
+  if (!localStorage.getItem('auth_token') && !localStorage.getItem('refresh_token')) {
+    setToken(null);
+    setRefreshToken(null);
+    document.getElementById('login-overlay')?.classList.remove('hidden');
+    return;
+  }
+  adoptStoredTokens();
+});
 
 export function doLogout() {
   const rt = refreshToken;

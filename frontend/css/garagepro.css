@@ -64,3 +64,5 @@ body{font-family:system-ui,sans-serif;margin:0;background:#181818;color:#d4cbb8}
 .inv-paid{background:#f0fdf4;color:#14532d}
 .inv-overdue{background:#fef2f2;color:#991b1b}
 .inv-concept{background:#f8fafc;color:#64748b}
+/* Zichtbare focus voor toetsenbordnavigatie (nav, tabs, knoppen) */
+.nav-item:focus-visible,.tab:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid #D4AF37;outline-offset:2px}
