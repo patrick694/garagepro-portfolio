@@ -55,18 +55,14 @@ class AuthController extends Controller
             $stmt->execute([':email' => $email]);
             $user = $stmt->fetch(\PDO::FETCH_ASSOC);
 
-            if (!$user) {
-                $this->getLogger()->warning('Login poging voor onbekend email', ['email' => $email]);
-                return $this->error('Ongeldige inloggegevens', 'AUTH_ERROR', [], 401);
+            [$allowedEmail] = \GaragePro\Utils\RateLimiter::check('login-email:' . strtolower((string) $email), 10, 300);
+            if (!$allowedEmail) {
+                return $this->error('Te veel inlogpogingen. Probeer later opnieuw.', 'RATE_LIMITED', [], 429);
             }
-
-            // Check of account actief is
-            if (!$user['is_active']) {
-                return $this->error('Account is gedeactiveerd. Neem contact op met de beheerder.', 'ACCOUNT_DISABLED', [], 403);
-            }
-
-            // Verifieer wachtwoord
-            if (!$this->auth->verifyPassword($password, $user['password_hash'])) {
+            // Dummy-hash verify bij onbekend/inactief: uniforme fout + timing
+            $hash = $user['password_hash'] ?? '$2y$12$usesomesillystringfore7hnbRJHxXVLeakoG8K30oukPsA.ztMG';
+            $passwordOk = $this->auth->verifyPassword($password, $hash);
+            if (!$user || !$user['is_active'] || !$passwordOk) {
                 $this->getLogger()->warning('Ongeldig wachtwoord', ['email' => $email]);
                 return $this->error('Ongeldige inloggegevens', 'AUTH_ERROR', [], 401);
             }
@@ -195,6 +191,8 @@ class AuthController extends Controller
                     'role' => $role,
                 ],
             ], 201);
+        } catch (\GaragePro\Exceptions\AuthorizationException $e) {
+            throw $e;
         } catch (\Exception $e) {
             $this->getLogger()->error('Registratie fout', ['error' => $e->getMessage()]);
             return $this->error('Registratie mislukt', 'REGISTER_ERROR', [], 500);

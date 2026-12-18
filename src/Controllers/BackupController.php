@@ -162,7 +162,7 @@ class BackupController extends Controller
     public function history(): Response
     {
         try {
-            $this->requireAuth();
+            $this->requirePermission('backup', 'history');
             $history = Database::fetchAll("SELECT * FROM backup_log ORDER BY created_at DESC LIMIT 50");
             return $this->success($history);
         } catch (\Exception $e) {

@@ -42,11 +42,22 @@ class AuthMiddleware
             return $response->unauthorized('Invalid or expired token');
         }
 
-        // Store user in dedicated auth context (NOT in user-controlled params)
+        // Per-request check: gedeactiveerde user / rolwijziging direct effectief
+        $user = \GaragePro\Core\Database::fetchOne(
+            'SELECT id, email, role, is_active FROM users WHERE id = ? LIMIT 1',
+            [(int) ($payload['user_id'] ?? 0)]
+        );
+        if (!$user || !$user['is_active']) {
+            $response = new Response();
+            return $response->unauthorized('Invalid or expired token');
+        }
+        $payload['role'] = $user['role'];
+        $payload['email'] = $user['email'];
+
         $request->setAuthContext([
-            'user_id' => (int) ($payload['user_id'] ?? 0),
-            'role' => $payload['role'] ?? '',
-            'email' => $payload['email'] ?? '',
+            'user_id' => (int) $user['id'],
+            'role' => $user['role'],
+            'email' => $user['email'],
         ]);
 
         // Propagate identity into the per-request trace context

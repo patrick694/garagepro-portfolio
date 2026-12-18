@@ -34,6 +34,9 @@ class Auth
             $algorithm = $config->get('jwt.algorithm', 'HS256');
 
             $payload['iat'] = time();
+            $payload['jti'] = bin2hex(random_bytes(16));
+            $payload['iss'] = 'garagepro';
+            $payload['aud'] = !empty($payload['portal']) ? 'garagepro-portal' : 'garagepro-staff';
             $payload['exp'] = time() + $expiresIn;
 
             $token = JWT::encode($payload, $secret, $algorithm);

@@ -17,7 +17,7 @@ use GaragePro\Services\ImportParserService;
  */
 class ImportController extends Controller
 {
-    private const UPLOAD_DIR     = '/var/www/garagepro/uploads/invoices';
+    private function uploadDir(): string { return dirname(__DIR__, 2) . '/uploads/invoices'; }
     private const INCOMING_DIR   = '/path/to/data legacy/incoming';
     private const INCOMING_SUBDIRS = [
         'incoming-export-1771272922',
@@ -57,7 +57,7 @@ class ImportController extends Controller
             }
 
             $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-            $allowedExts = ['pdf', 'xml', 'html', 'htm'];
+            $allowedExts = ['pdf', 'xml'];
             if (!in_array($ext, $allowedExts)) {
                 return $this->error('Ongeldig bestandstype. Toegestaan: ' . implode(', ', $allowedExts), 'VALIDATION_ERROR', [], 400);
             }
@@ -77,7 +77,7 @@ class ImportController extends Controller
             }
 
             $filename = date('Ymd_His') . '_' . preg_replace('/[^a-zA-Z0-9._-]/', '_', $file['name']);
-            $destPath = self::UPLOAD_DIR . '/' . $filename;
+            $destPath = $this->uploadDir() . '/' . $filename;
 
             if (!move_uploaded_file($file['tmp_name'], $destPath)) {
                 return $this->error('Kan bestand niet opslaan', 'UPLOAD_ERROR', [], 500);

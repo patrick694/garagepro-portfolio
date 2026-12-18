@@ -93,8 +93,8 @@ class SettingsController extends Controller
     public function get(): Response
     {
         try {
-            $this->requireAuth();
-            $columns = $this->getTableColumns();
+            $this->requirePermission('settings', 'index');
+            $columns = array_values(array_intersect(self::ALLOWED, $this->getTableColumns()));
             if (empty($columns)) {
                 return $this->error('company_settings tabel niet beschikbaar', 'SETTINGS_TABLE_MISSING', [], 500);
             }

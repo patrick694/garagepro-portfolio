@@ -138,7 +138,7 @@ class AutocompleteController extends Controller
     public function products(): Response
     {
         try {
-            $this->requirePermission('stock_item', 'index');
+            $this->requirePermission('stock', 'index');
             $q = $this->getQuery();
             if ($q === '') {
                 return $this->success([]);

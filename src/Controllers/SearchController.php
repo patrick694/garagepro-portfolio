@@ -14,7 +14,7 @@ class SearchController extends Controller
     public function search(): Response
     {
         try {
-            $this->requireAuth();
+            $this->requirePermission('search', 'index');
 
             $query = $this->getRequest()->getQuery('query') ?? $this->getRequest()->getQuery('q');
             $limit = (int)($this->getRequest()->getQuery('limit') ?? 10);
@@ -120,7 +120,7 @@ class SearchController extends Controller
     public function quickSearch(): Response
     {
         try {
-            $this->requireAuth();
+            $this->requirePermission('search', 'index');
             $query = $this->getRequest()->getQuery('query') ?? $this->getRequest()->getQuery('q');
 
             if (empty($query) || strlen($query) < 2) {

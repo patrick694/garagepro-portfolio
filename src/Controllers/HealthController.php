@@ -46,7 +46,7 @@ class HealthController extends Controller
     public function check(): Response
     {
         try {
-            $this->requireAuth();
+            $this->requirePermission('health', 'index');
 
             $checks  = [];
             $overall = 'ok';

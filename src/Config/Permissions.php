@@ -134,6 +134,11 @@ class Permissions
 
         // ── Rapportages ────────────────────────────────────
         'report.*'             => ['boekhouding'],
+        'settings.index'       => ['receptie', 'boekhouding'],
+        'backup.history'       => [],
+        'health.index'         => [],
+        'search.*'             => ['receptie', 'monteur', 'boekhouding'],
+        'status.*'             => ['receptie', 'monteur', 'boekhouding'],
         'report.index'         => ['boekhouding', 'receptie'],
     ];
 

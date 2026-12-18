@@ -18,7 +18,6 @@ class Router
      */
     private array $publicRoutes = [
         '/api/v1/auth/login',
-        '/api/v1/auth/register',
         '/api/v1/webhooks/',
         '/api/v1/google/callback',
         '/api/v1/notifications/process-reminders',  // Beveiligd via cron secret
