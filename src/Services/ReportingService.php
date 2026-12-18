@@ -177,7 +177,22 @@ class ReportingService
     {
         // 1. Omzet laatste 6 maanden (API geeft oud→nieuw terug na reverse)
         $rawMonths  = $this->getMonthlyFinancialSummary();
-        $omzet6m    = array_reverse(array_slice($rawMonths, 0, 6));
+        $byMonth    = [];
+        foreach ($rawMonths as $row) {
+            $byMonth[$row['maand']] = $row;
+        }
+        $omzet6m = [];
+        for ($i = 5; $i >= 0; $i--) {
+            $key = date('Y-m-01', strtotime("-{$i} months"));
+            $omzet6m[] = $byMonth[$key] ?? [
+                'maand' => $key,
+                'maand_label' => date('Y-m', strtotime($key)),
+                'aantal_facturen' => 0,
+                'omzet_ex_btw' => 0,
+                'btw_bedrag' => 0,
+                'omzet_incl_btw' => 0, 'avg_doorlooptijd_uren' => null, 'totaal_gewerkte_uren' => 0,
+            ];
+        }
 
         // 2. Werkplaats bezetting — actieve werkorders per status
         $rows = $this->fetchRows("
