@@ -333,6 +333,7 @@ class AutomationService
     public function processBackup(): array
     {
         $stats = ['success' => false, 'filename' => '', 'size' => 0, 'errors' => 0, 'cleaned' => 0];
+        $defaultsFile = null;
 
         try {
             $backupDir = dirname(__DIR__, 2) . '/backups';
@@ -458,7 +459,7 @@ class AutomationService
             }
         } catch (\Exception $e) {
             // Zorg dat defaults file altijd opgeruimd wordt
-            if (isset($defaultsFile) && file_exists($defaultsFile)) {
+            if ($defaultsFile && file_exists($defaultsFile)) {
                 @unlink($defaultsFile);
             }
             $stats['errors']++;

@@ -61,23 +61,13 @@ parameters:
 			path: src/Jobs/SubmitCarPassJob.php
 
 		-
-			message: "#^Parameter \\#1 \\$filename of function file_exists expects string, false given\\.$#"
-			count: 1
-			path: src/Services/AutomationService.php
-
-		-
-			message: "#^Parameter \\#1 \\$filename of function unlink expects string, false given\\.$#"
+			message: "#^Left side of && is always false\\.$#"
 			count: 1
 			path: src/Services/AutomationService.php
 
 		-
 			message: "#^Ternary operator condition is always true\\.$#"
 			count: 5
-			path: src/Services/AutomationService.php
-
-		-
-			message: "#^Variable \\$defaultsFile in isset\\(\\) always exists and is not nullable\\.$#"
-			count: 1
 			path: src/Services/AutomationService.php
 
 		-
