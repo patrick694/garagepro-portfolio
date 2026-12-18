@@ -24,9 +24,17 @@ class RemainingPointsTest extends TestCase
 {
     private function db(): PDO
     {
-        $db = new PDO('sqlite::memory:');
+        // Pdo\Sqlite (PHP 8.4+) i.p.v. de in 8.5 deprecated
+        // PDO::sqliteCreateFunction().
+        $db = class_exists(\Pdo\Sqlite::class)
+            ? new \Pdo\Sqlite('sqlite::memory:')
+            : new PDO('sqlite::memory:');
         $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $db->sqliteCreateFunction('NOW', static fn(): string => date('Y-m-d H:i:s'));
+        if ($db instanceof \Pdo\Sqlite) {
+            $db->createFunction('NOW', static fn(): string => date('Y-m-d H:i:s'));
+        } else {
+            $db->sqliteCreateFunction('NOW', static fn(): string => date('Y-m-d H:i:s'));
+        }
         $db->exec(
             'CREATE TABLE user_two_factor (
                 user_id INTEGER PRIMARY KEY, secret_encrypted TEXT,

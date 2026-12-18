@@ -91,9 +91,7 @@ class ImportController extends Controller
 
             $finfo    = finfo_open(FILEINFO_MIME_TYPE);
             $mimeType = $finfo !== false ? finfo_file($finfo, $file['tmp_name']) : false;
-            if ($finfo !== false) {
-                finfo_close($finfo);
-            }
+            // Geen finfo_close(): deprecated in PHP 8.5.
 
             // Extensie en MIME moeten bij elkaar passen (geen HTML als .pdf)
             $allowedMimeByExt = [

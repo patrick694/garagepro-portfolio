@@ -156,9 +156,8 @@ class WorkorderSyncService
         }
         $finfo = finfo_open(FILEINFO_MIME_TYPE);
         $mime = $finfo !== false ? finfo_file($finfo, $tmp) : false;
-        if ($finfo !== false) {
-            finfo_close($finfo);
-        }
+        // Geen finfo_close(): deprecated in PHP 8.5, het object
+        // wordt automatisch vrijgegeven.
         if (!is_string($mime) || !in_array($mime, self::PHOTO_MIME_BY_EXT[$ext], true)) {
             return ['ext' => null, 'error' => 'Foto heeft een ongeldig formaat'];
         }

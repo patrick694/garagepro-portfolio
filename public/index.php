@@ -21,7 +21,7 @@ $bootstrapProduction = ($_ENV['APP_ENV'] ?? 'development') === 'production';
 ini_set('display_errors', ($bootstrapDebug && !$bootstrapProduction) ? '1' : '0');
 
 // Timezone
-date_default_timezone_set('Europe/Amsterdam');
+date_default_timezone_set('Europe/Brussels');
 
 // Autoload
 require_once dirname(__DIR__) . '/vendor/autoload.php';

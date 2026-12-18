@@ -139,9 +139,7 @@ class CodaController extends Controller
 
                 $finfo = finfo_open(FILEINFO_MIME_TYPE);
                 $mime = $finfo !== false ? finfo_file($finfo, $file['tmp_name']) : false;
-                if ($finfo !== false) {
-                    finfo_close($finfo);
-                }
+                // Geen finfo_close(): deprecated in PHP 8.5.
                 if (!is_string($mime) || !str_starts_with($mime, 'text/')) {
                     return $this->error('Bestand is geen tekstbestand', 'INVALID_FILE_TYPE', [], 422);
                 }

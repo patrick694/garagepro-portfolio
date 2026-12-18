@@ -55,7 +55,7 @@ class Config
             'version' => self::VERSION,
             'environment' => $_ENV['APP_ENV'] ?? 'development',
             'debug' => ($_ENV['APP_DEBUG'] ?? 'false') === 'true',
-            'timezone' => $_ENV['APP_TIMEZONE'] ?? 'Europe/Amsterdam',
+            'timezone' => $_ENV['APP_TIMEZONE'] ?? 'Europe/Brussels',
         ];
 
         // API
