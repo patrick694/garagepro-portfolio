@@ -19,6 +19,31 @@ use GaragePro\Core\Logger;
  */
 class AutomationService
 {
+    /**
+     * Expliciete retentie per log/audit-tabel (maanden).
+     * Audit-sporen vallen NIET onder de algemene 12-maanden
+     * log-opschoning: garageregister-, Peppol- en factuurmail-audit
+     * volgen de 10-jarige boekhoud-/btw-bewaarplicht;
+     * security-audit 24 maanden (forensisch, daarna PII-minimalisatie).
+     *
+     * @var array<string, array{column: string, months: int}>
+     */
+    public const RETENTION = [
+        'notifications_log' => ['column' => 'created_at', 'months' => 12],
+        'customer_portal_log' => ['column' => 'created_at', 'months' => 12],
+        'backup_log' => ['column' => 'created_at', 'months' => 12],
+        'garage_register_audit' => ['column' => 'created_at', 'months' => 120],
+        'peppol_log' => ['column' => 'created_at', 'months' => 120],
+        'invoice_emails' => ['column' => 'sent_at', 'months' => 120],
+        'security_audit_log' => ['column' => 'created_at', 'months' => 24],
+    ];
+
+    /** @return array<string, int> tabel => retentie in maanden */
+    public static function retentionMonths(): array
+    {
+        return array_map(static fn(array $r): int => $r['months'], self::RETENTION);
+    }
+
     private Logger $logger;
 
     public function __construct()
@@ -579,9 +604,10 @@ class AutomationService
     // ========================================================================
 
     /**
-     * Verwijder logs ouder dan 12 maanden.
+     * Verwijder logs volgens de expliciete retentie per tabel
+     * (self::RETENTION): gewone logs 12 maanden, audit-sporen
+     * 24 maanden tot 10 jaar — nooit mee in de 12-maanden cleanup.
      * Anonimiseer PII in logs ouder dan 6 maanden (GDPR data minimalisatie).
-     * Tabellen: notifications_log, customer_portal_log, garage_register_audit, backup_log
      */
     public function processCleanup(): array
     {
@@ -623,18 +649,14 @@ class AutomationService
             $this->logger->info("GDPR data retention anonimisatie", $stats['anonymized']);
         }
 
-        // ── Stap 2: Verwijder logs ouder dan 12 maanden ──
-        $tables = [
-            'notifications_log' => 'created_at',
-            'customer_portal_log' => 'created_at',
-            'garage_register_audit' => 'created_at',
-            'backup_log' => 'created_at',
-        ];
-
-        foreach ($tables as $table => $column) {
+        // ── Stap 2: Verwijder logs volgens retentie per tabel ──
+        foreach (self::RETENTION as $table => $retention) {
+            $column = $retention['column'];
+            $months = $retention['months'];
             try {
                 $result = Database::execute(
-                    "DELETE FROM `{$table}` WHERE `{$column}` < DATE_SUB(CURDATE(), INTERVAL 12 MONTH)"
+                    "DELETE FROM `{$table}` WHERE `{$column}` < DATE_SUB(CURDATE(), INTERVAL ? MONTH)",
+                    [$months]
                 );
                 $count = $result->rowCount();
                 $stats['deleted'][$table] = $count;

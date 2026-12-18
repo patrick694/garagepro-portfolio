@@ -25,6 +25,16 @@ use GaragePro\Jobs\JobInterface;
  */
 class JobQueue
 {
+    /**
+     * available_at in UTC (DB-conventie, zie Database::connect).
+     * Vroeger schreef PHP Brussels-tijd terwijl MariaDB NOW() in UTC
+     * vergeleek: jobs werden 1-2 uur te laat opgepikt.
+     */
+    public static function availableAt(?int $delaySeconds = null, ?int $now = null): string
+    {
+        return gmdate('Y-m-d H:i:s', ($now ?? time()) + max(0, $delaySeconds ?? 0));
+    }
+
     // ── Dispatch ────────────────────────────────────────────────────────────
 
     /**
@@ -37,9 +47,7 @@ class JobQueue
     {
         $db = Database::getInstance();
 
-        $availableAt = $delaySeconds
-            ? date('Y-m-d H:i:s', time() + $delaySeconds)
-            : date('Y-m-d H:i:s');
+        $availableAt = self::availableAt($delaySeconds);
 
         $stmt = $db->prepare(
             'INSERT INTO jobs (queue, job_class, payload, max_attempts, available_at)
@@ -156,7 +164,7 @@ class JobQueue
                 $db->prepare("DELETE FROM jobs WHERE id = ?")->execute([$jobId]);
             } else {
                 // Opnieuw proberen met exponentiële backoff
-                $retryAfter = date('Y-m-d H:i:s', time() + (60 * (2 ** $attempts)));
+                $retryAfter = self::availableAt(60 * (2 ** $attempts));
                 $db->prepare(
                     "UPDATE jobs SET status = 'pending', available_at = ?, error = ?, finished_at = NULL WHERE id = ?"
                 )->execute([$retryAfter, $error, $jobId]);

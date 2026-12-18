@@ -54,6 +54,14 @@ class Database
                 ]
             );
 
+            // Eén tijdzone-conventie: alle DB-timestamps (NOW(),
+            // CURRENT_TIMESTAMP, jobs.available_at) zijn UTC.
+            // PHP schrijft queue-tijden daarom met gmdate(); alleen
+            // zakelijke datums (factuurdatum e.d.) zijn Europe/Brussels.
+            // Zo is er geen 1-2u vertraging of DST-ambiguïteit meer
+            // tussen PHP (Brussels) en MariaDB (server-UTC).
+            self::$connection->exec("SET time_zone = '+00:00'");
+
             self::$logger->info('Database connected successfully', [
                 'host' => $host,
                 'database' => $name,
