@@ -22,7 +22,7 @@ class InvoiceEmailRenderer
     {
         $docNumber = $invoice['invoice_number'] ?? '';
         $klantNaam = $this->getCustomerDisplayName($invoice['customer'] ?? []);
-        $total     = number_format((float)($invoice['total_amount'] ?? 0), 2, ',', '.');
+        $total     = number_format((float)($invoice['total'] ?? 0), 2, ',', '.');
         $dueDate   = !empty($invoice['due_date']) ? date('d/m/Y', strtotime($invoice['due_date'])) : '';
 
         $text = "Beste {$klantNaam},\n\n";
@@ -60,7 +60,7 @@ class InvoiceEmailRenderer
     {
         $docNumber   = htmlspecialchars($invoice['invoice_number'] ?? '');
         $klantNaam   = htmlspecialchars($this->getCustomerDisplayName($invoice['customer'] ?? []));
-        $total       = number_format((float)($invoice['total_amount'] ?? 0), 2, ',', '.');
+        $total       = number_format((float)($invoice['total'] ?? 0), 2, ',', '.');
         $dueDate     = !empty($invoice['due_date']) ? date('d/m/Y', strtotime($invoice['due_date'])) : '';
         $bedrijfNaam = htmlspecialchars($bedrijf['naam']);
 

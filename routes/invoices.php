@@ -7,7 +7,8 @@ $router->post('/api/v1/invoices',                            'InvoiceController@
 $router->get('/api/v1/invoices/{id}',     'InvoiceController@show');
 $router->put('/api/v1/invoices/{id}',     'InvoiceController@update');
 $router->delete('/api/v1/invoices/{id}',  'InvoiceController@destroy');
-$router->post('/api/v1/invoices/{id}/send',  'InvoiceController@sendEmail');;
+$router->post('/api/v1/invoices/{id}/send',  'InvoiceController@sendEmail');
+$router->get('/api/v1/invoices/{id}/pdf',    'InvoiceController@pdf');
 $router->get('/api/v1/invoice-lines',         'InvoiceLineController@index');
 $router->post('/api/v1/invoice-lines',        'InvoiceLineController@store');
 $router->put('/api/v1/invoice-lines/{id}',    'InvoiceLineController@update');

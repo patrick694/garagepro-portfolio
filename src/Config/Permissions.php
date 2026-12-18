@@ -77,6 +77,9 @@ class Permissions
         'employee.index'       => ['receptie', 'monteur', 'boekhouding'],
         'employee.show'        => ['receptie', 'monteur', 'boekhouding'],
 
+        'coda.*'               => ['boekhouding'],
+        'div.*'                => ['boekhouding'],
+
         // ── Cashbook ───────────────────────────────────────
         'cashbook.*'           => ['boekhouding'],
         'cashbook.index'       => ['receptie', 'boekhouding'],

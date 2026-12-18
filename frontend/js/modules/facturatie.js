@@ -11,7 +11,7 @@ import { esc, fmtDate, fmtEur, invStatusBadge } from '../utils.js';
 
 export function renderFacturen(list) {
   const fact = list || allFacturen;
-  const open = fact.filter(f => ['concept','open','verstuurd','vervallen','gedeeltelijk'].includes(f.payment_status));
+  const open = fact.filter(f => ['concept','open','verstuurd','vervallen','deels_betaald'].includes(f.payment_status));
   const openTotal = open.reduce((s,f) => s + parseFloat(f.total_amount||f.total||0), 0);
   document.getElementById('fact-subtitle').textContent = `${fact.length} ${fact.length === 1 ? 'factuur' : 'facturen'} \xb7 Open: ${fmtEur(openTotal)}`;
 
@@ -62,7 +62,7 @@ export async function openFactuurDetail(id) {
 
     const statusBtns = [
       {s:'betaald',      label:'\u2713 Betaald',      col:'#16a34a', bg:'#f0fdf4'},
-      {s:'gedeeltelijk', label:'\xbd Gedeeltelijk',   col:'#b45309', bg:'#fffbeb'},
+      {s:'deels_betaald', label:'\xbd Gedeeltelijk',   col:'#b45309', bg:'#fffbeb'},
       {s:'verstuurd',    label:'Verstuurd',     col:'#1d4ed8', bg:'#eff6ff'},
       {s:'vervallen',    label:'\u26a0 Vervallen',     col:'#dc2626', bg:'#fef2f2'},
     ].map(x => `<button onclick="updateFactuurStatus(${f.id},'${x.s}')" style="font-size:11px;padding:4px 10px;border-radius:6px;border:1px solid ${x.col}33;background:${ps===x.s?x.bg:'transparent'};color:${x.col};cursor:pointer;font-weight:${ps===x.s?700:400}">${x.label}</button>`).join('');
@@ -146,7 +146,7 @@ export async function downloadFactuurPdf(id, e) {
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   } catch(err) {
     console.warn('PDF download error:', err);
-    window.open(`${API}/invoices/${id}/pdf?token=${encodeURIComponent(token)}`, '_blank');
+    alert('PDF download mislukt');
   }
 }
 
@@ -227,7 +227,7 @@ export async function saveNewFactuur() {
     due_date:       document.getElementById('nfact-verval').value || undefined,
     subtotal:       excl || undefined,
     vat_amount:     btw  || undefined,
-    total_amount:   total || undefined,
+    total:          total || undefined,
     notes:          document.getElementById('nfact-note').value.trim() || undefined,
   };
   if (woId) payload.workorder_id = parseInt(woId);

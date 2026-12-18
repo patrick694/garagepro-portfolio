@@ -36,7 +36,7 @@ export function showKlant(id) {
   const klantVtg   = (DATA.voertuigen||[]).filter(v => v.customer_id == id);
   const klantWO    = allWO.filter(w => w.customer_id == id);
   const klantFact  = allFacturen.filter(f => f.customer_id == id);
-  const openAmt    = klantFact.filter(f => ['concept','verstuurd','vervallen'].includes(f.payment_status)).reduce((s,f)=>s+parseFloat(f.total_amount||f.total||0),0);
+  const openAmt    = klantFact.filter(f => ['concept','open','verstuurd','deels_betaald','vervallen'].includes(f.payment_status)).reduce((s,f)=>s+parseFloat(f.total_amount||f.total||0),0);
 
   const tabStyle = (t, active) => `style="padding:7px 14px;font-size:12px;font-weight:${active?700:400};border:none;background:${active?'#D4AF37':'transparent'};color:${active?'#1a1a1a':'#aaa'};border-radius:6px;cursor:pointer"`;
 
@@ -92,7 +92,7 @@ export function showKlantTab(tab) {
 
   const tc = document.getElementById('klant-tab-content');
   if (tab === 'info') {
-    const openAmt = klantFact.filter(f => ['concept','verstuurd','vervallen'].includes(f.payment_status)).reduce((s,f)=>s+parseFloat(f.total_amount||f.total||0),0);
+    const openAmt = klantFact.filter(f => ['concept','open','verstuurd','deels_betaald','vervallen'].includes(f.payment_status)).reduce((s,f)=>s+parseFloat(f.total_amount||f.total||0),0);
     tc.innerHTML = `<div style="padding:16px 18px;display:grid;grid-template-columns:1fr 1fr;gap:12px">
       <div><div class="lbl">Email</div><div style="font-size:13px">${esc(k.email||'\u2014')}</div></div>
       <div><div class="lbl">Telefoon</div><div style="font-size:13px">${esc(k.phone||'\u2014')}</div></div>

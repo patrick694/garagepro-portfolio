@@ -7,6 +7,10 @@ namespace GaragePro\Controllers;
 use GaragePro\Core\Response;
 use GaragePro\Exceptions\ResourceNotFoundException;
 use GaragePro\Exceptions\ValidationException;
+use GaragePro\Core\Database;
+use GaragePro\Services\Invoice\InvoiceDataProvider;
+use GaragePro\Services\Invoice\InvoiceEmailRenderer;
+use GaragePro\Services\Invoice\InvoicePdfService;
 use GaragePro\Services\InvoiceService;
 use GaragePro\Validators\InvoiceValidator;
 
@@ -112,6 +116,56 @@ class InvoiceController extends ResourceController
         } catch (\Exception $e) {
             return $this->handleInternalError('createFromWorkOrder error', $e);
         }
+    }
+
+    public function store(): Response
+    {
+        $this->requirePermission('invoice', 'store');
+        $data = $this->getRequest()->getJson();
+        if (isset($data['total_amount']) && !isset($data['total'])) {
+            $data['total'] = $data['total_amount'];
+        }
+        unset($data['total_amount']);
+        $data['issue_date'] = $data['issue_date'] ?? date('Y-m-d');
+        $data['due_date'] = $data['due_date'] ?? date('Y-m-d', strtotime($data['issue_date'] . ' +30 days'));
+        $data['subtotal'] = $data['subtotal'] ?? 0;
+        $data['vat_amount'] = $data['vat_amount'] ?? 0;
+        $data['total'] = $data['total'] ?? ((float)$data['subtotal'] + (float)$data['vat_amount']);
+        if (empty($data['invoice_number'])) {
+            $row = Database::fetchOne("SELECT COALESCE(MAX(id),0)+1 AS nxt FROM invoices");
+            $data['invoice_number'] = date('y') . '-' . str_pad((string)($row['nxt'] ?? 1), 4, '0', STR_PAD_LEFT);
+        }
+        if ($validationError = $this->validatePayload($data, true)) {
+            return $validationError;
+        }
+        try {
+            $id = $this->getRepo()->create($data);
+            $item = $this->getInvoiceService()->findByIdWithRelations($id);
+            return $this->success($item ?? ['id' => $id], 201);
+        } catch (\Exception $e) {
+            return $this->handleInternalError('Factuur store error', $e);
+        }
+    }
+
+    public function pdf(): Response
+    {
+        $this->requirePermission('invoice', 'show');
+        $id = (int)$this->getRequest()->getParam('id');
+        $provider = new InvoiceDataProvider();
+        $invoice = $provider->loadInvoiceData($id);
+        if (!$invoice) {
+            return $this->notFound('Factuur niet gevonden');
+        }
+        $renderer = new InvoiceEmailRenderer();
+        $pdf = (new InvoicePdfService($renderer))->generatePdf(
+            $invoice,
+            $provider->getBedrijf(),
+            $renderer->getTypeLabel($invoice['type'] ?? 'factuur')
+        );
+        $response = new Response($pdf);
+        $response->setHeader('Content-Type', 'application/pdf');
+        $response->setHeader('Content-Disposition', 'attachment; filename="factuur-' . $id . '.pdf"');
+        return $response;
     }
 
     // ── E-mail versturen ──────────────────────────────────────────────────────

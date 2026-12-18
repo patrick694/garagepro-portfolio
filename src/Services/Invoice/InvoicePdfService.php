@@ -46,7 +46,7 @@ class InvoicePdfService
         $lines     = $invoice['lines']    ?? [];
         $subtotal  = number_format((float)($invoice['subtotal']     ?? 0), 2, ',', '.');
         $vatAmount = number_format((float)($invoice['vat_amount']   ?? 0), 2, ',', '.');
-        $total     = number_format((float)($invoice['total_amount'] ?? 0), 2, ',', '.');
+        $total     = number_format((float)($invoice['total'] ?? 0), 2, ',', '.');
         $notes     = htmlspecialchars($invoice['notes'] ?? '');
 
         $klantNaam     = htmlspecialchars($this->renderer->getCustomerDisplayName($customer));

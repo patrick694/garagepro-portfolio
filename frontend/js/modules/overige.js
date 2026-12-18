@@ -112,7 +112,7 @@ export async function exportKasboekCODA() {
       const blob = await r.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url; a.download = 'kasboek_export.coda'; a.click();
+      a.href = url; a.download = 'kasboek_export.csv'; a.click();
       URL.revokeObjectURL(url);
     } else {
       alert('CODA export niet beschikbaar. Controleer integratie-instellingen.');

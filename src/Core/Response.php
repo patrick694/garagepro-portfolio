@@ -148,7 +148,7 @@ class Response
 
         if ($this->data !== null) {
             // CSV-responses sturen ruwe string, JSON-responses encoderen array/object
-            if (str_starts_with($this->headers['Content-Type'] ?? '', 'text/csv')) {
+            if (str_starts_with($this->headers['Content-Type'] ?? '', 'text/csv') || str_starts_with($this->headers['Content-Type'] ?? '', 'application/pdf') || str_starts_with($this->headers['Content-Type'] ?? '', 'text/plain')) {
                 echo $this->data;
             } else {
                 echo json_encode($this->data);

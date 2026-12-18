@@ -100,7 +100,7 @@ class InvoiceDataProvider
                 i.id,
                 i.invoice_number,
                 i.due_date,
-                i.total_amount,
+                i.total AS total_amount,
                 i.customer_id,
                 c.name          AS customer_name,
                 c.first_name    AS customer_first_name,

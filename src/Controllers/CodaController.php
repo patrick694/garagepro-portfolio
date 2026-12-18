@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace GaragePro\Controllers;
 
 use GaragePro\Core\Controller;
+use GaragePro\Core\Database;
 use GaragePro\Core\Response;
 use GaragePro\Services\CodaService;
 
@@ -25,6 +26,28 @@ class CodaController extends Controller
     }
 
     // ═══ INSTELLINGEN ═══════════════════════════════════════════════════
+
+    /** GET /api/v1/coda/export — kasboek-export als CSV (puntkomma). */
+    public function export(): Response
+    {
+        $this->requirePermission('coda', 'export');
+        $rows = Database::fetchAll(
+            "SELECT date, type, amount, description, category, reference, payment_method
+             FROM cashbook_entries WHERE deleted_at IS NULL ORDER BY date ASC, id ASC"
+        );
+        $out = "datum;type;bedrag;omschrijving;categorie;referentie;betaalmethode\n";
+        foreach ($rows as $r) {
+            $cells = array_map(
+                static fn ($v) => '"' . str_replace('"', '""', (string)($v ?? '')) . '"',
+                [$r['date'], $r['type'], $r['amount'], $r['description'], $r['category'], $r['reference'], $r['payment_method']]
+            );
+            $out .= implode(';', $cells) . "\n";
+        }
+        $response = new Response($out);
+        $response->setHeader('Content-Type', 'text/csv; charset=utf-8');
+        $response->setHeader('Content-Disposition', 'attachment; filename="kasboek_export.csv"');
+        return $response;
+    }
 
     public function getSettings(): Response
     {

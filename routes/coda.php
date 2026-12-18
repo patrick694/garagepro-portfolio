@@ -3,6 +3,7 @@
 
 // Instellingen
 $router->get('/api/v1/coda/settings',        'CodaController@getSettings');
+$router->get('/api/v1/coda/export',          'CodaController@export');
 $router->put('/api/v1/coda/settings',        'CodaController@updateSettings');
 
 // Import & statistieken

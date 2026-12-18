@@ -216,7 +216,7 @@ class InvoiceEmailService extends Service
 
     private function buildReminderHtml(array $invoice, array $bedrijf, string $klantNaam, string $docNumber, string $dueDate): string
     {
-        $total = number_format((float)($invoice['total_amount'] ?? 0), 2, ',', '.');
+        $total = number_format((float)($invoice['total'] ?? 0), 2, ',', '.');
 
         return <<<HTML
 <!DOCTYPE html>
