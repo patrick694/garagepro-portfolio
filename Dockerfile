@@ -16,7 +16,11 @@ RUN mkdir -p /var/www/html/logs /var/www/html/uploads/invoices && chown -R www-d
 # Composer dependencies
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 RUN composer install --no-dev --no-interaction --prefer-dist --no-progress --optimize-autoloader \
-    && rm -f /usr/bin/composer
+    && rm -f /usr/bin/composer \
+    # google/apiclient-services bevat alle Google API's (~210MB); alleen
+    # Gmail en Calendar worden gebruikt (GmailService/GoogleCalendarService).
+    && find vendor/google/apiclient-services/src -mindepth 1 -maxdepth 1 \
+         ! -name 'Gmail*' ! -name 'Calendar*' -exec rm -rf {} +
 
 WORKDIR /var/www/html
 EXPOSE 80
