@@ -360,6 +360,9 @@ function renderLogin() {
                 <div class="mt-6 text-center">
                     <a href="#" data-action-click="showForgotPassword" data-prevent="1" class="text-sm text-blue-600 hover:text-blue-800">Wachtwoord vergeten?</a>
                 </div>
+                <div class="mt-3 text-center">
+                    <a href="../booking.html" class="text-sm text-blue-600 hover:text-blue-800">Online een afspraak boeken</a>
+                </div>
             </div>
             <p class="text-center text-gray-400 text-xs mt-6">&copy; ${new Date().getFullYear()} GaragePro — Klantenportaal</p>
         </div>

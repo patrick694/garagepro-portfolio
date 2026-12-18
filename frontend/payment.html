@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>GaragePro — Factuur betalen</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='16' fill='%23c18e1f'/><text y='.9em' font-size='72' x='12'>🔧</text></svg>">
+<link rel="stylesheet" href="/app/css/garagepro.css">
+</head>
+<body class="gp-public-body">
+<main class="gp-public">
+  <div class="gp-public-head">
+    <div class="gp-public-brand"><span aria-hidden="true">🔧</span> GaragePro</div>
+    <label class="gp-lang-label">
+      <span data-i18n="common.language">Taal</span>
+      <select class="inp gp-lang-select" id="pay-lang" aria-label="Taal / Langue / Language">
+        <option value="nl">Nederlands</option>
+        <option value="fr">Français</option>
+        <option value="en">English</option>
+      </select>
+    </label>
+  </div>
+  <section class="card gp-public-card" aria-labelledby="pay-title">
+    <h1 class="gp-public-title" id="pay-title" data-i18n="payment.title">Factuur betalen</h1>
+    <div id="pay-content" aria-live="polite">
+      <div class="u42"><div class="spin u30"></div><span data-i18n="common.loading">Laden…</span></div>
+    </div>
+  </section>
+</main>
+<script type="module" src="/app/js/public/payment.js"></script>
+</body>
+</html>

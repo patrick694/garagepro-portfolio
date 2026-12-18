@@ -43,6 +43,7 @@ export function showInstTab(tab, el) {
   else if (tab === 'backup')     renderInstBackup();
   else if (tab === 'systeem')    renderInstSysteem();
   else if (tab === 'audit')      renderInstAudit();
+  else if (tab === 'beveiliging') import('./twofactor.js').then(m => m.renderInstBeveiliging());
 }
 
 // ──── Profiel ────

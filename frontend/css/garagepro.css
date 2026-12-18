@@ -728,3 +728,57 @@ details.gp-section summary{cursor:pointer;font-size:13px;font-weight:700;color:#
   .gp-check-row{grid-template-columns:1fr}
   .gp-plan-filters .gp-filter-field{flex:1 1 100%}
 }
+
+/* ━━━ Resterende punten: 2FA, betaallink/QR, publieke pagina's, i18n ━━━
+   Semantische gp-*-classes, geen inline styles (CSP style-src 'self'). */
+.gp-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:10px}
+.gp-form-wide{grid-column:1/-1}
+.gp-code-input{font-family:ui-monospace,monospace;font-size:18px;letter-spacing:.25em;text-align:center;max-width:220px}
+.gp-secret{font-size:16px;font-weight:700;letter-spacing:.06em;word-break:break-all}
+.gp-qr-wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;margin-top:10px}
+.gp-qr-center{justify-content:center}
+.gp-qr-canvas{width:220px;max-width:100%;height:auto;background:#fff;border-radius:8px;padding:6px}
+.gp-recovery-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;list-style:none;margin:12px 0;padding:0}
+.gp-recovery-list li{background:#232323;border:1px solid #3a3a3a;border-radius:8px;padding:8px 10px;text-align:center;font-weight:700}
+.gp-check-label{display:flex;gap:8px;align-items:center;font-size:13px;color:#d4cbb8;margin-top:12px;cursor:pointer}
+.gp-check-label input{width:18px;height:18px;flex-shrink:0}
+.gp-lang-label{display:flex;gap:8px;align-items:center;font-size:12px;color:#a89a78}
+.gp-lang-select{width:auto;padding:6px 8px;font-size:12px}
+.gp-login-links{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px;flex-wrap:wrap}
+.gp-login-links a{color:#c8b87a;font-size:13px}
+.gp-twofactor-intro{font-size:13px;color:#d4cbb8;margin-bottom:12px}
+.gp-twofactor-expires{font-size:12px;color:#a89a78;margin-top:10px;text-align:center}
+#login-2fa-code{width:100%}
+.gp-payment-link-url{word-break:break-all;font-size:12px}
+.gp-peppol-lookup{font-weight:700}
+
+/* Publieke pagina's (betaalpagina + online boeken): zelfde donkere
+   huisstijl als de app, één kolom, mobiel eerst. */
+.gp-public-body{background:#1a1a1a;color:#e8e0cc;margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.gp-public{max-width:640px;margin:0 auto;padding:20px 16px 48px;box-sizing:border-box}
+.gp-public-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.gp-public-brand{font-size:20px;font-weight:800;color:#e8d9a0}
+.gp-public-card{padding:22px}
+.gp-public-title{font-size:22px;margin:0 0 10px;color:#f5edd5}
+.gp-public-intro{font-size:14px;color:#d4cbb8;line-height:1.5}
+.gp-public-company{font-size:15px;font-weight:700;color:#e8d9a0;margin-bottom:12px}
+.gp-public-strong{font-weight:700;font-size:15px}
+.gp-public-amount{font-weight:800;font-size:22px;color:#f5edd5}
+.gp-public-submit{width:100%;justify-content:center;margin-top:14px}
+.gp-center{text-align:center}
+.gp-plate-public{text-transform:uppercase;font-family:ui-monospace,monospace;font-weight:700;letter-spacing:.05em}
+.gp-slot-fieldset{border:1px solid #333;border-radius:10px;padding:12px;margin:16px 0}
+.gp-slot-grid{display:flex;flex-wrap:wrap;gap:8px}
+.gp-slot input{position:absolute;opacity:0;width:1px;height:1px}
+.gp-slot label{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border:1px solid #3a3a3a;border-radius:8px;background:#2a2a2a;color:#e8e0cc;font-size:14px;font-weight:600;cursor:pointer}
+.gp-slot input:checked+label{background:#c18e1f;border-color:#c18e1f;color:#fff}
+.gp-slot input:focus-visible+label{outline:2px solid #D4AF37;outline-offset:2px}
+.gp-slot label.gp-slot-off{opacity:.4;cursor:not-allowed;text-decoration:line-through}
+.gp-honeypot{position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden}
+@media (max-width:560px){
+  .gp-public{padding:14px 10px 36px}
+  .gp-public-card{padding:16px}
+  .gp-qr-wrap{flex-direction:column;align-items:center}
+  .gp-code-input{max-width:none}
+  .gp-slot label{padding:8px 10px}
+}

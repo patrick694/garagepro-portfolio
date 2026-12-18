@@ -94,6 +94,8 @@ import {
   renderGarageregister,
 } from './modules/overige.js';
 import './modules/wetgeving.js'; // nummerplaat-intake + Peppol/Car-Pass helpers (globals)
+import './modules/twofactor.js'; // 2FA-instellingen (globals)
+import { applyI18n } from './i18n.js';
 
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -249,4 +251,7 @@ document.getElementById('login-pass').addEventListener('keydown', e => {
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
    BOOTSTRAP
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+// Taalkeuze (NL default) toepassen op statische labels vóór eerste paint
+// van login/navigatie; onvertaalde schermen blijven NL.
+applyI18n();
 checkAuth();

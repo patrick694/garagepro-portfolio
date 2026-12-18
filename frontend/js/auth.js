@@ -10,6 +10,7 @@ import {
   setAllWO, setAllKlanten, setAllFacturen, setAllLeveranciers, setAllBestellingen,
 } from './state.js';
 import { buildApiUrl, apiErrorMessage, networkErrorMessage } from './api.js';
+import { t } from './i18n.js';
 
 export function checkAuth() {
   if (!token) {
@@ -18,6 +19,125 @@ export function checkAuth() {
     document.getElementById('login-overlay').classList.add('hidden');
     // initApp is called from app.js after all modules are loaded
     import('./app.js').then(m => m.initApp());
+  }
+}
+
+function finishLogin(data) {
+  setToken(data.token);
+  localStorage.setItem('auth_token', data.token);
+  if (data.refresh_token) {
+    setRefreshToken(data.refresh_token);
+    localStorage.setItem('refresh_token', data.refresh_token);
+  }
+  document.getElementById('login-pass').value = '';
+  cancelTwoFactor();
+  document.getElementById('login-overlay').classList.add('hidden');
+  import('./app.js').then(m => m.initApp());
+}
+
+// ── Login-tussenstap: tweestapsverificatie (2FA) ──────────────────
+// POST auth/login kan {two_factor_required:true, challenge_token,
+// expires_in} geven in plaats van tokens; dan volgt POST
+// auth/2fa/verify {challenge_token, code} (TOTP of herstelcode).
+// De challenge leeft alleen in het geheugen, nooit in localStorage.
+let _twoFactorChallenge = null;
+let _twoFactorTimer = null;
+
+function showTwoFactorStep(challengeToken, expiresIn) {
+  _twoFactorChallenge = challengeToken;
+  document.getElementById('login-form-wrap')?.classList.add('hidden');
+  const step = document.getElementById('login-2fa-wrap');
+  step?.classList.remove('hidden');
+  const err = document.getElementById('login-err');
+  err.style.display = 'none';
+  const codeEl = document.getElementById('login-2fa-code');
+  if (codeEl) { codeEl.value = ''; codeEl.focus(); }
+  const expiresEl = document.getElementById('login-2fa-expires');
+  clearInterval(_twoFactorTimer);
+  const seconds = Number(expiresIn);
+  if (expiresEl && Number.isFinite(seconds) && seconds > 0) {
+    let left = Math.floor(seconds);
+    const tick = () => {
+      if (left <= 0) {
+        cancelTwoFactor();
+        err.textContent = t('login.twoFactorExpired');
+        err.style.display = 'block';
+        return;
+      }
+      const mm = String(Math.floor(left / 60)).padStart(2, '0');
+      const ss = String(left % 60).padStart(2, '0');
+      expiresEl.textContent = t('login.twoFactorExpiresIn', { time: `${mm}:${ss}` });
+      left -= 1;
+    };
+    tick();
+    _twoFactorTimer = setInterval(tick, 1000);
+  } else if (expiresEl) {
+    expiresEl.textContent = '';
+  }
+}
+
+export function cancelTwoFactor() {
+  _twoFactorChallenge = null;
+  clearInterval(_twoFactorTimer);
+  _twoFactorTimer = null;
+  const codeEl = document.getElementById('login-2fa-code');
+  if (codeEl) codeEl.value = '';
+  document.getElementById('login-2fa-wrap')?.classList.add('hidden');
+  document.getElementById('login-form-wrap')?.classList.remove('hidden');
+}
+
+export async function doLoginTwoFactor() {
+  const btn = document.getElementById('login-2fa-btn');
+  const err = document.getElementById('login-err');
+  const codeEl = document.getElementById('login-2fa-code');
+  const code = codeEl.value.trim();
+  err.style.display = 'none';
+  if (!_twoFactorChallenge) {
+    cancelTwoFactor();
+    err.textContent = t('login.twoFactorExpired');
+    err.style.display = 'block';
+    return;
+  }
+  if (!code) {
+    err.textContent = t('login.twoFactorFillCode');
+    err.style.display = 'block';
+    codeEl.focus();
+    return;
+  }
+  if (btn.disabled) return;
+  btn.textContent = t('login.twoFactorVerifying');
+  btn.disabled = true;
+  try {
+    const r = await fetch(buildApiUrl('auth/2fa/verify'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ challenge_token: _twoFactorChallenge, code }),
+      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout
+        ? AbortSignal.timeout(30_000) : undefined,
+    });
+    const j = await r.json().catch(() => null);
+    if (r.ok && j?.success && j.data?.token) {
+      finishLogin(j.data);
+    } else {
+      codeEl.value = '';
+      if (r.status === 410) {
+        cancelTwoFactor();
+        err.textContent = t('login.twoFactorExpired');
+      } else {
+        // 401/422 generiek: geen hint of code of challenge fout was.
+        err.textContent = (r.status === 401 || r.status === 422)
+          ? t('login.twoFactorInvalid')
+          : apiErrorMessage(j, t('login.serverError'));
+      }
+      err.style.display = 'block';
+      codeEl.focus();
+    }
+  } catch (e) {
+    err.textContent = e?.name === 'TimeoutError' || e?.name === 'AbortError' ? t('login.serverError') : t('common.networkError');
+    err.style.display = 'block';
+  } finally {
+    btn.textContent = t('login.twoFactorSubmit');
+    btn.disabled = false;
   }
 }
 
@@ -30,13 +150,13 @@ export async function doLogin() {
   const pass = passEl.value;
   err.style.display = 'none';
   if (!user || !pass) {
-    err.textContent = 'Vul e-mailadres en wachtwoord in';
+    err.textContent = t('login.fillBoth');
     err.style.display = 'block';
     (user ? passEl : userEl).focus();
     return;
   }
   if (btn.disabled) return;
-  btn.innerHTML = '<div class="spin"></div> Aanmelden…';
+  btn.innerHTML = `<div class="spin"></div> ${t('login.signingIn')}`;
   btn.disabled = true;
   try {
     const r = await fetch(buildApiUrl('auth/login'), {
@@ -47,34 +167,31 @@ export async function doLogin() {
         ? AbortSignal.timeout(30_000) : undefined,
     });
     const j = await r.json().catch(() => null);
-    if (r.ok && j?.success && j.data?.token) {
-      setToken(j.data.token);
-      localStorage.setItem('auth_token', j.data.token);
-      if (j.data.refresh_token) {
-        setRefreshToken(j.data.refresh_token);
-        localStorage.setItem('refresh_token', j.data.refresh_token);
-      }
+    const loginData = j?.data ?? j ?? {};
+    if (r.ok && j?.success && loginData.two_factor_required && loginData.challenge_token) {
+      // Wachtwoord klopt, maar er is nog een 2FA-code nodig.
       passEl.value = '';
-      document.getElementById('login-overlay').classList.add('hidden');
-      import('./app.js').then(m => m.initApp());
+      showTwoFactorStep(loginData.challenge_token, loginData.expires_in);
+    } else if (r.ok && j?.success && j.data?.token) {
+      finishLogin(j.data);
     } else {
       passEl.value = '';
       // 401 altijd generiek (geen account-enumeratie via de melding),
       // 429/5xx via de NL-codemapping; nooit ruwe backendtekst.
       err.textContent = r.status === 401
-        ? 'Ongeldige inloggegevens'
+        ? t('login.invalid')
         : apiErrorMessage(j, r.status >= 500
-          ? 'Er ging iets mis op de server — probeer het zo opnieuw.'
-          : 'Ongeldige inloggegevens');
+          ? t('login.serverError')
+          : t('login.invalid'));
       err.style.display = 'block';
       passEl.focus();
     }
   } catch (e) {
     passEl.value = '';
-    err.textContent = networkErrorMessage(e);
+    err.textContent = e?.name === 'TimeoutError' || e?.name === 'AbortError' ? t('login.serverError') : t('common.networkError');
     err.style.display = 'block';
   } finally {
-    btn.innerHTML = 'Aanmelden';
+    btn.textContent = t('login.submit');
     btn.disabled = false;
   }
 }
@@ -207,6 +324,7 @@ function clearLocalSession() {
   if (userAvatar) userAvatar.textContent = '';
   const keuring = document.getElementById('keuring-alert');
   if (keuring) keuring.style.display = 'none';
+  cancelTwoFactor();
   document.getElementById('login-overlay')?.classList.remove('hidden');
   document.getElementById('login-user')?.focus();
 }
@@ -226,5 +344,7 @@ export function doLogout() {
 
 // ── Register globals ──
 window.doLogin = doLogin;
+window.doLoginTwoFactor = doLoginTwoFactor;
+window.cancelTwoFactor = cancelTwoFactor;
 window.doLogout = doLogout;
 window.checkAuth = checkAuth;

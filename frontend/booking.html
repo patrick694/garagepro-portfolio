@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GaragePro — Online afspraak boeken</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='16' fill='%23c18e1f'/><text y='.9em' font-size='72' x='12'>🔧</text></svg>">
+<link rel="stylesheet" href="/app/css/garagepro.css">
+</head>
+<body class="gp-public-body">
+<main class="gp-public">
+  <div class="gp-public-head">
+    <div class="gp-public-brand"><span aria-hidden="true">🔧</span> GaragePro</div>
+    <label class="gp-lang-label">
+      <span data-i18n="common.language">Taal</span>
+      <select class="inp gp-lang-select" id="book-lang" aria-label="Taal / Langue / Language">
+        <option value="nl">Nederlands</option>
+        <option value="fr">Français</option>
+        <option value="en">English</option>
+      </select>
+    </label>
+  </div>
+  <section class="card gp-public-card" aria-labelledby="book-title">
+    <h1 class="gp-public-title" id="book-title" data-i18n="booking.title">Online afspraak boeken</h1>
+    <p class="gp-public-intro" data-i18n="booking.intro">Kies een dag en een vrij tijdstip. We bevestigen je aanvraag zo snel mogelijk; je afspraak is pas definitief na onze bevestiging.</p>
+
+    <div id="book-msg" aria-live="polite"></div>
+
+    <form id="book-form" novalidate>
+      <div class="gp-form-grid">
+        <div>
+          <label class="lbl" for="book-date" data-i18n="booking.date">Datum</label>
+          <input class="inp" id="book-date" type="date" required>
+        </div>
+      </div>
+
+      <fieldset class="gp-slot-fieldset">
+        <legend class="lbl" data-i18n="booking.slots">Beschikbare tijdstippen</legend>
+        <div id="book-slots" class="gp-slot-grid" aria-live="polite"></div>
+      </fieldset>
+
+      <div class="gp-form-grid">
+        <div>
+          <label class="lbl" for="book-name" data-i18n="booking.name">Naam</label>
+          <input class="inp" id="book-name" type="text" autocomplete="name" maxlength="120" required>
+        </div>
+        <div>
+          <label class="lbl" for="book-email" data-i18n="booking.email">E-mailadres</label>
+          <input class="inp" id="book-email" type="email" autocomplete="email" maxlength="160" required>
+        </div>
+        <div>
+          <label class="lbl" for="book-phone" data-i18n="booking.phone">Telefoonnummer</label>
+          <input class="inp" id="book-phone" type="tel" autocomplete="tel" maxlength="32" required>
+        </div>
+        <div>
+          <label class="lbl" for="book-plate" data-i18n="booking.plate">Nummerplaat</label>
+          <input class="inp gp-plate-public" id="book-plate" type="text" autocomplete="off"
+            autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="1-ABC-123">
+        </div>
+        <div>
+          <label class="lbl" for="book-service" data-i18n="booking.service">Waarvoor kom je?</label>
+          <select class="inp" id="book-service">
+            <option value="onderhoud" data-i18n="booking.serviceMaintenance">Onderhoud</option>
+            <option value="herstelling" data-i18n="booking.serviceRepair">Herstelling</option>
+            <option value="keuring" data-i18n="booking.serviceInspection">Keuring voorbereiden</option>
+            <option value="banden" data-i18n="booking.serviceTyres">Banden</option>
+            <option value="andere" data-i18n="booking.serviceOther">Andere / weet ik niet</option>
+          </select>
+        </div>
+        <div class="gp-form-wide">
+          <label class="lbl" for="book-notes" data-i18n="booking.notes">Extra info (optioneel)</label>
+          <textarea class="inp" id="book-notes" rows="3" maxlength="1000"></textarea>
+        </div>
+      </div>
+
+      <!-- Honeypot: onzichtbaar voor mensen, bots vullen het in.
+           Niet display:none (dat herkennen bots), wel buiten beeld
+           en uit de tab-volgorde + schermlezers. -->
+      <div class="gp-honeypot" aria-hidden="true">
+        <label for="book-website">Website</label>
+        <input id="book-website" name="website" type="text" tabindex="-1" autocomplete="off">
+      </div>
+
+      <p class="gp-plate-hint" data-i18n="booking.privacy">We gebruiken je gegevens alleen om deze afspraak te plannen en te bevestigen.</p>
+      <button type="submit" class="btn-p gp-touch gp-public-submit" id="book-submit" data-i18n="booking.submit">Afspraak aanvragen</button>
+    </form>
+
+    <div id="book-success" class="hidden" aria-live="polite"></div>
+  </section>
+</main>
+<script type="module" src="/app/js/public/booking.js"></script>
+</body>
+</html>

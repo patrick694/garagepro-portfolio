@@ -12,6 +12,7 @@ import {
   beErrorMessage, downloadResponseBlob, guardStart, guardEnd, pick,
   peppolBadge, peppolStatusOf,
 } from './wetgeving.js';
+import { renderQr } from '../qr.js';
 
 export function renderFacturen(list) {
   const fact = list || allFacturen;
@@ -75,6 +76,12 @@ function mergeFactuurLegal(f, legal) {
   if (legal.archive) f.archive = legal.archive;
   if (legal.supplier?.iban) f.iban = f.iban || legal.supplier.iban;
   if (legal.peppol_status) f.peppol_status = f.peppol_status || legal.peppol_status;
+  if (legal.peppol_registered !== undefined && legal.peppol_registered !== null) {
+    f.peppol_registered = legal.peppol_registered;
+  }
+  if (legal.peppol_lookup && typeof legal.peppol_lookup === 'object') {
+    f.peppol_lookup = legal.peppol_lookup;
+  }
   if (legal.service_date) f.service_date = f.service_date || legal.service_date;
   if (legal.vat_regime) f.vat_regime = f.vat_regime || legal.vat_regime;
   if (legal.original_invoice_id) {
@@ -167,6 +174,7 @@ export async function openFactuurDetail(id) {
           ? `<button class="btn-g" data-action-click="createCreditnota" data-args-click='[${f.id},{"$this":1}]'>Creditnota maken</button>` : ''}
         <button class="btn-p" data-action-click="downloadFactuurPdf" data-args-click='[${f.id},{"$event":1}]'>PDF downloaden</button>
       </div>`;
+    initFactuurExtras(f);
   } catch(e) {
     if (seq === _factDetailSeq) document.getElementById('fd-content').innerHTML = `<div class="u70">${esc(networkErrorMessage(e))}</div>`;
   }
@@ -429,6 +437,8 @@ function factuurWetgevingHTML(f, lines) {
       ${pick(f, ['peppol_sent_at', 'sent_at']) ? `<div><div class="lbl">Verstuurd op</div><div>${fmtDate(pick(f, ['peppol_sent_at', 'sent_at']))}</div></div>` : ''}
       ${pick(f, ['peppol_delivered_at', 'delivered_at']) ? `<div><div class="lbl">Afgeleverd op</div><div>${fmtDate(pick(f, ['peppol_delivered_at', 'delivered_at']))}</div></div>` : ''}
       ${originalRef ? `<div><div class="lbl">Creditnota voor</div><div>${esc(originalRef)}</div></div>` : ''}
+      <div><div class="lbl">Peppol-registratie ontvanger</div>
+        <div class="gp-peppol-lookup" id="peppol-lookup-status" aria-live="polite">Nog niet gecontroleerd</div></div>
     </div>
     ${peppolError ? `<div class="gp-err" role="alert">Peppol-fout: ${esc(peppolError)}</div>` : ''}
     ${validatie.length ? `<div class="gp-warn" role="alert"><strong>Controleer vóór verzending:</strong><br>${validatie.map(esc).join('<br>')}</div>` : ''}
@@ -439,6 +449,7 @@ function factuurWetgevingHTML(f, lines) {
         : `<button class="btn-p gp-touch" data-action-click="sendPeppolFactuur" data-args-click='[${f.id},{"$this":1},false]'>Versturen via Peppol</button>`}
       <button class="btn-g gp-touch" data-action-click="validatePeppolFactuur" data-args-click='[${f.id},{"$this":1}]'>UBL valideren</button>
       <button class="btn-g gp-touch" data-action-click="downloadPeppolUBL" data-args-click='[${f.id},{"$this":1}]'>UBL downloaden</button>
+      <button class="btn-g gp-touch" data-action-click="checkPeppolLookup" data-args-click='[${f.id},{"$this":1}]'>Peppol-registratie controleren</button>
     </div>
   </div>
   ${(structured || epcPayload || epcImage || iban) ? `
@@ -449,13 +460,21 @@ function factuurWetgevingHTML(f, lines) {
       ${iban ? `<div><div class="lbl">IBAN</div><div class="gp-mono">${esc(iban)}</div></div>` : ''}
       <div><div class="lbl">Te betalen</div><div>${fmtEur(f.total_amount || f.total)}</div></div>
     </div>
-    ${epcImage ? `<div class="gp-actions"><img class="gp-qr" src="${esc(epcImage)}" alt="EPC-betaal-QR-code voor deze factuur"></div>` : ''}
+    ${epcPayload ? `<div class="gp-qr-wrap">
+        <canvas id="epc-qr-canvas" class="gp-qr-canvas" width="220" height="220" role="img"
+          aria-label="EPC-betaal-QR-code voor deze factuur"></canvas>
+        <div class="gp-plate-hint">Scan met een bankapp om te betalen.<br>
+          De QR wordt lokaal in de browser gemaakt uit de EPC-payload.</div>
+      </div>`
+      : (epcImage && /^(data:image\/|\/(?!\/))/.test(String(epcImage))
+        ? `<div class="gp-actions"><img class="gp-qr" src="${esc(epcImage)}" alt="EPC-betaal-QR-code voor deze factuur"></div>` : '')}
     ${epcPayload ? `<div class="gp-actions">
       <button class="btn-g gp-touch" data-action-click="copyText" data-args-click='${esc(JSON.stringify([String(epcPayload), 'EPC QR-payload']))}'>Betaal-QR-payload kopiëren</button>
       ${structured ? `<button class="btn-g gp-touch" data-action-click="copyText" data-args-click='${esc(JSON.stringify([String(structured), 'Gestructureerde mededeling']))}'>Mededeling kopiëren</button>` : ''}
     </div>
     <details><summary class="gp-plate-hint">EPC QR-payload tonen</summary><div class="gp-mono u4">${esc(epcPayload)}</div></details>` : ''}
   </div>` : ''}
+  ${betaallinkHTML(f)}
   ${btwRows.length ? `
   <div class="gp-section" aria-label="BTW per tarief">
     <div class="gp-section-title">BTW per tarief</div>
@@ -700,6 +719,232 @@ export async function importPeppolUBL(btn) {
   }
 }
 
+// ── Betaallink + EPC-QR + Peppol-lookup ───────────────────────────
+// Contracten:
+//   POST   invoices/{id}/payment-link -> {url, token_expires_at}
+//   DELETE invoices/{id}/payment-link -> intrekken
+//   GET    invoices/{id}/peppol-lookup -> {registered:true|false|null}
+//          (fallback: peppol/lookup?vat=..)
+// Antwoorden mogen in {success,data:{...}} verpakt zitten.
+
+const _paymentLinks = {};      // invoiceId -> {url, expires}
+const _peppolLookupCache = {}; // vat/peppol-id -> true|false|null
+
+function betaallinkHTML(f) {
+  return `
+  <div class="gp-section" aria-label="Betaallink">
+    <div class="gp-section-title">Betaallink voor de klant</div>
+    <div class="gp-plate-hint">Een anonieme link waarmee de klant deze factuur kan
+      bekijken en betalen (QR + gestructureerde mededeling), zonder in te loggen.
+      Wie de link heeft, kan ze gebruiken — deel ze alleen met de klant.</div>
+    <div id="betaallink-state" aria-live="polite"></div>
+    <div class="gp-actions">
+      <button class="btn-p gp-touch" data-action-click="generatePaymentLink" data-args-click='[${f.id},{"$this":1}]'>Betaallink genereren</button>
+      <button class="btn-g gp-touch" id="betaallink-copy" data-action-click="copyPaymentLink" data-args-click='[${f.id}]'>Link kopiëren</button>
+      <button class="btn-g gp-touch" id="betaallink-revoke" data-action-click="revokePaymentLink" data-args-click='[${f.id},{"$this":1}]'>Link intrekken</button>
+    </div>
+  </div>`;
+}
+
+function normalizePaymentUrl(data) {
+  let url = pick(data, ['url', 'payment_url', 'link']);
+  const tokenValue = pick(data, ['token', 'payment_token']);
+  if (!url && tokenValue) url = `/app/payment.html?token=${encodeURIComponent(tokenValue)}`;
+  if (!url) return '';
+  url = String(url);
+  // Backend geeft /betaal/{token}; die route serveert (nog) geen
+  // pagina, dus herschrijf naar de publieke betaalpagina die wel
+  // bestaat. Zo werkt de gekopieerde link altijd.
+  const betaal = url.match(/^\/betaal\/([^/?#]+)$/);
+  if (betaal) {
+    return `${window.location.origin}/app/payment.html?token=${encodeURIComponent(decodeURIComponent(betaal[1]))}`;
+  }
+  if (url.startsWith('//')) return ''; // protocol-relatief: niet vertrouwen
+  if (url.startsWith('/')) return window.location.origin + url;
+  if (/^https?:\/\//i.test(url)) return url;
+  return window.location.origin + '/' + url.replace(/^\/+/, '');
+}
+
+function renderPaymentLinkState(id) {
+  const el = document.getElementById('betaallink-state');
+  if (!el) return;
+  const link = _paymentLinks[id];
+  const copyBtn = document.getElementById('betaallink-copy');
+  const revokeBtn = document.getElementById('betaallink-revoke');
+  if (copyBtn) copyBtn.disabled = !link?.url;
+  if (revokeBtn) revokeBtn.disabled = !link?.url;
+  if (!link?.url) {
+    el.innerHTML = '<div class="gp-plate-hint">Nog geen betaallink gegenereerd in deze sessie.</div>';
+    return;
+  }
+  el.innerHTML = `
+    <div class="gp-ok" role="status">Betaallink actief${link.expires
+      ? ` — geldig tot ${esc(fmtDate(link.expires))}` : ''}.</div>
+    <div class="gp-mono gp-payment-link-url">${esc(link.url)}</div>`;
+}
+
+export async function generatePaymentLink(id, btn) {
+  const key = `betaallink-${id}`;
+  if (!guardStart(key)) return;
+  if (btn) { btn.disabled = true; btn.textContent = 'Genereren…'; }
+  try {
+    const r = await apiFetchRaw(`${API}/invoices/${id}/payment-link`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    const j = await readJson(r);
+    const data = j.data ?? j ?? {};
+    const url = normalizePaymentUrl(data);
+    if (isApiSuccess(r, j) && url) {
+      _paymentLinks[id] = {
+        url,
+        expires: pick(data, ['token_expires_at', 'expires_at', 'expires']),
+      };
+      renderPaymentLinkState(id);
+    } else {
+      const el = document.getElementById('betaallink-state');
+      if (el) el.innerHTML = `<div class="gp-err" role="alert">${esc(
+        isApiSuccess(r, j)
+          ? 'De server gaf geen bruikbare betaallink terug.'
+          : beErrorMessage(r.status, j, 'Betaallink genereren mislukt.'))}</div>`;
+    }
+  } catch (e) {
+    const el = document.getElementById('betaallink-state');
+    if (el) el.innerHTML = `<div class="gp-err" role="alert">${esc(networkErrorMessage(e))}</div>`;
+  } finally {
+    guardEnd(key);
+    if (btn) { btn.disabled = false; btn.textContent = 'Betaallink genereren'; }
+  }
+}
+
+export async function copyPaymentLink(id) {
+  const link = _paymentLinks[id];
+  if (!link?.url) return;
+  try {
+    await navigator.clipboard.writeText(link.url);
+    const el = document.getElementById('betaallink-state');
+    if (el) {
+      const note = document.createElement('div');
+      note.className = 'gp-ok';
+      note.setAttribute('role', 'status');
+      note.textContent = 'Betaallink gekopieerd.';
+      el.appendChild(note);
+    }
+  } catch (_) {
+    prompt('Betaallink — kopieer handmatig:', link.url);
+  }
+}
+
+export async function revokePaymentLink(id, btn) {
+  const key = `betaallink-revoke-${id}`;
+  if (!guardStart(key)) return;
+  if (!confirm('Betaallink intrekken? De link werkt daarna niet meer voor de klant.')) {
+    guardEnd(key);
+    return;
+  }
+  if (btn) btn.disabled = true;
+  try {
+    const r = await apiFetchRaw(`${API}/invoices/${id}/payment-link`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const j = await readJson(r);
+    if (isApiSuccess(r, j) || r.status === 404) {
+      delete _paymentLinks[id];
+      renderPaymentLinkState(id);
+      const el = document.getElementById('betaallink-state');
+      if (el) el.innerHTML = '<div class="gp-warn" role="status">Betaallink ingetrokken.</div>';
+    } else {
+      alert(beErrorMessage(r.status, j, 'Betaallink intrekken mislukt.'));
+      if (btn) btn.disabled = false;
+    }
+  } catch (e) {
+    alert(networkErrorMessage(e));
+    if (btn) btn.disabled = false;
+  } finally { guardEnd(key); }
+}
+
+function peppolLookupLabel(registered) {
+  if (registered === true) return '✓ Geregistreerd op Peppol';
+  if (registered === false) return '✗ Niet geregistreerd op Peppol';
+  return '? Onbekend';
+}
+
+function setPeppolLookupText(text) {
+  const el = document.getElementById('peppol-lookup-status');
+  if (el) el.textContent = text;
+}
+
+export async function checkPeppolLookup(id, btn, force = true) {
+  const f = allFacturen.find(x => x.id == id) || {};
+  const klant = allKlanten.find(k => k.id == f.customer_id);
+  // Backend kan het antwoord al in de factuur/legal-payload meegeven.
+  const known = f.peppol_registered ?? f.peppol_lookup?.registered
+    ?? klant?.peppol_registered ?? klant?.peppol_lookup?.registered;
+  if (known !== undefined && known !== null && !force) {
+    setPeppolLookupText(peppolLookupLabel(known === true));
+    return;
+  }
+  const vat = klant?.vat_number || f.customer_vat_number || '';
+  const cacheKey = `factuur-${id}`;
+  if (!force && cacheKey in _peppolLookupCache) {
+    setPeppolLookupText(peppolLookupLabel(_peppolLookupCache[cacheKey]));
+    return;
+  }
+  setPeppolLookupText('Controleren…');
+  if (btn) btn.disabled = true;
+  try {
+    // Primair: lookup op factuurniveau (backend kent de klant);
+    // fallback op btw-nummer als dat endpoint er niet is.
+    let r = await apiFetchRaw(`${API}/invoices/${id}/peppol-lookup`,
+      { headers: { Authorization: `Bearer ${token}` } });
+    if (r.status === 404 && vat) {
+      r = await apiFetchRaw(`${API}/peppol/lookup?vat=${encodeURIComponent(vat)}`,
+        { headers: { Authorization: `Bearer ${token}` } });
+    }
+    const j = await readJson(r);
+    const data = j.data ?? j ?? {};
+    if (isApiSuccess(r, j) && 'registered' in data) {
+      const registered = data.registered === true ? true
+        : data.registered === false ? false : null;
+      _peppolLookupCache[cacheKey] = registered;
+      setPeppolLookupText(peppolLookupLabel(registered));
+    } else {
+      // Eerlijk onbekend: een mislukte lookup is géén "niet geregistreerd".
+      setPeppolLookupText(r.status === 404
+        ? '? Onbekend — lookup nog niet beschikbaar op de server'
+        : '? Onbekend — lookup mislukt, probeer opnieuw');
+    }
+  } catch (_) {
+    setPeppolLookupText('? Onbekend — lookup mislukt, probeer opnieuw');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function initFactuurExtras(f) {
+  const epcPayload = pick(f, ['epc_qr_payload', 'epc_payload', 'qr_payload', 'payment_qr_payload']);
+  const canvas = document.getElementById('epc-qr-canvas');
+  if (canvas && epcPayload) {
+    renderQr(canvas, epcPayload).then(ok => {
+      if (!ok) canvas.classList.add('hidden');
+    });
+  }
+  // Bestaande link uit de payload (als backend die meegeeft) tonen.
+  const existing = normalizePaymentUrl({
+    url: pick(f, ['payment_link_url', 'payment_url']),
+  });
+  if (existing && !_paymentLinks[f.id]) {
+    _paymentLinks[f.id] = {
+      url: existing,
+      expires: pick(f, ['payment_link_expires_at', 'token_expires_at']),
+    };
+  }
+  renderPaymentLinkState(f.id);
+  checkPeppolLookup(f.id, null, false);
+}
+
 // Register globals
 window.renderFacturen = renderFacturen;
 window.filterFacturen = filterFacturen;
@@ -717,3 +962,7 @@ window.createCreditnota = createCreditnota;
 window.exportFacturenArchief = exportFacturenArchief;
 window.importPeppolUBL = importPeppolUBL;
 window.loadPeppolInbox = loadPeppolInbox;
+window.generatePaymentLink = generatePaymentLink;
+window.copyPaymentLink = copyPaymentLink;
+window.revokePaymentLink = revokePaymentLink;
+window.checkPeppolLookup = checkPeppolLookup;

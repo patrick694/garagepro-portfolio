@@ -17,20 +17,49 @@
         <span class="u61">🔧</span>
       </div>
       <div class="u59">GaragePro</div>
-      <div class="u311">Aanmelden bij beheerderspaneel</div>
+      <div class="u311" data-i18n="login.title">Aanmelden bij beheerderspaneel</div>
     </div>
     <div id="login-err" class="login-err" role="alert"></div>
+    <div id="login-form-wrap">
     <form data-action-submit="doLogin" data-prevent="1" autocomplete="on" novalidate>
     <div class="u39">
-      <label class="lbl" for="login-user">E-mailadres</label>
+      <label class="lbl" for="login-user" data-i18n="login.email">E-mailadres</label>
       <input id="login-user" class="inp" type="email" required placeholder="info@garagepro.local" autocomplete="email">
     </div>
     <div class="u358">
-      <label class="lbl" for="login-pass">Wachtwoord</label>
+      <label class="lbl" for="login-pass" data-i18n="login.password">Wachtwoord</label>
       <input id="login-pass" class="inp" type="password" required placeholder="••••••••" autocomplete="current-password">
     </div>
-    <button type="submit" id="login-btn" class="btn-p u425">Aanmelden</button>
+    <button type="submit" id="login-btn" class="btn-p u425" data-i18n="login.submit">Aanmelden</button>
     </form>
+    </div>
+    <div id="login-2fa-wrap" class="hidden">
+      <div class="sec u21" data-i18n="login.twoFactorTitle">Tweestapsverificatie</div>
+      <p class="gp-twofactor-intro" data-i18n="login.twoFactorIntro">Geef de 6-cijferige code uit je authenticator-app in, of gebruik een herstelcode.</p>
+      <form data-action-submit="doLoginTwoFactor" data-prevent="1" autocomplete="off" novalidate>
+        <div class="u358">
+          <label class="lbl" for="login-2fa-code" data-i18n="login.twoFactorCode">Code</label>
+          <input id="login-2fa-code" class="inp gp-code-input" type="text" required
+            autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="32">
+        </div>
+        <button type="submit" id="login-2fa-btn" class="btn-p u425" data-i18n="login.twoFactorSubmit">Bevestigen</button>
+      </form>
+      <div class="gp-twofactor-expires" id="login-2fa-expires" aria-live="polite"></div>
+      <div class="gp-login-links">
+        <button type="button" class="btn-g" data-action-click="cancelTwoFactor" data-i18n="common.back">Terug</button>
+      </div>
+    </div>
+    <div class="gp-login-links">
+      <a href="booking.html" data-i18n="login.bookOnline">Online een afspraak boeken</a>
+      <label class="gp-lang-label"><span data-i18n="common.language">Taal</span>
+        <select class="inp gp-lang-select" id="login-lang" aria-label="Taal / Langue / Language"
+          data-action-change="gpSetLanguage" data-args-change='[{"$value":1}]'>
+          <option value="nl">Nederlands</option>
+          <option value="fr">Français</option>
+          <option value="en">English</option>
+        </select>
+      </label>
+    </div>
     <div class="u363">GaragePro Demo</div>
   </div>
 </div>
@@ -51,39 +80,39 @@
   </div>
   <nav class="scrollbar-hide u269" id="nav">
 <div class="u39">
-  <div class="u46">KERN</div>
-  <div class="nav-item active" data-action-click="show" data-args-click='["dashboard",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>Dashboard</div>
-  <div class="nav-item" data-action-click="show" data-args-click='["klanten",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>Klanten</div>
-  <div class="nav-item" data-action-click="show" data-args-click='["voertuigen",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>Voertuigen</div>
+  <div class="u46" data-i18n="nav.core">KERN</div>
+  <div class="nav-item active" data-action-click="show" data-args-click='["dashboard",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg><span data-i18n="nav.dashboard">Dashboard</span></div>
+  <div class="nav-item" data-action-click="show" data-args-click='["klanten",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg><span data-i18n="nav.customers">Klanten</span></div>
+  <div class="nav-item" data-action-click="show" data-args-click='["voertuigen",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg><span data-i18n="nav.vehicles">Voertuigen</span></div>
 </div>
 <div class="u39">
-  <div class="u46">WERKPLAATS</div>
-  <div class="nav-item" data-action-click="show" data-args-click='["werkorders",{"$this":1}]' id="nav-werkorders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>Werkorders <span id="nav-wo-badge" class="u360">0</span></div>
-  <div class="nav-item" data-action-click="show" data-args-click='["planning",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Planning</div>
-  <div class="nav-item" data-action-click="show" data-args-click='["tijdregistratie",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Tijdregistratie</div>
-  <div class="nav-item" data-action-click="show" data-args-click='["werkbrug",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="9" y1="18" x2="15" y2="18"/></svg>Werkbrug 🔧</div>
+  <div class="u46" data-i18n="nav.workshop">WERKPLAATS</div>
+  <div class="nav-item" data-action-click="show" data-args-click='["werkorders",{"$this":1}]' id="nav-werkorders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg><span data-i18n="nav.workorders">Werkorders</span> <span id="nav-wo-badge" class="u360">0</span></div>
+  <div class="nav-item" data-action-click="show" data-args-click='["planning",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><span data-i18n="nav.planning">Planning</span></div>
+  <div class="nav-item" data-action-click="show" data-args-click='["tijdregistratie",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><span data-i18n="nav.time">Tijdregistratie</span></div>
+  <div class="nav-item" data-action-click="show" data-args-click='["werkbrug",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="9" y1="18" x2="15" y2="18"/></svg><span data-i18n="nav.lift">Werkbrug</span> 🔧</div>
 </div>
 <div class="u39">
-  <div class="u46">FINANCIEEL</div>
-  <div class="nav-item" data-action-click="show" data-args-click='["facturatie",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>Facturatie</div>
-  <div class="nav-item" data-action-click="show" data-args-click='["kasboek",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>Kasboek</div>
-  <div class="nav-item" data-action-click="show" data-args-click='["statistieken",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>Statistieken</div>
-  <div class="nav-item" data-action-click="show" data-args-click='["garageregister",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg>Garageregister</div>
+  <div class="u46" data-i18n="nav.financial">FINANCIEEL</div>
+  <div class="nav-item" data-action-click="show" data-args-click='["facturatie",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><span data-i18n="nav.invoicing">Facturatie</span></div>
+  <div class="nav-item" data-action-click="show" data-args-click='["kasboek",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg><span data-i18n="nav.cashbook">Kasboek</span></div>
+  <div class="nav-item" data-action-click="show" data-args-click='["statistieken",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><span data-i18n="nav.statistics">Statistieken</span></div>
+  <div class="nav-item" data-action-click="show" data-args-click='["garageregister",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg><span data-i18n="nav.register">Garageregister</span></div>
 </div>
 <div class="u39">
-  <div class="u46">BEHEER</div>
-  <div class="nav-item" data-action-click="show" data-args-click='["voorraad",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 001 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/></svg>Voorraad</div>
-  <div class="nav-item" data-action-click="show" data-args-click='["leveranciers",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/></svg>Leveranciers</div>
-  <div class="nav-item" data-action-click="show" data-args-click='["bestellingen",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 002 1.61h9.72a2 2 0 001.96-1.61L23 6H6"/></svg>Bestellingen</div>
-  <div class="nav-item" data-action-click="show" data-args-click='["personeel",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Personeel</div>
-  <div class="nav-item" data-action-click="show" data-args-click='["vervangwagens",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>Vervangwagens</div>
-  <div class="nav-item" data-action-click="show" data-args-click='["contracten",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>Contracten</div>
+  <div class="u46" data-i18n="nav.admin">BEHEER</div>
+  <div class="nav-item" data-action-click="show" data-args-click='["voorraad",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 001 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/></svg><span data-i18n="nav.stock">Voorraad</span></div>
+  <div class="nav-item" data-action-click="show" data-args-click='["leveranciers",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/></svg><span data-i18n="nav.suppliers">Leveranciers</span></div>
+  <div class="nav-item" data-action-click="show" data-args-click='["bestellingen",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 002 1.61h9.72a2 2 0 001.96-1.61L23 6H6"/></svg><span data-i18n="nav.orders">Bestellingen</span></div>
+  <div class="nav-item" data-action-click="show" data-args-click='["personeel",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span data-i18n="nav.staff">Personeel</span></div>
+  <div class="nav-item" data-action-click="show" data-args-click='["vervangwagens",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg><span data-i18n="nav.replacement">Vervangwagens</span></div>
+  <div class="nav-item" data-action-click="show" data-args-click='["contracten",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><span data-i18n="nav.contracts">Contracten</span></div>
 </div>
 <div class="u39">
-  <div class="u46">OVERIG</div>
-  <div class="nav-item" data-action-click="show" data-args-click='["carhotel",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>Car Hotel</div>
-  <div class="nav-item" data-action-click="show" data-args-click='["vlootbeheer",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/></svg>Vlootbeheer</div>
-  <div class="nav-item" data-action-click="show" data-args-click='["instellingen",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93l-1.41 1.41M4.93 4.93l1.41 1.41M2 12h2M20 12h2M12 2v2M12 20v2M4.93 19.07l1.41-1.41M19.07 19.07l-1.41-1.41"/></svg>Instellingen</div>
+  <div class="u46" data-i18n="nav.other">OVERIG</div>
+  <div class="nav-item" data-action-click="show" data-args-click='["carhotel",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg><span data-i18n="nav.carhotel">Car Hotel</span></div>
+  <div class="nav-item" data-action-click="show" data-args-click='["vlootbeheer",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/></svg><span data-i18n="nav.fleet">Vlootbeheer</span></div>
+  <div class="nav-item" data-action-click="show" data-args-click='["instellingen",{"$this":1}]'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93l-1.41 1.41M4.93 4.93l1.41 1.41M2 12h2M20 12h2M12 2v2M12 20v2M4.93 19.07l1.41-1.41M19.07 19.07l-1.41-1.41"/></svg><span data-i18n="nav.settings">Instellingen</span></div>
 </div>
   </nav>
   <div class="u379">
@@ -104,7 +133,7 @@
   <header class="u355">
     <div class="u403">
       <svg viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" width="14" height="14" class="u402"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-      <input class="inp u372" id="gs-input" type="search" name="gs-q" autocomplete="off" autocapitalize="off" spellcheck="false" readonly data-action-focus="__removeReadonly" placeholder="Zoek klant, kenteken, werkorder…" data-action-input="globalSearch" data-args-input='[{"$value":1}]' data-action-blur="__blurHide" data-args-blur='["gs-drop", 200]' aria-label="Zoek klant, kenteken of werkorder" aria-controls="gs-drop">
+      <input class="inp u372" id="gs-input" type="search" name="gs-q" autocomplete="off" autocapitalize="off" spellcheck="false" readonly data-action-focus="__removeReadonly" placeholder="Zoek klant, kenteken, werkorder…" data-i18n-placeholder="nav.searchPlaceholder" data-action-input="globalSearch" data-args-input='[{"$value":1}]' data-action-blur="__blurHide" data-args-blur='["gs-drop", 200]' aria-label="Zoek klant, kenteken of werkorder" data-i18n-aria="nav.searchLabel" aria-controls="gs-drop">
       <div id="gs-drop" class="u266" role="listbox" aria-label="Zoekresultaten"></div>
     </div>
     <div id="keuring-alert" class="u262">
@@ -112,6 +141,14 @@
       <span id="keuring-alert-txt">keuringen vervallen binnenkort</span>
     </div>
     <div class="u427"></div>
+    <label class="gp-lang-label"><span data-i18n="common.language">Taal</span>
+      <select class="inp gp-lang-select" id="topbar-lang" aria-label="Taal / Langue / Language"
+        data-action-change="gpSetLanguage" data-args-change='[{"$value":1}]'>
+        <option value="nl">NL</option>
+        <option value="fr">FR</option>
+        <option value="en">EN</option>
+      </select>
+    </label>
     <div class="u2" id="topbar-date">—</div>
   </header>
   <!-- Content -->
@@ -120,8 +157,8 @@
 <!-- ══════ DASHBOARD ══════ -->
 <div id="dashboard" class="module active">
   <div class="u5">
-    <div><div class="sec">Dashboard</div><div class="u286" id="dash-subtitle">Overzicht van vandaag</div></div>
-    <div class="u9"><button class="btn-g" data-action-click="show" data-args-click='["planning",null]'>Week</button><button class="btn-p" data-action-click="show" data-args-click='["werkorders",null]'>+ Werkorder</button></div>
+    <div><div class="sec" data-i18n="dash.title">Dashboard</div><div class="u286" id="dash-subtitle">Overzicht van vandaag</div></div>
+    <div class="u9"><button class="btn-g" data-action-click="show" data-args-click='["planning",null]' data-i18n="dash.week">Week</button><button class="btn-p" data-action-click="show" data-args-click='["werkorders",null]' data-i18n="dash.newWorkorder">+ Werkorder</button></div>
   </div>
   <div class="card gp-intake">
     <form data-action-submit="plateIntakeSearch" data-args-submit='["dash"]' data-prevent="1">
@@ -143,7 +180,7 @@
     <div class="card u139">
       <div class="u52">
         <div>
-          <div class="u281">Actieve Werkorders</div>
+          <div class="u281" data-i18n="dash.kpiWorkorders">Actieve Werkorders</div>
           <div class="u60" id="kpi-wo">–</div>
           <div class="u2" id="kpi-wo-sub">laden…</div>
         </div>
@@ -155,9 +192,9 @@
     <div class="card u391">
       <div class="u52">
         <div>
-          <div class="u276">Klanten Totaal</div>
+          <div class="u276" data-i18n="dash.kpiCustomers">Klanten Totaal</div>
           <div class="u60" id="kpi-klanten">–</div>
-          <div class="u2">geregistreerde klanten</div>
+          <div class="u2" data-i18n="dash.kpiCustomersSub">geregistreerde klanten</div>
         </div>
         <div class="u431">
           <svg viewBox="0 0 24 24" fill="none" stroke="#14532d" stroke-width="2" width="16" height="16"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
@@ -167,7 +204,7 @@
     <div class="card u139">
       <div class="u52">
         <div>
-          <div class="u118">Openstaande Facturen</div>
+          <div class="u118" data-i18n="dash.kpiInvoices">Openstaande Facturen</div>
           <div class="u60" id="kpi-facturen">–</div>
           <div class="u2" id="kpi-facturen-sub">laden…</div>
         </div>
@@ -179,7 +216,7 @@
     <div class="card u392">
       <div class="u52">
         <div>
-          <div class="u279">Bestellingen</div>
+          <div class="u279" data-i18n="dash.kpiOrders">Bestellingen</div>
           <div class="u60" id="kpi-orders">–</div>
           <div class="u2" id="kpi-orders-sub">laden…</div>
         </div>
@@ -195,7 +232,7 @@
     <!-- Omzet bar chart: laatste 6 maanden -->
     <div class="card u22">
       <div class="u72">
-        <span class="sec u3">Omzet incl. BTW — laatste 6 maanden</span>
+        <span class="sec u3" data-i18n="dash.revenue">Omzet incl. BTW — laatste 6 maanden</span>
         <span id="kpi-marge-badge" class="u297"></span>
       </div>
       <div class="u404"><canvas id="dash-omzet-chart"></canvas></div>
@@ -204,46 +241,46 @@
     <div class="u71">
       <!-- Maandomzet -->
       <div class="card u381">
-        <div class="u277">Maandomzet (incl. BTW)</div>
+        <div class="u277" data-i18n="dash.monthRevenue">Maandomzet (incl. BTW)</div>
         <div class="u38" id="kpi-maandomzet">–</div>
-        <div class="u116" id="kpi-maandomzet-sub">huidige maand</div>
+        <div class="u116" id="kpi-maandomzet-sub" data-i18n="dash.currentMonth">huidige maand</div>
       </div>
       <!-- Bezetting werkplaats -->
       <div class="card u382">
-        <div class="u278">Werkplaats Bezetting</div>
+        <div class="u278" data-i18n="dash.occupancy">Werkplaats Bezetting</div>
         <div class="u227">
           <div>
             <div class="u328" id="kpi-bezetting-werken">–</div>
-            <div class="u55">In Uitvoering</div>
+            <div class="u55" data-i18n="dash.inProgress">In Uitvoering</div>
           </div>
           <div>
             <div class="u331" id="kpi-bezetting-wacht">–</div>
-            <div class="u55">Wacht Onderdelen</div>
+            <div class="u55" data-i18n="dash.waitingParts">Wacht Onderdelen</div>
           </div>
         </div>
       </div>
       <!-- Gemiddelde marge -->
       <div class="card u383">
-        <div class="u118">Gem. Bruto Marge / Order</div>
+        <div class="u118" data-i18n="dash.margin">Gem. Bruto Marge / Order</div>
         <div class="u38" id="kpi-marge-pct">–</div>
-        <div class="u116">op afgewerkte orders</div>
+        <div class="u116" data-i18n="dash.marginSub">op afgewerkte orders</div>
       </div>
     </div>
   </div>
   <!-- /TD4 widgets -->
   <div class="u255">
     <div class="card">
-      <div class="u388"><span class="sec u3">Recente Werkorders</span><button class="btn-g u6" data-action-click="show" data-args-click='["werkorders",null]'>Alles →</button></div>
+      <div class="u388"><span class="sec u3" data-i18n="dash.recentWorkorders">Recente Werkorders</span><button class="btn-g u6" data-action-click="show" data-args-click='["werkorders",null]' data-i18n="dash.all">Alles →</button></div>
       <table class="tbl"><thead><tr><th>WO#</th><th>Klant</th><th>Voertuig</th><th>Status</th><th>Monteur</th><th>Aangemaakt</th></tr></thead>
       <tbody id="dash-wo-tbody"><tr><td colspan="6" class="u7"><div class="spin"></div></td></tr></tbody></table>
     </div>
     <div class="u100">
       <div class="card u22">
-        <div class="u72"><span class="sec u3">Openstaande Facturen</span><button class="btn-g u6" data-action-click="show" data-args-click='["facturatie",null]'>→</button></div>
+        <div class="u72"><span class="sec u3" data-i18n="dash.openInvoices">Openstaande Facturen</span><button class="btn-g u6" data-action-click="show" data-args-click='["facturatie",null]'>→</button></div>
         <div id="dash-facturen-list"><div class="u7"><div class="spin u26"></div></div></div>
       </div>
       <div class="card u22">
-        <div class="sec u47">Snelle links</div>
+        <div class="sec u47" data-i18n="dash.quickLinks">Snelle links</div>
         <div class="u220">
           <button class="btn-g u64" data-action-click="show" data-args-click='["klanten",null]'>👥 Klanten beheren</button>
           <button class="btn-g u64" data-action-click="show" data-args-click='["leveranciers",null]'>🏭 Leveranciers</button>
@@ -715,6 +752,7 @@
         <div class="nav-item" data-action-click="showInstTab" data-args-click='["backup",{"$this":1}]'>Backup &amp; data</div>
         <div class="nav-item" data-action-click="showInstTab" data-args-click='["systeem",{"$this":1}]'>Systeem &amp; gezondheid</div>
         <div class="nav-item" data-action-click="showInstTab" data-args-click='["audit",{"$this":1}]'>Audit-log</div>
+        <div class="nav-item" data-action-click="showInstTab" data-args-click='["beveiliging",{"$this":1}]'>Beveiliging (2FA)</div>
       </div>
     </div>
     <div class="card u397" id="inst-content">

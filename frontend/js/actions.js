@@ -58,9 +58,13 @@ const ALLOWED_ACTIONS = new Set([
   'plateIntakeAfspraak', 'plateIntakeInput', 'plateIntakeNewVehicle', 'plateIntakeSearch',
   'plateIntakeWO', 'sendPeppolFactuur', 'validatePeppolFactuur', 'wlStandaardTerm',
   'woAutoKlaar', 'woBetaallinkKopieer',
+  'cancelTwoFactor', 'checkPeppolLookup', 'copyPaymentLink', 'doLoginTwoFactor',
+  'generatePaymentLink', 'gpSetLanguage', 'renderInstBeveiliging', 'revokePaymentLink',
   'show', 'showForgotPassword', 'showInstTab', 'showKlant', 'showKlantTab', 'showLeverancier',
   'showLogin', 'submitSignature', 'swPause', 'swStart', 'swStop', 'testIntegration',
-  'toggleVCStatus', 'toggleWOView', 'toggleWoLineForm', 'triggerAutomation', 'updateBestStatus',
+  'toggleVCStatus', 'toggleWOView', 'toggleWoLineForm', 'triggerAutomation', 'twoFactorCopyRecovery',
+  'twoFactorCopySecret', 'twoFactorDisable', 'twoFactorDownloadRecovery', 'twoFactorEnable',
+  'twoFactorRecoveryDone', 'twoFactorRecoverySaved', 'twoFactorSetup', 'updateBestStatus',
   'updateFactuurStatus', 'updateWOStatus', 'vtOpenDetail', 'wlTypeChange'
 ]);
 
