@@ -27,8 +27,6 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    volumes:
-      - ./logs:/var/www/html/logs
     environment:
       APP_ENV: production
       APP_DEBUG: "false"
