@@ -16,6 +16,11 @@ parameters:
 			path: src/Controllers/ImportLegacyController.php
 
 		-
+			message: "#^Match arm is unreachable because previous comparison is always true\\.$#"
+			count: 1
+			path: src/Controllers/LinkController.php
+
+		-
 			message: "#^Match expression does not handle remaining value\\: string$#"
 			count: 1
 			path: src/Controllers/LinkController.php

@@ -24,9 +24,10 @@ class LinkController extends Controller
             $this->requirePermission('workorder', 'index');
 
             $invoices = Database::fetchAll(
-                "SELECT i.id, i.invoice_number, i.customer_id, i.customer_name,
-                        i.total_amount, i.issue_date, i.payment_status, i.type
+                "SELECT i.id, i.invoice_number, i.customer_id, c.name AS customer_name,
+                        i.total AS total_amount, i.issue_date, i.payment_status, i.type
                  FROM invoices i
+                 LEFT JOIN customers c ON c.id = i.customer_id
                  WHERE i.workorder_id IS NULL AND i.deleted_at IS NULL
                  ORDER BY i.issue_date DESC"
             );
@@ -156,6 +157,7 @@ class LinkController extends Controller
                 'invoice'  => $this->suggestForInvoice($id),
                 'planning' => $this->suggestForPlanning($id),
                 'order'    => $this->suggestForOrder($id),
+                default    => [],
             };
 
             usort($suggestions, fn($a, $b) => ($b['match_score'] ?? 0) <=> ($a['match_score'] ?? 0));
@@ -168,7 +170,7 @@ class LinkController extends Controller
     private function suggestForInvoice(int $invoiceId): array
     {
         $invoice = Database::fetchOne(
-            "SELECT id, invoice_number, customer_id, customer_name, issue_date FROM invoices WHERE id = ?",
+            "SELECT i.id, i.invoice_number, i.customer_id, c.name AS customer_name, i.issue_date FROM invoices i LEFT JOIN customers c ON c.id = i.customer_id WHERE i.id = ?",
             [$invoiceId]
         );
         if (!$invoice) return [];
@@ -430,7 +432,7 @@ class LinkController extends Controller
     {
         $matches = [];
         $invoices = Database::fetchAll(
-            "SELECT id, invoice_number, customer_id, customer_name FROM invoices WHERE workorder_id IS NULL AND deleted_at IS NULL"
+            "SELECT i.id, i.invoice_number, i.customer_id, c.name AS customer_name FROM invoices i LEFT JOIN customers c ON c.id = i.customer_id WHERE i.workorder_id IS NULL AND i.deleted_at IS NULL"
         );
         foreach ($invoices as $inv) {
             $woId = null; $method = null;
