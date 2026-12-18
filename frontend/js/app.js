@@ -93,6 +93,7 @@ import {
   renderCarHotel, openNewCarHotel, saveNewCarHotel, openCarHotelSpot,
   renderGarageregister,
 } from './modules/overige.js';
+import './modules/wetgeving.js'; // nummerplaat-intake + Peppol/Car-Pass helpers (globals)
 
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

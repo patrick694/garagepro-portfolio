@@ -686,3 +686,45 @@ button[disabled]{opacity:.55;cursor:not-allowed}
   .btn-p,.btn-g{min-height:38px}
   .inp{font-size:16px} /* voorkomt auto-zoom op iOS bij focus */
 }
+
+/* ━━━ Belgische wetgeving + nummerplaat-intake (ronde BE-UX) ━━━
+   Semantische gp-*-classes (zoals .gp-toast), geen inline styles. */
+.gp-intake{padding:14px;margin-bottom:16px}
+.gp-intake-row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+.gp-intake-field{flex:1 1 260px;min-width:0}
+.gp-plate-input{font-family:ui-monospace,monospace;font-weight:800;font-size:20px;letter-spacing:.08em;text-transform:uppercase;background:#fff;color:#b91c1c;border:2px solid #b91c1c;border-radius:8px;padding:10px 14px;min-height:52px}
+.gp-plate-input::placeholder{color:#d6a3a3;font-weight:600}
+.gp-plate-input:focus{border-color:#7f1d1d;box-shadow:0 0 0 3px rgba(185,28,28,.18)}
+.gp-touch{min-height:44px;padding:10px 16px;font-size:13px}
+.gp-plate-result{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.gp-plate-result:empty{margin-top:0}
+.gp-plate-hint{font-size:12px;color:#a89a78}
+.gp-plate-hit{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#1e1e1e;border:1px solid #3a3a3a;border-radius:10px;padding:10px 12px}
+.gp-plate-hit-main{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.gp-plate-hit .plate{font-size:16px;padding:2px 8px}
+.gp-plate-hit-txt{font-size:13px;color:#d4cbb8}
+.gp-plate-actions{display:flex;gap:8px;flex-wrap:wrap}
+.gp-section{border:1px solid #333;border-radius:10px;padding:12px;margin:14px 0;background:#1e1e1e}
+.gp-section-title{font-size:13px;font-weight:700;color:#e8d9a0;margin-bottom:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.gp-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;font-size:13px}
+.gp-kv .lbl{margin-bottom:2px}
+.gp-mono{font-family:ui-monospace,monospace;word-break:break-all}
+.gp-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.gp-warn{background:#3c2a1a;border:1px solid #7c4a12;border-radius:8px;padding:10px 12px;font-size:12px;color:#fcd9a8;margin-top:10px}
+.gp-err{background:#3c1a1a;border:1px solid #7f1d1d;border-radius:8px;padding:10px 12px;font-size:12px;color:#fecaca;margin-top:10px}
+.gp-ok{background:#12351f;border:1px solid #166534;border-radius:8px;padding:10px 12px;font-size:12px;color:#bbf7d0;margin-top:10px}
+.gp-qr{max-width:180px;width:100%;height:auto;background:#fff;border-radius:8px;padding:6px}
+.gp-checklist{display:flex;flex-direction:column;gap:8px}
+.gp-check-row{display:grid;grid-template-columns:1fr 150px;gap:8px;align-items:center;font-size:13px}
+.gp-plan-filters{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px}
+.gp-plan-filters .gp-filter-field{min-width:170px;flex:0 1 220px}
+.gp-plan-group{font-size:13px;font-weight:700;color:#e8d9a0;margin:14px 0 8px}
+.gp-drag-over{outline:2px dashed #D4AF37;outline-offset:-2px}
+[draggable="true"]{cursor:grab}
+details.gp-section summary{cursor:pointer;font-size:13px;font-weight:700;color:#e8d9a0}
+@media (max-width:560px){
+  .gp-intake-row{flex-direction:column;align-items:stretch}
+  .gp-plate-actions .btn-p,.gp-plate-actions .btn-g{flex:1 1 auto;justify-content:center}
+  .gp-check-row{grid-template-columns:1fr}
+  .gp-plan-filters .gp-filter-field{flex:1 1 100%}
+}

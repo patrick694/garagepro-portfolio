@@ -8,6 +8,7 @@
 import { API, token, allWO, allKlanten, allFacturen, DATA } from '../state.js';
 import { apiFetch, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
 import { esc, fmtDate, fmtEur, plateHTML, initials, woStatusBadge, invStatusBadge, isValidEmailAddress } from '../utils.js';
+import { beErrorMessage, downloadResponseBlob, guardStart, guardEnd } from './wetgeving.js';
 
 let _selectedKlantId = null;
 
@@ -69,7 +70,7 @@ export function showKlant(id) {
             <div class="u8">Klant #${k.id}${k.customer_number ? ' \xb7 '+esc(k.customer_number) : ''}</div>
           </div>
         </div>
-        <div class="u9"><button class="btn-g" data-action-click="openEditKlant" data-args-click='[${k.id}]'>Bewerken</button><button class="btn-g" data-action-click="openNewVoertuig" data-args-click='[${k.id}]'>+ Voertuig</button><button class="btn-p" data-action-click="__seq" data-args-click='[[["openNewWO"],["__setValue","nwo-klant",${k.id}],["nwoLoadVoertuigen"]]]'>+ Werkorder</button></div>
+        <div class="u9"><button class="btn-g" data-action-click="gdprExportKlant" data-args-click='[${k.id},{"$this":1}]'>GDPR-export</button><button class="btn-g" data-action-click="gdprAnonimiseerKlant" data-args-click='[${k.id},{"$this":1}]'>Anonimiseer</button><button class="btn-g" data-action-click="openEditKlant" data-args-click='[${k.id}]'>Bewerken</button><button class="btn-g" data-action-click="openNewVoertuig" data-args-click='[${k.id}]'>+ Voertuig</button><button class="btn-p" data-action-click="__seq" data-args-click='[[["openNewWO"],["__setValue","nwo-klant",${k.id}],["nwoLoadVoertuigen"]]]'>+ Werkorder</button></div>
       </div>
       <div class="u102">
         <button data-action-click="showKlantTab" data-args-click='["info"]'        id="ktab-info"        ${tabClass(true)}>Info</button>
@@ -270,6 +271,71 @@ export async function saveKlant() {
   }
 }
 
+// ── GDPR: export + anonimisering (defensief) ──
+// Aangenomen: GET customers/{id}/gdpr-export (bestand),
+// POST customers/{id}/gdpr-erase.
+export async function gdprExportKlant(id, btn) {
+  const key = `gdpr-export-${id}`;
+  if (!guardStart(key)) return;
+  if (btn) btn.disabled = true;
+  try {
+    const r = await apiFetchRaw(`${API}/customers/${id}/gdpr-export`,
+      { headers: { Authorization: `Bearer ${token}` } });
+    if (!r.ok) {
+      const j = await readJson(r);
+      alert(beErrorMessage(r.status, j, 'GDPR-export mislukt.'));
+      return;
+    }
+    const type = r.headers.get('content-type') || '';
+    const ext = type.includes('zip') ? 'zip' : 'json';
+    await downloadResponseBlob(r, `klant-${id}-gdpr-export.${ext}`);
+  } catch (e) {
+    alert(networkErrorMessage(e));
+  } finally {
+    guardEnd(key);
+    if (btn) btn.disabled = false;
+  }
+}
+
+export async function gdprAnonimiseerKlant(id, btn) {
+  const key = `gdpr-anon-${id}`;
+  if (!guardStart(key)) return;
+  const klant = allKlanten.find(k => k.id == id);
+  const naam = klant?.name || `klant #${id}`;
+  if (!confirm(`Persoonsgegevens van ${naam} anonimiseren? Dit kan niet ongedaan worden gemaakt. Facturen blijven bewaard voor de boekhouding.`)) {
+    guardEnd(key); return;
+  }
+  if (!confirm('Weet je het zeker? Naam, contactgegevens en notities worden verwijderd.')) {
+    guardEnd(key); return;
+  }
+  if (btn) btn.disabled = true;
+  try {
+    const r = await apiFetchRaw(`${API}/customers/${id}/gdpr-erase`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
+      const saved = j.data?.customer || j.data || {};
+      const idx = allKlanten.findIndex(k => k.id == id);
+      if (idx >= 0) {
+        allKlanten[idx] = { ...allKlanten[idx], ...saved,
+          name: saved.name || 'Geanonimiseerde klant', email: saved.email || '',
+          phone: saved.phone || '', address: saved.address || '' };
+      }
+      renderKlanten();
+      alert('Klant geanonimiseerd.');
+    } else {
+      alert(beErrorMessage(r.status, j, 'Anonimiseren mislukt.'));
+      if (btn) btn.disabled = false;
+    }
+  } catch (e) {
+    alert(networkErrorMessage(e));
+    if (btn) btn.disabled = false;
+  } finally { guardEnd(key); }
+}
+
 // Register globals
 window.renderKlanten = renderKlanten;
 window.showKlant = showKlant;
@@ -279,3 +345,5 @@ window.openNewKlant = openNewKlant;
 window.openEditKlant = openEditKlant;
 window.nklToggleType = nklToggleType;
 window.saveKlant = saveKlant;
+window.gdprExportKlant = gdprExportKlant;
+window.gdprAnonimiseerKlant = gdprAnonimiseerKlant;

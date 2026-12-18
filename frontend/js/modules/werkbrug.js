@@ -133,6 +133,12 @@ export function brugRenderWOList(q) {
   q = (q||'').toLowerCase().trim();
   const DONE = ['GEFACTUREERD','GEANNULEERD','INVOICED','CANCELLED','COMPLETED','BETAALD'];
   const list = allWO.filter(w => !DONE.includes(w.status));
+  // Monteur-tablet: eigen taken eerst (assigned_to/monteur_id of naam),
+  // daarna de rest — alles blijft bereikbaar.
+  const isMine = (w) => brugEmpId && (
+    w.assigned_to == brugEmpId || w.monteur_id == brugEmpId || w.employee_id == brugEmpId ||
+    (brugEmpName && w.monteur_name === brugEmpName));
+  list.sort((a, b) => (isMine(b) ? 1 : 0) - (isMine(a) ? 1 : 0));
   const filtered = q ? list.filter(w =>
     (w.license_plate||'').toLowerCase().includes(q) ||
     (w.customer_name||'').toLowerCase().includes(q) ||
@@ -149,7 +155,7 @@ export function brugRenderWOList(q) {
           <div class="u324">${esc(w.customer_name||'\u2014')}</div>
           <div class="u315">${esc(w.workorder_number||'#'+w.id)} &middot; ${esc((w.description||'').slice(0,60))}</div>
         </div>
-        <div class="u504 ${ws.cls || 'u508'}">${ws.label}</div>
+        <div class="u504 ${ws.cls || 'u508'}">${ws.label}${isMine(w) ? ' · Mijn taak' : ''}</div>
       </div>
     </button>`;
   }).join('') : '<div class="u194">Geen werkorders gevonden</div>';

@@ -8,6 +8,7 @@
 import { API, token, allWO, allKlanten, allFacturen, allBestellingen, DATA, setAllWO } from '../state.js';
 import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
 import { esc, fmtDate, fmtEur, plateHTML, woStatusBadge, woStatusLabel, invStatusBadge, WO_COLS, WO_STATUSES, WO_STATUS_SEQUENCE, woStatusLevel, WO_STATUS_SELECT_CLASS } from '../utils.js';
+import { beErrorMessage, copyText, guardStart, guardEnd, pick, carpassBadge, carpassStatusOf } from './wetgeving.js';
 
 let woFilter = '', woStatusFilter = '';
 let woView = 'kanban';
@@ -94,7 +95,10 @@ export async function openWO(id) {
   window.openModal('mo-wo');
   if (!wo) { document.getElementById('mo-wo-content').innerHTML = '<div class="u70">Werkorder niet gevonden.</div>'; return; }
 
-  const linesResp = await apiFetchMeta(`workorder-lines?workorder_id=${id}&per_page=100`);
+  const [linesResp] = await Promise.all([
+    apiFetchMeta(`workorder-lines?workorder_id=${id}&per_page=100`),
+    syncCarpassDetail(wo),
+  ]);
   if (seq !== _woDetailSeq) return; // nieuwere werkorder geopend: stale antwoord negeren
   const lines = linesResp.data?.items || [];
 
@@ -173,6 +177,8 @@ export async function openWO(id) {
       })()}
     </tfoot></table>`
     : '<div class="u190">Nog geen werkregels toegevoegd.</div>'}
+    ${woWetgevingHTML(wo)}
+    ${woInspectieHTML(wo)}
     <div class="u104">
       <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-wo"]'>Sluiten</button>
       ${lines.some(l => l.type === 'onderdeel') ? `<button id="btn-bestel-${wo.id}" class="btn-g u182" data-action-click="bestelOnderdelenFromWO" data-args-click='[${wo.id}]'>🛒 Bestel onderdelen</button>` : ''}
@@ -268,6 +274,9 @@ export function openNewWO(vehicleId) {
   } else {
     document.getElementById('nwo-voertuig').innerHTML = '<option value="">— Selecteer eerst klant —</option>';
   }
+  ['nwo-desc', 'nwo-note', 'nwo-km', 'nwo-uren', 'nwo-klaar'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.value = '';
+  });
   document.getElementById('nwo-datum').value = new Date().toISOString().split('T')[0];
   document.getElementById('nwo-err').style.display = 'none';
   const btn = document.getElementById('nwo-save-btn');
@@ -470,6 +479,419 @@ export async function createInvoiceFromWO(woId) {
   }
 }
 
+// ── Werkbon afronden: Car-Pass, auto klaar, betaallink, inspectie ──
+// Backend-contract (docs/BELGISCHE_WETGEVING.md + sync-ronde):
+//   GET  carpass/workorder-status/{woId} → {status, observation{...}}
+//   GET  carpass/standard-terms          → {activities[], templates[]}
+//   POST carpass/queue/{woId}            {mileage?, work_description?} → queued
+//   POST carpass/retry/{woId}            alleen na failed/issue/rejected
+//   POST workorders/{id}/notify-ready    → {queued, sent, message|reason}
+//   GET  workorders/{id}/payment-link    → {payment_link, invoice_id, ...}
+//   POST workorders/{id}/inspection      multipart: items(JSON), notes, photos[]
+// Legacy carpass/submit+description blijven alleen als 404-fallback.
+// Werkordervelden tolerant: carpass_status, carpass_error,
+// work_description|werkenbeschrijving, carpass_terms|standard_terms,
+// payment_link|portal_url, approval_status.
+
+let _carpassTermsPromise = null;
+function fetchCarpassTerms() {
+  if (!_carpassTermsPromise) {
+    _carpassTermsPromise = (async () => {
+      try {
+        const r = await apiFetchRaw(`${API}/carpass/standard-terms`,
+          { headers: { Authorization: `Bearer ${token}` } });
+        if (!r.ok) return null;
+        const j = await readJson(r);
+        if (!isApiSuccess(r, j)) return null;
+        const d = j.data || {};
+        const labels = [
+          ...(Array.isArray(d.templates) ? d.templates : []),
+          ...(Array.isArray(d.activities)
+            ? d.activities.map(a => a?.label_nl || a?.label || a).filter(Boolean)
+            : []),
+        ].map(String);
+        return [...new Set(labels)];
+      } catch (_) {
+        return null;
+      }
+    })();
+  }
+  return _carpassTermsPromise;
+}
+
+// Haal Car-Pass-status + standaardtermen op en merge in de werkbon.
+// Tolerant: bij fout blijft de bestaande (legacy) weergave staan.
+async function syncCarpassDetail(wo) {
+  try {
+    const [statusResp, terms] = await Promise.all([
+      apiFetchRaw(`${API}/carpass/workorder-status/${wo.id}`,
+        { headers: { Authorization: `Bearer ${token}` } })
+        .then(async r => (r.ok ? readJson(r) : null))
+        .catch(() => null),
+      fetchCarpassTerms(),
+    ]);
+    const d = statusResp?.data;
+    if (d) {
+      if (d.status) wo.carpass_status = d.status;
+      const obs = d.observation;
+      if (obs) {
+        wo.carpass = obs;
+        if (obs.request_guid) wo.carpass_guid = obs.request_guid;
+        if (obs.error) wo.carpass_error = obs.error;
+        if (obs.work_description && !wo.work_description) {
+          wo.work_description = obs.work_description;
+        }
+      }
+    }
+    if (Array.isArray(terms) && terms.length) wo.standard_terms = terms;
+  } catch (_) { /* tolerant: detail opent ook zonder Car-Pass-sync */ }
+}
+
+const CARPASS_STANDAARDTERMEN = [
+  'Onderhoud uitgevoerd volgens voorschrift',
+  'Olie en oliefilter vervangen',
+  'Remmen gecontroleerd',
+  'Remblokken vervangen',
+  'Banden vervangen',
+  'Diagnose uitgevoerd',
+  'Keuring voorbereid / herkeuring',
+  'Airco onderhoud uitgevoerd',
+  'Distributie vervangen',
+  'Batterij vervangen',
+];
+
+function woWetgevingHTML(wo) {
+  const status = carpassStatusOf(wo);
+  const error = pick(wo, ['carpass_error', 'car_pass_error']) || wo.carpass?.error;
+  const beschrijving = pick(wo, ['work_description', 'werkenbeschrijving', 'carpass_description'])
+    || wo.carpass?.description || '';
+  const termen = pick(wo, ['carpass_terms', 'standard_terms', 'standaardtermen']);
+  const termList = (Array.isArray(termen) && termen.length ? termen : CARPASS_STANDAARDTERMEN)
+    .map(t => (typeof t === 'string' ? t : (t?.label_nl || t?.label || ''))).filter(Boolean);
+  const klaar = ['COMPLETED', 'KLAAR', 'AFGEWERKT', 'KWALITEITSCONTROLE', 'AFGELEVERD'].includes(wo.status);
+  return `
+  <div class="gp-section" aria-label="Car-Pass en afronding">
+    <div class="gp-section-title">Afronding &amp; Car-Pass ${carpassBadge(wo)}</div>
+    <div class="gp-kv">
+      <div><div class="lbl">Km in</div><div>${wo.km_in ? parseInt(wo.km_in).toLocaleString() + ' km' : '—'}</div></div>
+      <div><label class="lbl" for="wo-km-out">Km uit</label>
+        <input id="wo-km-out" class="inp" type="number" min="0" value="${esc(wo.km_out || '')}" placeholder="Km-stand bij aflevering"></div>
+    </div>
+    ${error ? `<div class="gp-err" role="alert">Car-Pass-fout: ${esc(error)}</div>` : ''}
+    <div class="gp-actions">
+      <div class="gp-intake-field">
+        <label class="lbl" for="wo-carpass-term">Werkenbeschrijving — standaardterm</label>
+        <select id="wo-carpass-term" class="inp" data-action-change="wlStandaardTerm" data-args-change='[{"$value":1}]'>
+          <option value="">— Kies een standaardterm om toe te voegen —</option>
+          ${termList.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div>
+      <label class="lbl" for="wo-carpass-desc">Werkenbeschrijving (Car-Pass)</label>
+      <textarea id="wo-carpass-desc" class="inp u18" rows="2" placeholder="Beschrijf de uitgevoerde werken…">${esc(beschrijving)}</textarea>
+    </div>
+    <div id="wo-wetgeving-msg" aria-live="polite"></div>
+    <div class="gp-actions">
+      <button class="btn-p gp-touch" data-action-click="carpassSave" data-args-click='[${wo.id},{"$this":1}]'>Car-Pass doorsturen</button>
+      ${['failed', 'error', 'issue', 'rejected'].includes(status)
+        ? `<button class="btn-g gp-touch" data-action-click="carpassRetry" data-args-click='[${wo.id},{"$this":1}]'>Car-Pass opnieuw proberen</button>` : ''}
+      ${klaar ? `<button class="btn-g gp-touch" data-action-click="woAutoKlaar" data-args-click='[${wo.id},{"$this":1}]'>Bericht: auto klaar</button>` : ''}
+      <button class="btn-g gp-touch" data-action-click="woBetaallinkKopieer" data-args-click='[${wo.id},{"$this":1}]'>Betaallink kopiëren</button>
+    </div>
+  </div>`;
+}
+
+export function wlStandaardTerm(term) {
+  if (!term) return;
+  const ta = document.getElementById('wo-carpass-desc');
+  if (!ta) return;
+  ta.value = ta.value.trim() ? `${ta.value.trim()}; ${term}` : term;
+  ta.focus();
+}
+
+function woMsg(html, cls) {
+  const el = document.getElementById('wo-wetgeving-msg');
+  if (el) el.innerHTML = `<div class="${cls || 'gp-ok'}" role="status">${esc(html)}</div>`;
+}
+
+export async function carpassSave(id, btn) {
+  const key = `carpass-${id}`;
+  if (!guardStart(key)) return;
+  const desc = document.getElementById('wo-carpass-desc')?.value.trim() || '';
+  const kmOutRaw = document.getElementById('wo-km-out')?.value;
+  if (!desc) {
+    woMsg('Vul eerst de werkenbeschrijving in (kies eventueel een standaardterm).', 'gp-warn');
+    guardEnd(key); return;
+  }
+  if (btn) btn.disabled = true;
+  try {
+    const body = {
+      work_description: desc,
+      ...(kmOutRaw ? { mileage: parseInt(kmOutRaw, 10) } : {}),
+    };
+    let r = await apiFetchRaw(`${API}/carpass/queue/${id}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (r.status === 404) {
+      // Oudere server zonder queue-endpoint: legacy submit/description.
+      const wo0 = allWO.find(w => w.id == id);
+      const guid = pick(wo0 || {}, ['carpass_guid', 'guid']) || wo0?.carpass?.request_guid;
+      const legacyBody = guid
+        ? { jobDescriptions: [desc], werkorderBeschrijving: desc }
+        : { ...(kmOutRaw ? { mileage: parseInt(kmOutRaw, 10) } : {}) };
+      const endpoint = guid ? `carpass/description/${encodeURIComponent(guid)}` : `carpass/submit/${id}`;
+      r = await apiFetchRaw(`${API}/${endpoint}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(legacyBody),
+      });
+    }
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
+      const wo = allWO.find(w => w.id == id);
+      const status = pick(j.data || {}, ['carpass_status', 'status']) || 'queued';
+      if (wo) {
+        wo.carpass_status = status;
+        wo.work_description = desc;
+        if (kmOutRaw) wo.km_out = parseInt(kmOutRaw, 10);
+      }
+      woMsg(j.data?.duplicate
+        ? `Car-Pass stond al klaar — status: ${status}.`
+        : `Car-Pass klaargezet — status: ${status}. De worker verstuurt de observatie.`);
+      setTimeout(() => openWO(id), 600);
+    } else {
+      woMsg(beErrorMessage(r.status, j, 'Car-Pass doorsturen mislukt.'), 'gp-err');
+      if (btn) btn.disabled = false;
+    }
+  } catch (e) {
+    woMsg(networkErrorMessage(e), 'gp-err');
+    if (btn) btn.disabled = false;
+  } finally { guardEnd(key); }
+}
+
+export async function carpassRetry(id, btn) {
+  const key = `carpass-retry-${id}`;
+  if (!guardStart(key)) return;
+  const desc = document.getElementById('wo-carpass-desc')?.value.trim() || '';
+  const kmOutRaw = document.getElementById('wo-km-out')?.value;
+  if (btn) btn.disabled = true;
+  try {
+    const body = {
+      ...(desc ? { work_description: desc } : {}),
+      ...(kmOutRaw ? { mileage: parseInt(kmOutRaw, 10) } : {}),
+    };
+    let r = await apiFetchRaw(`${API}/carpass/retry/${id}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (r.status === 404) {
+      r = await apiFetchRaw(`${API}/carpass/submit/${id}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(kmOutRaw ? { mileage: parseInt(kmOutRaw, 10) } : {}),
+      });
+    }
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
+      const status = pick(j.data || {}, ['carpass_status', 'status']) || 'queued';
+      woMsg(`Car-Pass opnieuw klaargezet — status: ${status}.`);
+      setTimeout(() => openWO(id), 600);
+    } else {
+      woMsg(beErrorMessage(r.status, j, 'Car-Pass opnieuw proberen mislukt.'), 'gp-err');
+      if (btn) btn.disabled = false;
+    }
+  } catch (e) {
+    woMsg(networkErrorMessage(e), 'gp-err');
+    if (btn) btn.disabled = false;
+  } finally { guardEnd(key); }
+}
+
+export async function woAutoKlaar(id, btn) {
+  const key = `auto-klaar-${id}`;
+  if (!guardStart(key)) return;
+  if (!confirm('Bericht "auto klaar" naar de klant sturen (portaal/e-mail)?')) { guardEnd(key); return; }
+  if (btn) btn.disabled = true;
+  try {
+    const r = await apiFetchRaw(`${API}/workorders/${id}/notify-ready`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    const j = await readJson(r);
+    if (isApiSuccess(r, j) && j.data?.queued === false) {
+      // Server kon niet versturen (geen e-mail/kanaal): geen vals succes.
+      woMsg(j.data?.message || 'Bericht kon niet verstuurd worden.', 'gp-warn');
+    } else if (isApiSuccess(r, j)) {
+      woMsg(j.data?.message || 'Bericht "auto klaar" verstuurd naar de klant.');
+    } else {
+      woMsg(beErrorMessage(r.status, j, 'Bericht versturen mislukt.'), 'gp-err');
+    }
+  } catch (e) {
+    woMsg(networkErrorMessage(e), 'gp-err');
+  } finally {
+    guardEnd(key);
+    if (btn) btn.disabled = false;
+  }
+}
+
+export async function woBetaallinkKopieer(id, btn) {
+  const key = `betaallink-${id}`;
+  if (!guardStart(key)) return;
+  if (btn) btn.disabled = true;
+  try {
+    const wo = allWO.find(w => w.id == id);
+    let link = pick(wo || {}, ['payment_link', 'payment_url', 'portal_url', 'portal_link']);
+    if (!link) {
+      const r = await apiFetchRaw(`${API}/workorders/${id}/payment-link`,
+        { headers: { Authorization: `Bearer ${token}` } });
+      const j = await readJson(r);
+      if (isApiSuccess(r, j)) {
+        link = pick(j.data || {}, ['payment_link', 'payment_url', 'url', 'portal_url', 'link']);
+        if (link && j.data?.requires_login) {
+          woMsg('Betaallink is een portaal-link: de klant logt in en ziet factuur '
+            + (j.data.invoice_number || '') + '.', 'gp-warn');
+        }
+      } else {
+        woMsg(beErrorMessage(r.status, j, 'Betaallink ophalen mislukt.'), 'gp-err');
+        return;
+      }
+    }
+    if (!link) {
+      woMsg('Er is nog geen betaallink voor deze werkbon (maak eerst de factuur aan).', 'gp-warn');
+      return;
+    }
+    await copyText(link, 'Betaallink');
+  } catch (e) {
+    woMsg(networkErrorMessage(e), 'gp-err');
+  } finally {
+    guardEnd(key);
+    if (btn) btn.disabled = false;
+  }
+}
+
+// ── Digitale inspectie + klantgoedkeuring extra werk ──
+const INSPECTIE_ITEMS = ['Remmen', 'Banden', 'Verlichting', 'Vloeistoffen',
+  'Ophanging', 'Uitlaat', 'Accu', 'Ruitenwissers'];
+
+function woInspectieHTML(wo) {
+  const approval = pick(wo, ['approval_status', 'goedkeuring_status']);
+  return `
+  <details class="gp-section" aria-label="Digitale inspectie">
+    <summary>Digitale inspectie &amp; goedkeuring extra werk
+      ${approval ? `<span class="badge u68">${esc(approval)}</span>` : ''}
+      ${wo.status === 'WAITING_APPROVAL' ? '<span class="badge u492">Wacht goedkeuring</span>' : ''}
+    </summary>
+    <div class="gp-checklist">
+      ${INSPECTIE_ITEMS.map((item, i) => `
+      <div class="gp-check-row">
+        <label for="insp-${i}">${esc(item)}</label>
+        <select id="insp-${i}" class="inp" data-insp-item="${esc(item)}">
+          <option value="ok">OK</option>
+          <option value="aandacht">Aandacht</option>
+          <option value="actie">Actie nodig</option>
+        </select>
+      </div>`).join('')}
+    </div>
+    <div>
+      <label class="lbl" for="insp-note">Extra werk / toelichting voor de klant</label>
+      <textarea id="insp-note" class="inp u18" rows="2" placeholder="Bv. remblokken achter versleten, vervanging aangeraden…"></textarea>
+    </div>
+    <div>
+      <label class="lbl" for="insp-photos">Foto's (optioneel)</label>
+      <input id="insp-photos" class="inp" type="file" accept="image/*" multiple>
+    </div>
+    <div id="insp-msg" aria-live="polite"></div>
+    <div class="gp-actions">
+      <button class="btn-p gp-touch" data-action-click="inspectieGoedkeuring" data-args-click='[${wo.id},{"$this":1}]'>Goedkeuring vragen aan klant</button>
+    </div>
+  </details>`;
+}
+
+export async function inspectieGoedkeuring(id, btn) {
+  const key = `inspectie-${id}`;
+  if (!guardStart(key)) return;
+  const items = INSPECTIE_ITEMS.map((item, i) => ({
+    item, result: document.getElementById(`insp-${i}`)?.value || 'ok',
+  }));
+  const note = document.getElementById('insp-note')?.value.trim() || '';
+  const aandacht = items.filter(x => x.result !== 'ok');
+  const msg = document.getElementById('insp-msg');
+  const showMsg = (html, cls) => {
+    if (msg) msg.innerHTML = `<div class="${cls || 'gp-ok'}" role="status">${esc(html)}</div>`;
+  };
+  if (!aandacht.length && !note) {
+    showMsg('Markeer minstens één punt als aandacht/actie of vul extra werk in.', 'gp-warn');
+    guardEnd(key); return;
+  }
+  if (!confirm('Inspectie opslaan en goedkeuring vragen aan de klant? De werkbon gaat naar "Wacht goedkeuring".')) {
+    guardEnd(key); return;
+  }
+  if (btn) btn.disabled = true;
+  const summary = 'Inspectie: ' + items.map(x => `${x.item}=${x.result}`).join(', ')
+    + (note ? ` — Extra werk: ${note}` : '');
+  try {
+    // 1) Voorkeur: echt inspectie-endpoint (met foto-upload).
+    const photos = document.getElementById('insp-photos')?.files;
+    const form = new FormData();
+    form.append('items', JSON.stringify(items));
+    form.append('notes', note);
+    if (photos) [...photos].forEach(f => form.append('photos[]', f));
+    const r = await apiFetchRaw(`${API}/workorders/${id}/inspection`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: form,
+    });
+    if (r.ok) {
+      const j = await readJson(r);
+      if (isApiSuccess(r, j)) {
+        const wo = allWO.find(w => w.id == id);
+        if (wo && j.data?.workorder_status) wo.status = j.data.workorder_status;
+        showMsg(j.data?.message || 'Inspectie opgeslagen en goedkeuring gevraagd aan de klant.',
+          j.data?.status_changed === false && j.data?.workorder_status !== 'WAITING_APPROVAL'
+            ? 'gp-warn' : 'gp-ok');
+        setTimeout(() => openWO(id), 600);
+        return;
+      }
+    }
+    if (r.status !== 404) {
+      const j = await readJson(r);
+      showMsg(beErrorMessage(r.status, j, 'Inspectie opslaan mislukt.'), 'gp-err');
+      return;
+    }
+    // 2) Fallback op bestaande mechanismen: werkregel (prijs 0) +
+    //    status WAITING_APPROVAL. Foto's kunnen dan niet mee.
+    const lr = await apiFetchRaw(`${API}/workorder-lines`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        workorder_id: id, type: 'extern', description: summary,
+        quantity: 1, unit_price: 0, vat_percentage: 21,
+      }),
+    });
+    const lj = await readJson(lr);
+    if (!isApiSuccess(lr, lj)) {
+      showMsg(beErrorMessage(lr.status, lj, 'Inspectie opslaan mislukt.'), 'gp-err');
+      return;
+    }
+    const ok = await updateWOStatus(id, 'WAITING_APPROVAL');
+    showMsg(ok
+      ? 'Inspectie als werkregel opgeslagen en werkbon op "Wacht goedkeuring" gezet.'
+        + (photos?.length ? ' Foto-upload is nog niet beschikbaar op de server.' : '')
+      : 'Inspectie opgeslagen, maar status wijzigen naar "Wacht goedkeuring" mislukte.',
+      ok ? 'gp-ok' : 'gp-warn');
+    setTimeout(() => openWO(id), 800);
+  } catch (e) {
+    showMsg(networkErrorMessage(e), 'gp-err');
+  } finally {
+    guardEnd(key);
+    if (btn) btn.disabled = false;
+  }
+}
+
 // Export LABOR_RATE for werkbrug
 export { LABOR_RATE, LABOR_VAT };
 
@@ -499,4 +921,10 @@ window.wlTypeChange = function (select) {
   }
 };
 window.bestelOnderdelenFromWO = bestelOnderdelenFromWO;
+window.carpassSave = carpassSave;
+window.carpassRetry = carpassRetry;
+window.wlStandaardTerm = wlStandaardTerm;
+window.woAutoKlaar = woAutoKlaar;
+window.woBetaallinkKopieer = woBetaallinkKopieer;
+window.inspectieGoedkeuring = inspectieGoedkeuring;
 window.LABOR_RATE = LABOR_RATE;

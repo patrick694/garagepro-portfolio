@@ -123,6 +123,21 @@
     <div><div class="sec">Dashboard</div><div class="u286" id="dash-subtitle">Overzicht van vandaag</div></div>
     <div class="u9"><button class="btn-g" data-action-click="show" data-args-click='["planning",null]'>Week</button><button class="btn-p" data-action-click="show" data-args-click='["werkorders",null]'>+ Werkorder</button></div>
   </div>
+  <div class="card gp-intake">
+    <form data-action-submit="plateIntakeSearch" data-args-submit='["dash"]' data-prevent="1">
+      <div class="gp-intake-row">
+        <div class="gp-intake-field">
+          <label class="lbl" for="plate-intake-dash">Nummerplaat-intake — voertuig aan de balie?</label>
+          <input id="plate-intake-dash" class="inp gp-plate-input" type="text" placeholder="1-ABC-123"
+            autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12"
+            aria-describedby="plate-result-dash"
+            data-action-input="plateIntakeInput" data-args-input='["dash",{"$value":1}]'>
+        </div>
+        <button type="submit" class="btn-p gp-touch">Zoek voertuig</button>
+      </div>
+    </form>
+    <div id="plate-result-dash" class="gp-plate-result" aria-live="polite"></div>
+  </div>
   <!-- KPI row -->
   <div class="u113">
     <div class="card u139">
@@ -246,6 +261,21 @@
     <div><div class="sec">Werkorders</div><div class="u2" id="wo-subtitle">laden…</div></div>
     <div class="u9"><button class="btn-g" id="wo-view-btn" data-action-click="toggleWOView">Lijst</button><button class="btn-p" data-action-click="openNewWO">+ Nieuwe Werkorder</button></div>
   </div>
+  <div class="card gp-intake">
+    <form data-action-submit="plateIntakeSearch" data-args-submit='["wo"]' data-prevent="1">
+      <div class="gp-intake-row">
+        <div class="gp-intake-field">
+          <label class="lbl" for="plate-intake-wo">Nummerplaat-intake — nieuwe werkbon starten</label>
+          <input id="plate-intake-wo" class="inp gp-plate-input" type="text" placeholder="1-ABC-123"
+            autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12"
+            aria-describedby="plate-result-wo"
+            data-action-input="plateIntakeInput" data-args-input='["wo",{"$value":1}]'>
+        </div>
+        <button type="submit" class="btn-p gp-touch">Zoek voertuig</button>
+      </div>
+    </form>
+    <div id="plate-result-wo" class="gp-plate-result" aria-live="polite"></div>
+  </div>
   <div class="u232">
     <input class="inp u132" placeholder="Zoek werkorder…" data-action-input="filterWO" data-args-input='[{"$value":1}]'>
     <select class="inp u65" data-action-change="filterWOStatus" data-args-change='[{"$value":1}]'>
@@ -304,6 +334,21 @@
       <button class="btn-p" data-action-click="openNewWO">+ Werkorder</button>
     </div>
   </div>
+  <div class="card gp-intake">
+    <form data-action-submit="plateIntakeSearch" data-args-submit='["vt"]' data-prevent="1">
+      <div class="gp-intake-row">
+        <div class="gp-intake-field">
+          <label class="lbl" for="plate-intake-vt">Nummerplaat-intake — voertuig opzoeken</label>
+          <input id="plate-intake-vt" class="inp gp-plate-input" type="text" placeholder="1-ABC-123"
+            autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12"
+            aria-describedby="plate-result-vt"
+            data-action-input="plateIntakeInput" data-args-input='["vt",{"$value":1}]'>
+        </div>
+        <button type="submit" class="btn-p gp-touch">Zoek voertuig</button>
+      </div>
+    </form>
+    <div id="plate-result-vt" class="gp-plate-result" aria-live="polite"></div>
+  </div>
   <div class="card">
     <table class="tbl">
       <thead><tr><th>Kenteken</th><th>Merk &amp; Model</th><th>Jaar</th><th>Brandstof</th><th>Km-stand</th><th>Klant</th><th>Keuring</th><th></th></tr></thead>
@@ -322,6 +367,14 @@
       <button class="btn-g" data-action-click="planWeekOffset" data-args-click='[1]'>▶</button>
       <button class="btn-p" data-action-click="openNewAfspraak">+ Afspraak</button>
     </div>
+  </div>
+  <div class="gp-plan-filters">
+    <div class="gp-filter-field"><label class="lbl" for="plan-filter-emp">Monteur</label>
+      <select id="plan-filter-emp" class="inp" data-action-change="planFilterEmp" data-args-change='[{"$value":1}]'><option value="">Alle monteurs</option></select></div>
+    <div class="gp-filter-field"><label class="lbl" for="plan-filter-brug">Brug</label>
+      <select id="plan-filter-brug" class="inp" data-action-change="planFilterBrug" data-args-change='[{"$value":1}]'><option value="">Alle bruggen</option></select></div>
+    <label class="u15"><input type="checkbox" id="plan-group-emp" class="u14" data-action-change="planGroupEmp" data-args-change='[{"$checked":1}]'>Groeperen per monteur</label>
+    <div class="gp-plate-hint">Sleep een afspraak naar een ander vak om ze te verplaatsen, of klik erop om ze te bewerken.</div>
   </div>
   <div class="card u371">
     <div id="planning-cal"><div class="u406"><div class="spin u30"></div>Planning laden…</div></div>
@@ -465,13 +518,15 @@
         <option value="betaald">Betaald (afgehandeld)</option>
         <option value="vervallen">Vervallen (te laat)</option>
       </select>
+      <button class="btn-g" data-action-click="exportFacturenArchief" data-args-click='[{"$this":1}]'>Archief-export</button>
       <button class="btn-p" data-action-click="openNewFactuur">+ Nieuwe Factuur</button>
     </div>
   </div>
   <div class="card">
-    <table class="tbl"><thead><tr><th>Factuur#</th><th>Klant</th><th>Datum</th><th>Vervaldag</th><th>Excl. BTW</th><th>Totaal</th><th>Status</th><th></th></tr></thead>
-    <tbody id="fact-tbody"><tr><td colspan="8" class="u7"><div class="spin"></div></td></tr></tbody></table>
+    <table class="tbl"><thead><tr><th>Factuur#</th><th>Klant</th><th>Datum</th><th>Vervaldag</th><th>Excl. BTW</th><th>Totaal</th><th>Status</th><th>Peppol</th><th></th></tr></thead>
+    <tbody id="fact-tbody"><tr><td colspan="9" class="u7"><div class="spin"></div></td></tr></tbody></table>
   </div>
+  <div id="peppol-inbox" class="gp-section hidden" aria-live="polite"></div>
 </div>
 
 <!-- ══════ KASBOEK ══════ -->
@@ -524,11 +579,11 @@
 <div id="garageregister" class="module">
   <div class="u5">
     <div><div class="sec">Garageregister</div><div class="u2" id="gr-subtitle">Officieel register van ontvangen voertuigen</div></div>
-    <div class="u9"><button class="btn-g" data-action-click="exportRegisterCSV">Export CSV</button><button class="btn-p" data-action-click="nieuweOntvangst">+ Ontvangst</button></div>
+    <div class="u9"><button class="btn-g" data-action-click="exportRegisterServer" data-args-click='[{"$this":1}]'>Export (server)</button><button class="btn-g" data-action-click="exportRegisterCSV">Export CSV</button><button class="btn-p" data-action-click="nieuweOntvangst">+ Ontvangst</button></div>
   </div>
   <div class="card">
-    <table class="tbl"><thead><tr><th>Datum ontvangst</th><th>Kenteken</th><th>Chassisnr.</th><th>Omschrijving</th><th>Factuur</th><th>Datum uit</th><th>Status</th></tr></thead>
-    <tbody id="gr-tbody"><tr><td colspan="7" class="u7"><div class="spin"></div></td></tr></tbody></table>
+    <table class="tbl"><thead><tr><th>Nr.</th><th>Datum ontvangst</th><th>Kenteken</th><th>Chassisnr.</th><th>Omschrijving</th><th>Factuur</th><th>Datum uit</th><th>Status</th></tr></thead>
+    <tbody id="gr-tbody"><tr><td colspan="8" class="u7"><div class="spin"></div></td></tr></tbody></table>
   </div>
 </div>
 
@@ -659,6 +714,7 @@
         <div class="nav-item" data-action-click="showInstTab" data-args-click='["integraties",{"$this":1}]'>Integraties</div>
         <div class="nav-item" data-action-click="showInstTab" data-args-click='["backup",{"$this":1}]'>Backup &amp; data</div>
         <div class="nav-item" data-action-click="showInstTab" data-args-click='["systeem",{"$this":1}]'>Systeem &amp; gezondheid</div>
+        <div class="nav-item" data-action-click="showInstTab" data-args-click='["audit",{"$this":1}]'>Audit-log</div>
       </div>
     </div>
     <div class="card u397" id="inst-content">

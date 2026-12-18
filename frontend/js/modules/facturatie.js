@@ -8,11 +8,16 @@
 import { API, token, allWO, allKlanten, allFacturen } from '../state.js';
 import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
 import { esc, fmtDate, fmtEur, invStatusBadge } from '../utils.js';
+import {
+  beErrorMessage, downloadResponseBlob, guardStart, guardEnd, pick,
+  peppolBadge, peppolStatusOf,
+} from './wetgeving.js';
 
 export function renderFacturen(list) {
   const fact = list || allFacturen;
   const open = fact.filter(f => ['concept','open','verstuurd','vervallen','deels_betaald'].includes(f.payment_status));
   const openTotal = open.reduce((s,f) => s + parseFloat(f.total_amount||f.total||0), 0);
+  loadPeppolInbox();
   document.getElementById('fact-subtitle').textContent = `${fact.length} ${fact.length === 1 ? 'factuur' : 'facturen'} \xb7 Open: ${fmtEur(openTotal)}`;
 
   document.getElementById('fact-tbody').innerHTML = fact.length ? fact.map(f => `
@@ -24,15 +29,61 @@ export function renderFacturen(list) {
       <td class="u12">${fmtEur(f.subtotal)}</td>
       <td class="u129">${fmtEur(f.total_amount||f.total)}</td>
       <td>${invStatusBadge(f.payment_status)}</td>
+      <td>${peppolBadge(f) || '<span class="u186">\u2014</span>'}</td>
       <td class="u102">
         <button class="btn-g u58" data-action-click="downloadFactuurPdf" data-args-click='[${f.id},{"$event":1}]'>PDF</button>
         <button class="btn-g u299" data-action-click="sendFactuurEmail" data-args-click='[${f.id},{"$event":1}]' title="Stuur factuur per e-mail">E-mail</button>
       </td>
-    </tr>`).join('') : '<tr><td colspan="8" class="u7">Geen facturen</td></tr>';
+    </tr>`).join('') : '<tr><td colspan="9" class="u7">Geen facturen</td></tr>';
 }
 
 export function filterFacturen(s) {
+  loadPeppolInbox();
   renderFacturen(s ? allFacturen.filter(f => f.payment_status === s) : allFacturen);
+}
+
+// GET invoices/{id}/legal: wettelijke vermeldingen, OGM, EPC-payload,
+// btw per tarief en archiefinfo. Tolerant: bij fout blijft het detail
+// gewoon werken met de velden uit de factuurpayload zelf.
+async function fetchFactuurLegal(id) {
+  try {
+    const r = await apiFetchRaw(`${API}/invoices/${id}/legal`,
+      { headers: { Authorization: `Bearer ${token}` } });
+    if (!r.ok) return null;
+    const j = await readJson(r);
+    return isApiSuccess(r, j) ? (j.data || null) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function mergeFactuurLegal(f, legal) {
+  if (!f || !legal) return f;
+  f.legal = legal;
+  if (legal.structured_reference) {
+    f.structured_reference = f.structured_reference || legal.structured_reference;
+    f.structured_communication = f.structured_communication || legal.structured_reference;
+  }
+  if (legal.epc_payload) f.epc_payload = f.epc_payload || legal.epc_payload;
+  if (Array.isArray(legal.epc_errors)) f.epc_errors = legal.epc_errors;
+  if (Array.isArray(legal.tax_breakdown) && legal.tax_breakdown.length) {
+    f.vat_breakdown = legal.tax_breakdown;
+  }
+  if (Array.isArray(legal.legal_mentions) && legal.legal_mentions.length) {
+    f.legal_mentions = legal.legal_mentions;
+  }
+  if (legal.archive) f.archive = legal.archive;
+  if (legal.supplier?.iban) f.iban = f.iban || legal.supplier.iban;
+  if (legal.peppol_status) f.peppol_status = f.peppol_status || legal.peppol_status;
+  if (legal.service_date) f.service_date = f.service_date || legal.service_date;
+  if (legal.vat_regime) f.vat_regime = f.vat_regime || legal.vat_regime;
+  if (legal.original_invoice_id) {
+    f.original_invoice_id = f.original_invoice_id || legal.original_invoice_id;
+  }
+  if (legal.payment_days !== null && legal.payment_days !== undefined) {
+    f.payment_days = legal.payment_days;
+  }
+  return f;
 }
 
 let _factDetailSeq = 0;
@@ -44,9 +95,10 @@ export async function openFactuurDetail(id) {
   fdEl.innerHTML = '<div class="u42"><div class="spin u30"></div>Laden\u2026</div>';
   window.openModal('mo-fact-detail');
   try {
-    const [fr, lr] = await Promise.all([
+    const [fr, lr, legal] = await Promise.all([
       apiFetchRaw(`${API}/invoices/${id}`,                              {headers:{Authorization:`Bearer ${token}`}}),
-      apiFetchRaw(`${API}/invoice-lines?invoice_id=${id}&per_page=50`, {headers:{Authorization:`Bearer ${token}`}})
+      apiFetchRaw(`${API}/invoice-lines?invoice_id=${id}&per_page=50`, {headers:{Authorization:`Bearer ${token}`}}),
+      fetchFactuurLegal(id),
     ]);
     const fj = await readJson(fr);
     const lj = await readJson(lr);
@@ -55,6 +107,7 @@ export async function openFactuurDetail(id) {
     const lines = lj.data?.items || lj.data || lj.items || (Array.isArray(lj) ? lj : []);
     if (!f || !f.id) { fdEl.innerHTML = '<div class="u70">Factuur niet gevonden.</div>'; return; }
 
+    mergeFactuurLegal(f, legal);
     const idx = allFacturen.findIndex(x => x.id == id);
     if (idx >= 0) allFacturen[idx] = {...allFacturen[idx], ...f};
 
@@ -102,6 +155,7 @@ export async function openFactuurDetail(id) {
         </tfoot>
       </table>
       ${f.notes ? `<div class="card u375">${esc(f.notes)}</div>` : ''}
+      ${factuurWetgevingHTML(f, lines)}
       <div class="u87">
         <div class="u288">Betaalstatus wijzigen</div>
         <div class="u103">${statusBtns}</div>
@@ -109,6 +163,8 @@ export async function openFactuurDetail(id) {
       <div class="u23">
         <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-fact-detail"]'>Sluiten</button>
         <button class="btn-g u177" data-action-click="sendFactuurEmail" data-args-click='[${f.id},{"$event":1}]'>E-mail versturen</button>
+        ${String(f.type || 'factuur').toLowerCase() !== 'creditnota'
+          ? `<button class="btn-g" data-action-click="createCreditnota" data-args-click='[${f.id},{"$this":1}]'>Creditnota maken</button>` : ''}
         <button class="btn-p" data-action-click="downloadFactuurPdf" data-args-click='[${f.id},{"$event":1}]'>PDF downloaden</button>
       </div>`;
   } catch(e) {
@@ -282,6 +338,368 @@ export async function saveNewFactuur() {
   }
 }
 
+// ── Belgische wetgeving: Peppol / betaalgegevens / btw / creditnota ──
+// Backend-contract (docs/BELGISCHE_WETGEVING.md):
+//   GET  invoices/{id}/legal              → wettelijke velden (merge in detail)
+//   POST peppol/send/{id}                 → direct versturen, status sent
+//   POST peppol/queue/{id}                → klaarzetten, status queued (202)
+//   POST peppol/retry/{id}                → opnieuw na failed (queued)
+//   POST peppol/validate/{id}             → UBL-validatie, errors in body
+//   GET  peppol/ubl/{id}?format=xml       → UBL-XML download
+//   GET  peppol/incoming                  → inkomende Peppol-facturen (lijst)
+//   POST peppol/incoming                  → ruwe UBL-XML als body
+//   POST invoices/{id}/credit-note        → creditnota aanmaken
+//   GET  invoices/archive-export          → archief-export (zip/csv)
+// Factuurvelden tolerant: peppol_status|status, peppol_error,
+// peppol_sent_at/delivered_at, structured_communication|ogm|
+// payment_reference, epc_qr_payload|epc_payload|qr_payload,
+// epc_qr_image|qr_image_url, iban, vat_breakdown, legal_mentions.
+
+function btwPerTarief(f, lines) {
+  const backend = pick(f, ['vat_breakdown', 'tax_breakdown', 'btw_per_tarief', 'vat_by_rate']);
+  if (Array.isArray(backend) && backend.length) {
+    return backend.map(r => ({
+      rate: parseFloat(pick(r, ['rate', 'vat_percentage', 'percentage', 'tarief']) ?? 0),
+      base: parseFloat(pick(r, ['base', 'taxable', 'taxable_amount', 'grondslag', 'subtotal']) ?? 0),
+      vat: parseFloat(pick(r, ['vat', 'vat_amount', 'btw', 'tax_amount']) ?? 0),
+    }));
+  }
+  const groups = new Map();
+  (lines || []).forEach(l => {
+    const rate = parseFloat(l.vat_percentage ?? 21);
+    const base = parseFloat(pick(l, ['total_excl', 'subtotal', 'total']) ?? 0);
+    const vat = l.vat_amount !== undefined && l.vat_amount !== null
+      ? parseFloat(l.vat_amount) : base * rate / 100;
+    const g = groups.get(rate) || { rate, base: 0, vat: 0 };
+    g.base += base; g.vat += vat;
+    groups.set(rate, g);
+  });
+  return [...groups.values()].sort((a, b) => b.rate - a.rate);
+}
+
+function factuurValidatie(f, lines, klant) {
+  const meldingen = [];
+  const backend = pick(f, ['validation_errors', 'peppol_errors', 'errors']);
+  if (Array.isArray(backend)) {
+    backend.forEach(e => meldingen.push(typeof e === 'string' ? e : (e?.message || JSON.stringify(e))));
+  }
+  const isBedrijf = klant && (klant.type === 'zakelijk' || klant.company_name);
+  if (isBedrijf && !klant.vat_number) {
+    meldingen.push('BTW-nummer van de klant ontbreekt — verplicht voor een Peppol-factuur aan een bedrijf. Vul het aan bij de klant.');
+  }
+  if (klant && isBedrijf && !(klant.address && klant.postal_code && klant.city)) {
+    meldingen.push('Adres van de klant is onvolledig (straat, postcode, gemeente) — Peppol/UBL vereist een volledig adres.');
+  }
+  if (!lines.length) meldingen.push('Deze factuur heeft geen factuurlijnen.');
+  return meldingen;
+}
+
+function factuurWetgevingHTML(f, lines) {
+  const klant = allKlanten.find(k => k.id == f.customer_id);
+  const peppolStatus = peppolStatusOf(f);
+  const peppolError = pick(f, ['peppol_error', 'peppol_last_error', 'last_error']);
+  const peppolRecipient = pick(f, ['peppol_recipient_id', 'customer_peppol_id', 'peppol_id'])
+    || klant?.peppol_id;
+  const peppolFirst = f.peppol_first === true || f.peppol_available === true
+    || !!peppolRecipient || !!(klant && (klant.type === 'zakelijk' || klant.vat_number));
+  const structured = pick(f, ['structured_communication', 'structuredCommunication', 'ogm', 'payment_reference', 'gestructureerde_mededeling']);
+  const epcPayload = pick(f, ['epc_qr_payload', 'epc_payload', 'qr_payload', 'payment_qr_payload']);
+  const epcImage = pick(f, ['epc_qr_image', 'qr_image_url', 'epc_qr_image_url']);
+  const iban = pick(f, ['iban', 'payment_iban', 'bank_account']);
+  const legal = pick(f, ['legal_mentions', 'wettelijke_vermeldingen', 'legal_text', 'mentions']);
+  const legalList = Array.isArray(legal) ? legal : (legal ? [legal] : []);
+  const archive = (f.archive && typeof f.archive === 'object') ? f.archive : null;
+  const serviceDate = pick(f, ['service_date', 'datum_dienst']);
+  const vatRegime = pick(f, ['vat_regime', 'btw_regime']);
+  const paymentDays = pick(f, ['payment_days', 'betaaltermijn_dagen']);
+  const btwRows = btwPerTarief(f, lines);
+  const validatie = factuurValidatie(f, lines, klant);
+  const isCredit = String(f.type || '').toLowerCase() === 'creditnota';
+  const originalRef = pick(f, ['original_invoice_number', 'credit_for_invoice_number', 'related_invoice_number']);
+
+  return `
+  <div class="gp-section" aria-label="Peppol">
+    <div class="gp-section-title">Peppol (e-facturatie) ${peppolBadge(f)}
+      ${isCredit ? '<span class="badge u68">Creditnota</span>' : ''}</div>
+    ${peppolFirst && peppolStatus !== 'delivered' && peppolStatus !== 'accepted'
+      ? '<div class="gp-warn">Peppol-first: deze klant lijkt een Peppol-ontvanger (bedrijf/btw-nummer). Verstuur bij voorkeur via Peppol in plaats van alleen per e-mail.</div>' : ''}
+    <div class="gp-kv">
+      <div><div class="lbl">Status</div><div>${peppolStatus ? esc(peppolStatus) : 'Nog niet via Peppol verstuurd'}</div></div>
+      ${peppolRecipient ? `<div><div class="lbl">Peppol-ID ontvanger</div><div class="gp-mono">${esc(peppolRecipient)}</div></div>` : ''}
+      ${pick(f, ['peppol_sent_at', 'sent_at']) ? `<div><div class="lbl">Verstuurd op</div><div>${fmtDate(pick(f, ['peppol_sent_at', 'sent_at']))}</div></div>` : ''}
+      ${pick(f, ['peppol_delivered_at', 'delivered_at']) ? `<div><div class="lbl">Afgeleverd op</div><div>${fmtDate(pick(f, ['peppol_delivered_at', 'delivered_at']))}</div></div>` : ''}
+      ${originalRef ? `<div><div class="lbl">Creditnota voor</div><div>${esc(originalRef)}</div></div>` : ''}
+    </div>
+    ${peppolError ? `<div class="gp-err" role="alert">Peppol-fout: ${esc(peppolError)}</div>` : ''}
+    ${validatie.length ? `<div class="gp-warn" role="alert"><strong>Controleer vóór verzending:</strong><br>${validatie.map(esc).join('<br>')}</div>` : ''}
+    <div id="peppol-actie-msg" aria-live="polite"></div>
+    <div class="gp-actions">
+      ${['failed', 'error', 'rejected'].includes(peppolStatus)
+        ? `<button class="btn-p gp-touch" data-action-click="sendPeppolFactuur" data-args-click='[${f.id},{"$this":1},true]'>Opnieuw versturen via Peppol</button>`
+        : `<button class="btn-p gp-touch" data-action-click="sendPeppolFactuur" data-args-click='[${f.id},{"$this":1},false]'>Versturen via Peppol</button>`}
+      <button class="btn-g gp-touch" data-action-click="validatePeppolFactuur" data-args-click='[${f.id},{"$this":1}]'>UBL valideren</button>
+      <button class="btn-g gp-touch" data-action-click="downloadPeppolUBL" data-args-click='[${f.id},{"$this":1}]'>UBL downloaden</button>
+    </div>
+  </div>
+  ${(structured || epcPayload || epcImage || iban) ? `
+  <div class="gp-section" aria-label="Betaalgegevens">
+    <div class="gp-section-title">Betaalgegevens</div>
+    <div class="gp-kv">
+      ${structured ? `<div><div class="lbl">Gestructureerde mededeling</div><div class="gp-mono">${esc(structured)}</div></div>` : ''}
+      ${iban ? `<div><div class="lbl">IBAN</div><div class="gp-mono">${esc(iban)}</div></div>` : ''}
+      <div><div class="lbl">Te betalen</div><div>${fmtEur(f.total_amount || f.total)}</div></div>
+    </div>
+    ${epcImage ? `<div class="gp-actions"><img class="gp-qr" src="${esc(epcImage)}" alt="EPC-betaal-QR-code voor deze factuur"></div>` : ''}
+    ${epcPayload ? `<div class="gp-actions">
+      <button class="btn-g gp-touch" data-action-click="copyText" data-args-click='${esc(JSON.stringify([String(epcPayload), 'EPC QR-payload']))}'>Betaal-QR-payload kopiëren</button>
+      ${structured ? `<button class="btn-g gp-touch" data-action-click="copyText" data-args-click='${esc(JSON.stringify([String(structured), 'Gestructureerde mededeling']))}'>Mededeling kopiëren</button>` : ''}
+    </div>
+    <details><summary class="gp-plate-hint">EPC QR-payload tonen</summary><div class="gp-mono u4">${esc(epcPayload)}</div></details>` : ''}
+  </div>` : ''}
+  ${btwRows.length ? `
+  <div class="gp-section" aria-label="BTW per tarief">
+    <div class="gp-section-title">BTW per tarief</div>
+    <table class="tbl"><thead><tr><th>Tarief</th><th class="u31">Grondslag excl.</th><th class="u31">BTW</th><th class="u31">Incl.</th></tr></thead>
+    <tbody>${btwRows.map(r => `<tr>
+      <td>${r.rate.toFixed(0)}%</td><td class="u31">${fmtEur(r.base)}</td>
+      <td class="u31">${fmtEur(r.vat)}</td><td class="u31">${fmtEur(r.base + r.vat)}</td></tr>`).join('')}
+    </tbody></table>
+  </div>` : ''}
+  ${(legalList.length || archive || serviceDate || vatRegime) ? `
+  <div class="gp-section" aria-label="Wettelijke vermeldingen">
+    <div class="gp-section-title">Wettelijke vermeldingen</div>
+    <div class="gp-kv">
+      ${serviceDate ? `<div><div class="lbl">Datum dienst</div><div>${fmtDate(serviceDate)}</div></div>` : ''}
+      ${vatRegime ? `<div><div class="lbl">Btw-regime</div><div>${esc(vatRegime)}</div></div>` : ''}
+      ${paymentDays !== undefined ? `<div><div class="lbl">Betaaltermijn</div><div>${esc(paymentDays)} dagen</div></div>` : ''}
+      ${archive?.retain_until ? `<div><div class="lbl">Bewaren tot (10 jaar)</div><div>${fmtDate(archive.retain_until)}</div></div>` : ''}
+      ${archive?.issued_at ? `<div><div class="lbl">Uitgegeven op</div><div>${fmtDate(archive.issued_at)}</div></div>` : ''}
+      ${archive?.archive_hash ? `<div><div class="lbl">Archief-hash</div><div class="gp-mono">${esc(String(archive.archive_hash).slice(0, 16))}…</div></div>` : ''}
+    </div>
+    ${legalList.map(m => `<div class="u4">${esc(m)}</div>`).join('')}
+  </div>` : ''}`;
+}
+
+function peppolMsg(html, cls) {
+  const el = document.getElementById('peppol-actie-msg');
+  if (el) el.innerHTML = `<div class="${cls || 'gp-ok'}" role="status">${esc(html)}</div>`;
+}
+
+export async function sendPeppolFactuur(id, btn, isRetry) {
+  const key = `peppol-send-${id}`;
+  if (!guardStart(key)) return;
+  if (!confirm(isRetry
+    ? 'Deze factuur opnieuw via Peppol versturen?'
+    : 'Deze factuur via Peppol versturen naar de klant?')) { guardEnd(key); return; }
+  const orig = btn?.textContent;
+  if (btn) { btn.disabled = true; btn.textContent = 'Versturen…'; }
+  try {
+    const endpoint = isRetry ? `peppol/retry/${id}` : `peppol/send/${id}`;
+    const r = await apiFetchRaw(`${API}/${endpoint}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
+      const status = pick(j.data || {}, ['peppol_status', 'status']) || 'queued';
+      const idx = allFacturen.findIndex(x => x.id == id);
+      if (idx >= 0) allFacturen[idx].peppol_status = status;
+      renderFacturen();
+      peppolMsg(`Peppol-verzending gestart — status: ${status}.`);
+      setTimeout(() => openFactuurDetail(id), 600);
+    } else {
+      peppolMsg(beErrorMessage(r.status, j, 'Peppol-verzending mislukt.'), 'gp-err');
+      if (btn) { btn.disabled = false; btn.textContent = orig; }
+    }
+  } catch (e) {
+    peppolMsg(networkErrorMessage(e), 'gp-err');
+    if (btn) { btn.disabled = false; btn.textContent = orig; }
+  } finally { guardEnd(key); }
+}
+
+export async function validatePeppolFactuur(id, btn) {
+  const key = `peppol-validate-${id}`;
+  if (!guardStart(key)) return;
+  if (btn) btn.disabled = true;
+  try {
+    const r = await apiFetchRaw(`${API}/peppol/validate/${id}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
+      const errors = pick(j.data || {}, ['errors', 'validation_errors']) || [];
+      if (Array.isArray(errors) && errors.length) {
+        peppolMsg('UBL-validatie: ' + errors.map(e => typeof e === 'string' ? e : (e?.message || '')).filter(Boolean).join('; '), 'gp-warn');
+      } else {
+        peppolMsg('UBL-validatie geslaagd — de factuur voldoet aan de Peppol-vereisten.');
+      }
+    } else {
+      peppolMsg(beErrorMessage(r.status, j, 'UBL-validatie mislukt.'), r.status === 422 ? 'gp-warn' : 'gp-err');
+    }
+  } catch (e) {
+    peppolMsg(networkErrorMessage(e), 'gp-err');
+  } finally {
+    guardEnd(key);
+    if (btn) btn.disabled = false;
+  }
+}
+
+export async function downloadPeppolUBL(id, btn) {
+  const key = `peppol-ubl-${id}`;
+  if (!guardStart(key)) return;
+  if (btn) btn.disabled = true;
+  try {
+    // Zonder ?format=xml geeft de backend JSON {xml, filename} terug;
+    // voor een echte .xml-download is format=xml nodig.
+    const r = await apiFetchRaw(`${API}/peppol/ubl/${id}?format=xml`,
+      { headers: { Authorization: `Bearer ${token}` } });
+    if (!r.ok) {
+      const j = await readJson(r);
+      peppolMsg(beErrorMessage(r.status, j, 'UBL-download mislukt.'), 'gp-err');
+      return;
+    }
+    await downloadResponseBlob(r, `factuur-${id}-peppol.xml`);
+    peppolMsg('UBL-bestand gedownload.');
+  } catch (e) {
+    peppolMsg(networkErrorMessage(e), 'gp-err');
+  } finally {
+    guardEnd(key);
+    if (btn) btn.disabled = false;
+  }
+}
+
+export async function createCreditnota(id, btn) {
+  const key = `creditnota-${id}`;
+  if (!guardStart(key)) return;
+  if (!confirm('Creditnota aanmaken voor deze factuur? De oorspronkelijke factuur blijft bestaan.')) {
+    guardEnd(key); return;
+  }
+  if (btn) btn.disabled = true;
+  try {
+    const r = await apiFetchRaw(`${API}/invoices/${id}/credit-note`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
+      const credit = j.data?.invoice || j.data || {};
+      if (credit.id) allFacturen.unshift({ type: 'creditnota', ...credit });
+      renderFacturen();
+      alert(`Creditnota ${credit.invoice_number || ''} aangemaakt.`.trim());
+      if (credit.id) openFactuurDetail(credit.id);
+    } else {
+      alert(beErrorMessage(r.status, j, 'Creditnota aanmaken mislukt.'));
+      if (btn) btn.disabled = false;
+    }
+  } catch (e) {
+    alert(networkErrorMessage(e));
+    if (btn) btn.disabled = false;
+  } finally { guardEnd(key); }
+}
+
+export async function exportFacturenArchief(btn) {
+  const key = 'facturen-archief';
+  if (!guardStart(key)) return;
+  if (btn) btn.disabled = true;
+  try {
+    const r = await apiFetchRaw(`${API}/invoices/archive-export`,
+      { headers: { Authorization: `Bearer ${token}` } });
+    if (!r.ok) {
+      const j = await readJson(r);
+      alert(beErrorMessage(r.status, j, 'Archief-export mislukt.'));
+      return;
+    }
+    const type = r.headers.get('content-type') || '';
+    const ext = type.includes('zip') ? 'zip' : type.includes('csv') ? 'csv' : 'zip';
+    await downloadResponseBlob(r, `facturen-archief.${ext}`);
+  } catch (e) {
+    alert(networkErrorMessage(e));
+  } finally {
+    guardEnd(key);
+    if (btn) btn.disabled = false;
+  }
+}
+
+// Inkomende Peppol-facturen: sectie alleen tonen als het endpoint
+// bestaat (404 = nog niet gebouwd → sectie blijft verborgen).
+let _peppolInboxAt = 0;
+let _peppolInboxBusy = false;
+export async function loadPeppolInbox(force = false) {
+  const el = document.getElementById('peppol-inbox');
+  if (!el || _peppolInboxBusy) return;
+  if (!force && Date.now() - _peppolInboxAt < 60_000) return;
+  _peppolInboxBusy = true;
+  try {
+    const r = await apiFetchRaw(`${API}/peppol/incoming?per_page=20`,
+      { headers: { Authorization: `Bearer ${token}` } });
+    _peppolInboxAt = Date.now();
+    if (r.status === 404 || r.status === 403) { el.classList.add('hidden'); return; }
+    if (!r.ok) { el.classList.add('hidden'); return; }
+    const j = await readJson(r);
+    const items = j.data?.items || j.data || j.items || [];
+    const list = Array.isArray(items) ? items : [];
+    el.classList.remove('hidden');
+    el.innerHTML = `
+      <div class="gp-section-title">Inkomende Peppol-facturen (${list.length})</div>
+      ${list.length ? `<table class="tbl"><thead><tr><th>Leverancier</th><th>Nummer</th><th>Datum</th><th class="u31">Totaal</th><th>Status</th></tr></thead>
+      <tbody>${list.map(x => `<tr>
+        <td>${esc(pick(x, ['supplier_name', 'sender_name', 'supplier', 'sender']) || '—')}</td>
+        <td>${esc(pick(x, ['invoice_number', 'number', 'document_id']) || '—')}</td>
+        <td>${fmtDate(pick(x, ['issue_date', 'received_at', 'date']))}</td>
+        <td class="u31">${fmtEur(pick(x, ['total_amount', 'total', 'amount']))}</td>
+        <td>${esc(pick(x, ['status', 'peppol_status']) || 'ontvangen')}</td>
+      </tr>`).join('')}</tbody></table>`
+      : '<div class="gp-plate-hint">Nog geen inkomende Peppol-facturen ontvangen.</div>'}
+      <div class="gp-actions">
+        <label class="lbl" for="peppol-ubl-file">UBL-factuur importeren (.xml)</label>
+        <input id="peppol-ubl-file" class="inp" type="file" accept=".xml,application/xml,text/xml">
+        <button class="btn-g gp-touch" data-action-click="importPeppolUBL" data-args-click='[{"$this":1}]'>Importeren</button>
+      </div>
+      <div id="peppol-inbox-msg" aria-live="polite"></div>`;
+  } catch (_) {
+    el.classList.add('hidden');
+  } finally { _peppolInboxBusy = false; }
+}
+
+export async function importPeppolUBL(btn) {
+  const key = 'peppol-import';
+  if (!guardStart(key)) return;
+  const input = document.getElementById('peppol-ubl-file');
+  const msg = document.getElementById('peppol-inbox-msg');
+  const file = input?.files?.[0];
+  if (!file) {
+    if (msg) msg.innerHTML = '<div class="gp-warn" role="alert">Kies eerst een UBL-bestand (.xml).</div>';
+    guardEnd(key); return;
+  }
+  if (btn) btn.disabled = true;
+  try {
+    // Backend verwacht de ruwe UBL-XML als body (of JSON {xml}).
+    const xml = await file.text();
+    const r = await apiFetchRaw(`${API}/peppol/incoming`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/xml' },
+      body: xml,
+    });
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
+      if (msg) msg.innerHTML = '<div class="gp-ok" role="status">UBL-factuur geïmporteerd.</div>';
+      _peppolInboxAt = 0;
+      setTimeout(() => loadPeppolInbox(true), 400);
+    } else if (msg) {
+      msg.innerHTML = `<div class="gp-err" role="alert">${esc(beErrorMessage(r.status, j, 'Import mislukt — is dit een geldige UBL-factuur?'))}</div>`;
+    }
+  } catch (e) {
+    if (msg) msg.innerHTML = `<div class="gp-err" role="alert">${esc(networkErrorMessage(e))}</div>`;
+  } finally {
+    guardEnd(key);
+    if (btn) btn.disabled = false;
+  }
+}
+
 // Register globals
 window.renderFacturen = renderFacturen;
 window.filterFacturen = filterFacturen;
@@ -292,3 +710,10 @@ window.sendFactuurEmail = sendFactuurEmail;
 window.openNewFactuur = openNewFactuur;
 window.nfactCalcTotal = nfactCalcTotal;
 window.saveNewFactuur = saveNewFactuur;
+window.sendPeppolFactuur = sendPeppolFactuur;
+window.validatePeppolFactuur = validatePeppolFactuur;
+window.downloadPeppolUBL = downloadPeppolUBL;
+window.createCreditnota = createCreditnota;
+window.exportFacturenArchief = exportFacturenArchief;
+window.importPeppolUBL = importPeppolUBL;
+window.loadPeppolInbox = loadPeppolInbox;

@@ -42,6 +42,7 @@ export function showInstTab(tab, el) {
   else if (tab === 'integraties') renderInstIntegraties();
   else if (tab === 'backup')     renderInstBackup();
   else if (tab === 'systeem')    renderInstSysteem();
+  else if (tab === 'audit')      renderInstAudit();
 }
 
 // ──── Profiel ────
@@ -709,6 +710,52 @@ async function renderInstSysteem() {
 
 // Register globals
 window.initInstellingen = initInstellingen;
+
+// ──── Audit-log (admin, defensief) ────
+// Aangenomen: GET audit-log?limit=50 → items met created_at,
+// user_name|user, action, entity|resource, details|description.
+async function renderInstAudit() {
+  const el = document.getElementById('inst-content');
+  el.innerHTML = '<div class="sec u48">Audit-log</div><div class="u42"><div class="spin u30"></div>Laden…</div>';
+  try {
+    const r = await apiFetchRaw(`${API}/audit-log?limit=50`,
+      { headers: { Authorization: `Bearer ${token}` } });
+    if (r.status === 404) {
+      el.innerHTML = `<div class="sec u48">Audit-log</div>
+        <div class="gp-warn">Het audit-log is nog niet beschikbaar op de server (endpoint ontbreekt).</div>`;
+      return;
+    }
+    if (r.status === 403) {
+      el.innerHTML = `<div class="sec u48">Audit-log</div>
+        <div class="gp-warn">Alleen een beheerder kan het audit-log bekijken.</div>`;
+      return;
+    }
+    const j = await readJson(r);
+    if (!isApiSuccess(r, j)) {
+      el.innerHTML = `<div class="sec u48">Audit-log</div>
+        <div class="gp-err" role="alert">${esc(apiErrorMessage(j, 'Audit-log laden mislukt.'))}</div>`;
+      return;
+    }
+    const items = j.data?.items || j.data || j.items || [];
+    const list = Array.isArray(items) ? items : [];
+    el.innerHTML = `<div class="sec u48">Audit-log</div>
+      ${list.length ? `<table class="tbl"><thead><tr><th>Wanneer</th><th>Gebruiker</th><th>Actie</th><th>Item</th><th>Details</th></tr></thead>
+      <tbody>${list.map(x => `<tr>
+        <td class="u8">${fmtDate(x.created_at || x.timestamp)}</td>
+        <td>${esc(x.user_name || x.user || x.actor || '—')}</td>
+        <td>${esc(x.action || x.event || '—')}</td>
+        <td>${esc([x.entity || x.resource || x.model, x.entity_id || x.resource_id].filter(Boolean).join(' #') || '—')}</td>
+        <td class="u4">${esc(typeof (x.details || x.description) === 'string'
+          ? (x.details || x.description)
+          : JSON.stringify(x.details || x.description || ''))}</td>
+      </tr>`).join('')}</tbody></table>`
+      : '<div class="gp-plate-hint">Nog geen audit-regels.</div>'}`;
+  } catch (e) {
+    el.innerHTML = `<div class="sec u48">Audit-log</div>
+      <div class="gp-err" role="alert">${esc(networkErrorMessage(e))}</div>`;
+  }
+}
+
 window.showInstTab = showInstTab;
 window.saveInstProfiel = saveInstProfiel;
 window.saveInstFacturatie = saveInstFacturatie;

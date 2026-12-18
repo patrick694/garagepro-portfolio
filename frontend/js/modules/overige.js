@@ -18,6 +18,7 @@ import {
   esc, fmtDate, fmtEur, plateHTML,
   initials, avatarColor, isValidEmailAddress, invStatusBadge, csvCell,
 } from '../utils.js';
+import { beErrorMessage, downloadResponseBlob, guardStart, guardEnd, pick } from './wetgeving.js';
 
 /* ──── local state ──── */
 let _editLevId = null;
@@ -1109,9 +1110,13 @@ export function renderGarageregister() {
   const gr = DATA.garageregister || [];
   document.getElementById('gr-subtitle').textContent = `Officieel register \u2014 ${gr.length} items`;
 
-  document.getElementById('gr-tbody').innerHTML = gr.length ? gr.slice(0,50).map(g => {
+  const regNr = (g, i) => pick(g, ['register_number', 'sequence_number', 'volgnummer', 'number']) ?? g.id ?? (i + 1);
+  document.getElementById('gr-subtitle').textContent =
+    `Officieel register \u2014 ${gr.length} items${gr.length > 100 ? ' (eerste 100 getoond, export bevat alles)' : ''}`;
+  document.getElementById('gr-tbody').innerHTML = gr.length ? gr.slice(0,100).map((g, i) => {
     const isOut = g.date_out || g.departure_date || g.returned_at || g.checkout_date;
     return `<tr>
+      <td class="u29">${esc(regNr(g, i))}</td>
       <td class="u8">${fmtDate(g.date_in||g.entry_date||g.received_at||g.checkin_date||g.created_at)}</td>
       <td>${plateHTML(g.license_plate)}</td>
       <td class="u28">${esc(g.chassis_number||g.customer_name||'\u2014')}</td>
@@ -1120,7 +1125,7 @@ export function renderGarageregister() {
       <td class="u4">${fmtDate(g.date_out||g.expected_completion||g.expected_ready)}</td>
       <td><span class="badge ${isOut ? 'u32' : 'u68'}">${isOut ? 'Afgeleverd \u2705' : 'Aanwezig'}</span></td>
     </tr>`;
-  }).join('') : '<tr><td colspan="7" class="u7">Geen garageregister items</td></tr>';
+  }).join('') : '<tr><td colspan="8" class="u7">Geen garageregister items</td></tr>';
 }
 
 /* Statistieken-rendering staat in modules/statistieken.js (updateStats);
@@ -1130,14 +1135,47 @@ export function renderGarageregister() {
 
 export function exportRegisterCSV() {
   const gr = DATA.garageregister || [];
-  const rows = [['Datum', 'Kenteken', 'Chassis', 'Code', 'Factuur', 'Omschrijving']];
-  gr.forEach(g => rows.push([g.date_in || g.created_at || '', g.license_plate || '', g.chassis_number || '', g.code ?? '', g.invoice_number || '', g.description || '']));
+  const rows = [['Nr', 'Datum ontvangst', 'Kenteken', 'Chassis', 'Code', 'Factuur', 'Omschrijving', 'Datum uit', 'Status']];
+  gr.forEach((g, i) => rows.push([
+    pick(g, ['register_number', 'sequence_number', 'volgnummer', 'number']) ?? g.id ?? (i + 1),
+    g.date_in || g.entry_date || g.created_at || '', g.license_plate || '',
+    g.chassis_number || '', g.code ?? '', g.invoice_number || '',
+    g.description || g.reason || '',
+    g.date_out || g.departure_date || g.returned_at || '',
+    (g.date_out || g.departure_date || g.returned_at) ? 'Afgeleverd' : 'Aanwezig',
+  ]));
   const csv = rows.map(r => r.map(csvCell).join(';')).join('\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
   a.download = 'garageregister.csv';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+
+// Server-export van het registerboek (defensief):
+// GET garage-register/export → bestand; 404 = nog niet beschikbaar,
+// gebruik dan de CSV-export hierboven.
+export async function exportRegisterServer(btn) {
+  if (!guardStart('register-export')) return;
+  if (btn) btn.disabled = true;
+  try {
+    const r = await apiFetchRaw(`${API}/garage-register/export`,
+      { headers: { Authorization: `Bearer ${token}` } });
+    if (!r.ok) {
+      const j = await readJson(r);
+      alert(beErrorMessage(r.status, j, 'Register-export mislukt.') +
+        (r.status === 404 ? ' Gebruik voorlopig "Export CSV".' : ''));
+      return;
+    }
+    const type = r.headers.get('content-type') || '';
+    const ext = type.includes('pdf') ? 'pdf' : type.includes('zip') ? 'zip' : 'csv';
+    await downloadResponseBlob(r, `garageregister-export.${ext}`);
+  } catch (e) {
+    alert(networkErrorMessage(e));
+  } finally {
+    guardEnd('register-export');
+    if (btn) btn.disabled = false;
+  }
 }
 
 export function nieuweOntvangst() {
@@ -1213,5 +1251,6 @@ window.openCarHotelSpot     = openCarHotelSpot;
 window.renderGarageregister = renderGarageregister;
 
 window.exportRegisterCSV = exportRegisterCSV;
+window.exportRegisterServer = exportRegisterServer;
 window.nieuweOntvangst = nieuweOntvangst;
 window.saveOntvangst = saveOntvangst;

@@ -7,7 +7,7 @@
 
 import { API, token, allWO, allKlanten, DATA } from '../state.js';
 import { apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
-import { esc, fmtDate, fmtEur, plateHTML, woStatusBadge } from '../utils.js';
+import { esc, fmtDate, fmtEur, plateHTML, woStatusBadge, formatPlateBE } from '../utils.js';
 
 let vtFilter = '', vtBrandstof = '';
 
@@ -56,7 +56,7 @@ function applyVtFilter() {
   renderVoertuigen(list);
 }
 
-export function openNewVoertuig(preKlantId) {
+export function openNewVoertuig(preKlantId, prePlate) {
   const sel = document.getElementById('nvt-klant');
   sel.innerHTML = '<option value="">\u2014 Selecteer klant \u2014</option>' +
     allKlanten.slice(0,500).map(k => `<option value="${k.id}">${esc(k.name)}</option>`).join('');
@@ -68,6 +68,8 @@ export function openNewVoertuig(preKlantId) {
   document.getElementById('nvt-jaar').value = '';
   document.getElementById('nvt-km').value = '';
   document.getElementById('nvt-keur').value = '';
+  // Nummerplaat-intake: onbekende plaat vooraf ingevuld (Belgisch formaat).
+  if (prePlate) document.getElementById('nvt-kenteken').value = formatPlateBE(prePlate);
   document.getElementById('nvt-err').style.display = 'none';
   const btn = document.getElementById('nvt-btn');
   btn.disabled = false; btn.textContent = 'Voertuig toevoegen';
@@ -79,7 +81,7 @@ export async function saveNewVoertuig() {
   const btn   = document.getElementById('nvt-btn');
   errEl.style.display = 'none';
   const klantId  = document.getElementById('nvt-klant').value;
-  const kenteken = document.getElementById('nvt-kenteken').value.trim();
+  const kenteken = formatPlateBE(document.getElementById('nvt-kenteken').value.trim());
   const jaarRaw = document.getElementById('nvt-jaar').value;
   const kmRaw = document.getElementById('nvt-km').value;
   if (!klantId)  { errEl.textContent = 'Selecteer een klant.';         errEl.style.display = 'block'; return; }

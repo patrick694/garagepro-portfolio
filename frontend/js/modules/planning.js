@@ -11,6 +11,45 @@ import { esc, fmtDate } from '../utils.js';
 import { doLogout } from '../auth.js';
 
 let planWeekDelta = 0;
+let planEmpFilter = '', planBrugFilter = '', planGroupByEmp = false;
+
+export function planFilterEmp(v) { planEmpFilter = v || ''; renderPlanning(); }
+export function planFilterBrug(v) { planBrugFilter = v || ''; renderPlanning(); }
+export function planGroupEmp(checked) { planGroupByEmp = !!checked; renderPlanning(); }
+
+// Brug-veld is tolerant: backend kan brug_nr / bridge_number / lift_id
+// leveren; zonder veld is er geen brug-info (filter toont dan niets).
+export function planBrugOf(p) {
+  const v = p?.brug_nr ?? p?.bridge_number ?? p?.brug ?? p?.lift_id ?? p?.lift_number;
+  return (v === undefined || v === null || v === '') ? '' : String(v);
+}
+function planEmpName(p) {
+  if (p.employee_name) return p.employee_name;
+  const e = (DATA.personeel || []).find(x => x.id == p.employee_id);
+  return e ? [e.first_name, e.name || e.full_name].filter(Boolean).join(' ').trim() : '';
+}
+function syncPlanFilterOptions(plan) {
+  const empSel = document.getElementById('plan-filter-emp');
+  if (empSel) {
+    const names = [...new Set([
+      ...(DATA.personeel || []).map(e => [e.first_name, e.name || e.full_name].filter(Boolean).join(' ').trim()),
+      ...plan.map(planEmpName),
+    ].filter(Boolean))].sort();
+    const cur = planEmpFilter;
+    empSel.innerHTML = '<option value="">Alle monteurs</option>' +
+      names.map(n => `<option value="${esc(n)}" ${n === cur ? 'selected' : ''}>${esc(n)}</option>`).join('');
+  }
+  const brugSel = document.getElementById('plan-filter-brug');
+  if (brugSel) {
+    const bruggen = [...new Set(plan.map(planBrugOf).filter(Boolean))]
+      .sort((a, b) => (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0));
+    brugSel.innerHTML = '<option value="">Alle bruggen</option>' +
+      bruggen.map(b => `<option value="${esc(b)}" ${b === planBrugFilter ? 'selected' : ''}>Brug ${esc(b)}</option>`).join('') +
+      (bruggen.length ? `<option value="__none" ${planBrugFilter === '__none' ? 'selected' : ''}>Zonder brug</option>` : '');
+    brugSel.disabled = bruggen.length === 0;
+    brugSel.title = bruggen.length ? '' : 'Geen brug-gegevens in de planning';
+  }
+}
 
 export function planWeekOffset(delta) {
   if (delta === 0) planWeekDelta = 0;
@@ -44,9 +83,14 @@ export function renderPlanning() {
   const nlDayCaps = ['Zo','Ma','Di','Wo','Do','Vr','Za'];
   const nlMonths = ['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'];
 
+  syncPlanFilterOptions(plan);
   const weekItems = plan.filter(p => {
     const d = parsePlanDate(p);
-    return d >= monday && d <= new Date(friday.getTime() + 86400000);
+    if (!(d >= monday && d <= new Date(friday.getTime() + 86400000))) return false;
+    if (planEmpFilter && planEmpName(p) !== planEmpFilter) return false;
+    if (planBrugFilter === '__none' && planBrugOf(p)) return false;
+    if (planBrugFilter && planBrugFilter !== '__none' && planBrugOf(p) !== planBrugFilter) return false;
+    return true;
   });
 
   document.getElementById('planning-subtitle').textContent =
@@ -94,11 +138,12 @@ export function renderPlanning() {
         const pal = palettes[(weekItems.indexOf(p)) % palettes.length];
         const label = (p.title || p.type || 'Afspraak').substring(0,22);
         const sub   = (p.employee_name || p.customer_name || p.description || '').substring(0,20);
-        cellContent += `<div data-action-click="__seq" data-args-click='[[["__stop"],["openPlanDetail",${p.id}]]]' class="${pal.chip}" title="${esc(p.title||'')} \u2014 ${esc(p.start_time||'')}">
-          ${esc(label)}${sub ? '<br><span class="u338">'+esc(sub)+'</span>' : ''}
+        const brug = planBrugOf(p);
+        cellContent += `<div draggable="true" data-plan-id="${Number(p.id)}" data-action-click="__seq" data-args-click='[[["__stop"],["openPlanDetail",${p.id}]]]' class="${pal.chip}" title="${esc(p.title||'')} \u2014 ${esc(p.start_time||'')} (sleep om te verplaatsen)">
+          ${esc(label)}${brug ? ' · Brug ' + esc(brug) : ''}${sub ? '<br><span class="u338">'+esc(sub)+'</span>' : ''}
         </div>`;
       });
-      html += `<div class="${cellCls}" data-action-click="openNewAfspraak" data-args-click='["${cellDateStr}"]'>${cellContent}</div>`;
+      html += `<div class="${cellCls}" data-plan-date="${cellDateStr}" data-plan-hour="${h}" data-action-click="openNewAfspraak" data-args-click='["${cellDateStr}"]'>${cellContent}</div>`;
     });
   });
   html += `</div>`;
@@ -114,7 +159,7 @@ export function renderPlanning() {
       if (da - db !== 0) return da - db;
       return (a.start_time||'').localeCompare(b.start_time||'');
     });
-    listEl.innerHTML = sorted.slice(0,30).map((p,i) => {
+    const renderCard = (p, i) => {
       const pal = palettes[i % palettes.length];
       const d = parsePlanDate(p);
       const timeStr = p.start_time ? p.start_time.substring(0,5) + (p.end_time ? '\u2013'+p.end_time.substring(0,5) : '') : '';
@@ -123,20 +168,105 @@ export function renderPlanning() {
          <div class="u348">${esc(p.title||p.type||'Afspraak')}</div>
          ${p.employee_name ? `<div class="u293">\ud83d\udc64 ${esc(p.employee_name)}</div>` : ''}
          ${p.status ? `<span class="badge ${pal.badge}">${esc(p.status)}</span>` : ''}
+         ${planBrugOf(p) ? `<span class="badge u34">Brug ${esc(planBrugOf(p))}</span>` : ''}
         </div>`;
-    }).join('');
+    };
+    if (planGroupByEmp) {
+      const groups = new Map();
+      sorted.slice(0, 60).forEach(p => {
+        const name = planEmpName(p) || 'Niet toegewezen';
+        if (!groups.has(name)) groups.set(name, []);
+        groups.get(name).push(p);
+      });
+      listEl.innerHTML = [...groups.entries()].map(([name, items]) =>
+        `<div class="gp-plan-group">${esc(name)} (${items.length})</div>` +
+        items.map((p, i) => renderCard(p, i)).join('')
+      ).join('');
+    } else {
+      listEl.innerHTML = sorted.slice(0, 30).map(renderCard).join('');
+    }
   }
 }
 
-export async function openNewAfspraak(preDate) {
+// ── Drag & drop verplaatsen (HTML5, geen lib, CSP-safe) ──
+// Gedelegeerde listeners: chips hebben draggable + data-plan-id,
+// cellen data-plan-date/-hour. Klikken blijft werken (detail openen);
+// slepen verplaatst datum/starttijd via PUT /planning/{id}.
+let _dragPlanId = null;
+let _movingPlan = false;
+document.addEventListener('dragstart', (e) => {
+  const chip = e.target.closest?.('[data-plan-id]');
+  if (!chip) return;
+  _dragPlanId = chip.dataset.planId;
+  e.dataTransfer?.setData('text/plain', String(_dragPlanId));
+  if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+});
+document.addEventListener('dragover', (e) => {
+  const cell = e.target.closest?.('[data-plan-date]');
+  if (!cell || !_dragPlanId) return;
+  e.preventDefault();
+  cell.classList.add('gp-drag-over');
+});
+document.addEventListener('dragleave', (e) => {
+  e.target.closest?.('[data-plan-date]')?.classList.remove('gp-drag-over');
+});
+document.addEventListener('drop', async (e) => {
+  const cell = e.target.closest?.('[data-plan-date]');
+  document.querySelectorAll('.gp-drag-over').forEach(el => el.classList.remove('gp-drag-over'));
+  if (!cell || !_dragPlanId || _movingPlan) return;
+  e.preventDefault();
+  const id = _dragPlanId;
+  _dragPlanId = null;
+  const item = (DATA.planning || []).find(x => x.id == id);
+  if (!item) return;
+  const date = cell.dataset.planDate;
+  const hour = parseInt(cell.dataset.planHour, 10);
+  const start = String(hour).padStart(2, '0') + ':00';
+  // Duur behouden als start/eind bekend zijn.
+  let end;
+  if (item.start_time && item.end_time) {
+    const dur = (new Date('2000-01-01T' + item.end_time) - new Date('2000-01-01T' + item.start_time)) / 60000;
+    if (dur > 0) {
+      const endMin = hour * 60 + dur;
+      end = String(Math.floor(endMin / 60)).padStart(2, '0') + ':' + String(endMin % 60).padStart(2, '0');
+    }
+  }
+  const payload = { date, start_time: start, ...(end ? { end_time: end } : {}) };
+  _movingPlan = true;
+  try {
+    const r = await apiFetchRaw(`${API}/planning/${id}`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
+      const idx = (DATA.planning || []).findIndex(x => x.id == id);
+      if (idx >= 0) DATA.planning[idx] = { ...DATA.planning[idx], ...payload, ...(j.data || {}) };
+      renderPlanning();
+    } else {
+      alert('Verplaatsen mislukt: ' + apiErrorMessage(j, 'HTTP ' + r.status));
+      renderPlanning();
+    }
+  } catch (err) {
+    alert(networkErrorMessage(err));
+    renderPlanning();
+  } finally { _movingPlan = false; }
+});
+document.addEventListener('dragend', () => {
+  _dragPlanId = null;
+  document.querySelectorAll('.gp-drag-over').forEach(el => el.classList.remove('gp-drag-over'));
+});
+
+export async function openNewAfspraak(preDate, prefill) {
   const empSel = document.getElementById('nplan-emp');
   empSel.innerHTML = '<option value="">Laden\u2026</option>';
-  document.getElementById('nplan-title').value = '';
+  document.getElementById('nplan-title').value = prefill?.title || '';
   document.getElementById('nplan-datum').value = preDate || new Date().toISOString().slice(0,10);
   document.getElementById('nplan-start').value = '08:00';
   document.getElementById('nplan-eind').value  = '09:00';
   document.getElementById('nplan-color').value = '#3b82f6';
-  document.getElementById('nplan-desc').value  = '';
+  document.getElementById('nplan-desc').value  = prefill?.description || '';
   document.getElementById('nplan-err').style.display = 'none';
   document.getElementById('nplan-save-btn').disabled = false;
   document.getElementById('nplan-save-btn').textContent = 'Afspraak aanmaken';
@@ -244,8 +374,9 @@ export async function openPlanDetail(id) {
     <div class="u330">${esc(p.title||'Afspraak')}</div>
     <div class="u313">\ud83d\udcc5 ${dateStr}${timeStr ? ' \xb7 \ud83d\udd50 '+timeStr : ''}</div>
     <div class="u54">
-      <div><div class="lbl">Medewerker</div><div class="u3">${esc(p.employee_name||'\u2014')}</div></div>
+      <div><div class="lbl">Medewerker</div><div class="u3">${esc(planEmpName(p)||'\u2014')}</div></div>
       <div><div class="lbl">Status</div><div class="u3">${esc(p.status||'\u2014')}</div></div>
+      ${planBrugOf(p) ? `<div><div class="lbl">Brug</div><div class="u3">Brug ${esc(planBrugOf(p))}</div></div>` : ''}
       ${p.description ? `<div class="u1"><div class="lbl">Omschrijving</div><div class="u123">${esc(p.description)}</div></div>` : ''}
     </div>
     <div id="plan-edit-form" class="u264">
@@ -255,6 +386,11 @@ export async function openPlanDetail(id) {
         <div><label class="lbl">Datum</label><input class="inp" type="date" id="pe-datum" value="${esc(p.start_date||p.date||'')}"></div>
         <div><label class="lbl">Start</label><input class="inp" type="time" id="pe-start" value="${esc(String(p.start_time||'').slice(0,5))}"></div>
         <div><label class="lbl">Eind</label><input class="inp" type="time" id="pe-eind" value="${esc(String(p.end_time||'').slice(0,5))}"></div>
+        <div><label class="lbl" for="pe-emp">Monteur</label><select class="inp" id="pe-emp">
+          <option value="">— Niet toegewezen —</option>
+          ${(DATA.personeel||[]).map(e => `<option value="${e.id}" ${e.id == p.employee_id ? 'selected' : ''}>${esc([e.first_name, e.name || e.full_name].filter(Boolean).join(' '))}</option>`).join('')}
+        </select></div>
+        ${planBrugOf(p) ? `<div><label class="lbl" for="pe-brug">Brug</label><input class="inp" id="pe-brug" type="number" min="1" max="20" value="${esc(planBrugOf(p))}"></div>` : ''}
         <div class="u1"><label class="lbl">Omschrijving</label><textarea class="inp" id="pe-desc" rows="2">${esc(p.description||'')}</textarea></div>
       </div>
       <div id="pe-err" class="u97"></div>
@@ -289,6 +425,16 @@ export async function savePlanEdit(id) {
     end_time:   document.getElementById('pe-eind').value  || undefined,
     description: document.getElementById('pe-desc').value.trim() || undefined,
   };
+  const peEmp = document.getElementById('pe-emp')?.value;
+  if (peEmp) payload.employee_id = parseInt(peEmp, 10);
+  const peBrug = document.getElementById('pe-brug')?.value;
+  const cur = (DATA.planning || []).find(x => x.id == id);
+  if (peBrug && cur) {
+    // Alleen terugsturen onder de veldnaam die de backend zelf leverde.
+    const brugField = ['brug_nr', 'bridge_number', 'brug', 'lift_id', 'lift_number']
+      .find(f => cur[f] !== undefined && cur[f] !== null && cur[f] !== '');
+    if (brugField) payload[brugField] = parseInt(peBrug, 10);
+  }
   Object.keys(payload).forEach(k => payload[k] === undefined && delete payload[k]);
   btn.disabled = true; btn.textContent = 'Opslaan\u2026';
   try {
@@ -342,3 +488,6 @@ window.saveNewAfspraak = saveNewAfspraak;
 window.openPlanDetail = openPlanDetail;
 window.savePlanEdit = savePlanEdit;
 window.deletePlanItem = deletePlanItem;
+window.planFilterEmp = planFilterEmp;
+window.planFilterBrug = planFilterBrug;
+window.planGroupEmp = planGroupEmp;

@@ -249,3 +249,25 @@ window.avatarColor = avatarColor;
 window.isValidEmailAddress = isValidEmailAddress;
 window.woStatusLabel = woStatusLabel;
 window.csvCell = csvCell;
+
+// ── Belgische nummerplaat ──
+// Normalisatie voor vergelijking (alleen letters/cijfers, hoofdletters)
+// en weergave in Belgisch formaat 1-ABC-123. Onbekende formaten
+// (buitenlands, gepersonaliseerd) blijven ongewijzigd zichtbaar.
+export function plateKey(p) {
+  return String(p ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+export function formatPlateBE(p) {
+  const k = plateKey(p);
+  let m = k.match(/^(\d)([A-Z]{3})(\d{3})$/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = k.match(/^([A-Z]{3})(\d{3})$/);
+  if (m) return `${m[1]}-${m[2]}`;
+  m = k.match(/^(\d)([A-Z]{2})(\d{3})$/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = k.match(/^([A-Z]{2})(\d{3})$/);
+  if (m) return `${m[1]}-${m[2]}`;
+  return String(p ?? '').trim().toUpperCase();
+}
+window.plateKey = plateKey;
+window.formatPlateBE = formatPlateBE;
