@@ -115,7 +115,7 @@ export async function loadReportingKPIs() {
     // 3. Gemiddelde bruto-marge
     const m   = d.marge_gemiddeld;
     const elM = document.getElementById('kpi-marge-pct');
-    if (elM) elM.textContent = (m !== null && m !== undefined) ? m + '%' : '–';
+    if (elM) elM.textContent = (m !== null && m !== undefined) ? String(m).replace('.', ',') + '%' : '–';
     const margeBadge = document.getElementById('kpi-marge-badge');
     if (margeBadge && m !== null && m !== undefined) {
       margeBadge.textContent = 'Gem. marge: ' + String(m).replace('.', ',') + '%';
