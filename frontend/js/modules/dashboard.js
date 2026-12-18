@@ -35,31 +35,31 @@ export function renderDashboard() {
   // WO table in dashboard (last 8)
   const recent = [...allWO].sort((a,b) => new Date(b.created_at||0)-new Date(a.created_at||0)).slice(0,8);
   document.getElementById('dash-wo-tbody').innerHTML = recent.length ? recent.map(w => `
-    <tr data-action-click="show" data-args-click='["werkorders",null]' style="cursor:pointer">
-      <td style="font-weight:700;color:#c18e1f;font-size:12px">${esc(w.workorder_number)}</td>
-      <td style="font-weight:600">${esc(w.customer_name || w.customer_id || '—')}</td>
+    <tr data-action-click="show" data-args-click='["werkorders",null]' class="u27">
+      <td class="u343">${esc(w.workorder_number)}</td>
+      <td class="u12">${esc(w.customer_name || w.customer_id || '—')}</td>
       <td>${plateHTML(w.vehicle_info || w.license_plate)}</td>
       <td>${woStatusBadge(w.status)}</td>
-      <td style="color:#9a9a9a">${esc(w.monteur_name || '—')}</td>
-      <td style="color:#777;font-size:12px">${fmtDate(w.created_at)}</td>
-    </tr>`).join('') : '<tr><td colspan="6" style="text-align:center;color:#555;padding:20px">Geen werkorders gevonden</td></tr>';
+      <td class="u197">${esc(w.monteur_name || '—')}</td>
+      <td class="u196">${fmtDate(w.created_at)}</td>
+    </tr>`).join('') : '<tr><td colspan="6" class="u7">Geen werkorders gevonden</td></tr>';
 
   // Open invoices in dashboard (max 5)
   const dashFact = allFacturen.filter(f => ['concept','open','verstuurd','vervallen'].includes(f.payment_status)).slice(0,5);
   document.getElementById('dash-facturen-list').innerHTML = dashFact.length ? dashFact.map(f => {
     const daysOpen = f.due_date ? Math.round((new Date()-new Date(f.due_date))/86400000) : 0;
     const isOverdue = daysOpen > 0;
-    return `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #2e2e2e">
+    return `<div class="u239">
       <div>
-        <div style="font-weight:600;font-size:12px;color:#e8e0cc">${esc(f.customer_name || '—')}</div>
-        <div style="font-size:10px;color:#777">${esc(f.invoice_number)}</div>
+        <div class="u339">${esc(f.customer_name || '—')}</div>
+        <div class="u55">${esc(f.invoice_number)}</div>
       </div>
-      <div style="text-align:right">
-        <div style="font-weight:700;font-size:13px;color:${isOverdue?'#991b1b':'#78350f'}">${fmtEur(f.total_amount||f.total)}</div>
-        <div style="font-size:10px;color:#555">${isOverdue ? daysOpen+' dg te laat' : 'open'}</div>
+      <div class="u31">
+        <div class="${isOverdue ? 'u528' : 'u527'}">${fmtEur(f.total_amount||f.total)}</div>
+        <div class="u271">${isOverdue ? daysOpen+' dg te laat' : 'open'}</div>
       </div>
     </div>`;
-  }).join('') : '<div style="color:#555;font-size:12px;text-align:center;padding:14px">Geen openstaande facturen</div>';
+  }).join('') : '<div class="u188">Geen openstaande facturen</div>';
 }
 
 export async function loadReportingKPIs() {

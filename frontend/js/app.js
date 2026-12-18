@@ -19,7 +19,7 @@ import {
   woStatusBadge, invStatusBadge,
   initials, avatarColor, isValidEmailAddress,
   WO_COLS, WO_STATUSES, WO_STATUS_SEQUENCE,
-  woStatusLevel, WO_STATUS_COLORS,
+  woStatusLevel, WO_STATUS_SELECT_CLASS,
 } from './utils.js';
 
 // ── Domain modules ──

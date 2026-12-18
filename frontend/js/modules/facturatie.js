@@ -16,19 +16,19 @@ export function renderFacturen(list) {
   document.getElementById('fact-subtitle').textContent = `${fact.length} ${fact.length === 1 ? 'factuur' : 'facturen'} \xb7 Open: ${fmtEur(openTotal)}`;
 
   document.getElementById('fact-tbody').innerHTML = fact.length ? fact.map(f => `
-    <tr style="cursor:pointer" data-action-click="openFactuurDetail" data-args-click='[${f.id}]'>
-      <td style="font-weight:700;color:#c18e1f">${esc(f.invoice_number)}</td>
-      <td style="font-weight:500">${esc(f.customer_name || f.customer_id || '\u2014')}</td>
-      <td style="font-size:12px;color:#777">${fmtDate(f.issue_date)}</td>
-      <td style="font-size:12px">${fmtDate(f.due_date)}</td>
-      <td style="font-weight:600">${fmtEur(f.subtotal)}</td>
-      <td style="font-weight:700">${fmtEur(f.total_amount||f.total)}</td>
+    <tr class="u27" data-action-click="openFactuurDetail" data-args-click='[${f.id}]'>
+      <td class="u29">${esc(f.invoice_number)}</td>
+      <td class="u28">${esc(f.customer_name || f.customer_id || '\u2014')}</td>
+      <td class="u8">${fmtDate(f.issue_date)}</td>
+      <td class="u4">${fmtDate(f.due_date)}</td>
+      <td class="u12">${fmtEur(f.subtotal)}</td>
+      <td class="u129">${fmtEur(f.total_amount||f.total)}</td>
       <td>${invStatusBadge(f.payment_status)}</td>
-      <td style="display:flex;gap:4px">
-        <button class="btn-g" style="font-size:11px;padding:4px 8px" data-action-click="downloadFactuurPdf" data-args-click='[${f.id},{"$event":1}]'>PDF</button>
-        <button class="btn-g" style="font-size:11px;padding:4px 8px;background:#e0f2fe;color:#0369a1" data-action-click="sendFactuurEmail" data-args-click='[${f.id},{"$event":1}]' title="Stuur factuur per e-mail">E-mail</button>
+      <td class="u102">
+        <button class="btn-g u58" data-action-click="downloadFactuurPdf" data-args-click='[${f.id},{"$event":1}]'>PDF</button>
+        <button class="btn-g u299" data-action-click="sendFactuurEmail" data-args-click='[${f.id},{"$event":1}]' title="Stuur factuur per e-mail">E-mail</button>
       </td>
-    </tr>`).join('') : '<tr><td colspan="8" style="text-align:center;color:#555;padding:20px">Geen facturen</td></tr>';
+    </tr>`).join('') : '<tr><td colspan="8" class="u7">Geen facturen</td></tr>';
 }
 
 export function filterFacturen(s) {
@@ -39,7 +39,7 @@ export async function openFactuurDetail(id) {
   if (!id) return;
   const mo  = document.getElementById('mo-fact-detail');
   const fdEl = document.getElementById('fd-content');
-  fdEl.innerHTML = '<div style="text-align:center;padding:40px"><div class="spin" style="margin:0 auto 10px"></div>Laden\u2026</div>';
+  fdEl.innerHTML = '<div class="u42"><div class="spin u30"></div>Laden\u2026</div>';
   mo.classList.remove('hidden');
   try {
     const [fr, lr] = await Promise.all([
@@ -50,7 +50,7 @@ export async function openFactuurDetail(id) {
     const lj = await lr.json();
     const f = fj.data || fj.invoice || fj;
     const lines = lj.data?.items || lj.data || lj.items || (Array.isArray(lj) ? lj : []);
-    if (!f || !f.id) { fdEl.innerHTML = '<div style="color:#ef4444;padding:20px">Factuur niet gevonden.</div>'; return; }
+    if (!f || !f.id) { fdEl.innerHTML = '<div class="u70">Factuur niet gevonden.</div>'; return; }
 
     const idx = allFacturen.findIndex(x => x.id == id);
     if (idx >= 0) allFacturen[idx] = {...allFacturen[idx], ...f};
@@ -61,55 +61,55 @@ export async function openFactuurDetail(id) {
     const ps  = f.payment_status || 'concept';
 
     const statusBtns = [
-      {s:'betaald',      label:'\u2713 Betaald',      col:'#16a34a', bg:'#f0fdf4'},
-      {s:'deels_betaald', label:'\xbd Gedeeltelijk',   col:'#b45309', bg:'#fffbeb'},
-      {s:'verstuurd',    label:'Verstuurd',     col:'#1d4ed8', bg:'#eff6ff'},
-      {s:'vervallen',    label:'\u26a0 Vervallen',     col:'#dc2626', bg:'#fef2f2'},
-    ].map(x => `<button data-action-click="updateFactuurStatus" data-args-click='[${f.id},"${x.s}"]' style="font-size:11px;padding:4px 10px;border-radius:6px;border:1px solid ${x.col}33;background:${ps===x.s?x.bg:'transparent'};color:${x.col};cursor:pointer;font-weight:${ps===x.s?700:400}">${x.label}</button>`).join('');
+      {s:'betaald',      label:'\u2713 Betaald',    clsOn:'u513', clsOff:'u514'},
+      {s:'deels_betaald', label:'\xbd Gedeeltelijk', clsOn:'u517', clsOff:'u518'},
+      {s:'verstuurd',    label:'Verstuurd',   clsOn:'u515', clsOff:'u516'},
+      {s:'vervallen',    label:'\u26a0 Vervallen',   clsOn:'u519', clsOff:'u520'},
+    ].map(x => `<button data-action-click="updateFactuurStatus" data-args-click='[${f.id},"${x.s}"]' class="${ps===x.s ? x.clsOn : x.clsOff}">${x.label}</button>`).join('');
 
     fdEl.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px;padding-right:30px">
+      <div class="u106">
         <div>
-          <div style="font-size:20px;font-weight:800;color:#e8e0cc">${esc(f.invoice_number||'Factuur #'+id)}</div>
-          <div style="font-size:13px;color:#9a9a9a;margin-top:4px">${esc(f.customer_name||'\u2014')}</div>
+          <div class="u59">${esc(f.invoice_number||'Factuur #'+id)}</div>
+          <div class="u126">${esc(f.customer_name||'\u2014')}</div>
         </div>
         <div>${invStatusBadge(ps)}</div>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px">
-        <div class="card" style="padding:10px;text-align:center"><div style="font-size:10px;color:#777;text-transform:uppercase">Factuurdatum</div><div style="font-weight:700;margin-top:3px;font-size:13px">${fmtDate(f.issue_date)}</div></div>
-        <div class="card" style="padding:10px;text-align:center"><div style="font-size:10px;color:#777;text-transform:uppercase">Vervaldatum</div><div style="font-weight:700;margin-top:3px;font-size:13px">${fmtDate(f.due_date)}</div></div>
-        <div class="card" style="padding:10px;text-align:center"><div style="font-size:10px;color:#777;text-transform:uppercase">Betaald op</div><div style="font-weight:700;margin-top:3px;font-size:13px">${fmtDate(f.paid_date)||'\u2014'}</div></div>
-        <div class="card" style="padding:10px;text-align:center"><div style="font-size:10px;color:#777;text-transform:uppercase">Type</div><div style="font-weight:700;margin-top:3px;text-transform:capitalize">${esc(f.type||'factuur')}</div></div>
+      <div class="u73">
+        <div class="card u17"><div class="u11">Factuurdatum</div><div class="u62">${fmtDate(f.issue_date)}</div></div>
+        <div class="card u17"><div class="u11">Vervaldatum</div><div class="u62">${fmtDate(f.due_date)}</div></div>
+        <div class="card u17"><div class="u11">Betaald op</div><div class="u62">${fmtDate(f.paid_date)||'\u2014'}</div></div>
+        <div class="card u17"><div class="u11">Type</div><div class="u130">${esc(f.type||'factuur')}</div></div>
       </div>
-      <table class="tbl" style="margin-bottom:16px">
-        <thead><tr><th>Omschrijving</th><th style="text-align:right">Qty</th><th style="text-align:right">Prijs</th><th style="text-align:right">BTW%</th><th style="text-align:right">Totaal</th></tr></thead>
+      <table class="tbl u87">
+        <thead><tr><th>Omschrijving</th><th class="u31">Qty</th><th class="u31">Prijs</th><th class="u31">BTW%</th><th class="u31">Totaal</th></tr></thead>
         <tbody>${lines.length ? lines.map(l => `
           <tr>
             <td>${esc(l.description||'\u2014')}</td>
-            <td style="text-align:right">${parseFloat(l.quantity||1).toFixed(2)}</td>
-            <td style="text-align:right">${fmtEur(l.unit_price)}</td>
-            <td style="text-align:right;color:#777">${parseFloat(l.vat_percentage ?? 21).toFixed(0)}%</td>
-            <td style="text-align:right;font-weight:600">${fmtEur(l.total)}</td>
-          </tr>`).join('') : '<tr><td colspan="5" style="text-align:center;color:#555;padding:16px">Geen factuurlijnen</td></tr>'}
+            <td class="u31">${parseFloat(l.quantity||1).toFixed(2)}</td>
+            <td class="u31">${fmtEur(l.unit_price)}</td>
+            <td class="u413">${parseFloat(l.vat_percentage ?? 21).toFixed(0)}%</td>
+            <td class="u416">${fmtEur(l.total)}</td>
+          </tr>`).join('') : '<tr><td colspan="5" class="u405">Geen factuurlijnen</td></tr>'}
         </tbody>
         <tfoot>
-          <tr><td colspan="4" style="text-align:right;font-size:12px;color:#777;padding:5px 10px">Subtotaal</td><td style="text-align:right;padding:5px 10px">${fmtEur(sub)}</td></tr>
-          <tr><td colspan="4" style="text-align:right;font-size:12px;color:#777;padding:5px 10px">BTW</td><td style="text-align:right;padding:5px 10px">${fmtEur(vat)}</td></tr>
-          <tr><td colspan="4" style="text-align:right;font-weight:800;padding:6px 10px">Totaal</td><td style="text-align:right;font-weight:800;font-size:16px;color:#c18e1f;padding:6px 10px">${fmtEur(tot)}</td></tr>
+          <tr><td colspan="4" class="u145">Subtotaal</td><td class="u147">${fmtEur(sub)}</td></tr>
+          <tr><td colspan="4" class="u145">BTW</td><td class="u147">${fmtEur(vat)}</td></tr>
+          <tr><td colspan="4" class="u419">Totaal</td><td class="u418">${fmtEur(tot)}</td></tr>
         </tfoot>
       </table>
-      ${f.notes ? `<div class="card" style="padding:10px 12px;margin-bottom:14px;font-size:12px;color:#aaa">${esc(f.notes)}</div>` : ''}
-      <div style="margin-bottom:16px">
-        <div style="font-size:11px;color:#777;margin-bottom:6px;text-transform:uppercase">Betaalstatus wijzigen</div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">${statusBtns}</div>
+      ${f.notes ? `<div class="card u375">${esc(f.notes)}</div>` : ''}
+      <div class="u87">
+        <div class="u288">Betaalstatus wijzigen</div>
+        <div class="u103">${statusBtns}</div>
       </div>
-      <div style="display:flex;gap:8px;justify-content:flex-end">
+      <div class="u23">
         <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-fact-detail"]'>Sluiten</button>
-        <button class="btn-g" style="background:#e0f2fe;color:#0369a1" data-action-click="sendFactuurEmail" data-args-click='[${f.id},{"$event":1}]'>E-mail versturen</button>
+        <button class="btn-g u177" data-action-click="sendFactuurEmail" data-args-click='[${f.id},{"$event":1}]'>E-mail versturen</button>
         <button class="btn-p" data-action-click="downloadFactuurPdf" data-args-click='[${f.id},{"$event":1}]'>PDF downloaden</button>
       </div>`;
   } catch(e) {
-    document.getElementById('fd-content').innerHTML = `<div style="color:#ef4444;padding:20px">Fout: ${e.message}</div>`;
+    document.getElementById('fd-content').innerHTML = `<div class="u70">Fout: ${e.message}</div>`;
   }
 }
 

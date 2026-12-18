@@ -35,10 +35,10 @@ export async function addLaborLine(workorderId, durationH, employeeName) {
 }
 
 const BRUG_STATUSES = [
-  {code:'IN_PROGRESS',      label:'Aan het werk',     color:'#16a34a'},
-  {code:'WAITING_PARTS',    label:'Wacht onderdelen', color:'#dc2626'},
-  {code:'WAITING_APPROVAL', label:'Wacht goedkeuring',color:'#d97706'},
-  {code:'COMPLETED',        label:'Klaar',            color:'#0f766e'},
+  {code:'IN_PROGRESS',      label:'Aan het werk',     clsOn:'u446', clsOff:'u445'},
+  {code:'WAITING_PARTS',    label:'Wacht onderdelen', clsOn:'u467', clsOff:'u466'},
+  {code:'WAITING_APPROVAL', label:'Wacht goedkeuring',clsOn:'u461', clsOff:'u460'},
+  {code:'COMPLETED',        label:'Klaar',            clsOn:'u442', clsOff:'u441'},
 ];
 
 let brugNr = 0;
@@ -70,7 +70,7 @@ export function brugGoS0() {
   const n = getNrBruggen();
   const grid = document.getElementById('brug-nr-grid');
   grid.innerHTML = Array.from({length: n}, (_,i) => i+1).map(nr => `
-    <button data-action-click="brugSelectBrug" data-args-click='[${nr}]' style="background:#1a1a1e;border:2px solid #c18e1f44;border-radius:20px;padding:50px 60px;font-size:52px;font-weight:900;color:#D4AF37;cursor:pointer;transition:all .15s;min-width:180px" data-action-mouseover="__hoverStyle" data-args-mouseover='["#25251a","#D4AF37"]' data-action-mouseout="__hoverStyle" data-args-mouseout='["#1a1a1e","#c18e1f44"]'>
+    <button data-action-click="brugSelectBrug" data-args-click='[${nr}]' class="u156" data-action-mouseover="__hoverStyle" data-args-mouseover='["#25251a","#D4AF37"]' data-action-mouseout="__hoverStyle" data-args-mouseout='["#1a1a1e","#c18e1f44"]'>
       &#128296; ${nr}
     </button>`).join('');
   document.getElementById('brug-s0').style.display = 'flex';
@@ -87,15 +87,15 @@ export function brugGoS1() {
   const badge = document.getElementById('brug-nr-badge');
   const backBtn = document.getElementById('brug-back-to-s0');
   if (brugNr > 0 && getNrBruggen() > 1) {
-    badge.textContent = 'Brug ' + brugNr; badge.style.display = '';
-    backBtn.style.display = '';
+    badge.textContent = 'Brug ' + brugNr; badge.style.display = 'block';
+    backBtn.style.display = 'inline-block';
   } else { badge.style.display = 'none'; backBtn.style.display = 'none'; }
   const grid = document.getElementById('brug-emp-grid');
   const emps = DATA.personeel || [];
   grid.innerHTML = emps.length ? emps.map(p => {
     const nm = p.name || [p.first_name, p.last_name].filter(Boolean).join(' ') || '#'+p.id;
-    return `<button data-action-click="brugSelectEmp" data-args-click='[${p.id}]' style="background:#1a1a1e;border:2px solid #3a3a3e;border-radius:14px;padding:30px 20px;font-size:22px;font-weight:800;color:#e8e0cc;cursor:pointer;transition:all .15s;width:100%" data-action-mouseover="__hoverStyle" data-args-mouseover='["#25251a","#D4AF37"]' data-action-mouseout="__hoverStyle" data-args-mouseout='["#1a1a1e","#3a3a3e"]'>${esc(nm)}</button>`;
-  }).join('') : '<div style="color:#555;font-size:16px;padding:40px;text-align:center">Geen medewerkers gevonden &mdash; herlaad de pagina</div>';
+    return `<button data-action-click="brugSelectEmp" data-args-click='[${p.id}]' class="u155" data-action-mouseover="__hoverStyle" data-args-mouseover='["#25251a","#D4AF37"]' data-action-mouseout="__hoverStyle" data-args-mouseout='["#1a1a1e","#3a3a3e"]'>${esc(nm)}</button>`;
+  }).join('') : '<div class="u191">Geen medewerkers gevonden &mdash; herlaad de pagina</div>';
   document.getElementById('brug-s0').style.display = 'none';
   document.getElementById('brug-s1').style.display = 'flex';
   document.getElementById('brug-s2').style.display = 'none';
@@ -111,8 +111,10 @@ export function brugSelectEmp(id, name) {
 }
 
 export function brugGoS2() {
+  // Expliciet 'block'/'inline-block' i.p.v. display='': de initiële
+  // display:none zit in een utility class en '' wist alleen inline style.
   document.getElementById('brug-s1').style.display = 'none';
-  document.getElementById('brug-s2').style.display = '';
+  document.getElementById('brug-s2').style.display = 'block';
   document.getElementById('brug-s3').style.display = 'none';
   document.getElementById('brug-wo-search').value = '';
   brugRenderWOList('');
@@ -134,18 +136,18 @@ export function brugRenderWOList(q) {
   ) : list;
   const el = document.getElementById('brug-wo-list');
   el.innerHTML = filtered.length ? filtered.slice(0,40).map(w => {
-    const ws = WO_STATUSES.find(s=>s.code===w.status)||{label:w.status||'\u2014',color:'#555'};
-    return `<button data-action-click="brugSelectWO" data-args-click='[${w.id}]' style="background:#1a1a1e;border:2px solid #2a2a2e;border-radius:12px;padding:18px 20px;text-align:left;cursor:pointer;width:100%;transition:border-color .15s" data-action-mouseover="__hoverStyle" data-args-mouseover='[null,"#D4AF37"]' data-action-mouseout="__hoverStyle" data-args-mouseout='[null,"#2a2a2e"]'>
-      <div style="display:flex;align-items:center;gap:16px">
-        <div style="background:#c18e1f;color:#111;font-weight:900;font-size:16px;padding:8px 14px;border-radius:8px;letter-spacing:1.5px;flex-shrink:0">${esc(w.license_plate||'\u2014')}</div>
-        <div style="flex:1;min-width:0">
-          <div style="font-size:18px;font-weight:700;color:#e8e0cc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(w.customer_name||'\u2014')}</div>
-          <div style="font-size:13px;color:#888;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(w.workorder_number||'#'+w.id)} &middot; ${esc((w.description||'').slice(0,60))}</div>
+    const ws = WO_STATUSES.find(s=>s.code===w.status)||{label:w.status||'\u2014',cls:'u508'};
+    return `<button data-action-click="brugSelectWO" data-args-click='[${w.id}]' class="u154" data-action-mouseover="__hoverStyle" data-args-mouseover='[null,"#D4AF37"]' data-action-mouseout="__hoverStyle" data-args-mouseout='[null,"#2a2a2e"]'>
+      <div class="u213">
+        <div class="u173">${esc(w.license_plate||'\u2014')}</div>
+        <div class="u74">
+          <div class="u324">${esc(w.customer_name||'\u2014')}</div>
+          <div class="u315">${esc(w.workorder_number||'#'+w.id)} &middot; ${esc((w.description||'').slice(0,60))}</div>
         </div>
-        <div style="background:${ws.color}22;color:${ws.color};border:1px solid ${ws.color}55;border-radius:8px;padding:5px 12px;font-size:13px;font-weight:700;flex-shrink:0">${ws.label}</div>
+        <div class="${ws.cls || 'u504'}">${ws.label}</div>
       </div>
     </button>`;
-  }).join('') : '<div style="color:#555;padding:40px;text-align:center;font-size:16px">Geen werkorders gevonden</div>';
+  }).join('') : '<div class="u194">Geen werkorders gevonden</div>';
 }
 
 export function brugSelectWO(id) {
@@ -153,26 +155,26 @@ export function brugSelectWO(id) {
   if (!brugWO) return;
   document.getElementById('brug-s1').style.display = 'none';
   document.getElementById('brug-s2').style.display = 'none';
-  document.getElementById('brug-s3').style.display = '';
+  document.getElementById('brug-s3').style.display = 'block';
   brugRenderS3();
 }
 
 export function brugRenderS3() {
   if (!brugWO) return;
   const w = brugWO;
-  const ws = WO_STATUSES.find(s=>s.code===w.status)||{label:w.status||'\u2014',color:'#888'};
+  const ws = WO_STATUSES.find(s=>s.code===w.status)||{label:w.status||'\u2014',cls:'u509'};
   document.getElementById('brug-wo-banner').innerHTML = `
-    <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
-      <div style="background:#c18e1f;color:#111;font-weight:900;font-size:20px;padding:8px 16px;border-radius:10px;letter-spacing:2px">${esc(w.license_plate||'\u2014')}</div>
-      <div style="flex:1;min-width:0">
-        <div style="font-size:20px;font-weight:700;color:#e8e0cc">${esc(w.customer_name||'\u2014')}</div>
-        <div style="font-size:13px;color:#888">${esc(w.workorder_number||'#'+w.id)} &middot; ${esc((w.description||'').slice(0,80))}</div>
+    <div class="u214">
+      <div class="u174">${esc(w.license_plate||'\u2014')}</div>
+      <div class="u74">
+        <div class="u327">${esc(w.customer_name||'\u2014')}</div>
+        <div class="u314">${esc(w.workorder_number||'#'+w.id)} &middot; ${esc((w.description||'').slice(0,80))}</div>
       </div>
-      <div id="brug-status-badge" style="background:${ws.color}22;color:${ws.color};border:1px solid ${ws.color}55;border-radius:8px;padding:6px 14px;font-size:14px;font-weight:700">${ws.label}</div>
+      <div id="brug-status-badge" class="${ws.cls || 'u505'}">${ws.label}</div>
     </div>`;
   document.getElementById('brug-emp-info').textContent = brugEmpName;
   const s3badge = document.getElementById('brug-s3-brugnr');
-  if (brugNr > 0 && getNrBruggen() > 1) { s3badge.textContent = 'Brug ' + brugNr; s3badge.style.display = ''; }
+  if (brugNr > 0 && getNrBruggen() > 1) { s3badge.textContent = 'Brug ' + brugNr; s3badge.style.display = 'block'; }
   else { s3badge.style.display = 'none'; }
   brugRefreshStatusGrid();
   document.getElementById('brug-err').style.display = 'none';
@@ -183,7 +185,7 @@ export function brugRefreshStatusGrid() {
   const grid = document.getElementById('brug-status-grid');
   grid.innerHTML = BRUG_STATUSES.map(s => {
     const isActive = brugWO.status === s.code;
-    return `<button class="brug-status-btn" data-code="${s.code}" data-action-click="brugChangeStatus" data-args-click='["${s.code}"]' style="background:${s.color}${isActive?'33':'1a'};border:2px solid ${s.color}${isActive?'':55};color:${s.color};border-radius:12px;padding:18px 12px;font-size:16px;font-weight:700;cursor:pointer;transition:all .15s;opacity:${isActive?'1':'0.75'}">${s.label}</button>`;
+    return `<button data-code="${s.code}" data-action-click="brugChangeStatus" data-args-click='["${s.code}"]' class="brug-status-btn ${isActive ? s.clsOn : s.clsOff}">${s.label}</button>`;
   }).join('');
 }
 
@@ -223,7 +225,7 @@ export function brugStart() {
     document.getElementById('brug-clock-status').textContent = 'Actief \u25cf';
     document.getElementById('brug-clock-status').style.color = '#16a34a';
     document.getElementById('brug-btn-start').style.display = 'none';
-    document.getElementById('brug-btn-pause').style.display = '';
+    document.getElementById('brug-btn-pause').style.display = 'inline-block';
     brugUpdatePauseInfo();
     return;
   }
@@ -236,8 +238,8 @@ export function brugStart() {
   document.getElementById('brug-clock-status').textContent = 'Actief \u25cf';
   document.getElementById('brug-clock-status').style.color = '#16a34a';
   document.getElementById('brug-btn-start').style.display = 'none';
-  document.getElementById('brug-btn-pause').style.display = '';
-  document.getElementById('brug-btn-stop').style.display = '';
+  document.getElementById('brug-btn-pause').style.display = 'inline-block';
+  document.getElementById('brug-btn-stop').style.display = 'inline-block';
   document.getElementById('brug-pause-info').textContent = '';
 }
 
@@ -252,7 +254,7 @@ export function brugPause() {
   const startBtn = document.getElementById('brug-btn-start');
   startBtn.textContent = '\u25b6 Hervatten';
   startBtn.style.background = '#1d4ed8';
-  startBtn.style.display = '';
+  startBtn.style.display = 'inline-block';
   document.getElementById('brug-btn-pause').style.display = 'none';
 }
 
@@ -332,7 +334,7 @@ export function brugReset() {
   const startBtn = document.getElementById('brug-btn-start');
   startBtn.textContent = '\u25b6 Start';
   startBtn.style.background = '#16a34a';
-  startBtn.style.display = '';
+  startBtn.style.display = 'inline-block';
   document.getElementById('brug-btn-pause').style.display = 'none';
   const sBtn = document.getElementById('brug-btn-stop');
   sBtn.style.display = 'none'; sBtn.disabled = false; sBtn.textContent = '\u23f9 Opslaan';

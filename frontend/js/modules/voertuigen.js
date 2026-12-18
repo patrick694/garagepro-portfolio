@@ -18,7 +18,7 @@ export function renderVoertuigen(list) {
   const tbody = document.getElementById('vt-tbody');
   if (!tbody) return;
   if (!vts.length) {
-    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#555;padding:20px">Geen voertuigen gevonden</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="8" class="u7">Geen voertuigen gevonden</td></tr>';
     return;
   }
   const now = new Date();
@@ -27,22 +27,22 @@ export function renderVoertuigen(list) {
     const kd = v.keurings_datum ? new Date(v.keurings_datum) : null;
     const expired = kd && kd < now;
     const soon = kd && !expired && (kd - now) < 60 * 86400e3;
-    const keurCell = !kd ? '<span style="color:#555;font-size:11px">\u2014</span>'
-      : expired ? `<span class="badge" style="background:#fee2e2;color:#b91c1c">\u26a0\ufe0f ${fmtDate(v.keurings_datum)}</span>`
-      : soon    ? `<span class="badge" style="background:#fef3c7;color:#92400e">\ud83d\udd50 ${fmtDate(v.keurings_datum)}</span>`
-                : `<span style="font-size:12px;color:#777">${fmtDate(v.keurings_datum)}</span>`;
+    const keurCell = !kd ? '<span class="u186">\u2014</span>'
+      : expired ? `<span class="badge u179">\u26a0\ufe0f ${fmtDate(v.keurings_datum)}</span>`
+      : soon    ? `<span class="badge u68">\ud83d\udd50 ${fmtDate(v.keurings_datum)}</span>`
+                : `<span class="u8">${fmtDate(v.keurings_datum)}</span>`;
     const klantCell = klant
-      ? `<span style="font-weight:500">${esc(klant.name)}</span>`
-      : (v.customer_id ? `<span style="color:#555">#${v.customer_id}</span>` : '\u2014');
-    return `<tr style="cursor:pointer" data-action-click="vtOpenDetail" data-args-click='[${v.id}]'>
+      ? `<span class="u28">${esc(klant.name)}</span>`
+      : (v.customer_id ? `<span class="u94">#${v.customer_id}</span>` : '\u2014');
+    return `<tr class="u27" data-action-click="vtOpenDetail" data-args-click='[${v.id}]'>
       <td>${plateHTML(v.license_plate)}</td>
-      <td style="font-weight:600">${esc(v.make||'\u2014')} ${esc(v.model||'')}</td>
-      <td style="color:#9a9a9a;font-size:12px">${v.year||'\u2014'}</td>
-      <td style="font-size:12px;text-transform:capitalize">${esc(v.fuel_type||'\u2014')}</td>
-      <td style="font-size:12px">${v.mileage ? parseInt(v.mileage).toLocaleString()+' km' : '\u2014'}</td>
+      <td class="u12">${esc(v.make||'\u2014')} ${esc(v.model||'')}</td>
+      <td class="u96">${v.year||'\u2014'}</td>
+      <td class="u125">${esc(v.fuel_type||'\u2014')}</td>
+      <td class="u4">${v.mileage ? parseInt(v.mileage).toLocaleString()+' km' : '\u2014'}</td>
       <td>${klantCell}</td>
       <td>${keurCell}</td>
-      <td data-action-click="__stop" data-args-click='[{"$event":1}]'><button class="btn-p" style="font-size:11px;padding:3px 8px" data-action-click="openNewWO" data-args-click='[${v.id}]'>+ WO</button></td>
+      <td data-action-click="__stop" data-args-click='[{"$event":1}]'><button class="btn-p u78" data-action-click="openNewWO" data-args-click='[${v.id}]'>+ WO</button></td>
     </tr>`;
   }).join('');
 }
@@ -147,33 +147,33 @@ export function vtOpenDetail(vid) {
   const klant = allKlanten.find(k => k.id == v.customer_id);
   const woList = allWO.filter(w => w.vehicle_id == vid);
   document.getElementById('mo-wo-content').innerHTML = `
-    <button data-action-click="closeModal" data-args-click='["mo-wo"]' style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">\u2715</button>
-    <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px">
-      <span style="font-size:40px">\ud83d\ude97</span>
+    <button data-action-click="closeModal" data-args-click='["mo-wo"]' class="u10">\u2715</button>
+    <div class="u215">
+      <span class="u335">\ud83d\ude97</span>
       <div>
-        <div style="margin-bottom:4px">${plateHTML(v.license_plate)}</div>
-        <div style="font-size:17px;font-weight:700;color:#c18e1f">${esc(v.make||'')} ${esc(v.model||'')}${v.year?' ('+v.year+')':''}</div>
-        ${klant ? `<div style="font-size:12px;color:#9a9a9a;margin-top:3px">Klant: <a href="#" data-action-click="__seq" data-args-click='[[["closeModal","mo-wo"],["showKlant",${klant.id}],["show","klanten",null]]]' style="color:#c18e1f">${esc(klant.name)}</a></div>` : ''}
+        <div class="u359">${plateHTML(v.license_plate)}</div>
+        <div class="u323">${esc(v.make||'')} ${esc(v.model||'')}${v.year?' ('+v.year+')':''}</div>
+        ${klant ? `<div class="u302">Klant: <a href="#" data-action-click="__seq" data-args-click='[[["closeModal","mo-wo"],["showKlant",${klant.id}],["show","klanten",null]]]' class="u200">${esc(klant.name)}</a></div>` : ''}
       </div>
     </div>
-    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px">
-      <div class="card" style="padding:10px;text-align:center"><div style="font-size:10px;color:#777;text-transform:uppercase">Brandstof</div><div style="font-weight:700;margin-top:3px;text-transform:capitalize">${esc(v.fuel_type||'\u2014')}</div></div>
-      <div class="card" style="padding:10px;text-align:center"><div style="font-size:10px;color:#777;text-transform:uppercase">Km-stand</div><div style="font-weight:700;margin-top:3px">${v.mileage ? parseInt(v.mileage).toLocaleString() : '\u2014'}</div></div>
-      <div class="card" style="padding:10px;text-align:center"><div style="font-size:10px;color:#777;text-transform:uppercase">Keuring</div><div style="font-weight:700;margin-top:3px;font-size:13px">${fmtDate(v.keurings_datum)}</div></div>
-      <div class="card" style="padding:10px;text-align:center"><div style="font-size:10px;color:#777;text-transform:uppercase">Werkorders</div><div style="font-weight:700;margin-top:3px">${woList.length}</div></div>
+    <div class="u73">
+      <div class="card u17"><div class="u11">Brandstof</div><div class="u130">${esc(v.fuel_type||'\u2014')}</div></div>
+      <div class="card u17"><div class="u11">Km-stand</div><div class="u86">${v.mileage ? parseInt(v.mileage).toLocaleString() : '\u2014'}</div></div>
+      <div class="card u17"><div class="u11">Keuring</div><div class="u62">${fmtDate(v.keurings_datum)}</div></div>
+      <div class="card u17"><div class="u11">Werkorders</div><div class="u86">${woList.length}</div></div>
     </div>
-    ${v.vin ? `<div style="font-size:11px;color:#555;margin-bottom:12px">VIN: ${esc(v.vin)}</div>` : ''}
-    <div class="sec" style="font-size:13px;margin-bottom:8px">Werkorders voor dit voertuig</div>
+    ${v.vin ? `<div class="u283">VIN: ${esc(v.vin)}</div>` : ''}
+    <div class="sec u81">Werkorders voor dit voertuig</div>
     ${woList.length ? `<table class="tbl"><thead><tr><th>WO#</th><th>Status</th><th>Omschrijving</th><th>Datum</th><th>Kostprijs</th></tr></thead><tbody>
-      ${woList.map(w => `<tr style="cursor:pointer" data-action-click="__seq" data-args-click='[[["closeModal","mo-wo"],["openWO",${w.id}]]]'>
-        <td style="font-weight:700;color:#c18e1f">${esc(w.workorder_number||'#'+w.id)}</td>
+      ${woList.map(w => `<tr class="u27" data-action-click="__seq" data-args-click='[[["closeModal","mo-wo"],["openWO",${w.id}]]]'>
+        <td class="u29">${esc(w.workorder_number||'#'+w.id)}</td>
         <td>${woStatusBadge(w.status)}</td>
-        <td style="font-size:12px">${esc((w.description||'\u2014').substring(0,40))}</td>
-        <td style="font-size:12px;color:#777">${fmtDate(w.created_at)}</td>
-        <td style="font-weight:600">${fmtEur(w.total_cost||w.actual_cost)}</td>
+        <td class="u4">${esc((w.description||'\u2014').substring(0,40))}</td>
+        <td class="u8">${fmtDate(w.created_at)}</td>
+        <td class="u12">${fmtEur(w.total_cost||w.actual_cost)}</td>
       </tr>`).join('')}
-    </tbody></table>` : '<div style="color:#555;font-size:13px;padding:10px 0">Geen werkorders voor dit voertuig.</div>'}
-    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+    </tbody></table>` : '<div class="u189">Geen werkorders voor dit voertuig.</div>'}
+    <div class="u104">
       <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-wo"]'>Sluiten</button>
       <button class="btn-p" data-action-click="__seq" data-args-click='[[["closeModal","mo-wo"],["openNewWO",${v.id}]]]'>+ Nieuw werkorder</button>
     </div>`;

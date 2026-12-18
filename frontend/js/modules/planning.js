@@ -52,35 +52,37 @@ export function renderPlanning() {
   document.getElementById('planning-subtitle').textContent =
     `Week ${weekNr} \xb7 ${days[0].getDate()}\u2013${friday.getDate()} ${nlMonths[friday.getMonth()]} ${friday.getFullYear()} \xb7 ${weekItems.length} afspraken`;
 
+  // Utility classes per kleurpalet (chip in kalender, kaart + badge in
+  // lijst); bl blijft voor de hover-rand via __hoverStyle.
   const palettes = [
-    {bg:'#dcfce7',bl:'#16a34a',fg:'#14532d'},
-    {bg:'#ede9fe',bl:'#7c3aed',fg:'#4c1d95'},
-    {bg:'#fef9c3',bl:'#ca8a04',fg:'#713f12'},
-    {bg:'#fce7f3',bl:'#db2777',fg:'#9d174d'},
-    {bg:'#dbeafe',bl:'#2563eb',fg:'#1e3a8a'},
-    {bg:'#fff7ed',bl:'#f97316',fg:'#7c2d12'},
+    {bl:'#16a34a', chip:'u468', card:'u498', badge:'u470'},
+    {bl:'#7c3aed', chip:'u472', card:'u500', badge:'u474'},
+    {bl:'#ca8a04', chip:'u487', card:'u501', badge:'u488'},
+    {bl:'#db2777', chip:'u481', card:'u502', badge:'u483'},
+    {bl:'#2563eb', chip:'u462', card:'u499', badge:'u465'},
+    {bl:'#f97316', chip:'u493', card:'u503', badge:'u495'},
   ];
 
   const hours = [8,9,10,11,12,13,14,15,16,17];
-  let html = `<div style="display:grid;grid-template-columns:58px repeat(5,1fr);min-width:600px">`;
+  let html = `<div class="u258">`;
 
   // Header
-  html += `<div style="background:#1e1e1e;padding:10px;border-right:1px solid #2e2e2e;border-bottom:1px solid #333"></div>`;
+  html += `<div class="u164"></div>`;
   days.forEach(d => {
     const isToday = d.toDateString() === today.toDateString();
-    html += `<div style="padding:10px;text-align:center;border-right:1px solid #2e2e2e;border-bottom:1px solid #333;background:${isToday?'#1e2d3d':'#1e1e1e'}">
-      <div style="font-weight:700;font-size:12px;color:${isToday?'#60a5fa':'#c8b87a'}">${nlDayCaps[d.getDay()]}</div>
-      <div style="font-size:10px;color:${isToday?'#3b82f6':'#555'}">${d.getDate()} ${nlMonths[d.getMonth()]}</div>
+    html += `<div class="${isToday ? 'u531' : 'u530'}">
+      <div class="${isToday ? 'u524' : 'u525'}">${nlDayCaps[d.getDay()]}</div>
+      <div class="${isToday ? 'u512' : 'u271'}">${d.getDate()} ${nlMonths[d.getMonth()]}</div>
     </div>`;
   });
 
   // Hour rows
   hours.forEach(h => {
     const isLunch = h === 12;
-    html += `<div style="padding:6px 8px;text-align:right;font-size:10px;color:#555;border-right:1px solid #2e2e2e;border-bottom:1px solid #2e2e2e;background:#1a1a1a;white-space:nowrap">${h}:00</div>`;
+    html += `<div class="u399">${h}:00</div>`;
     days.forEach(d => {
       const isToday = d.toDateString() === today.toDateString();
-      const cellBg = isToday ? '#1e2833' : (isLunch ? '#1c1c1c' : '#232323');
+      const cellCls = isToday ? 'u533' : (isLunch ? 'u532' : 'u534');
       const cellItems = weekItems.filter(p => {
         const pd = parsePlanDate(p);
         const pdH = p.start_time ? parseInt(p.start_time.split(':')[0]) : (pd.getHours() || 9);
@@ -92,11 +94,11 @@ export function renderPlanning() {
         const pal = palettes[(weekItems.indexOf(p)) % palettes.length];
         const label = (p.title || p.type || 'Afspraak').substring(0,22);
         const sub   = (p.employee_name || p.customer_name || p.description || '').substring(0,20);
-        cellContent += `<div data-action-click="__seq" data-args-click='[[["__stop"],["openPlanDetail",${p.id}]]]' style="background:${pal.bg};border-left:3px solid ${pal.bl};border-radius:4px;padding:3px 5px;font-size:10px;font-weight:600;color:${pal.fg};margin-bottom:2px;line-height:1.3;cursor:pointer" title="${esc(p.title||'')} \u2014 ${esc(p.start_time||'')}">
-          ${esc(label)}${sub ? '<br><span style="font-weight:400;opacity:.8">'+esc(sub)+'</span>' : ''}
+        cellContent += `<div data-action-click="__seq" data-args-click='[[["__stop"],["openPlanDetail",${p.id}]]]' class="${pal.chip}" title="${esc(p.title||'')} \u2014 ${esc(p.start_time||'')}">
+          ${esc(label)}${sub ? '<br><span class="u338">'+esc(sub)+'</span>' : ''}
         </div>`;
       });
-      html += `<div style="padding:4px;border-right:1px solid #2e2e2e;border-bottom:1px solid #2e2e2e;min-height:48px;background:${cellBg};cursor:pointer" data-action-click="openNewAfspraak" data-args-click='["${cellDateStr}"]'>${cellContent}</div>`;
+      html += `<div class="${cellCls}" data-action-click="openNewAfspraak" data-args-click='["${cellDateStr}"]'>${cellContent}</div>`;
     });
   });
   html += `</div>`;
@@ -105,7 +107,7 @@ export function renderPlanning() {
   // List below calendar
   const listEl = document.getElementById('planning-list');
   if (weekItems.length === 0) {
-    listEl.innerHTML = '<div style="color:#555;font-size:12px;padding:8px">Geen afspraken deze week</div>';
+    listEl.innerHTML = '<div class="u187">Geen afspraken deze week</div>';
   } else {
     const sorted = [...weekItems].sort((a,b) => {
       const da = parsePlanDate(a), db = parsePlanDate(b);
@@ -116,11 +118,11 @@ export function renderPlanning() {
       const pal = palettes[i % palettes.length];
       const d = parsePlanDate(p);
       const timeStr = p.start_time ? p.start_time.substring(0,5) + (p.end_time ? '\u2013'+p.end_time.substring(0,5) : '') : '';
-      return `<div data-action-click="openPlanDetail" data-args-click='[${p.id}]' style="background:#232323;border:1px solid #333;border-left:3px solid ${pal.bl};border-radius:8px;padding:10px 12px;min-width:180px;flex:1;cursor:pointer" data-action-mouseover="__hoverStyle" data-args-mouseover='[null,"${pal.bl}"]' data-action-mouseout="__hoverStyle" data-args-mouseout='[null,"#333"]'>
-         <div style="font-size:10px;color:#777;margin-bottom:3px">${nlDayCaps[d.getDay()]} ${d.getDate()} ${nlMonths[d.getMonth()]}${timeStr ? ' \xb7 '+timeStr : ''}</div>
-         <div style="font-weight:700;font-size:12px;color:#e8e0cc">${esc(p.title||p.type||'Afspraak')}</div>
-         ${p.employee_name ? `<div style="font-size:11px;color:#888;margin-top:2px">\ud83d\udc64 ${esc(p.employee_name)}</div>` : ''}
-         ${p.status ? `<span class="badge" style="background:${pal.bg};color:${pal.fg};margin-top:5px;font-size:9px;display:inline-block">${esc(p.status)}</span>` : ''}
+      return `<div data-action-click="openPlanDetail" data-args-click='[${p.id}]' class="u448 ${pal.card}" data-action-mouseover="__hoverStyle" data-args-mouseover='[null,"${pal.bl}"]' data-action-mouseout="__hoverStyle" data-args-mouseout='[null,"#333"]'>
+         <div class="u36">${nlDayCaps[d.getDay()]} ${d.getDate()} ${nlMonths[d.getMonth()]}${timeStr ? ' \xb7 '+timeStr : ''}</div>
+         <div class="u348">${esc(p.title||p.type||'Afspraak')}</div>
+         ${p.employee_name ? `<div class="u293">\ud83d\udc64 ${esc(p.employee_name)}</div>` : ''}
+         ${p.status ? `<span class="badge ${pal.badge}">${esc(p.status)}</span>` : ''}
         </div>`;
     }).join('');
   }
@@ -238,32 +240,32 @@ export async function openPlanDetail(id) {
   const timeStr = p.start_time ? p.start_time.substring(0,5) + (p.end_time ? ' \u2013 '+p.end_time.substring(0,5) : '') : '';
 
   document.getElementById('mo-wo-content').innerHTML = `
-    <button data-action-click="closeModal" data-args-click='["mo-wo"]' style="position:absolute;top:14px;right:14px;background:none;border:none;color:#777;font-size:22px;cursor:pointer;line-height:1">\u2715</button>
-    <div style="font-size:20px;font-weight:800;color:#e8e0cc;margin-bottom:4px">${esc(p.title||'Afspraak')}</div>
-    <div style="font-size:13px;color:#777;margin-bottom:16px">\ud83d\udcc5 ${dateStr}${timeStr ? ' \xb7 \ud83d\udd50 '+timeStr : ''}</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px">
-      <div><div class="lbl">Medewerker</div><div style="font-size:13px">${esc(p.employee_name||'\u2014')}</div></div>
-      <div><div class="lbl">Status</div><div style="font-size:13px">${esc(p.status||'\u2014')}</div></div>
-      ${p.description ? `<div style="grid-column:span 2"><div class="lbl">Omschrijving</div><div style="font-size:12px;color:#aaa">${esc(p.description)}</div></div>` : ''}
+    <button data-action-click="closeModal" data-args-click='["mo-wo"]' class="u10">\u2715</button>
+    <div class="u330">${esc(p.title||'Afspraak')}</div>
+    <div class="u313">\ud83d\udcc5 ${dateStr}${timeStr ? ' \xb7 \ud83d\udd50 '+timeStr : ''}</div>
+    <div class="u54">
+      <div><div class="lbl">Medewerker</div><div class="u3">${esc(p.employee_name||'\u2014')}</div></div>
+      <div><div class="lbl">Status</div><div class="u3">${esc(p.status||'\u2014')}</div></div>
+      ${p.description ? `<div class="u1"><div class="lbl">Omschrijving</div><div class="u123">${esc(p.description)}</div></div>` : ''}
     </div>
-    <div id="plan-edit-form" style="display:none;margin-bottom:16px;border:1px solid #333;border-radius:8px;padding:14px">
-      <div class="sec" style="font-size:13px;margin-bottom:10px">Bewerken</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+    <div id="plan-edit-form" class="u264">
+      <div class="sec u47">Bewerken</div>
+      <div class="u16">
         <div><label class="lbl">Titel</label><input class="inp" id="pe-title" value="${esc(p.title||'')}"></div>
         <div><label class="lbl">Datum</label><input class="inp" type="date" id="pe-datum" value="${p.start_date||p.date||''}"></div>
         <div><label class="lbl">Start</label><input class="inp" type="time" id="pe-start" value="${p.start_time||''}"></div>
         <div><label class="lbl">Eind</label><input class="inp" type="time" id="pe-eind" value="${p.end_time||''}"></div>
-        <div style="grid-column:span 2"><label class="lbl">Omschrijving</label><textarea class="inp" id="pe-desc" rows="2">${esc(p.description||'')}</textarea></div>
+        <div class="u1"><label class="lbl">Omschrijving</label><textarea class="inp" id="pe-desc" rows="2">${esc(p.description||'')}</textarea></div>
       </div>
-      <div id="pe-err" style="color:#f87171;font-size:12px;margin-top:6px;display:none"></div>
-      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">
+      <div id="pe-err" class="u97"></div>
+      <div class="u231">
         <button class="btn-g" data-action-click="__hide" data-args-click='["plan-edit-form"]'>Annuleren</button>
         <button class="btn-p" id="pe-save-btn" data-action-click="savePlanEdit" data-args-click='[${p.id}]'>Opslaan</button>
       </div>
     </div>
-    <div style="display:flex;gap:8px;justify-content:flex-end">
+    <div class="u23">
       <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-wo"]'>Sluiten</button>
-      <button class="btn-g" style="border-color:#ef4444;color:#ef4444" data-action-click="deletePlanItem" data-args-click='[${p.id}]'>Verwijderen</button>
+      <button class="btn-g u183" data-action-click="deletePlanItem" data-args-click='[${p.id}]'>Verwijderen</button>
       <button class="btn-p" data-action-click="__showEl" data-args-click='["plan-edit-form"]'>Bewerken</button>
     </div>`;
   document.getElementById('mo-wo').classList.remove('hidden');

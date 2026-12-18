@@ -7,8 +7,11 @@ namespace GaragePro\Tests\Unit;
 use PHPUnit\Framework\TestCase;
 
 /**
- * CSP: geen inline event handlers meer, script-src zonder unsafe-inline.
- * Style-src houdt unsafe-inline zolang templates style-attributen gebruiken.
+ * CSP: geen inline event handlers en geen inline style-attributen meer,
+ * dus script-src én style-src zonder 'unsafe-inline'. Inline styles zijn
+ * vervangen door utility classes (.u1, .u2, ...) in
+ * frontend/css/garagepro.css; element.style-toewijzingen in JS (CSSOM)
+ * vallen niet onder style-src en blijven werken.
  */
 class CspInlineHandlersTest extends TestCase
 {
@@ -82,6 +85,51 @@ class CspInlineHandlersTest extends TestCase
             self::assertStringContainsString($cls, $css, $cls);
         }
         self::assertFileDoesNotExist(dirname(__DIR__, 2) . '/frontend/portaal/portaal-config.js');
+    }
+
+    public function testNoInlineStyleAttributes(): void
+    {
+        $base = dirname(__DIR__, 2) . '/frontend';
+        $files = [$base . '/index.html', $base . '/portaal/index.html',
+            $base . '/portaal/portaal.js'];
+        foreach (glob($base . '/js/*.js') ?: [] as $f) {
+            $files[] = $f;
+        }
+        foreach (glob($base . '/js/modules/*.js') ?: [] as $f) {
+            $files[] = $f;
+        }
+        foreach ($files as $file) {
+            $code = (string) file_get_contents($file);
+            // style="..." in HTML/JS-templates wordt door style-src
+            // geblokkeerd zodra 'unsafe-inline' weg is; gebruik een
+            // utility class uit css/garagepro.css.
+            self::assertDoesNotMatchRegularExpression(
+                '/\bstyle="/',
+                $code,
+                basename($file) . ' bevat nog een inline style-attribuut; gebruik een utility class'
+            );
+            self::assertStringNotContainsString(
+                '<style',
+                $code,
+                basename($file) . ' bevat een <style>-element; dat blokkeert style-src'
+            );
+            // setAttribute('style', ...) wordt net als een attribuut
+            // geblokkeerd; element.style (CSSOM) mag wel.
+            self::assertDoesNotMatchRegularExpression(
+                "/setAttribute\\(\\s*['\"]style['\"]/",
+                $code,
+                basename($file) . ' zet style via setAttribute; gebruik element.style of een class'
+            );
+        }
+    }
+
+    public function testCspStyleSrcWithoutUnsafeInline(): void
+    {
+        $conf = $this->src('docker/000-default.conf');
+        self::assertMatchesRegularExpression("/style-src 'self';/", $conf);
+        self::assertStringNotContainsString("style-src 'self' 'unsafe-inline'", $conf);
+        $helper = $this->src('src/Utils/SecurityHelper.php');
+        self::assertStringNotContainsString("style-src 'self' 'unsafe-inline'", $helper);
     }
 
     public function testDelegationWired(): void

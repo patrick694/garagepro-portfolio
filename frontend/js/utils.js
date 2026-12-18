@@ -41,43 +41,45 @@ export function initials(name) {
 }
 
 export function avatarColor(i) {
-  const colors = ['#fef9e7,#92400e', '#ede9fe,#4c1d95', '#dcfce7,#14532d', '#fce7f3,#9d174d', '#fff7ed,#7c2d12', '#f0fdf4,#166534'];
-  const [bg, fg] = colors[i % colors.length].split(',');
-  return `background:${bg};color:${fg}`;
+  // Utility class (achtergrond + tekstkleur) uit css/garagepro.css;
+  // geen inline style meer i.v.m. CSP style-src zonder 'unsafe-inline'.
+  const classes = ['u490', 'u473', 'u176', 'u482', 'u494', 'u476'];
+  return classes[i % classes.length];
 }
 
 // ── WO Status Badge ──
 
 export function woStatusBadge(s) {
-  const colorMap = {
-    'NIEUW': '#dbeafe,#1d4ed8',
-    'INGEPLANT': '#ede9fe,#6d28d9',
-    'DIAGNOSE': '#fef3c7,#b45309',
-    'OFFERTE_MAKEN': '#f3e8ff,#7e22ce',
-    'WACHT_GOEDKEURING': '#ffedd5,#c2410c',
-    'BESTELLEN': '#e0f2fe,#0369a1',
-    'WACHT_ONDERDELEN': '#fefce8,#a16207',
-    'ONDERDELEN_ONTVANGEN': '#fef3c7,#b45309',
-    'ONDERDELEN_BIJ_BESTELLEN': '#e0f2fe,#0369a1',
-    'WERKEN_GESTART': '#fef9c3,#ca8a04',
-    'WERKEN_IN_PAUZE': '#ede9fe,#6d28d9',
-    'BIJKOMENDE_DIAGNOSE': '#ffedd5,#c2410c',
-    'VERDER_WERKEN': '#fef9c3,#ca8a04',
-    'AFGEWERKT': '#cffafe,#0e7490',
-    'KWALITEITSCONTROLE': '#cffafe,#0e7490',
-    'KLAAR': '#dcfce7,#15803d',
-    'AFGELEVERD': '#ccfbf1,#0f766e',
-    'GEFACTUREERD': '#d1fae5,#065f46',
-    'BETAALD': '#d1fae5,#065f46',
-    'VERVALLEN': '#fee2e2,#b91c1c',
-    'GEANNULEERD': '#fee2e2,#b91c1c',
-    'OPEN': '#dbeafe,#1d4ed8',
-    'IN_PROGRESS': '#fef9c3,#ca8a04',
-    'WAITING_PARTS': '#fefce8,#a16207',
-    'WAITING_APPROVAL': '#ffedd5,#c2410c',
-    'COMPLETED': '#dcfce7,#15803d',
-    'INVOICED': '#d1fae5,#065f46',
-    'CANCELLED': '#fee2e2,#b91c1c',
+  // Utility classes (achtergrond + tekstkleur) uit css/garagepro.css.
+  const classMap = {
+    'NIEUW': 'u463',
+    'INGEPLANT': 'u475',
+    'DIAGNOSE': 'u486',
+    'OFFERTE_MAKEN': 'u478',
+    'WACHT_GOEDKEURING': 'u492',
+    'BESTELLEN': 'u177',
+    'WACHT_ONDERDELEN': 'u491',
+    'ONDERDELEN_ONTVANGEN': 'u486',
+    'ONDERDELEN_BIJ_BESTELLEN': 'u177',
+    'WERKEN_GESTART': 'u489',
+    'WERKEN_IN_PAUZE': 'u475',
+    'BIJKOMENDE_DIAGNOSE': 'u492',
+    'VERDER_WERKEN': 'u489',
+    'AFGEWERKT': 'u458',
+    'KWALITEITSCONTROLE': 'u458',
+    'KLAAR': 'u471',
+    'AFGELEVERD': 'u457',
+    'GEFACTUREERD': 'u459',
+    'BETAALD': 'u459',
+    'VERVALLEN': 'u179',
+    'GEANNULEERD': 'u179',
+    'OPEN': 'u463',
+    'IN_PROGRESS': 'u489',
+    'WAITING_PARTS': 'u491',
+    'WAITING_APPROVAL': 'u492',
+    'COMPLETED': 'u471',
+    'INVOICED': 'u459',
+    'CANCELLED': 'u179',
   };
   const labelMap = {
     NIEUW: 'Nieuw', INGEPLANT: 'Ingepland', DIAGNOSE: 'Diagnose',
@@ -94,9 +96,9 @@ export function woStatusBadge(s) {
     WAITING_PARTS: 'Wacht Onderdelen', WAITING_APPROVAL: 'Wacht Goedkeuring',
     COMPLETED: 'Klaar', INVOICED: 'Gefactureerd', CANCELLED: 'Geannuleerd',
   };
-  const [bg, fg] = (colorMap[s] || '#f1f5f9,#475569').split(',');
+  const cls = classMap[s] || 'u477';
   const label = labelMap[s] || s || '—';
-  return `<span class="badge" style="background:${bg};color:${fg}">${esc(label)}</span>`;
+  return `<span class="badge ${cls}">${esc(label)}</span>`;
 }
 
 export function invStatusBadge(s) {
@@ -116,12 +118,12 @@ export function invStatusBadge(s) {
 // ── Kanban Column Definitions ──
 
 export const WO_COLS = [
-  { keys: ['NIEUW', 'INGEPLANT', 'OPEN'], label: 'Ontvangen', color: '#D4AF37' },
-  { keys: ['DIAGNOSE', 'OFFERTE_MAKEN', 'ONDERDELEN_ONTVANGEN', 'WERKEN_GESTART', 'VERDER_WERKEN', 'IN_PROGRESS'], label: 'In Behandeling', color: '#f59e0b' },
-  { keys: ['WACHT_GOEDKEURING', 'BESTELLEN', 'WACHT_ONDERDELEN', 'ONDERDELEN_BIJ_BESTELLEN', 'WERKEN_IN_PAUZE', 'BIJKOMENDE_DIAGNOSE', 'WAITING_PARTS', 'WAITING_APPROVAL'], label: 'Wacht', color: '#8b5cf6' },
-  { keys: ['AFGEWERKT', 'KWALITEITSCONTROLE', 'KLAAR', 'AFGELEVERD', 'COMPLETED'], label: 'Klaar', color: '#10b981' },
-  { keys: ['GEFACTUREERD', 'BETAALD', 'INVOICED'], label: 'Gefactureerd', color: '#64748b' },
-  { keys: ['GEANNULEERD', 'CANCELLED'], label: 'Geannuleerd', color: '#6b7280' },
+  { keys: ['NIEUW', 'INGEPLANT', 'OPEN'], label: 'Ontvangen', cls: 'u456' },
+  { keys: ['DIAGNOSE', 'OFFERTE_MAKEN', 'ONDERDELEN_ONTVANGEN', 'WERKEN_GESTART', 'VERDER_WERKEN', 'IN_PROGRESS'], label: 'In Behandeling', cls: 'u479' },
+  { keys: ['WACHT_GOEDKEURING', 'BESTELLEN', 'WACHT_ONDERDELEN', 'ONDERDELEN_BIJ_BESTELLEN', 'WERKEN_IN_PAUZE', 'BIJKOMENDE_DIAGNOSE', 'WAITING_PARTS', 'WAITING_APPROVAL'], label: 'Wacht', cls: 'u455' },
+  { keys: ['AFGEWERKT', 'KWALITEITSCONTROLE', 'KLAAR', 'AFGELEVERD', 'COMPLETED'], label: 'Klaar', cls: 'u443' },
+  { keys: ['GEFACTUREERD', 'BETAALD', 'INVOICED'], label: 'Gefactureerd', cls: 'u453' },
+  { keys: ['GEANNULEERD', 'CANCELLED'], label: 'Geannuleerd', cls: 'u454' },
 ];
 
 // ── WO Status Definitions ──
@@ -149,20 +151,37 @@ export function woStatusLevel(code) {
   return i >= 0 ? i : 50;
 }
 
-export const WO_STATUS_COLORS = {
-  'NIEUW': '#dbeafe,#1d4ed8', 'INGEPLANT': '#ede9fe,#6d28d9', 'DIAGNOSE': '#fef3c7,#b45309',
-  'OFFERTE_MAKEN': '#f3e8ff,#7e22ce', 'WACHT_GOEDKEURING': '#ffedd5,#c2410c',
-  'BESTELLEN': '#e0f2fe,#0369a1', 'WACHT_ONDERDELEN': '#fefce8,#a16207',
-  'ONDERDELEN_ONTVANGEN': '#fef3c7,#b45309', 'ONDERDELEN_BIJ_BESTELLEN': '#e0f2fe,#0369a1',
-  'WERKEN_GESTART': '#fef9c3,#ca8a04', 'WERKEN_IN_PAUZE': '#ede9fe,#6d28d9',
-  'BIJKOMENDE_DIAGNOSE': '#ffedd5,#c2410c', 'VERDER_WERKEN': '#fef9c3,#ca8a04',
-  'AFGEWERKT': '#cffafe,#0e7490', 'KWALITEITSCONTROLE': '#cffafe,#0e7490',
-  'KLAAR': '#dcfce7,#15803d', 'AFGELEVERD': '#ccfbf1,#0f766e',
-  'GEFACTUREERD': '#d1fae5,#065f46', 'BETAALD': '#d1fae5,#065f46',
-  'VERVALLEN': '#fee2e2,#b91c1c', 'GEANNULEERD': '#fee2e2,#b91c1c',
-  'OPEN': '#dbeafe,#1d4ed8', 'IN_PROGRESS': '#fef9c3,#ca8a04',
-  'WAITING_PARTS': '#fefce8,#a16207', 'WAITING_APPROVAL': '#ffedd5,#c2410c',
-  'COMPLETED': '#dcfce7,#15803d', 'INVOICED': '#d1fae5,#065f46', 'CANCELLED': '#fee2e2,#b91c1c',
+// Utility class per status voor de status-select in de werkorder-detail
+// (achtergrond/tekst/rand in statuskleur); zie css/garagepro.css.
+export const WO_STATUS_SELECT_CLASS = {
+  'NIEUW': 'u544',
+  'INGEPLANT': 'u547',
+  'DIAGNOSE': 'u550',
+  'OFFERTE_MAKEN': 'u548',
+  'WACHT_GOEDKEURING': 'u553',
+  'BESTELLEN': 'u546',
+  'WACHT_ONDERDELEN': 'u552',
+  'ONDERDELEN_ONTVANGEN': 'u550',
+  'ONDERDELEN_BIJ_BESTELLEN': 'u546',
+  'WERKEN_GESTART': 'u551',
+  'WERKEN_IN_PAUZE': 'u547',
+  'BIJKOMENDE_DIAGNOSE': 'u553',
+  'VERDER_WERKEN': 'u551',
+  'AFGEWERKT': 'u542',
+  'KWALITEITSCONTROLE': 'u542',
+  'KLAAR': 'u545',
+  'AFGELEVERD': 'u541',
+  'GEFACTUREERD': 'u543',
+  'BETAALD': 'u543',
+  'VERVALLEN': 'u549',
+  'GEANNULEERD': 'u549',
+  'OPEN': 'u544',
+  'IN_PROGRESS': 'u551',
+  'WAITING_PARTS': 'u552',
+  'WAITING_APPROVAL': 'u553',
+  'COMPLETED': 'u545',
+  'INVOICED': 'u543',
+  'CANCELLED': 'u549',
 };
 
 // ── Register globals for inline onclick handlers ──

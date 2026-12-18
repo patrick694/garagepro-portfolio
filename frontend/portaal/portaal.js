@@ -763,7 +763,7 @@ function renderQuoteDetail() {
             <div class="mb-4">
                 <label class="block text-sm font-medium text-gray-700 mb-2">Uw handtekening</label>
                 <div class="border-2 border-dashed border-gray-300 rounded-lg bg-white p-1">
-                    <canvas id="signatureCanvas" width="600" height="200" class="signature-pad w-full rounded" style="height: 200px;"></canvas>
+                    <canvas id="signatureCanvas" width="600" height="200" class="signature-pad w-full rounded"></canvas>
                 </div>
                 <div class="flex justify-between mt-2">
                     <p class="text-xs text-gray-400">Teken met uw muis of vinger</p>

@@ -28,14 +28,14 @@ export function renderTijdregistratie() {
 
   document.getElementById('tijd-tbody').innerHTML = tijd.length ? tijd.slice(0,50).map(t => `
     <tr>
-      <td style="font-size:12px;color:#777">${fmtDate(t.date||t.start_time||t.created_at)}</td>
-      <td style="font-weight:600">${esc(t.employee_name||t.employee_id||'\u2014')}</td>
-      <td style="color:#c18e1f;font-weight:700">${esc(t.workorder_number||t.workorder_id||'\u2014')}</td>
+      <td class="u8">${fmtDate(t.date||t.start_time||t.created_at)}</td>
+      <td class="u12">${esc(t.employee_name||t.employee_id||'\u2014')}</td>
+      <td class="u201">${esc(t.workorder_number||t.workorder_id||'\u2014')}</td>
       <td>${esc(t.description||t.activity||'\u2014')}</td>
-      <td style="font-size:12px">${t.start_time ? String(t.start_time).slice(0,5) : '\u2014'}</td>
-      <td style="font-size:12px">${t.end_time ? String(t.end_time).slice(0,5) : '\u2014'}</td>
-      <td style="font-weight:700">${parseFloat(t.total_hours||t.duration||t.hours||0).toFixed(1)}u</td>
-    </tr>`).join('') : '<tr><td colspan="7" style="text-align:center;color:#555;padding:20px">Geen tijdregistraties</td></tr>';
+      <td class="u4">${t.start_time ? String(t.start_time).slice(0,5) : '\u2014'}</td>
+      <td class="u4">${t.end_time ? String(t.end_time).slice(0,5) : '\u2014'}</td>
+      <td class="u129">${parseFloat(t.total_hours||t.duration||t.hours||0).toFixed(1)}u</td>
+    </tr>`).join('') : '<tr><td colspan="7" class="u7">Geen tijdregistraties</td></tr>';
 
   if (!swRunning) swInitDropdowns();
 }

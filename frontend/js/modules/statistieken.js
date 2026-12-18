@@ -19,9 +19,9 @@ function countBy(rows, key) {
 
 function table(title, rows) {
   const body = rows.length
-    ? rows.map(([k, v]) => `<tr><td>${esc(LABELS[k] || String(k))}</td><td style="text-align:right;font-weight:700">${esc(String(v))}</td></tr>`).join('')
-    : '<tr><td colspan="2" style="color:#555">Geen data</td></tr>';
-  return `<div class="card" style="padding:14px"><div style="font-size:10px;font-weight:700;color:#777;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">${esc(title)}</div><table class="tbl"><tbody>${body}</tbody></table></div>`;
+    ? rows.map(([k, v]) => `<tr><td>${esc(LABELS[k] || String(k))}</td><td class="u417">${esc(String(v))}</td></tr>`).join('')
+    : '<tr><td colspan="2" class="u94">Geen data</td></tr>';
+  return `<div class="card u22"><div class="u280">${esc(title)}</div><table class="tbl"><tbody>${body}</tbody></table></div>`;
 }
 
 export async function updateStats() {
@@ -57,7 +57,7 @@ export async function updateStats() {
     box.id = 'stat-tables';
     ph.replaceWith(box);
   }
-  box.innerHTML = `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
+  box.innerHTML = `<div class="u111">
       ${table('Werkorders per status', countBy(allWO, 'status'))}
       ${table('Facturen per status', countBy(allFacturen, 'payment_status'))}
       ${table('Financieel', [['Betaald', fmtEur(paidTotal)], ['Openstaand', fmtEur(openTotal)], ...extra])}

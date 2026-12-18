@@ -93,7 +93,7 @@ export function globalSearch(q) {
   clearTimeout(_gsTimer);
   _gsTimer = setTimeout(async () => {
     drop.style.display = 'block';
-    drop.innerHTML = '<div style="padding:12px 16px;color:#777;font-size:12px">Zoeken…</div>';
+    drop.innerHTML = '<div class="u384">Zoeken…</div>';
     try {
       const r = await apiFetchRaw(`${API}/search/quick?q=${encodeURIComponent(q)}`, {
         headers: { 'Authorization': `Bearer ${token}` }
@@ -101,7 +101,7 @@ export function globalSearch(q) {
       const j = await r.json();
       const res = j.data?.results || j.results || [];
       if (!res.length && (!j.data || !Object.keys(j.data).length)) {
-        drop.innerHTML = '<div style="padding:12px 16px;color:#555;font-size:12px">Geen resultaten</div>';
+        drop.innerHTML = '<div class="u138">Geen resultaten</div>';
         return;
       }
       const items = Array.isArray(res) ? res : Object.entries(j.data || {}).flatMap(([type, arr]) =>
@@ -113,13 +113,13 @@ export function globalSearch(q) {
         const icon = iconMap[type] || '🔍';
         const label = it.label || it.name || it.description || it.invoice_number || it.license_plate || it.plate || `#${it.id}`;
         const sub = it.email || it.customer_name || it.status || '';
-        return `<div style="padding:10px 16px;cursor:pointer;border-bottom:1px solid #2e2e2e;display:flex;align-items:center;gap:10px" data-action-mousedown="__searchNav" data-args-mousedown='["${type}",${it.id}]' data-action-mouseover="__hoverStyle" data-args-mouseover='["#2a2a2a",null]' data-action-mouseout="__hoverStyle" data-args-mouseout='["",null]'>
-          <span style="font-size:16px">${icon}</span>
-          <div><div style="font-size:13px;font-weight:600;color:#e8e0cc">${esc(String(label).substring(0, 45))}</div>${sub ? `<div style="font-size:11px;color:#777">${esc(String(sub).substring(0, 40))}</div>` : ''}</div>
+        return `<div class="u376" data-action-mousedown="__searchNav" data-args-mousedown='["${type}",${it.id}]' data-action-mouseover="__hoverStyle" data-args-mouseover='["#2a2a2a",null]' data-action-mouseout="__hoverStyle" data-args-mouseout='["",null]'>
+          <span class="u322">${icon}</span>
+          <div><div class="u318">${esc(String(label).substring(0, 45))}</div>${sub ? `<div class="u57">${esc(String(sub).substring(0, 40))}</div>` : ''}</div>
         </div>`;
-      }).join('') || '<div style="padding:12px 16px;color:#555;font-size:12px">Geen resultaten</div>';
+      }).join('') || '<div class="u138">Geen resultaten</div>';
     } catch (e) {
-      drop.innerHTML = '<div style="padding:12px 16px;color:#ef4444;font-size:12px">Zoekfout: ' + esc(e.message) + '</div>';
+      drop.innerHTML = '<div class="u385">Zoekfout: ' + esc(e.message) + '</div>';
     }
   }, 280);
 }
