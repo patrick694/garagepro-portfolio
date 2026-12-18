@@ -15,6 +15,13 @@ PHP backend, the vanilla-JS frontend, the full database schema with
 migrations, and a Docker setup that boots the whole system from an empty
 database with demo data.
 
+## Live demo
+
+**https://cachyos-x8664.tail3e2d7c.ts.net/app/** — login
+`admin@garagepro.local` / `demo1234`. The demo database resets daily
+(04:00 CET) and the demo is only online while the host machine is on, so it
+may be unreachable at times.
+
 > Portfolio edition: all customer data, credentials and company references
 > have been removed. The history starts fresh; nothing here ever touched
 > production data.
@@ -185,7 +192,7 @@ transitions) were fixed and verified end to end.
 - [x] PHPStan level 6 (iterable value types exempted)
 - [x] Full audit fixes (security, UI contract, logic guards) — v1.0.1–v1.0.4
 - [x] Vertical-slice UI test of all modules; create/edit verified per module
-- [ ] Live demo deployment
+- [x] Live demo deployment (Tailscale Funnel, daily reset)
 
 ## License
 
