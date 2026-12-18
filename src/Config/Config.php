@@ -11,6 +11,15 @@ namespace GaragePro\Config;
  */
 class Config
 {
+    /**
+     * Applicatieversie = laatste release-tag (zonder v-prefix).
+     * Enige bron van waarheid: composer.json, openapi.yaml,
+     * e2e/package.json en README volgen deze constante;
+     * VersionConsistencyTest bewaakt dat ze gelijk blijven.
+     * Bij een release: eerst hier verhogen, dan de rest.
+     */
+    public const VERSION = '1.0.9';
+
     private static ?self $instance = null;
     private array $config = [];
 
@@ -43,7 +52,7 @@ class Config
         // Application
         $this->config['app'] = [
             'name' => 'GaragePro',
-            'version' => '1.0.0',
+            'version' => self::VERSION,
             'environment' => $_ENV['APP_ENV'] ?? 'development',
             'debug' => ($_ENV['APP_DEBUG'] ?? 'false') === 'true',
             'timezone' => $_ENV['APP_TIMEZONE'] ?? 'Europe/Amsterdam',

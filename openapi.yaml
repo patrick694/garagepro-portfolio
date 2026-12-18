@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: GaragePro REST API
-  version: "1.0.7"
+  version: "1.0.9"
   description: |
     REST API voor het GaragePro garage-managementsysteem.
 
