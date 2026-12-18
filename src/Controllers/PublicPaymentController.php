@@ -66,6 +66,14 @@ class PublicPaymentController extends Controller
                 422
             );
         }
+        if (($invoice['payment_status'] ?? '') === 'geannuleerd') {
+            return $this->error(
+                'Een geannuleerde factuur kan niet meer betaald worden',
+                'VALIDATION_ERROR',
+                [],
+                422
+            );
+        }
         $link = $this->service()->create($invoiceId, (int) $auth['user_id'], $ttlDays);
         return $this->success([
             'url' => '/betaal/' . $link['token'],
@@ -116,9 +124,43 @@ class PublicPaymentController extends Controller
         if (!$invoice) {
             return $this->notFound('Betaallink niet gevonden of verlopen');
         }
+        $invoice['paid_amount'] = $this->paidAmount($invoice);
         $company = Database::fetchOne(
             'SELECT company_name, iban, bic FROM company_settings WHERE id = 1'
         ) ?: [];
         return $this->success(PaymentLinkService::publicPayload($invoice, $company));
+    }
+
+    /**
+     * Al betaald bedrag op deze factuur: gereconcilieerde CODA-
+     * betalingen + handmatige kasboek-ontvangsten die niet al aan een
+     * CODA-transactie hangen (zelfde som als
+     * CodaService::recalculateInvoicePaymentStatus). Zonder dit vroeg
+     * de betaalpagina bij deels_betaald opnieuw het volledige totaal.
+     *
+     * @param array<string, mixed> $invoice
+     */
+    private function paidAmount(array $invoice): float
+    {
+        $coda = Database::fetchOne(
+            'SELECT COALESCE(SUM(amount), 0) AS paid FROM coda_transactions
+             WHERE matched_invoice_id = ? AND is_reconciled = 1 AND amount > 0',
+            [(int) $invoice['id']]
+        );
+        $paid = (float) ($coda['paid'] ?? 0);
+        if (!empty($invoice['invoice_number'])) {
+            $manual = Database::fetchOne(
+                "SELECT COALESCE(SUM(CASE WHEN type = 'uit' THEN -amount ELSE amount END), 0) AS net
+                 FROM cashbook_entries
+                 WHERE reference = ? AND category = 'factuur_betaling' AND deleted_at IS NULL
+                   AND id NOT IN (
+                       SELECT cashbook_entry_id FROM coda_transactions
+                       WHERE cashbook_entry_id IS NOT NULL AND is_reconciled = 1
+                   )",
+                [(string) $invoice['invoice_number']]
+            );
+            $paid += max(0.0, (float) ($manual['net'] ?? 0));
+        }
+        return $paid;
     }
 }

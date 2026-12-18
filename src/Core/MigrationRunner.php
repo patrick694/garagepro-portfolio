@@ -28,7 +28,8 @@ class MigrationRunner
     /**
      * Schema-markers per migratiebestand voor bootstrap van bestaande DB's
      * zonder tracking. Formaat: [type, tabel, naam] met type table|column|
-     * index|constraint, of [column_contains, tabel, kolom, substring].
+     * index|constraint, [column_contains, tabel, kolom, substring]
+     * of [table_collation, tabel, collation].
      *
      * @var array<string, array<int, string>>
      */
@@ -65,6 +66,7 @@ class MigrationRunner
         'migration_v35_data_integrity.sql' => ['constraint', 'workorder_lines', 'chk_wol_quantity'],
         'migration_v36_coda_cashbook_unique.sql' => ['index', 'coda_transactions', 'uq_coda_cashbook_entry'],
         'migration_v37_notifications_deleted_at.sql' => ['column', 'notifications', 'deleted_at'],
+        'migration_v38_status_definitions_collation.sql' => ['table_collation', 'status_definitions', 'utf8mb4_unicode_ci'],
         'migration_v39_belgian_legislation.sql' => ['table', 'incoming_invoices', ''],
         'migration_v40_workorder_inspections.sql' => ['table', 'workorder_inspections', ''],
         'migration_v41_remaining_points.sql' => ['table', 'user_two_factor', ''],
@@ -235,6 +237,14 @@ class MigrationRunner
                 [$table, $name],
             ],
         ];
+        if ($type === 'table_collation') {
+            $row = Database::fetchOne(
+                'SELECT TABLE_COLLATION AS c FROM INFORMATION_SCHEMA.TABLES
+                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?',
+                [$table]
+            );
+            return $row !== null && (string) $row['c'] === $name;
+        }
         if ($type === 'column_contains') {
             $row = Database::fetchOne(
                 'SELECT COLUMN_TYPE AS t FROM INFORMATION_SCHEMA.COLUMNS

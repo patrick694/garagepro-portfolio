@@ -93,7 +93,7 @@ de Storecove-adapter is met geïnjecteerd transport unit-getest.
 
 | Endpoint | Auth | Beschrijving |
 |---|---|---|
-| `POST /api/v1/invoices/{id}/payment-link` | JWT (invoice.update) | `{ttl_days?}` (1–90, default 30) → 201 `{url:"/betaal/<token>", token, token_expires_at}`. Nieuwe link trekt de oude in. Conceptfactuur → 422. |
+| `POST /api/v1/invoices/{id}/payment-link` | JWT (invoice.update) | `{ttl_days?}` (1–90, default 30) → 201 `{url:"/betaal/<token>", token, token_expires_at}`. Nieuwe link trekt de oude in. Concept- of geannuleerde factuur → 422. |
 | `DELETE /api/v1/invoices/{id}/payment-link` | JWT (invoice.update) | → `{revoked:true, revoked_count}` |
 | `GET /api/v1/public/payment/{token}` | publiek | Minimale factuurinfo (zie onder). Rate-limit 60/5min per IP. |
 
@@ -102,9 +102,10 @@ revoke. Onbekend/verlopen/ingetrokken → 404 (geen onderscheid).
 Publieke response bevat **alleen**:
 `{invoice_number, amount_due, currency:"EUR", structured_communication,
 epc_payload, status, due_date, company_name}` — geen klantnaam, adres of
-btw-nummer. `amount_due` is 0 en `epc_payload` null als de factuur
-betaald is; `epc_payload` is null als IBAN/bedrag geen geldige EPC
-toelaat. De frontend-route is `/betaal/{token}` (de `url` in de
+btw-nummer. `amount_due` is het **restbedrag** (totaal min al betaalde
+CODA-/kasboek-deelbetalingen) en is 0 met `epc_payload` null als de
+factuur betaald of geannuleerd is; `epc_payload` is null als
+IBAN/bedrag geen geldige EPC toelaat. De frontend-route is `/betaal/{token}` (de `url` in de
 create-response); de API haalt de data op via het public-endpoint.
 
 ## 5. Online boeken

@@ -84,14 +84,62 @@ class SmpLookupService
             }
             $regexp = (string) ($record['regex'] ?? $record['regexp'] ?? '');
             if (preg_match('#!(?:[^!]*)!(https://[^!]+)!#', $regexp, $m) === 1) {
-                return rtrim($m[1], '/');
+                $url = self::safeSmpUrl($m[1]);
+                if ($url !== null) {
+                    return $url;
+                }
+                continue;
             }
             // Sommige resolvers leveren de URL kaal in 'target'/'regexp'.
             if (preg_match('#(https://[^\s!]+)#', $regexp, $m) === 1) {
-                return rtrim($m[1], '/');
+                $url = self::safeSmpUrl($m[1]);
+                if ($url !== null) {
+                    return $url;
+                }
             }
         }
         return null;
+    }
+
+    /**
+     * Valideer een SMP-URL uit een NAPTR-record. Het record is door de
+     * participant geregistreerd en dus niet vertrouwd: zonder deze
+     * check kon een registratie de server naar een intern adres laten
+     * GET'en (SSRF), bv. https://169.254.169.254/ of een LAN-host.
+     * Alleen https, geen credentials in de URL, geen localhost/
+     * .local/.internal en geen private/reserved IP-literals.
+     * (DNS-rebinding van een publieke naam blijft een rest-risico;
+     * de response wordt verder nergens vertrouwd of teruggegeven.)
+     */
+    public static function safeSmpUrl(string $url): ?string
+    {
+        $url = rtrim(trim($url), '/');
+        $parts = parse_url($url);
+        if ($parts === false || ($parts['scheme'] ?? '') !== 'https') {
+            return null;
+        }
+        if (isset($parts['user']) || isset($parts['pass'])) {
+            return null;
+        }
+        $host = strtolower((string) ($parts['host'] ?? ''));
+        if (
+            $host === '' || $host === 'localhost'
+            || str_ends_with($host, '.local') || str_ends_with($host, '.internal')
+        ) {
+            return null;
+        }
+        $ip = trim($host, '[]');
+        if (
+            filter_var($ip, FILTER_VALIDATE_IP) !== false
+            && filter_var(
+                $ip,
+                FILTER_VALIDATE_IP,
+                FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE
+            ) === false
+        ) {
+            return null;
+        }
+        return $url;
     }
 
     /**
@@ -244,27 +292,39 @@ class SmpLookupService
     /** @return array{status: int, body: string} */
     private static function curlGet(string $url): array
     {
-        if (!str_starts_with($url, 'https://')) {
+        if (self::safeSmpUrl($url) === null) {
             return ['status' => 0, 'body' => ''];
         }
         $ch = curl_init($url);
         if ($ch === false) {
             return ['status' => 0, 'body' => ''];
         }
+        // Body begrenzen: een SMP-response is een kleine XML; zonder
+        // cap kon een kwaadaardige SMP het geheugen vol streamen.
+        $body = '';
+        $tooLarge = false;
         curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
             CURLOPT_TIMEOUT => self::HTTP_TIMEOUT_SECONDS,
             CURLOPT_CONNECTTIMEOUT => self::HTTP_TIMEOUT_SECONDS,
             CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
             CURLOPT_HTTPHEADER => ['Accept: application/xml, text/xml'],
+            CURLOPT_WRITEFUNCTION => static function ($ch, string $chunk) use (&$body, &$tooLarge): int {
+                if (strlen($body) + strlen($chunk) > 1048576) {
+                    $tooLarge = true;
+                    return 0; // breek de transfer af
+                }
+                $body .= $chunk;
+                return strlen($chunk);
+            },
         ]);
-        $body = curl_exec($ch);
+        $result = curl_exec($ch);
         $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $error = curl_error($ch);
         unset($ch);
-        if ($error !== '' || $body === false) {
+        if ($tooLarge || $error !== '' || $result === false) {
             return ['status' => 0, 'body' => ''];
         }
-        return ['status' => $status, 'body' => (string) $body];
+        return ['status' => $status, 'body' => $body];
     }
 }

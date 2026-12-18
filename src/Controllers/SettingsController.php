@@ -21,6 +21,8 @@ class SettingsController extends Controller
         'default_vat_rate','payment_days',
         'invoice_prefix','workorder_prefix','labor_rate',
         'logo_url',
+        'booking_enabled','booking_open_time','booking_close_time',
+        'booking_slot_minutes','booking_capacity_per_slot',
     ];
 
     private ?array $tableColumnsCache = null;
@@ -118,7 +120,7 @@ class SettingsController extends Controller
                     }
                     // Numerieke velden: "abc" werd via (float)-cast stil 0.
                     if (
-                        in_array($col, ['default_vat_rate', 'payment_days', 'labor_rate'], true)
+                        in_array($col, ['default_vat_rate', 'payment_days', 'labor_rate', 'booking_slot_minutes', 'booking_capacity_per_slot', 'booking_enabled'], true)
                         && !is_numeric($body[$col])
                     ) {
                         return $this->error("{$col} moet een getal zijn", 'VALIDATION_ERROR', [], 422);
@@ -128,6 +130,21 @@ class SettingsController extends Controller
                     }
                     if ($col === 'payment_days' && ((int) $body[$col] < 0 || (int) $body[$col] > 365)) {
                         return $this->error('payment_days moet tussen 0 en 365 liggen', 'VALIDATION_ERROR', [], 422);
+                    }
+                    if ($col === 'booking_enabled' && !in_array((int) $body[$col], [0, 1], true)) {
+                        return $this->error('booking_enabled moet 0 of 1 zijn', 'VALIDATION_ERROR', [], 422);
+                    }
+                    if ($col === 'booking_slot_minutes' && ((int) $body[$col] < 15 || (int) $body[$col] > 480)) {
+                        return $this->error('booking_slot_minutes moet 15-480 zijn', 'VALIDATION_ERROR', [], 422);
+                    }
+                    if ($col === 'booking_capacity_per_slot' && ((int) $body[$col] < 1 || (int) $body[$col] > 50)) {
+                        return $this->error('booking_capacity_per_slot moet 1-50 zijn', 'VALIDATION_ERROR', [], 422);
+                    }
+                    if (
+                        in_array($col, ['booking_open_time', 'booking_close_time'], true)
+                        && !preg_match('/^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$/', (string) $body[$col])
+                    ) {
+                        return $this->error("$col moet HH:MM zijn", 'VALIDATION_ERROR', [], 422);
                     }
                     if ($col === 'labor_rate' && (float) $body[$col] < 0) {
                         return $this->error('labor_rate mag niet negatief zijn', 'VALIDATION_ERROR', [], 422);

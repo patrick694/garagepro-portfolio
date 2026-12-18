@@ -74,11 +74,10 @@ class Logger
             ['status' => $statusCode, 'duration_ms' => $durationMs]
         );
 
-        // Client IP — only forward-IP for reverse-proxied setups
-        $ip = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? null;
-        if ($ip) {
-            $payload['ip'] = explode(',', $ip)[0];  // first IP only
-        }
+        // Client IP via SecurityHelper: X-Forwarded-For telt alleen
+        // achter een vertrouwde proxy (TRUSTED_PROXIES), anders kon
+        // elke client zijn log-IP vervalsen.
+        $payload['ip'] = \GaragePro\Utils\SecurityHelper::getClientIp();
 
         $this->writeJson($level, $payload);
     }

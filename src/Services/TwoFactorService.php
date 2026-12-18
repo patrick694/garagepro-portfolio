@@ -224,10 +224,19 @@ class TwoFactorService
             return ['status' => 'too_many_attempts', 'user_id' => null];
         }
         $userId = (int) $row['user_id'];
+        // Claim de poging atomair vóór het verifiëren: parallelle
+        // verzoeken lazen anders allemaal attempts=0 en konden samen
+        // ver boven het maximum raden.
+        $claim = $this->db->prepare(
+            'UPDATE two_factor_challenges SET attempts = attempts + 1
+             WHERE id = ? AND used_at IS NULL AND attempts < ?'
+        );
+        $claim->execute([(int) $row['id'], self::CHALLENGE_MAX_ATTEMPTS]);
+        if ($claim->rowCount() === 0) {
+            $this->consumeChallenge((int) $row['id']);
+            return ['status' => 'too_many_attempts', 'user_id' => null];
+        }
         if (!$this->verifyCode($userId, $code)) {
-            $this->db->prepare(
-                'UPDATE two_factor_challenges SET attempts = attempts + 1 WHERE id = ?'
-            )->execute([(int) $row['id']]);
             $attempts = (int) $row['attempts'] + 1;
             if ($attempts >= self::CHALLENGE_MAX_ATTEMPTS) {
                 $this->consumeChallenge((int) $row['id']);
@@ -260,14 +269,16 @@ class TwoFactorService
         if ($secret !== null && $secret !== '') {
             $counter = TotpService::verify($secret, $code);
             if ($counter !== null) {
-                $lastUsed = $row['last_used_counter'] !== null ? (int) $row['last_used_counter'] : null;
-                if ($lastUsed !== null && $counter <= $lastUsed) {
-                    return false; // replay van dezelfde code
-                }
-                $this->db->prepare(
-                    'UPDATE user_two_factor SET last_used_counter = ? WHERE user_id = ?'
-                )->execute([$counter, $userId]);
-                return true;
+                // Atomair claimen: twee gelijktijdige verzoeken met
+                // dezelfde code mogen niet allebei slagen (check-then-
+                // set op last_used_counter was een race).
+                $claim = $this->db->prepare(
+                    'UPDATE user_two_factor SET last_used_counter = ?
+                     WHERE user_id = ?
+                       AND (last_used_counter IS NULL OR last_used_counter < ?)'
+                );
+                $claim->execute([$counter, $userId, $counter]);
+                return $claim->rowCount() > 0;
             }
         }
         if (TotpService::isRecoveryCodeFormat($code)) {

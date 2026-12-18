@@ -107,7 +107,14 @@ class PaymentLinkService
     {
         $status = (string) ($invoice['payment_status'] ?? 'open');
         $total = round((float) ($invoice['total'] ?? 0), 2);
-        $amountDue = $status === 'betaald' ? 0.0 : max(0.0, $total);
+        // Alleen het restbedrag: al betaalde delen (CODA/kasboek, door
+        // de caller aangeleverd als paid_amount) tellen niet opnieuw.
+        // Betaald/geannuleerd/concept is nooit (meer) betaalbaar, ook
+        // niet als de link vóór de annulering is aangemaakt.
+        $paidAmount = max(0.0, round((float) ($invoice['paid_amount'] ?? 0), 2));
+        $amountDue = in_array($status, ['betaald', 'geannuleerd', 'concept'], true)
+            ? 0.0
+            : max(0.0, round($total - $paidAmount, 2));
         $reference = (string) ($invoice['structured_reference'] ?? '');
         if ($reference === '' && !empty($invoice['id'])) {
             $reference = BelgianInvoice::structuredReference((int) $invoice['id']);

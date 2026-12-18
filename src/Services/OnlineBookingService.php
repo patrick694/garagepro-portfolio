@@ -240,7 +240,10 @@ class OnlineBookingService
                 break;
             }
         }
-        if ($slot === null) {
+        // available=false betekent hier: slot ligt vandaag al in het
+        // verleden (bezetting is nog leeg meegegeven). Zonder deze
+        // check kon een publiek verzoek een verstreken slot boeken.
+        if ($slot === null || !$slot['available']) {
             return ['status' => 'invalid_slot', 'booking_id' => null, 'end' => null];
         }
         $end = $slot['end'];
@@ -264,10 +267,10 @@ class OnlineBookingService
             }
             $dup = $this->db->prepare(
                 "SELECT id FROM online_bookings
-                 WHERE booking_date = ? AND start_time = ? AND email = ?
+                 WHERE booking_date = ? AND start_time = ? AND LOWER(email) = ?
                    AND status IN ('pending', 'confirmed') LIMIT 1"
             );
-            $dup->execute([$date, $start, trim((string) $data['email'])]);
+            $dup->execute([$date, $start, strtolower(trim((string) $data['email']))]);
             if ($dup->fetch() !== false) {
                 $this->releaseLock($isMysql, $lockName, false);
                 return ['status' => 'duplicate', 'booking_id' => null, 'end' => null];
