@@ -311,11 +311,14 @@ class CodaService
     private function matchByAmount(float $amount, string $date, int $dayRange): ?int
     {
         // Zoek facturen met exact hetzelfde bedrag binnen datumbereik
-        $invoice = Database::fetchOne(
-            "SELECT id FROM invoices WHERE total = ? AND payment_status IN ('verstuurd', 'vervallen', 'open') AND issue_date BETWEEN DATE_SUB(?, INTERVAL ? DAY) AND DATE_ADD(?, INTERVAL ? DAY) LIMIT 1",
+        // Alleen matchen als er precies één kandidaat is (gelijke bedragen
+        // willekeurig matchen boekt op de verkeerde factuur); venster rond
+        // vervaldatum, niet factuurdatum.
+        $rows = Database::fetchAll(
+            "SELECT id FROM invoices WHERE total = ? AND payment_status IN ('verstuurd', 'vervallen', 'open') AND due_date BETWEEN DATE_SUB(?, INTERVAL ? DAY) AND DATE_ADD(?, INTERVAL ? DAY) ORDER BY due_date LIMIT 2",
             [$amount, $date, $dayRange, $date, $dayRange]
         );
-        return $invoice ? (int) $invoice['id'] : null;
+        return count($rows) === 1 ? (int) $rows[0]['id'] : null;
     }
 
     private function setMatch(int $txId, int $invoiceId, string $type, float $confidence, int $userId): void
@@ -409,7 +412,7 @@ class CodaService
 
         // Update factuurstatus indien gematcht
         if (!empty($tx['matched_invoice_id'])) {
-            $this->updateInvoicePaymentStatus((int) $tx['matched_invoice_id'], (float) $tx['amount']);
+            $this->updateInvoicePaymentStatus((int) $tx['matched_invoice_id'], (float) $tx['amount'], $tx['transaction_date'] ?? null);
         }
     }
 
@@ -439,7 +442,7 @@ class CodaService
             throw $e;
         }
         if (!empty($tx['matched_invoice_id'])) {
-            $this->updateInvoicePaymentStatus((int)$tx['matched_invoice_id'], (float)$tx['amount']);
+            $this->updateInvoicePaymentStatus((int)$tx['matched_invoice_id'], (float)$tx['amount'], $tx['transaction_date'] ?? null);
         }
     }
 
@@ -471,7 +474,7 @@ class CodaService
         return (int) Database::lastInsertId();
     }
 
-    private function updateInvoicePaymentStatus(int $invoiceId, float $amount): void
+    private function updateInvoicePaymentStatus(int $invoiceId, float $amount, ?string $paidDate = null): void
     {
         $invoice = Database::fetchOne('SELECT id, total, payment_status FROM invoices WHERE id = ?', [$invoiceId]);
         if (!$invoice) {
@@ -488,7 +491,7 @@ class CodaService
         $invoiceTotal = (float) $invoice['total'];
 
         if ($totalPaid >= $invoiceTotal - 0.01) {
-            Database::execute("UPDATE invoices SET payment_status = 'betaald', paid_date = CURDATE() WHERE id = ? AND payment_status != 'betaald'", [$invoiceId]);
+            Database::execute("UPDATE invoices SET payment_status = 'betaald', paid_date = COALESCE(?, CURDATE()) WHERE id = ? AND payment_status != 'betaald'", [$paidDate, $invoiceId]);
         } elseif ($totalPaid > 0) {
             Database::execute("UPDATE invoices SET payment_status = 'deels_betaald' WHERE id = ? AND payment_status NOT IN ('betaald', 'deels_betaald')", [$invoiceId]);
         }

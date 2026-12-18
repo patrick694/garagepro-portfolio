@@ -120,6 +120,9 @@ abstract class ResourceController extends Controller
                 return $validationError;
             }
 
+            if ($guard = $this->beforeStoreGuard($data)) {
+                return $guard;
+            }
             $data = $this->beforeStore($data);
             $id = $this->getRepo()->create($data);
 
@@ -152,6 +155,9 @@ abstract class ResourceController extends Controller
                 return $this->notFound("{$this->entityName} niet gevonden");
             }
 
+            if ($guard = $this->beforeUpdate($id, $data, $existing)) {
+                return $guard;
+            }
             $this->getRepo()->updateRecord($id, $data);
 
             return $this->success(['id' => $id, 'message' => "{$this->entityName} bijgewerkt"]);
@@ -220,6 +226,16 @@ abstract class ResourceController extends Controller
     protected function beforeStore(array $data): array
     {
         return $data;
+    }
+
+    protected function beforeStoreGuard(array $data): ?Response
+    {
+        return null;
+    }
+
+    protected function beforeUpdate(int $id, array $data, array $existing): ?Response
+    {
+        return null;
     }
 
     protected function beforeDestroy(array $existing): ?Response
