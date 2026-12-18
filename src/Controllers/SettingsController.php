@@ -37,7 +37,9 @@ class SettingsController extends Controller
 
     private function normalizeSettingsPayload(array $row): array
     {
-        unset($row['id']);
+        // Nooit kolommen buiten de allowlist teruggeven (ook niet als
+        // de tabel extra/gevoelige kolommen krijgt)
+        $row = array_intersect_key($row, array_flip(self::ALLOWED));
 
         $defaults = [
             'company_name' => '',
@@ -106,7 +108,7 @@ class SettingsController extends Controller
             }
 
             return $this->success($this->normalizeSettingsPayload($row));
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return $this->handleInternalError('Settings get error', $e);
         }
     }
@@ -126,22 +128,31 @@ class SettingsController extends Controller
             $values = [];
             foreach ($allowedColumns as $col) {
                 if (array_key_exists($col, $body)) {
+                    if (!is_scalar($body[$col]) && $body[$col] !== null) {
+                        return $this->error(
+                            "Veld {$col} moet een scalar zijn",
+                            'VALIDATION_ERROR',
+                            [],
+                            422
+                        );
+                    }
                     $fields[] = "`{$col}` = ?";
-                    $values[] = in_array($col, ['default_vat_rate','payment_days'], true) ? (int)$body[$col] : (string)$body[$col];
+                    $values[] = in_array($col, ['default_vat_rate', 'payment_days'], true)
+                        ? (int) $body[$col] : (string) ($body[$col] ?? '');
                 }
             }
             if (empty($fields)) {
                 return $this->error('Geen geldige velden', 'NO_VALID_FIELDS', [], 400);
             }
             Database::execute("UPDATE company_settings SET " . implode(', ', $fields) . " WHERE id = 1", $values);
-            $sqlColumns = implode(', ', array_map(static fn(string $col): string => "`{$col}`", $existingColumns));
+            $sqlColumns = implode(', ', array_map(static fn(string $col): string => "`{$col}`", $allowedColumns));
             $updated = Database::fetchOne("SELECT {$sqlColumns} FROM company_settings WHERE id = 1");
             return $this->getResponse()->json([
                 'success' => true,
                 'data' => $this->normalizeSettingsPayload($updated ?? []),
                 'message' => 'Instellingen opgeslagen',
             ]);
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return $this->handleInternalError('Settings update error', $e);
         }
     }

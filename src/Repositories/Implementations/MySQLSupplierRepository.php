@@ -33,7 +33,7 @@ class MySQLSupplierRepository extends Repository implements SupplierRepositoryIn
 
     public function findActive(): array
     {
-        $sql = "SELECT * FROM {$this->table} WHERE status = 'actief' AND is_active = 1 ORDER BY name";
+        $sql = "SELECT * FROM {$this->table} WHERE status = 'actief' AND is_active = 1 ORDER BY name LIMIT 1000";
         return Database::fetchAll($sql);
     }
 

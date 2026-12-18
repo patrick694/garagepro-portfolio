@@ -234,10 +234,52 @@ abstract class Controller
      * a generic error response so that no database internals, stack traces,
      * or implementation details leak to API consumers.
      */
+    /**
+     * Cron-key (X-Cron-Key, hash_equals) OF admin-JWT.
+     * Mislukte cron-key-pogingen worden per IP gerate-limit (10/5min);
+     * geldige cron-calls (o.a. healthcheck) tellen niet mee.
+     */
+    protected function verifyCronOrAdmin(): bool
+    {
+        $cronKey = $_SERVER['HTTP_X_CRON_KEY'] ?? '';
+        $expectedKey = (string) Config::getInstance()->get('security.cron_secret', '');
+        if (is_string($cronKey) && $cronKey !== '') {
+            if ($expectedKey !== '' && hash_equals($expectedKey, $cronKey)) {
+                return true;
+            }
+            $ip = \GaragePro\Utils\SecurityHelper::getClientIp();
+            [$allowed] = \GaragePro\Utils\RateLimiter::check("cron-fail:{$ip}", 10, 300);
+            if (!$allowed) {
+                $this->logger->warning('Cron-key rate limit bereikt', ['ip' => $ip]);
+                return false;
+            }
+            // Foute key: val niet terug op JWT, anders omzeilt een
+            // gecompromitteerde staff-token de cron-rate-limit.
+            return false;
+        }
+        try {
+            $payload = $this->requireRole('admin');
+            return !empty($payload['user_id']);
+        } catch (\Exception) {
+            return false;
+        }
+    }
+
     protected function handleInternalError(string $context, \Throwable $e): Response
     {
-        if ($e instanceof \GaragePro\Exceptions\AuthorizationException) {
+        if (
+            $e instanceof \GaragePro\Exceptions\AuthorizationException
+            || $e instanceof \GaragePro\Exceptions\AuthenticationException
+        ) {
             throw $e;
+        }
+        if ($e instanceof \TypeError) {
+            // Type-confusie in client-payload (bv. array waar string hoort)
+            // is een clientfout, geen 500.
+            $this->logger->warning($context . ': ongeldig type in payload', [
+                'error' => $e->getMessage(),
+            ]);
+            return $this->error('Ongeldige invoer: verkeerd type', 'VALIDATION_ERROR', [], 422);
         }
         $this->logger->error($context, [
             'error' => $e->getMessage(),

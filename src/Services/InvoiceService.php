@@ -23,8 +23,10 @@ class InvoiceService extends Service
         $count = Database::fetchOne($countSql, $params);
         $total = (int) ($count['total'] ?? 0);
 
-        $limitSql = '';
-        if (!$all) {
+        if ($all) {
+            // ?all=1 is gecapt op 1000 rijen, geen ongelimiteerde dump
+            $limitSql = ' LIMIT 1000';
+        } else {
             $offset = ($page - 1) * $perPage;
             $limitSql = " LIMIT {$perPage} OFFSET {$offset}";
         }
@@ -49,8 +51,9 @@ class InvoiceService extends Service
             'items' => $items,
             'total' => $total,
             'page' => $page,
-            'per_page' => $all ? max($total, 1) : $perPage,
+            'per_page' => $all ? max(min($total, 1000), 1) : $perPage,
             'pages' => $all ? 1 : ($total > 0 ? (int) ceil($total / $perPage) : 0),
+            'truncated' => $all && $total > 1000,
         ];
     }
 

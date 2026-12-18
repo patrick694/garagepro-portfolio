@@ -53,7 +53,7 @@ class CashbookController extends ResourceController
 
             if ($this->getRequest()->getQuery('all') === '1') {
                 $items = Database::fetchAll(
-                    "SELECT * FROM {$this->table} WHERE deleted_at IS NULL ORDER BY date DESC, id DESC"
+                    "SELECT * FROM {$this->table} WHERE deleted_at IS NULL ORDER BY date DESC, id DESC LIMIT 1000"
                 );
                 return $this->success(['items' => $items, 'total' => count($items)]);
             }

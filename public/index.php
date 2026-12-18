@@ -43,7 +43,20 @@ spl_autoload_register(function ($class) {
 
 // CORS Headers — alleen toegestane origins (beveiliging)
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-$config = \GaragePro\Config\Config::getInstance();
+try {
+    $config = \GaragePro\Config\Config::getInstance();
+} catch (\Throwable $e) {
+    // Boot-guard (demo-secrets in productie) of andere config-fout:
+    // fail closed met JSON, geen witte pagina / stacktrace.
+    error_log('[boot] ' . $e->getMessage());
+    http_response_code(500);
+    header('Content-Type: application/json');
+    echo json_encode([
+        'success' => false,
+        'error' => ['code' => 'BOOT_ERROR', 'message' => 'Serverconfiguratie ongeldig'],
+    ]);
+    exit;
+}
 $isDebug = $config->isDebug();
 $isProduction = $config->isProduction();
 ini_set('display_errors', ($isDebug && !$isProduction) ? '1' : '0');
@@ -95,7 +108,8 @@ try {
 
     // Send response
     $response->send();
-} catch (\Exception $e) {
+} catch (\Throwable $e) {
+    error_log('[fatal] ' . $e->getMessage());
     http_response_code(500);
     echo json_encode([
         'success' => false,

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace GaragePro\Controllers;
 
-use GaragePro\Config\Config;
 use GaragePro\Core\Controller;
 use GaragePro\Core\Response;
 use GaragePro\Services\JobQueue;
@@ -32,20 +31,8 @@ class JobWorkerController extends Controller
      */
     private function authorize(): bool
     {
-        // Cron-key pad (voor cron-script)
-        $cronKey = (string) Config::getInstance()->get('security.cron_secret', '');
-        $headerKey = $this->getRequest()->getHeader('X-Cron-Key');
-        if ($cronKey && $headerKey && hash_equals($cronKey, (string) $headerKey)) {
-            return true;
-        }
-
-        // JWT pad (admin via API)
-        try {
-            $user = $this->requirePermission('admin', 'manage');
-            return true;
-        } catch (\Throwable) {
-            return false;
-        }
+        // Cron-key (hash_equals + rate-limit op foute keys) of admin-JWT
+        return $this->verifyCronOrAdmin();
     }
 
     private function authError(): Response

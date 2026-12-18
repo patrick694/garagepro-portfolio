@@ -17,7 +17,8 @@ use PDO;
  */
 class RefreshTokenService
 {
-    public const TTL_SECONDS = 2592000; // 30 dagen
+    public const TTL_SECONDS = 2592000; // 30 dagen (sliding)
+    public const ABSOLUTE_TTL_SECONDS = 7776000; // 90 dagen vanaf login, daarna opnieuw inloggen
 
     public function __construct(private PDO $db)
     {
@@ -64,9 +65,19 @@ class RefreshTokenService
             return ['status' => 'expired', 'user_id' => (int) $row['user_id']];
         }
 
+        // Absolute cap: sliding renewal mag een family niet eeuwig
+        // verlengen; na 90 dagen vanaf de eerste token is herlogin nodig.
+        $familyStart = $this->familyStart((string) $row['family_id']);
+        $absoluteExpiry = $familyStart + self::ABSOLUTE_TTL_SECONDS;
+        if ($absoluteExpiry <= time()) {
+            $this->revokeFamily((string) $row['family_id']);
+            return ['status' => 'expired', 'user_id' => (int) $row['user_id']];
+        }
+        $newExpiry = min(time() + self::TTL_SECONDS, $absoluteExpiry);
+
         $this->db->beginTransaction();
         try {
-            $newToken = $this->insert((int) $row['user_id'], (string) $row['family_id'], $userAgent, $ip);
+            $newToken = $this->insert((int) $row['user_id'], (string) $row['family_id'], $userAgent, $ip, $newExpiry);
             $newId = (int) $this->db->lastInsertId();
 
             // Atomair intrekken: alleen als nog niet ingetrokken (race = hergebruik)
@@ -92,7 +103,7 @@ class RefreshTokenService
             'user_id' => (int) $row['user_id'],
             'token' => $newToken,
             'family_id' => (string) $row['family_id'],
-            'expires_at' => $this->expiry(),
+            'expires_at' => date('Y-m-d H:i:s', $newExpiry),
         ];
     }
 
@@ -129,8 +140,24 @@ class RefreshTokenService
         return $row === false ? null : $row;
     }
 
-    private function insert(int $userId, string $familyId, ?string $userAgent, ?string $ip): string
+    private function familyStart(string $familyId): int
     {
+        $stmt = $this->db->prepare(
+            'SELECT MIN(created_at) FROM refresh_tokens WHERE family_id = ?'
+        );
+        $stmt->execute([$familyId]);
+        $min = $stmt->fetchColumn();
+        $ts = is_string($min) ? strtotime($min) : false;
+        return $ts === false ? time() : $ts;
+    }
+
+    private function insert(
+        int $userId,
+        string $familyId,
+        ?string $userAgent,
+        ?string $ip,
+        ?int $expiryTs = null
+    ): string {
         $token = bin2hex(random_bytes(32));
         $stmt = $this->db->prepare(
             'INSERT INTO refresh_tokens
@@ -141,7 +168,7 @@ class RefreshTokenService
             $userId,
             self::hash($token),
             $familyId,
-            $this->expiry(),
+            $expiryTs !== null ? date('Y-m-d H:i:s', $expiryTs) : $this->expiry(),
             $userAgent !== null ? substr($userAgent, 0, 255) : null,
             $ip,
             $this->now(),

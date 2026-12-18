@@ -6,7 +6,10 @@ namespace GaragePro\Utils;
 
 /**
  * Encryptie-at-rest voor credentials (sodium secretbox).
- * Sleutel: ENCRYPTION_KEY env (base64 32 bytes) of afgeleid van JWT_SECRET.
+ * Sleutel: ENCRYPTION_KEY env (base64 32 bytes). Zonder ENCRYPTION_KEY
+ * wordt afgeleid van JWT_SECRET (backcompat voor bestaande data; zet
+ * ENCRYPTION_KEY zodat JWT-rotatie credentials niet onleesbaar maakt).
+ * Geen van beide gezet = harde fout, nooit een hardcoded fallback.
  * Formaat: "enc:v1:" . base64(nonce . ciphertext). Plaintext blijft leesbaar.
  */
 class Crypto
@@ -23,7 +26,12 @@ class Crypto
             }
             return hash('sha256', $env, true);
         }
-        $secret = $_ENV['JWT_SECRET'] ?? 'garagepro-dev-secret';
+        $secret = $_ENV['JWT_SECRET'] ?? '';
+        if ($secret === '') {
+            throw new \RuntimeException(
+                'ENCRYPTION_KEY (of JWT_SECRET) niet gezet: credentials kunnen niet versleuteld worden'
+            );
+        }
         return hash('sha256', 'garagepro-encryption:' . $secret, true);
     }
 

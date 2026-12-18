@@ -104,6 +104,9 @@ class Permissions
 
         // ── Notifications ──────────────────────────────────
         'notification.*'       => ['receptie', 'monteur', 'boekhouding'],
+        'notification.werkorder_status' => ['receptie'],
+        'notification.history' => ['receptie', 'boekhouding'],
+        'notification.log'     => [],            // admin only (ontvanger-e-mails)
 
         // ── Google Calendar ────────────────────────────────
         'google.*'             => ['receptie'],
@@ -115,6 +118,9 @@ class Permissions
 
         // ── Car-Pass ───────────────────────────────────────
         'carpass.*'            => ['receptie', 'monteur'],
+        'carpass.getSettings'  => ['receptie'],
+        'carpass.updateSettings' => ['receptie'],
+        'carpass.testConnection' => ['receptie'],
 
         // ── Sepay (payments) ───────────────────────────────
         'sepay.*'              => [],             // admin only

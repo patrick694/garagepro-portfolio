@@ -27,7 +27,7 @@ class GoogleCalendarController extends Controller
      */
     public function status(): Response
     {
-        $payload = $this->requireAuth();
+        $payload = $this->requirePermission('google', 'status');
         $userId = (int) $payload['user_id'];
 
         $connected = $this->gcal->isConnected($userId);
@@ -44,7 +44,7 @@ class GoogleCalendarController extends Controller
      */
     public function auth(): Response
     {
-        $payload = $this->requireAuth();
+        $payload = $this->requirePermission('google', 'auth');
         $userId = (int) $payload['user_id'];
 
         $authUrl = $this->gcal->getAuthUrl($userId);
@@ -100,7 +100,7 @@ class GoogleCalendarController extends Controller
      */
     public function syncAll(): Response
     {
-        $payload = $this->requireAuth();
+        $payload = $this->requirePermission('google', 'sync');
         $userId = (int) $payload['user_id'];
 
         $result = $this->gcal->syncAll($userId);
@@ -123,7 +123,7 @@ class GoogleCalendarController extends Controller
      */
     public function syncOne(): Response
     {
-        $payload = $this->requireAuth();
+        $payload = $this->requirePermission('google', 'sync');
         $userId = (int) $payload['user_id'];
         $itemId = (int) $this->request->getParam('id');
 
@@ -155,12 +155,15 @@ class GoogleCalendarController extends Controller
      */
     public function import(): Response
     {
-        $payload = $this->requireAuth();
+        $payload = $this->requirePermission('google', 'import');
         $userId = (int) $payload['user_id'];
 
         $body = $this->request->getJson();
         $dateFrom = $body['dateFrom'] ?? date('Y-m-01');
         $dateTo = $body['dateTo'] ?? date('Y-m-t');
+        if (!is_string($dateFrom) || !is_string($dateTo)) {
+            return $this->error('dateFrom/dateTo moet tekst zijn', 'VALIDATION_ERROR', [], 422);
+        }
 
         $result = $this->gcal->importFromGoogle($userId, $dateFrom, $dateTo);
 
@@ -181,7 +184,7 @@ class GoogleCalendarController extends Controller
      */
     public function disconnect(): Response
     {
-        $payload = $this->requireAuth();
+        $payload = $this->requirePermission('google', 'disconnect');
         $userId = (int) $payload['user_id'];
 
         $this->gcal->disconnect($userId);

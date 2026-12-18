@@ -79,8 +79,8 @@ class ImportIncomingController extends Controller
             }
 
             return $this->success(['files' => $files, 'counts' => $counts, 'total' => count($files)]);
-        } catch (\Exception $e) {
-            return $this->error('Interne fout', 'INTERNAL_ERROR', [], 500);
+        } catch (\Throwable $e) {
+            return $this->handleInternalError('Import incoming error', $e);
         }
     }
 
@@ -107,8 +107,8 @@ class ImportIncomingController extends Controller
                 ];
             }
             return $this->success($files);
-        } catch (\Exception $e) {
-            return $this->error('Interne fout', 'INTERNAL_ERROR', [], 500);
+        } catch (\Throwable $e) {
+            return $this->handleInternalError('Import incoming error', $e);
         }
     }
 
@@ -124,10 +124,22 @@ class ImportIncomingController extends Controller
             $this->requirePermission('invoice', 'store');
             $data = $this->getRequest()->getJson();
 
-            $limit     = min((int)($data['limit'] ?? 10), 50);
+            $limitRaw  = $data['limit'] ?? 10;
+            $limit     = is_numeric($limitRaw) ? max(1, min(50, (int) $limitRaw)) : 10;
             $filenames = $data['filenames'] ?? [];
+            if (!is_array($filenames)) {
+                return $this->error('filenames moet een array zijn', 'VALIDATION_ERROR', [], 422);
+            }
+            foreach ($filenames as $fn) {
+                if (!is_string($fn)) {
+                    return $this->error('filenames moet tekst bevatten', 'VALIDATION_ERROR', [], 422);
+                }
+            }
 
             if (empty($filenames) && !empty($data['type'])) {
+                if (!is_string($data['type'])) {
+                    return $this->error('type moet tekst zijn', 'VALIDATION_ERROR', [], 422);
+                }
                 $type = strtolower($data['type']);
                 foreach (self::INCOMING_SUBDIRS as $subdir) {
                     $dir = self::INCOMING_DIR . '/' . $subdir;
@@ -161,6 +173,10 @@ class ImportIncomingController extends Controller
                     continue;
                 }
                 $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+                if (!in_array($ext, ['pdf', 'xml', 'html', 'htm'], true)) {
+                    $results[] = ['file' => $filename, 'error' => 'Ongeldig bestandstype'];
+                    continue;
+                }
                 try {
                     $parsed = $this->parser->parseByExtension($path, $ext);
                     $parsed['file']        = $filename;
@@ -173,8 +189,8 @@ class ImportIncomingController extends Controller
             }
 
             return $this->success(['parsed_count' => count($results), 'results' => $results]);
-        } catch (\Exception $e) {
-            return $this->error('Batch parse fout', 'IMPORT_ERROR', [], 500);
+        } catch (\Throwable $e) {
+            return $this->handleInternalError('Batch parse error', $e);
         }
     }
 }

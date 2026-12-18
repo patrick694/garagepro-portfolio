@@ -30,11 +30,24 @@ class CustomerPortalAuthController extends Controller
             }
 
             $data = $this->getRequest()->getJson();
-            $email = trim($data['email'] ?? '');
-            $password = $data['password'] ?? '';
+            if (!is_string($data['email'] ?? null) || !is_string($data['password'] ?? null)) {
+                return $this->error('Email en wachtwoord zijn verplicht', 'VALIDATION_ERROR', [], 422);
+            }
+            $email = trim($data['email']);
+            $password = $data['password'];
 
             if (!$email || !$password) {
                 return $this->error('Email en wachtwoord zijn verplicht', 'VALIDATION_ERROR', [], 400);
+            }
+
+            // Per-email limiet naast per-IP (zoals staff-login)
+            [$allowedEmail] = \GaragePro\Utils\RateLimiter::check(
+                'portal_login-email:' . strtolower($email),
+                10,
+                300
+            );
+            if (!$allowedEmail) {
+                return $this->error('Te veel inlogpogingen. Probeer later opnieuw.', 'RATE_LIMITED', [], 429);
             }
 
             $account = Database::fetchOne(
@@ -46,13 +59,14 @@ class CustomerPortalAuthController extends Controller
                 [$email]
             );
 
-            if (!$account) {
+            // Dummy-hash verify bij onbekend account: uniforme timing
+            $hash = $account['password_hash']
+                ?? '$2y$12$usesomesillystringfore7hnbRJHxXVLeakoG8K30oukPsA.ztMG';
+            $passwordOk = $this->auth->verifyPassword($password, (string) $hash);
+            if (!$account || !$passwordOk) {
                 return $this->error('Ongeldige inloggegevens', 'AUTH_ERROR', [], 401);
             }
-
-            if (!$this->auth->verifyPassword($password, $account['password_hash'])) {
-                return $this->error('Ongeldige inloggegevens', 'AUTH_ERROR', [], 401);
-            }
+            \GaragePro\Utils\RateLimiter::reset("portal_login:{$ip}");
 
             Database::execute(
                 'UPDATE customer_portal_accounts SET last_login = NOW(), login_count = login_count + 1 WHERE id = ?',
@@ -89,9 +103,16 @@ class CustomerPortalAuthController extends Controller
     public function activate(): Response
     {
         try {
+            $ip = \GaragePro\Utils\SecurityHelper::getClientIp();
+            if (!\GaragePro\Utils\SecurityHelper::checkRateLimit("portal_activate:{$ip}", 10, 600)) {
+                return $this->error('Te veel pogingen. Probeer later opnieuw.', 'RATE_LIMITED', [], 429);
+            }
             $data = $this->getRequest()->getJson();
-            $token = trim($data['token'] ?? '');
-            $password = $data['password'] ?? '';
+            if (!is_string($data['token'] ?? null) || !is_string($data['password'] ?? null)) {
+                return $this->error('Token en wachtwoord zijn verplicht', 'VALIDATION_ERROR', [], 422);
+            }
+            $token = trim($data['token']);
+            $password = $data['password'];
 
             if (!$token || !$password) {
                 return $this->error('Token en wachtwoord zijn verplicht', 'VALIDATION_ERROR', [], 400);
@@ -128,7 +149,7 @@ class CustomerPortalAuthController extends Controller
     {
         try {
             $data = $this->getRequest()->getJson();
-            $email = trim($data['email'] ?? '');
+            $email = is_string($data['email'] ?? null) ? trim($data['email']) : '';
 
             if (!$email) {
                 return $this->error('Email is verplicht', 'VALIDATION_ERROR', [], 400);
@@ -204,9 +225,16 @@ class CustomerPortalAuthController extends Controller
     public function resetPassword(): Response
     {
         try {
+            $ip = \GaragePro\Utils\SecurityHelper::getClientIp();
+            if (!\GaragePro\Utils\SecurityHelper::checkRateLimit("portal_reset:{$ip}", 10, 600)) {
+                return $this->error('Te veel pogingen. Probeer later opnieuw.', 'RATE_LIMITED', [], 429);
+            }
             $data = $this->getRequest()->getJson();
-            $token = trim($data['token'] ?? '');
-            $password = $data['password'] ?? '';
+            if (!is_string($data['token'] ?? null) || !is_string($data['password'] ?? null)) {
+                return $this->error('Token en nieuw wachtwoord zijn verplicht', 'VALIDATION_ERROR', [], 422);
+            }
+            $token = trim($data['token']);
+            $password = $data['password'];
 
             if (!$token || !$password) {
                 return $this->error('Token en nieuw wachtwoord zijn verplicht', 'VALIDATION_ERROR', [], 400);

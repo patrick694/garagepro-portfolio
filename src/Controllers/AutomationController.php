@@ -393,19 +393,7 @@ class AutomationController extends Controller
 
     private function verifyCronOrAuth(): bool
     {
-        $cronKey = $_SERVER['HTTP_X_CRON_KEY'] ?? '';
-        $expectedKey = (string) \GaragePro\Config\Config::getInstance()->get('security.cron_secret', '');
-
-        if (!empty($cronKey) && !empty($expectedKey) && hash_equals($expectedKey, $cronKey)) {
-            return true;
-        }
-
-        try {
-            $payload = $this->requireRole('admin');
-            return !empty($payload['user_id']);
-        } catch (\Exception $e) {
-            return false;
-        }
+        return $this->verifyCronOrAdmin();
     }
 
     private function formatBytes(int $bytes): string

@@ -216,6 +216,20 @@ class Router
         } catch (\GaragePro\Exceptions\ResourceNotFoundException $e) {
             $response = new Response();
             return $response->notFound($e->getMessage());
+        } catch (\TypeError $e) {
+            // Type-confusie in client-payload (array/object waar scalar
+            // hoort e.d.) is een clientfout: 422, geen kale 500.
+            $this->logger->warning('Handler type-confusie (422)', [
+                'error' => $e->getMessage(),
+                'handler' => is_string($handler) ? $handler : 'callable',
+            ]);
+            $response = new Response();
+            return $response->error(
+                'Ongeldige invoer: verkeerd type',
+                'VALIDATION_ERROR',
+                [],
+                422
+            );
         } catch (\Exception $e) {
             $handlerName = $handler;
             $this->logger->error('Handler execution failed', [

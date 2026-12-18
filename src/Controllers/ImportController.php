@@ -52,34 +52,53 @@ class ImportController extends Controller
             }
 
             $file = $_FILES['file'];
+            if (
+                !is_array($file)
+                || !is_string($file['name'] ?? null)
+                || !is_string($file['tmp_name'] ?? null)
+                || !is_int($file['error'] ?? null)
+                || !is_int($file['size'] ?? null)
+            ) {
+                return $this->error('Ongeldige upload', 'VALIDATION_ERROR', [], 422);
+            }
             if ($file['error'] !== UPLOAD_ERR_OK) {
                 return $this->error('Upload fout: code ' . $file['error'], 'UPLOAD_ERROR', [], 400);
             }
-            if ($file['size'] > self::MAX_UPLOAD_SIZE) {
-                return $this->error('Bestand te groot (max 20 MB)', 'VALIDATION_ERROR', [], 400);
+            if ($file['size'] <= 0 || $file['size'] > self::MAX_UPLOAD_SIZE) {
+                return $this->error('Bestand leeg of te groot (max 20 MB)', 'VALIDATION_ERROR', [], 400);
+            }
+            if (!is_uploaded_file($file['tmp_name'])) {
+                return $this->error('Ongeldige upload', 'VALIDATION_ERROR', [], 422);
             }
 
             $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
             $allowedExts = ['pdf', 'xml'];
-            if (!in_array($ext, $allowedExts)) {
+            if (!in_array($ext, $allowedExts, true)) {
                 return $this->error('Ongeldig bestandstype. Toegestaan: ' . implode(', ', $allowedExts), 'VALIDATION_ERROR', [], 400);
             }
 
             $finfo    = finfo_open(FILEINFO_MIME_TYPE);
-            $mimeType = finfo_file($finfo, $file['tmp_name']);
-            finfo_close($finfo);
-
-            $allowedMimeTypes = [
-                'application/pdf', 'text/xml', 'application/xml',
-                'text/html', 'application/xhtml+xml',
-            ];
-
-            if (!in_array($mimeType, $allowedMimeTypes, true)) {
-                $this->getLogger()->warning('Ongeldig MIME type', ['file' => $file['name'], 'mime' => $mimeType]);
-                return $this->error('Bestand heeft ongeldig formaat (MIME: ' . $mimeType . ')', 'VALIDATION_ERROR', [], 400);
+            $mimeType = $finfo !== false ? finfo_file($finfo, $file['tmp_name']) : false;
+            if ($finfo !== false) {
+                finfo_close($finfo);
             }
 
-            $filename = date('Ymd_His') . '_' . preg_replace('/[^a-zA-Z0-9._-]/', '_', $file['name']);
+            // Extensie en MIME moeten bij elkaar passen (geen HTML als .pdf)
+            $allowedMimeByExt = [
+                'pdf' => ['application/pdf'],
+                'xml' => ['text/xml', 'application/xml', 'text/plain'],
+            ];
+
+            if (!is_string($mimeType) || !in_array($mimeType, $allowedMimeByExt[$ext], true)) {
+                $this->getLogger()->warning('Ongeldig MIME type', ['file' => $file['name'], 'mime' => $mimeType]);
+                return $this->error('Bestand heeft ongeldig formaat', 'VALIDATION_ERROR', [], 400);
+            }
+
+            if (!is_dir($this->uploadDir())) {
+                mkdir($this->uploadDir(), 0775, true);
+            }
+            // Onvoorspelbare naam, alleen veilige extensie behouden
+            $filename = date('Ymd_His') . '_' . bin2hex(random_bytes(8)) . '.' . $ext;
             $destPath = $this->uploadDir() . '/' . $filename;
 
             if (!move_uploaded_file($file['tmp_name'], $destPath)) {
@@ -92,7 +111,7 @@ class ImportController extends Controller
             $parsed['suggestions']   = $this->parser->findSuggestions($parsed);
 
             return $this->success($parsed);
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return $this->handleInternalError('Import upload error', $e);
         }
     }
@@ -109,8 +128,11 @@ class ImportController extends Controller
             $data     = $this->getRequest()->getJson();
             $filename = $data['filename'] ?? '';
 
-            if (empty($filename)) {
-                return $this->error('filename is verplicht', 'VALIDATION_ERROR', [], 400);
+            if (!is_string($filename) || $filename === '') {
+                return $this->error('filename is verplicht', 'VALIDATION_ERROR', [], 422);
+            }
+            if (!in_array(strtolower(pathinfo($filename, PATHINFO_EXTENSION)), ['pdf', 'xml', 'html', 'htm'], true)) {
+                return $this->error('Ongeldig bestandstype', 'VALIDATION_ERROR', [], 422);
             }
 
             $filename = basename($filename);
@@ -138,9 +160,8 @@ class ImportController extends Controller
             $parsed['suggestions'] = $this->parser->findSuggestions($parsed);
 
             return $this->success($parsed);
-        } catch (\Exception $e) {
-            $this->getLogger()->error('Import parse-file error', ['error' => $e->getMessage()]);
-            return $this->error('Parse fout', 'IMPORT_ERROR', [], 500);
+        } catch (\Throwable $e) {
+            return $this->handleInternalError('Import parse-file error', $e);
         }
     }
 }

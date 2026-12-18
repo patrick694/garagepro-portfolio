@@ -7,6 +7,7 @@ namespace GaragePro\Controllers;
 use GaragePro\Core\Controller;
 use GaragePro\Core\Response;
 use GaragePro\Core\Database;
+use GaragePro\Config\Permissions;
 use GaragePro\Utils\SecurityHelper;
 
 class SearchController extends Controller
@@ -14,40 +15,52 @@ class SearchController extends Controller
     public function search(): Response
     {
         try {
-            $this->requirePermission('search', 'index');
+            $payload = $this->requirePermission('search', 'index');
+            $role = (string) ($payload['role'] ?? '');
 
             $query = $this->getRequest()->getQuery('query') ?? $this->getRequest()->getQuery('q');
-            $limit = (int)($this->getRequest()->getQuery('limit') ?? 10);
+            $limitRaw = $this->getRequest()->getQuery('limit') ?? 10;
+            $limit = is_numeric($limitRaw) ? max(1, min(20, (int) $limitRaw)) : 10;
 
-            if (empty($query) || strlen($query) < 2) {
+            if (!is_string($query) || strlen(trim($query)) < 2) {
                 return $this->error('Query moet minimaal 2 tekens bevatten', 'INVALID_QUERY', [], 400);
             }
 
-            $query = trim($query);
-            if (strlen($query) > 100) {
-                $query = substr($query, 0, 100);
-            }
+            $query = substr(trim($query), 0, 100);
 
+            // Rolgrenzen: alleen categorieen waarvoor de rol ook de
+            // bijbehorende index-permissie heeft (monteur geen facturen,
+            // boekhouding geen werkorders/orders/voertuigen).
             $results = [
                 'query' => $query,
                 'results' => [
-                    'customers' => $this->searchCustomers($query, $limit),
-                    'workorders' => $this->searchWorkorders($query, $limit),
-                    'orders' => $this->searchOrders($query, $limit),
-                    'invoices' => $this->searchInvoices($query, $limit),
-                    'vehicles' => $this->searchVehicles($query, $limit),
+                    'customers' => $this->can($role, 'customer')
+                        ? $this->searchCustomers($query, $limit) : [],
+                    'workorders' => $this->can($role, 'workorder')
+                        ? $this->searchWorkorders($query, $limit) : [],
+                    'orders' => $this->can($role, 'order')
+                        ? $this->searchOrders($query, $limit) : [],
+                    'invoices' => $this->can($role, 'invoice')
+                        ? $this->searchInvoices($query, $limit) : [],
+                    'vehicles' => $this->can($role, 'vehicle')
+                        ? $this->searchVehicles($query, $limit) : [],
                 ],
                 'total_results' => 0,
             ];
 
-            foreach ($results['results'] as $category => $items) {
+            foreach ($results['results'] as $items) {
                 $results['total_results'] += count($items);
             }
 
             return $this->success($results);
         } catch (\Exception $e) {
-            return $this->error('Zoekfout', 'SEARCH_ERROR', [], 500);
+            return $this->handleInternalError('Search error', $e);
         }
+    }
+
+    private function can(string $role, string $resource): bool
+    {
+        return Permissions::check($resource, 'index', $role);
     }
 
     private function searchCustomers(string $query, int $limit): array
@@ -120,34 +133,43 @@ class SearchController extends Controller
     public function quickSearch(): Response
     {
         try {
-            $this->requirePermission('search', 'index');
+            $payload = $this->requirePermission('search', 'index');
+            $role = (string) ($payload['role'] ?? '');
             $query = $this->getRequest()->getQuery('query') ?? $this->getRequest()->getQuery('q');
 
-            if (empty($query) || strlen($query) < 2) {
+            if (!is_string($query) || strlen(trim($query)) < 2) {
                 return $this->success(['results' => []]);
             }
 
-            $query = trim($query);
+            $query = substr(trim($query), 0, 100);
             $like = '%' . SecurityHelper::escapeSqlLike($query) . '%';
             $queryInt = is_numeric($query) ? (int)$query : 0;
             $limit = 5;
 
             $results = [];
 
-            $sql = "SELECT id, COALESCE(company_name, name) as label, 'customer' as type FROM customers WHERE is_active = 1 AND (id = ? OR name LIKE ? OR first_name LIKE ? OR company_name LIKE ? OR email LIKE ?) LIMIT ?";
-            $results = array_merge($results, Database::fetchAll($sql, [$queryInt, $like, $like, $like, $like, $limit]));
+            if ($this->can($role, 'customer')) {
+                $sql = "SELECT id, COALESCE(company_name, name) as label, 'customer' as type FROM customers WHERE is_active = 1 AND (id = ? OR name LIKE ? OR first_name LIKE ? OR company_name LIKE ? OR email LIKE ?) LIMIT ?";
+                $results = array_merge($results, Database::fetchAll($sql, [$queryInt, $like, $like, $like, $like, $limit]));
+            }
 
-            $sql = "SELECT id, workorder_number as label, 'workorder' as type FROM workorders WHERE id = ? OR workorder_number LIKE ? LIMIT ?";
-            $results = array_merge($results, Database::fetchAll($sql, [$queryInt, $like, $limit]));
+            if ($this->can($role, 'workorder')) {
+                $sql = "SELECT id, workorder_number as label, 'workorder' as type FROM workorders WHERE id = ? OR workorder_number LIKE ? LIMIT ?";
+                $results = array_merge($results, Database::fetchAll($sql, [$queryInt, $like, $limit]));
+            }
 
-            $sql = "SELECT id, invoice_number as label, 'invoice' as type FROM invoices WHERE id = ? OR invoice_number LIKE ? LIMIT ?";
-            $results = array_merge($results, Database::fetchAll($sql, [$queryInt, $like, $limit]));
+            if ($this->can($role, 'invoice')) {
+                $sql = "SELECT id, invoice_number as label, 'invoice' as type FROM invoices WHERE id = ? OR invoice_number LIKE ? LIMIT ?";
+                $results = array_merge($results, Database::fetchAll($sql, [$queryInt, $like, $limit]));
+            }
 
-            $sql = "SELECT id, CONCAT(license_plate, ' — ', make, ' ', model) as label, 'vehicle' as type FROM vehicles WHERE id = ? OR license_plate LIKE ? OR make LIKE ? OR model LIKE ? OR vin LIKE ? LIMIT ?";
-            $results = array_merge($results, Database::fetchAll($sql, [$queryInt, $like, $like, $like, $like, $limit]));
+            if ($this->can($role, 'vehicle')) {
+                $sql = "SELECT id, CONCAT(license_plate, ' — ', make, ' ', model) as label, 'vehicle' as type FROM vehicles WHERE id = ? OR license_plate LIKE ? OR make LIKE ? OR model LIKE ? OR vin LIKE ? LIMIT ?";
+                $results = array_merge($results, Database::fetchAll($sql, [$queryInt, $like, $like, $like, $like, $limit]));
+            }
             return $this->success(['query' => $query, 'results' => array_slice($results, 0, 20)]);
         } catch (\Exception $e) {
-            return $this->error('Zoekfout', 'SEARCH_ERROR', [], 500);
+            return $this->handleInternalError('Quick search error', $e);
         }
     }
 }

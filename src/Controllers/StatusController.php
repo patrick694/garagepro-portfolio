@@ -222,7 +222,7 @@ class StatusController extends Controller
     public function registry(): Response
     {
         try {
-            $this->requireAuth();
+            $this->requirePermission('status', 'index');
 
             $statuses = $this->cache->getAll();
 

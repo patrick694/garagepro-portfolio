@@ -54,6 +54,8 @@ class CodaController extends Controller
         $this->requirePermission('coda', 'getSettings');
         try {
             return $this->success($this->service->getSettings());
+        } catch (\TypeError $e) {
+            return $this->error('Ongeldige invoer: verkeerd type', 'VALIDATION_ERROR', [], 422);
         } catch (\Throwable $e) {
             $this->logger->error('CODA getSettings error', ['error' => $e->getMessage()]);
             return $this->error('Instellingen ophalen mislukt', 'CODA_ERROR', [], 500);
@@ -66,6 +68,8 @@ class CodaController extends Controller
         try {
             $data = $this->request->getJson();
             return $this->success($this->service->updateSettings($data));
+        } catch (\TypeError $e) {
+            return $this->error('Ongeldige invoer: verkeerd type', 'VALIDATION_ERROR', [], 422);
         } catch (\Throwable $e) {
             $this->logger->error('CODA updateSettings error', ['error' => $e->getMessage()]);
             return $this->error('Instellingen bijwerken mislukt', 'CODA_ERROR', [], 500);
@@ -89,25 +93,54 @@ class CodaController extends Controller
             if (!empty($_FILES['file'])) {
                 $file = $_FILES['file'];
 
-                if ($file['error'] !== UPLOAD_ERR_OK) {
+                if (
+                    !is_array($file)
+                    || !is_string($file['name'] ?? null)
+                    || !is_string($file['tmp_name'] ?? null)
+                    || !is_int($file['error'] ?? null)
+                    || !is_int($file['size'] ?? null)
+                ) {
+                    return $this->error('Ongeldige upload', 'VALIDATION_ERROR', [], 422);
+                }
+                if ($file['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])) {
                     return $this->error('Bestandsupload mislukt', 'UPLOAD_ERROR');
                 }
 
-                if ($file['size'] > 10 * 1024 * 1024) {
-                    return $this->error('Bestand te groot. Maximum 10MB.', 'FILE_TOO_LARGE');
+                if ($file['size'] <= 0 || $file['size'] > 10 * 1024 * 1024) {
+                    return $this->error('Bestand leeg of te groot. Maximum 10MB.', 'FILE_TOO_LARGE');
                 }
 
                 $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-                if (!in_array($ext, ['cod', 'coda', 'txt', 'csv'])) {
+                if (!in_array($ext, ['cod', 'coda', 'txt', 'csv'], true)) {
                     return $this->error('Ongeldig bestandstype. Gebruik .cod, .coda of .txt bestanden.', 'INVALID_FILE_TYPE');
                 }
 
-                $content = file_get_contents($file['tmp_name']);
-                $filename = $file['name'];
+                $finfo = finfo_open(FILEINFO_MIME_TYPE);
+                $mime = $finfo !== false ? finfo_file($finfo, $file['tmp_name']) : false;
+                if ($finfo !== false) {
+                    finfo_close($finfo);
+                }
+                if (!is_string($mime) || !str_starts_with($mime, 'text/')) {
+                    return $this->error('Bestand is geen tekstbestand', 'INVALID_FILE_TYPE', [], 422);
+                }
+
+                $content = (string) file_get_contents($file['tmp_name']);
+                $filename = basename($file['name']);
             } else {
                 $data = $this->request->getJson();
                 $content = $data['content'] ?? '';
                 $filename = $data['filename'] ?? 'upload.cod';
+                if (!is_string($content) || !is_string($filename)) {
+                    return $this->error('content/filename moet tekst zijn', 'VALIDATION_ERROR', [], 422);
+                }
+                if (strlen($content) > 10 * 1024 * 1024) {
+                    return $this->error('Bestand te groot. Maximum 10MB.', 'FILE_TOO_LARGE', [], 413);
+                }
+                $filename = basename($filename);
+                $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+                if (!in_array($ext, ['cod', 'coda', 'txt', 'csv'], true)) {
+                    return $this->error('Ongeldig bestandstype', 'INVALID_FILE_TYPE', [], 422);
+                }
             }
 
             if (empty($content)) {
@@ -123,6 +156,8 @@ class CodaController extends Controller
         } catch (\RuntimeException $e) {
             $this->logger->error('CODA import runtime error', ['error' => $e->getMessage()]);
             return $this->error('Import conflict', 'IMPORT_ERROR', [], 409);
+        } catch (\TypeError $e) {
+            return $this->error('Ongeldige invoer: verkeerd type', 'VALIDATION_ERROR', [], 422);
         } catch (\Throwable $e) {
             $this->logger->error('CODA import error', ['error' => $e->getMessage()]);
             return $this->error('Import mislukt', 'CODA_ERROR', [], 500);
@@ -136,6 +171,8 @@ class CodaController extends Controller
             $page = (int) ($this->request->getQuery('page') ?? 1);
             $perPage = (int) ($this->request->getQuery('per_page') ?? 20);
             return $this->success($this->service->getFiles($page, $perPage));
+        } catch (\TypeError $e) {
+            return $this->error('Ongeldige invoer: verkeerd type', 'VALIDATION_ERROR', [], 422);
         } catch (\Throwable $e) {
             $this->logger->error('CODA files error', ['error' => $e->getMessage()]);
             return $this->error('Bestanden ophalen mislukt', 'CODA_ERROR', [], 500);
@@ -152,6 +189,8 @@ class CodaController extends Controller
                 return $this->notFound('CODA bestand niet gevonden');
             }
             return $this->success($detail);
+        } catch (\TypeError $e) {
+            return $this->error('Ongeldige invoer: verkeerd type', 'VALIDATION_ERROR', [], 422);
         } catch (\Throwable $e) {
             $this->logger->error('CODA fileDetail error', ['error' => $e->getMessage()]);
             return $this->error('Bestand ophalen mislukt', 'CODA_ERROR', [], 500);
@@ -173,6 +212,8 @@ class CodaController extends Controller
             header('Content-Length: ' . strlen($file['original_content']));
             echo $file['original_content'];
             exit;
+        } catch (\TypeError $e) {
+            return $this->error('Ongeldige invoer: verkeerd type', 'VALIDATION_ERROR', [], 422);
         } catch (\Throwable $e) {
             $this->logger->error('CODA download error', ['error' => $e->getMessage()]);
             return $this->error('Download mislukt', 'CODA_ERROR', [], 500);
@@ -188,6 +229,8 @@ class CodaController extends Controller
             return $this->success(['message' => 'CODA bestand verwijderd', 'id' => $id]);
         } catch (\RuntimeException $e) {
             return $this->notFound('Bestand niet gevonden');
+        } catch (\TypeError $e) {
+            return $this->error('Ongeldige invoer: verkeerd type', 'VALIDATION_ERROR', [], 422);
         } catch (\Throwable $e) {
             $this->logger->error('CODA deleteFile error', ['error' => $e->getMessage()]);
             return $this->error('Verwijderen mislukt', 'CODA_ERROR', [], 500);
@@ -214,6 +257,8 @@ class CodaController extends Controller
             $perPage = (int) ($this->request->getQuery('per_page') ?? 50);
 
             return $this->success($this->service->searchTransactions($filters, $page, $perPage));
+        } catch (\TypeError $e) {
+            return $this->error('Ongeldige invoer: verkeerd type', 'VALIDATION_ERROR', [], 422);
         } catch (\Throwable $e) {
             $this->logger->error('CODA transactions error', ['error' => $e->getMessage()]);
             return $this->error('Transacties ophalen mislukt', 'CODA_ERROR', [], 500);
@@ -228,6 +273,8 @@ class CodaController extends Controller
             $page = (int) ($this->request->getQuery('page') ?? 1);
             $perPage = (int) ($this->request->getQuery('per_page') ?? 50);
             return $this->success($this->service->getTransactions($stmtId, $page, $perPage));
+        } catch (\TypeError $e) {
+            return $this->error('Ongeldige invoer: verkeerd type', 'VALIDATION_ERROR', [], 422);
         } catch (\Throwable $e) {
             $this->logger->error('CODA statementTransactions error', ['error' => $e->getMessage()]);
             return $this->error('Transacties ophalen mislukt', 'CODA_ERROR', [], 500);
@@ -239,6 +286,8 @@ class CodaController extends Controller
         $this->requirePermission('coda', 'index');
         try {
             return $this->success($this->service->getUnreconciled());
+        } catch (\TypeError $e) {
+            return $this->error('Ongeldige invoer: verkeerd type', 'VALIDATION_ERROR', [], 422);
         } catch (\Throwable $e) {
             $this->logger->error('CODA unreconciled error', ['error' => $e->getMessage()]);
             return $this->error('Ophalen mislukt', 'CODA_ERROR', [], 500);
@@ -260,6 +309,8 @@ class CodaController extends Controller
             return $this->success($this->service->manualMatch($txId, (int) $data['invoice_id'], $userId));
         } catch (\RuntimeException $e) {
             return $this->error('Match niet gevonden', 'MATCH_ERROR', [], 404);
+        } catch (\TypeError $e) {
+            return $this->error('Ongeldige invoer: verkeerd type', 'VALIDATION_ERROR', [], 422);
         } catch (\Throwable $e) {
             $this->logger->error('CODA match error', ['error' => $e->getMessage()]);
             return $this->error('Matching mislukt', 'CODA_ERROR', [], 500);
@@ -273,6 +324,8 @@ class CodaController extends Controller
             $txId = (int) $this->request->getParam('id');
             $this->service->unmatch($txId);
             return $this->success(['message' => 'Matching verwijderd', 'transaction_id' => $txId]);
+        } catch (\TypeError $e) {
+            return $this->error('Ongeldige invoer: verkeerd type', 'VALIDATION_ERROR', [], 422);
         } catch (\Throwable $e) {
             $this->logger->error('CODA unmatch error', ['error' => $e->getMessage()]);
             return $this->error('Unmatch mislukt', 'CODA_ERROR', [], 500);
@@ -287,6 +340,8 @@ class CodaController extends Controller
             $userId = (int) ($auth['user_id'] ?? 0);
             $this->service->reconcileTransaction($txId, $userId);
             return $this->success(['message' => 'Transactie afgestemd', 'transaction_id' => $txId]);
+        } catch (\TypeError $e) {
+            return $this->error('Ongeldige invoer: verkeerd type', 'VALIDATION_ERROR', [], 422);
         } catch (\Throwable $e) {
             $this->logger->error('CODA reconcile error', ['error' => $e->getMessage()]);
             return $this->error('Afstemming mislukt', 'CODA_ERROR', [], 500);
@@ -300,6 +355,8 @@ class CodaController extends Controller
             $txId = (int) $this->request->getParam('id');
             $this->service->unreconcileTransaction($txId);
             return $this->success(['message' => 'Afstemming ongedaan gemaakt', 'transaction_id' => $txId]);
+        } catch (\TypeError $e) {
+            return $this->error('Ongeldige invoer: verkeerd type', 'VALIDATION_ERROR', [], 422);
         } catch (\Throwable $e) {
             $this->logger->error('CODA unreconcile error', ['error' => $e->getMessage()]);
             return $this->error('Ongedaan maken mislukt', 'CODA_ERROR', [], 500);
@@ -313,6 +370,8 @@ class CodaController extends Controller
         $this->requirePermission('coda', 'index');
         try {
             return $this->success($this->service->getStats());
+        } catch (\TypeError $e) {
+            return $this->error('Ongeldige invoer: verkeerd type', 'VALIDATION_ERROR', [], 422);
         } catch (\Throwable $e) {
             $this->logger->error('CODA stats error', ['error' => $e->getMessage()]);
             return $this->error('Statistieken ophalen mislukt', 'CODA_ERROR', [], 500);

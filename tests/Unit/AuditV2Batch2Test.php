@@ -103,7 +103,9 @@ class AuditV2Batch2Test extends TestCase
         $notif = (string) file_get_contents(
             dirname(__DIR__, 2) . '/src/Controllers/NotificationController.php'
         );
-        self::assertStringContainsString("requireRole('admin')", $notif);
+        // Cron/admin-check zit sinds batch 5 centraal in Controller
+        self::assertStringContainsString('verifyCronOrAdmin()', $notif);
+        self::assertStringContainsString("requireRole('admin')", $code);
     }
 
     public function testWorkorderLineFromStockNotClientSettable(): void

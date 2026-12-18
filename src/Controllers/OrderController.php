@@ -47,7 +47,7 @@ class OrderController extends Controller
 
             // Check if ?all=1 → return non-paginated list
             if ($this->getRequest()->getQuery('all') === '1') {
-                $data = $this->service->getAllOrders(1, 999999, $filters);
+                $data = $this->service->getAllOrders(1, 1000, $filters); // cap, geen ongelimiteerde dump
                 $items = $data['data'] ?? [];
                 return $this->success(['items' => $items, 'total' => count($items)]);
             }

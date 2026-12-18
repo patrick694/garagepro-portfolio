@@ -70,12 +70,18 @@ class NotificationController extends Controller
      */
     public function werkorderStatus(): Response
     {
-        $payload = $this->requireAuth();
+        $this->requirePermission('notification', 'werkorder_status');
 
         $data = $this->request->getJson();
 
-        $werkorderId = (int) ($data['werkorder_id'] ?? 0);
-        $newStatus = trim($data['new_status'] ?? '');
+        $werkorderId = is_numeric($data['werkorder_id'] ?? null) ? (int) $data['werkorder_id'] : 0;
+        if (
+            !is_string($data['new_status'] ?? null)
+            || (isset($data['old_status']) && !is_string($data['old_status']))
+        ) {
+            return $this->error('new_status/old_status moet tekst zijn', 'VALIDATION_ERROR', [], 422);
+        }
+        $newStatus = trim($data['new_status']);
         $oldStatus = !empty($data['old_status']) ? trim($data['old_status']) : null;
 
         if ($werkorderId <= 0) {
@@ -114,7 +120,7 @@ class NotificationController extends Controller
      */
     public function history(): Response
     {
-        $this->requireAuth();
+        $this->requirePermission('notification', 'history');
 
         $type = $this->request->getParam('type', '');
         $id = (int) $this->request->getParam('id', 0);
@@ -144,10 +150,10 @@ class NotificationController extends Controller
      */
     public function log(): Response
     {
-        $this->requireAuth();
+        $this->requirePermission('notification', 'log');
 
-        $limit = (int) ($this->request->getQuery('limit') ?? 50);
-        $limit = min($limit, 200);
+        $limitRaw = $this->request->getQuery('limit') ?? 50;
+        $limit = is_numeric($limitRaw) ? max(1, min(200, (int) $limitRaw)) : 50;
 
         $eventType = $this->request->getQuery('type');
         $status = $this->request->getQuery('status');
@@ -190,21 +196,6 @@ class NotificationController extends Controller
      */
     private function verifyCronOrAuth(): bool
     {
-        // Check cron key first (for unattended cron jobs)
-        $cronKey = $_SERVER['HTTP_X_CRON_KEY'] ?? '';
-        $expectedKey = (string) \GaragePro\Config\Config::getInstance()->get('security.cron_secret', '');
-
-        // CRON_SECRET verplicht — geen hardcoded fallback
-        if (!empty($cronKey) && !empty($expectedKey) && hash_equals($expectedKey, $cronKey)) {
-            return true;
-        }
-
-        // Fallback: alleen admin mag handmatig triggeren (niet elke staff-rol)
-        try {
-            $payload = $this->requireRole('admin');
-            return !empty($payload['user_id']);
-        } catch (\Exception $e) {
-            return false;
-        }
+        return $this->verifyCronOrAdmin();
     }
 }

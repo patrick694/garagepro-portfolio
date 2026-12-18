@@ -167,7 +167,7 @@ class AutocompleteController extends Controller
     public function employees(): Response
     {
         try {
-            $this->requirePermission('user', 'index');
+            $this->requirePermission('employee', 'index');
             $q = $this->getQuery();
             if ($q === '') {
                 return $this->success([]);
@@ -176,7 +176,7 @@ class AutocompleteController extends Controller
             $stmt = $this->db()->prepare(
                 "SELECT id,
                         CONCAT(name, ' (', role, ')') AS label,
-                        name, email, role
+                        name, role
                    FROM users
                   WHERE is_active = 1
                     AND (name LIKE ? OR email LIKE ?)

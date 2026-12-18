@@ -2,7 +2,7 @@
 set -e
 
 # ── Export env vars for cron ──────────────────────────────────
-printenv | grep -E '^(APP_|DB_|JWT_|LOG_|CORS_|CRON_|WEBHOOK_|API_|FRONTEND_)' > /etc/environment
+printenv | grep -E '^(APP_|DB_|JWT_|LOG_|CORS_|CRON_|WEBHOOK_|API_|FRONTEND_|ENCRYPTION_|TRUSTED_|MAIL_)' > /etc/environment
 
 # ── Install cron jobs ─────────────────────────────────────────
 cat > /etc/cron.d/garagepro << CRONEOF

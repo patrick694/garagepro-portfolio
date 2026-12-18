@@ -44,11 +44,28 @@ class CustomerPortalMiddleware
             return $response->unauthorized('Geen toegang. Dit is geen klantenportaal account.');
         }
 
+        // Per-request DB-check (zoals AuthMiddleware): gedeactiveerd
+        // portaalaccount of inactieve klant verliest direct toegang,
+        // niet pas bij token-expiry. customer_id komt uit de DB,
+        // niet uit het token.
+        $account = \GaragePro\Core\Database::fetchOne(
+            'SELECT cpa.id, cpa.customer_id, cpa.email
+               FROM customer_portal_accounts cpa
+               JOIN customers c ON c.id = cpa.customer_id
+              WHERE cpa.id = ? AND cpa.is_active = 1 AND c.is_active = 1
+              LIMIT 1',
+            [(int) ($payload['portal_account_id'] ?? 0)]
+        );
+        if (!$account) {
+            $response = new Response();
+            return $response->unauthorized('Ongeldige of verlopen sessie. Log opnieuw in.');
+        }
+
         $request->setAuthContext([
             'portal'            => true,
-            'portal_account_id' => (int) ($payload['portal_account_id'] ?? 0),
-            'customer_id'       => (int) ($payload['customer_id'] ?? 0),
-            'email'             => $payload['email'] ?? '',
+            'portal_account_id' => (int) $account['id'],
+            'customer_id'       => (int) $account['customer_id'],
+            'email'             => $account['email'],
             'role'              => 'customer',
         ]);
 

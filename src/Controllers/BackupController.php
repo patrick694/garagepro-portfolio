@@ -74,9 +74,8 @@ class BackupController extends Controller
             }
 
             return $this->success($backup);
-        } catch (\Exception $e) {
-            $this->logger->error('Backup export error', ['error' => $e->getMessage()]);
-            return $this->error('Backup mislukt', 'BACKUP_ERROR', [], 500);
+        } catch (\Throwable $e) {
+            return $this->handleInternalError('Backup export error', $e);
         }
     }
 
@@ -93,11 +92,34 @@ class BackupController extends Controller
             $user = $this->requireRole('admin');
             $data = $this->getRequest()->getJson();
 
-            if (empty($data['tables'])) {
+            if (empty($data['tables']) || !is_array($data['tables'])) {
                 return $this->error('Geen data om te herstellen', 'VALIDATION_ERROR', [], 422);
             }
 
             $mode = $data['mode'] ?? 'replace';
+            if (!in_array($mode, ['replace', 'merge'], true)) {
+                return $this->error('mode moet replace of merge zijn', 'VALIDATION_ERROR', [], 422);
+            }
+            foreach ($data['tables'] as $rowsCheck) {
+                if (!is_array($rowsCheck)) {
+                    return $this->error('tables moet rijen-arrays bevatten', 'VALIDATION_ERROR', [], 422);
+                }
+                foreach ($rowsCheck as $rowCheck) {
+                    if (!is_array($rowCheck)) {
+                        return $this->error('Elke rij moet een object zijn', 'VALIDATION_ERROR', [], 422);
+                    }
+                    foreach ($rowCheck as $valueCheck) {
+                        if (is_array($valueCheck) || is_object($valueCheck)) {
+                            return $this->error(
+                                'Rijwaarden moeten scalair zijn',
+                                'VALIDATION_ERROR',
+                                [],
+                                422
+                            );
+                        }
+                    }
+                }
+            }
             $results = [];
 
             Database::beginTransaction();
@@ -159,10 +181,13 @@ class BackupController extends Controller
                 'mode' => $mode,
                 'results' => $results,
             ]);
-        } catch (\Exception $e) {
-            Database::rollback();
-            $this->logger->error('Restore error', ['error' => $e->getMessage()]);
-            return $this->error('Restore mislukt', 'RESTORE_ERROR', [], 500);
+        } catch (\Throwable $e) {
+            try {
+                Database::rollback();
+            } catch (\Throwable) {
+                // rollback mag de oorspronkelijke fout (bv. 403) niet maskeren
+            }
+            return $this->handleInternalError('Restore error', $e);
         }
     }
 
@@ -175,7 +200,12 @@ class BackupController extends Controller
             $this->requirePermission('backup', 'history');
             $history = Database::fetchAll("SELECT * FROM backup_log ORDER BY created_at DESC LIMIT 50");
             return $this->success($history);
+        } catch (\GaragePro\Exceptions\AuthorizationException $e) {
+            throw $e;
+        } catch (\GaragePro\Exceptions\AuthenticationException $e) {
+            throw $e;
         } catch (\Exception $e) {
+            // Alleen ontbrekende backup_log-tabel maskeren, geen auth-fouten
             return $this->success([]);
         }
     }

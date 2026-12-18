@@ -29,6 +29,7 @@ class Config
 
     private function loadConfig(): void
     {
+        BootGuard::assertProductionSecrets($_ENV);
         // Database
         $this->config['database'] = [
             'host' => $_ENV['DB_HOST'] ?? 'localhost',

@@ -33,9 +33,13 @@ abstract class Repository
     /**
      * Find all
      */
+    /** Harde cap voor ?all=1-dumps: nooit ongelimiteerd. */
+    public const ALL_CAP = 1000;
+
     public function findAll(): array
     {
-        $sql = "SELECT * FROM {$this->table}";
+        $cap = self::ALL_CAP;
+        $sql = "SELECT * FROM {$this->table} LIMIT {$cap}";
         return Database::fetchAll($sql);
     }
 
