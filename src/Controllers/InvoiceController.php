@@ -244,7 +244,8 @@ class InvoiceController extends ResourceController
                 );
             }
             $existing = Database::fetchOne(
-                "SELECT COUNT(*) AS c FROM invoices WHERE workorder_id = ? AND payment_status <> 'geannuleerd'",
+                "SELECT COUNT(*) AS c FROM invoices WHERE workorder_id = ? AND type = 'factuur'
+                 AND payment_status <> 'geannuleerd' AND deleted_at IS NULL",
                 [(int) $data['workorder_id']]
             );
             if ((int) ($existing['c'] ?? 0) > 0) {
@@ -291,6 +292,11 @@ class InvoiceController extends ResourceController
             }
             $item = $this->getInvoiceService()->findByIdWithRelations($id);
             return $this->success($item ?? ['id' => $id], 201);
+        } catch (\PDOException $e) {
+            if ((string) $e->getCode() === '23000') {
+                return $this->error('Dit werkorder is al gefactureerd', 'VALIDATION_ERROR', [], 422);
+            }
+            return $this->handleInternalError('Factuur store error', $e);
         } catch (\Exception $e) {
             return $this->handleInternalError('Factuur store error', $e);
         }
@@ -423,6 +429,26 @@ class InvoiceController extends ResourceController
         try {
             Database::beginTransaction();
             try {
+                // Rij-lock + herlees status: twee gelijktijdige
+                // 'betaald'-updates serialiseren, de tweede boekt
+                // geen tweede kasboekregel.
+                $locked = Database::fetchOne(
+                    'SELECT payment_status FROM invoices WHERE id = ? FOR UPDATE',
+                    [$id]
+                );
+                $lockedFrom = (string) ($locked['payment_status'] ?? $from);
+                if ($lockedFrom !== $from) {
+                    Database::rollback();
+                    if ($to === 'betaald' && $lockedFrom === 'betaald') {
+                        return $this->success(['id' => $id, 'message' => 'Factuur was al betaald']);
+                    }
+                    return $this->error(
+                        'Factuur is intussen gewijzigd; vernieuw en probeer opnieuw',
+                        'CONFLICT',
+                        [],
+                        409
+                    );
+                }
                 if (!empty($data)) {
                     $this->getRepo()->updateRecord($id, $data);
                 }
@@ -827,6 +853,19 @@ class InvoiceController extends ResourceController
     }
 
     /**
+     * Creditnota-cap (puur/testbaar): het totaal aan creditnota's
+     * mag het factuurtotaal nooit overschrijden (geen meerdere
+     * volledige creditnota's op één factuur).
+     */
+    public static function creditCapExceeded(
+        float $originalTotal,
+        float $alreadyCredited,
+        float $newCredit
+    ): bool {
+        return round($alreadyCredited + $newCredit, 2) > round($originalTotal, 2) + 0.005;
+    }
+
+    /**
      * POST /api/v1/invoices/{id}/credit-note
      * Maakt een concept-creditnota gekoppeld aan de originele factuur,
      * met dezelfde lijnen (positieve bedragen, type creditnota).
@@ -858,6 +897,35 @@ class InvoiceController extends ResourceController
         try {
             Database::beginTransaction();
             try {
+                // Lock origineel + tel bestaande creditnota's binnen
+                // dezelfde transactie (race-veilig tegen dubbele
+                // volledige creditnota's).
+                $lockedOriginal = Database::fetchOne(
+                    'SELECT total FROM invoices WHERE id = ? FOR UPDATE',
+                    [$id]
+                );
+                $credited = Database::fetchOne(
+                    "SELECT COALESCE(SUM(total), 0) AS credited FROM invoices
+                     WHERE original_invoice_id = ? AND type = 'creditnota'
+                       AND payment_status <> 'geannuleerd' AND deleted_at IS NULL",
+                    [$id]
+                );
+                if (
+                    self::creditCapExceeded(
+                        (float) ($lockedOriginal['total'] ?? $original['total']),
+                        (float) ($credited['credited'] ?? 0),
+                        (float) $original['total']
+                    )
+                ) {
+                    Database::rollback();
+                    return $this->error(
+                        'Creditnota zou het factuurtotaal overschrijden; '
+                        . 'er is al (deels) gecrediteerd',
+                        'CREDIT_LIMIT_EXCEEDED',
+                        [],
+                        422
+                    );
+                }
                 $today = date('Y-m-d');
                 Database::execute(
                     'INSERT INTO invoices

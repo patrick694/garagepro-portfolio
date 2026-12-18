@@ -129,80 +129,84 @@ class InvoiceService extends Service
     public function createFromWorkOrder(int $workorderId): array
     {
         $db = Database::getInstance();
+        // Transactie + rij-lock op het werkorder vanaf het begin:
+        // twee gelijktijdige requests serialiseren hier, de tweede
+        // ziet daarna de bestaande factuur (en de unique constraint
+        // uit v44 vangt de rest af).
+        $db->beginTransaction();
+        try {
+            $stmt = $db->prepare('SELECT * FROM workorders WHERE id = ? LIMIT 1 FOR UPDATE');
+            $stmt->execute([$workorderId]);
+            $workorder = $stmt->fetch(\PDO::FETCH_ASSOC);
 
-        $stmt = $db->prepare('SELECT * FROM workorders WHERE id = ? LIMIT 1');
-        $stmt->execute([$workorderId]);
-        $workorder = $stmt->fetch(\PDO::FETCH_ASSOC);
-
-        if (!$workorder) {
-            throw new ResourceNotFoundException('Werkorder niet gevonden');
-        }
-        if (($workorder['status'] ?? '') !== 'COMPLETED') {
-            throw new ValidationException('Alleen een afgerond werkorder (COMPLETED) kan gefactureerd worden');
-        }
-        $stmt = $db->prepare(
-            "SELECT COUNT(*) FROM invoices WHERE workorder_id = ? AND payment_status <> 'geannuleerd'"
-        );
-        $stmt->execute([$workorderId]);
-        if ((int) $stmt->fetchColumn() > 0) {
-            throw new ValidationException('Dit werkorder is al gefactureerd');
-        }
-
-        $stmt = $db->prepare('SELECT * FROM workorder_lines WHERE workorder_id = ? ORDER BY id');
-        $stmt->execute([$workorderId]);
-        $workorderLines = $stmt->fetchAll(\PDO::FETCH_ASSOC);
-
-        // L9: arbeid uit tijdregistratie als er geen arbeidslijn is
-        $hasLabor = false;
-        foreach ($workorderLines as $l) {
-            if (($l['type'] ?? '') === 'arbeid') {
-                $hasLabor = true;
+            if (!$workorder) {
+                throw new ResourceNotFoundException('Werkorder niet gevonden');
             }
-        }
-        if (!$hasLabor) {
+            if (($workorder['status'] ?? '') !== 'COMPLETED') {
+                throw new ValidationException('Alleen een afgerond werkorder (COMPLETED) kan gefactureerd worden');
+            }
             $stmt = $db->prepare(
-                "SELECT COALESCE(SUM(total_hours),0) FROM time_entries WHERE workorder_id = ? AND status = 'afgerond'"
+                "SELECT COUNT(*) FROM invoices WHERE workorder_id = ? AND type = 'factuur'
+             AND payment_status <> 'geannuleerd' AND deleted_at IS NULL"
             );
             $stmt->execute([$workorderId]);
-            $hours = round((float)$stmt->fetchColumn(), 2);
-            if ($hours > 0) {
-                $workorderLines[] = [
-                    'description' => 'Arbeid (' . $hours . 'u)',
-                    'quantity' => $hours,
-                    // Tarief + BTW uit de instellingen, niet hardcoded.
-                    'unit_price' => CompanySettings::laborRate(),
-                    'vat_percentage' => CompanySettings::vatRate(),
-                    'type' => 'arbeid',
-                ];
+            if ((int) $stmt->fetchColumn() > 0) {
+                throw new ValidationException('Dit werkorder is al gefactureerd');
             }
-        }
 
-        if (empty($workorderLines)) {
-            throw new ValidationException('Werkorder heeft geen lijnen om te factureren');
-        }
+            $stmt = $db->prepare('SELECT * FROM workorder_lines WHERE workorder_id = ? ORDER BY id');
+            $stmt->execute([$workorderId]);
+            $workorderLines = $stmt->fetchAll(\PDO::FETCH_ASSOC);
 
-        $totals = CompanySettings::totalsFromLines($workorderLines);
-        $subtotal = $totals['subtotal'];
-        $vatTotal = $totals['vat_amount'];
+        // L9: arbeid uit tijdregistratie als er geen arbeidslijn is
+            $hasLabor = false;
+            foreach ($workorderLines as $l) {
+                if (($l['type'] ?? '') === 'arbeid') {
+                    $hasLabor = true;
+                }
+            }
+            if (!$hasLabor) {
+                $stmt = $db->prepare(
+                    "SELECT COALESCE(SUM(total_hours),0) FROM time_entries WHERE workorder_id = ? AND status = 'afgerond'"
+                );
+                $stmt->execute([$workorderId]);
+                $hours = round((float)$stmt->fetchColumn(), 2);
+                if ($hours > 0) {
+                    $workorderLines[] = [
+                        'description' => 'Arbeid (' . $hours . 'u)',
+                        'quantity' => $hours,
+                        // Tarief + BTW uit de instellingen, niet hardcoded.
+                        'unit_price' => CompanySettings::laborRate(),
+                        'vat_percentage' => CompanySettings::vatRate(),
+                        'type' => 'arbeid',
+                    ];
+                }
+            }
+
+            if (empty($workorderLines)) {
+                throw new ValidationException('Werkorder heeft geen lijnen om te factureren');
+            }
+
+            $totals = CompanySettings::totalsFromLines($workorderLines);
+            $subtotal = $totals['subtotal'];
+            $vatTotal = $totals['vat_amount'];
 
         // Tijdelijk uniek nummer; definitief nummer volgt uit het id
         // (prefix uit instellingen), dus geen MAX(id)-race.
-        $invoiceNumber = 'TMP-' . bin2hex(random_bytes(8));
-        $today = date('Y-m-d');
-        $dueDate = date('Y-m-d', (int) strtotime('+' . CompanySettings::paymentDays() . ' days'));
+            $invoiceNumber = 'TMP-' . bin2hex(random_bytes(8));
+            $today = date('Y-m-d');
+            $dueDate = date('Y-m-d', (int) strtotime('+' . CompanySettings::paymentDays() . ' days'));
 
-        $db->beginTransaction();
-
-        try {
-            // Chassisnummer van het werkorder-voertuig mee op de
-            // factuur (vermelding legal/PDF/UBL, verkoopidentificatie).
-            $vehicleVin = null;
-            if (!empty($workorder['vehicle_id'])) {
-                $vinStmt = $db->prepare('SELECT vin FROM vehicles WHERE id = ?');
-                $vinStmt->execute([(int) $workorder['vehicle_id']]);
-                $vehicleVin = $vinStmt->fetchColumn() ?: null;
-            }
-            $stmt = $db->prepare('
+            try {
+                // Chassisnummer van het werkorder-voertuig mee op de
+                // factuur (vermelding legal/PDF/UBL, verkoopidentificatie).
+                $vehicleVin = null;
+                if (!empty($workorder['vehicle_id'])) {
+                    $vinStmt = $db->prepare('SELECT vin FROM vehicles WHERE id = ?');
+                    $vinStmt->execute([(int) $workorder['vehicle_id']]);
+                    $vehicleVin = $vinStmt->fetchColumn() ?: null;
+                }
+                $stmt = $db->prepare('
                 INSERT INTO invoices
                     (invoice_number, type, customer_id, workorder_id,
                      subtotal, vat_amount, total, payment_status,
@@ -210,50 +214,62 @@ class InvoiceService extends Service
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
             ');
 
-            $stmt->execute([
-                $invoiceNumber,
-                'factuur',
-                $workorder['customer_id'],
-                $workorderId,
-                round($subtotal, 2),
-                round($vatTotal, 2),
-                round($subtotal + $vatTotal, 2),
-                'concept',
-                $today,
-                $dueDate,
-                $vehicleVin,
-            ]);
+                $stmt->execute([
+                    $invoiceNumber,
+                    'factuur',
+                    $workorder['customer_id'],
+                    $workorderId,
+                    round($subtotal, 2),
+                    round($vatTotal, 2),
+                    round($subtotal + $vatTotal, 2),
+                    'concept',
+                    $today,
+                    $dueDate,
+                    $vehicleVin,
+                ]);
 
-            $invoiceId = (int) $db->lastInsertId();
+                $invoiceId = (int) $db->lastInsertId();
 
-            $realNumber = CompanySettings::invoiceNumber($invoiceId);
-            if ($realNumber !== $invoiceNumber) {
-                $db->prepare('UPDATE invoices SET invoice_number = ? WHERE id = ?')
-                    ->execute([$realNumber, $invoiceId]);
-                $invoiceNumber = $realNumber;
-            }
+                $realNumber = CompanySettings::invoiceNumber($invoiceId);
+                if ($realNumber !== $invoiceNumber) {
+                    $db->prepare('UPDATE invoices SET invoice_number = ? WHERE id = ?')
+                        ->execute([$realNumber, $invoiceId]);
+                    $invoiceNumber = $realNumber;
+                }
 
-            $insertLine = $db->prepare('
+                $insertLine = $db->prepare('
                 INSERT INTO invoice_lines
                     (invoice_id, description, quantity, unit_price, vat_percentage, created_at)
                 VALUES (?, ?, ?, ?, ?, NOW())
             ');
 
-            foreach ($workorderLines as $line) {
-                $insertLine->execute([
-                    $invoiceId,
-                    $line['description'],
-                    $line['quantity'],
-                    $line['unit_price'],
-                    $line['vat_percentage'] ?? CompanySettings::vatRate(),
-                ]);
+                foreach ($workorderLines as $line) {
+                    $insertLine->execute([
+                        $invoiceId,
+                        $line['description'],
+                        $line['quantity'],
+                        $line['unit_price'],
+                        $line['vat_percentage'] ?? CompanySettings::vatRate(),
+                    ]);
+                }
+
+                self::markWorkorderInvoiced($workorderId);
+
+                $db->commit();
+            } catch (\PDOException $e) {
+                $db->rollBack();
+                if ((string) $e->getCode() === '23000') {
+                    throw new ValidationException('Dit werkorder is al gefactureerd');
+                }
+                throw $e;
+            } catch (\Throwable $e) {
+                $db->rollBack();
+                throw $e;
             }
-
-            self::markWorkorderInvoiced($workorderId);
-
-            $db->commit();
         } catch (\Throwable $e) {
-            $db->rollBack();
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
             throw $e;
         }
 

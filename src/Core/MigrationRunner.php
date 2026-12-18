@@ -72,6 +72,7 @@ class MigrationRunner
         'migration_v41_remaining_points.sql' => ['table', 'user_two_factor', ''],
         'migration_v42_vin_chassis.sql' => ['index', 'vehicles', 'uk_vehicles_vin_active'],
         'migration_v43_vin_register_fix.sql' => ['index', 'garage_register', 'idx_gr_chassis_plate'],
+        'migration_v44_invoice_workorder_unique.sql' => ['index', 'invoices', 'uk_invoices_active_workorder'],
     ];
 
     public function __construct(?Logger $logger = null, ?string $migrationsDir = null)

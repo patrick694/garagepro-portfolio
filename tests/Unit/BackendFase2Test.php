@@ -127,4 +127,25 @@ class BackendFase2Test extends TestCase
         self::assertStringContainsString("'/betaal#token='", $src);
         self::assertStringNotContainsString("'/betaal/' .", $src);
     }
+
+    public function testRaceGuardsAndCreditCap(): void
+    {
+        $cap = \GaragePro\Controllers\InvoiceController::creditCapExceeded(...);
+        self::assertFalse($cap(121.0, 0.0, 121.0));
+        self::assertTrue($cap(121.0, 121.0, 121.0), 'tweede volledige creditnota');
+        self::assertTrue($cap(121.0, 60.0, 121.0));
+        self::assertFalse($cap(121.0, 60.0, 61.0));
+        $root = dirname(__DIR__, 2);
+        $svc = (string) file_get_contents($root . '/src/Services/InvoiceService.php');
+        self::assertStringContainsString('FOR UPDATE', $svc);
+        $inv = (string) file_get_contents($root . '/src/Controllers/InvoiceController.php');
+        self::assertStringContainsString('Factuur was al betaald', $inv);
+        self::assertStringContainsString('CREDIT_LIMIT_EXCEEDED', $inv);
+        $reg = (string) file_get_contents($root . '/src/Controllers/GarageRegisterController.php');
+        self::assertStringContainsString("GET_LOCK('garage_register_seq'", $reg);
+        $mig = (string) file_get_contents(
+            $root . '/database/migration_v44_invoice_workorder_unique.sql'
+        );
+        self::assertStringContainsString('uk_invoices_active_workorder', $mig);
+    }
 }

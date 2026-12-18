@@ -943,7 +943,8 @@ INSERT IGNORE INTO `schema_migrations` (`filename`) VALUES
   ('migration_v40_workorder_inspections.sql'),
   ('migration_v41_remaining_points.sql'),
   ('migration_v42_vin_chassis.sql'),
-  ('migration_v43_vin_register_fix.sql');
+  ('migration_v43_vin_register_fix.sql'),
+  ('migration_v44_invoice_workorder_unique.sql');
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `sepay_transactions`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -2229,3 +2230,13 @@ UPDATE invoices i
 -- Opzoeken in het registerboek op chassisnummer + plaat.
 ALTER TABLE garage_register
   ADD INDEX IF NOT EXISTS idx_gr_chassis_plate (chassis_number, license_plate);
+
+-- v44: race-hardening factuur-per-werkorder (zie migration_v44_invoice_workorder_unique.sql)
+ALTER TABLE invoices
+  ADD COLUMN IF NOT EXISTS active_workorder_id INT
+    GENERATED ALWAYS AS (
+      CASE WHEN type = 'factuur' AND payment_status <> 'geannuleerd'
+        AND deleted_at IS NULL THEN workorder_id ELSE NULL END
+    ) STORED;
+ALTER TABLE invoices
+  ADD UNIQUE INDEX IF NOT EXISTS uk_invoices_active_workorder (active_workorder_id);

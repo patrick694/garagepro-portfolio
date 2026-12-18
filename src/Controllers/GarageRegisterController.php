@@ -214,6 +214,28 @@ class GarageRegisterController extends Controller
     }
 
     /**
+     * Advisory lock rond MAX(sequence_number)+1: de unique index
+     * voorkomt dubbels maar gaf een 500 bij gelijktijdige invoer;
+     * serialiseren geeft elke invoer netjes het volgende nummer.
+     */
+    private function acquireSequenceLock(): void
+    {
+        $row = Database::fetchOne("SELECT GET_LOCK('garage_register_seq', 10) AS locked");
+        if ((int) ($row['locked'] ?? 0) !== 1) {
+            throw new \RuntimeException('Registerboek is bezet; probeer opnieuw');
+        }
+    }
+
+    private function releaseSequenceLock(): void
+    {
+        try {
+            Database::fetchOne("SELECT RELEASE_LOCK('garage_register_seq') AS released");
+        } catch (\Throwable) {
+            // Lock vervalt sowieso bij einde van de sessie.
+        }
+    }
+
+    /**
      * POST /api/v1/garage-register — nieuw record + audit trail
      */
     public function store(): Response
@@ -230,20 +252,24 @@ class GarageRegisterController extends Controller
             }
             $data['code'] = (int) $data['code'];
 
-            // Doorlopende nummering is server-side: een client-nummer
-            // wordt genegeerd zodat er nooit gaten/dubbels ontstaan.
-            $max = Database::fetchOne("SELECT MAX(sequence_number) as max_seq FROM garage_register");
-            $data['sequence_number'] = ((int) ($max['max_seq'] ?? 0)) + 1;
             $data['entry_type'] = 'entry';
 
             Database::beginTransaction();
-
-            $id = $this->repo->create($data);
-
-            // Audit trail
-            $this->audit($id, 'created', $user['name'] ?? $user['email'] ?? 'system', null, $data);
-
-            Database::commit();
+            try {
+                $this->acquireSequenceLock();
+                // Doorlopende nummering is server-side: een client-nummer
+                // wordt genegeerd zodat er nooit gaten/dubbels ontstaan.
+                $max = Database::fetchOne(
+                    'SELECT MAX(sequence_number) as max_seq FROM garage_register'
+                );
+                $data['sequence_number'] = ((int) ($max['max_seq'] ?? 0)) + 1;
+                $id = $this->repo->create($data);
+                // Audit trail
+                $this->audit($id, 'created', $user['name'] ?? $user['email'] ?? 'system', null, $data);
+                Database::commit();
+            } finally {
+                $this->releaseSequenceLock();
+            }
 
             return $this->success([
                 'id' => $id,
@@ -438,6 +464,7 @@ class GarageRegisterController extends Controller
             ];
             Database::beginTransaction();
             try {
+                $this->acquireSequenceLock();
                 $max = Database::fetchOne(
                     'SELECT MAX(sequence_number) as max_seq FROM garage_register'
                 );
@@ -458,6 +485,8 @@ class GarageRegisterController extends Controller
             } catch (\Throwable $e) {
                 Database::rollback();
                 throw $e;
+            } finally {
+                $this->releaseSequenceLock();
             }
             return $this->success([
                 'id' => $newId,
