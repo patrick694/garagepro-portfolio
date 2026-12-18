@@ -4,10 +4,10 @@
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 
 *{box-sizing:border-box}
-body{font-family:system-ui,sans-serif;margin:0;background:#181818}
+body{font-family:system-ui,sans-serif;margin:0;background:#181818;color:#d4cbb8}
 .scrollbar-hide::-webkit-scrollbar{display:none}
 .module{display:none}.module.active{display:block}
-.nav-item{display:flex;align-items:center;gap:10px;padding:7px 10px 7px 8px;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;color:#555;border-left:3px solid transparent;transition:all .12s}
+.nav-item{display:flex;align-items:center;gap:10px;padding:7px 10px 7px 8px;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;color:#a89a78;border-left:3px solid transparent;transition:all .12s}
 .nav-item:hover{background:rgba(255,255,255,.07);color:#e2e8f0}
 .nav-item.active{background:rgba(59,130,246,.15);color:#60a5fa;border-left-color:#D4AF37}
 .nav-item svg{width:15px;height:15px;flex-shrink:0}
@@ -52,7 +52,7 @@ body{font-family:system-ui,sans-serif;margin:0;background:#181818}
 /* Klant list item */
 .kl-item{padding:10px 12px;border-bottom:1px solid #2e2e2e;cursor:pointer;border-left:3px solid transparent;transition:all .1s}
 .kl-item:hover{background:#2a2a2a}
-.kl-item.active{background:#fdf8ec;border-left-color:#3b82f6}
+.kl-item.active{background:#3a3220;border-left-color:#D4AF37}
 /* Status badges */
 .st-open{background:#fef3c7;color:#92400e}
 .st-inprogress{background:#fef3c7;color:#92400e}

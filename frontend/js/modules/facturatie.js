@@ -11,7 +11,7 @@ import { esc, fmtDate, fmtEur, invStatusBadge } from '../utils.js';
 
 export function renderFacturen(list) {
   const fact = list || allFacturen;
-  const open = fact.filter(f => ['concept','verstuurd','vervallen'].includes(f.payment_status));
+  const open = fact.filter(f => ['concept','open','verstuurd','vervallen','gedeeltelijk'].includes(f.payment_status));
   const openTotal = open.reduce((s,f) => s + parseFloat(f.total_amount||f.total||0), 0);
   document.getElementById('fact-subtitle').textContent = `${fact.length} ${fact.length === 1 ? 'factuur' : 'facturen'} \xb7 Open: ${fmtEur(openTotal)}`;
 

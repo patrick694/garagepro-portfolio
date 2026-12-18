@@ -409,9 +409,9 @@ export function renderBestellingen(list) {
     return `<tr>
       <td style="font-weight:700;color:#c18e1f">${esc(b.order_number||b.id)}</td>
       <td style="font-weight:500">${esc(b.supplier_name||b.supplier_id||'\u2014')}</td>
-      <td style="font-size:12px;color:#777">${fmtDate(b.date||b.order_date||b.created_at)}</td>
+      <td style="font-size:12px;color:#777">${fmtDate(b.ordered_at||b.date||b.order_date||b.created_at)}</td>
       <td style="font-size:12px">${fmtDate(b.expected_delivery||b.delivery_date)}</td>
-      <td style="font-weight:600">${fmtEur(b.total||b.total_amount)}</td>
+      <td style="font-weight:600">${fmtEur(b.total_price||b.total||b.total_amount)}</td>
       <td><span class="badge" style="${statusStyle[st]||''}">${statusMap[st]||st}</span></td>
       <td><button class="btn-g" style="font-size:11px;padding:4px 8px" onclick="openBestelling(${b.id})">Detail</button></td>
     </tr>`;
@@ -497,7 +497,7 @@ export function openBestelling(id) {
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;font-size:13px">
       <div><div class="lbl">Besteldatum</div>${esc(b.order_date||b.date||'\u2014')}</div>
       <div><div class="lbl">Verwachte levering</div>${esc(b.expected_delivery||'\u2014')}</div>
-      <div><div class="lbl">Totaal</div><strong>${fmtEur(b.total||b.total_amount)}</strong></div>
+      <div><div class="lbl">Totaal</div><strong>${fmtEur(b.total_price||b.total||b.total_amount)}</strong></div>
       <div><div class="lbl">Referentie</div>${esc(b.reference||'\u2014')}</div>
       ${b.notes ? `<div style="grid-column:span 2"><div class="lbl">Notities</div>${esc(b.notes)}</div>` : ''}
     </div>

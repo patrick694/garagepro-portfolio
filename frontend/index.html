@@ -251,11 +251,11 @@
     <input class="inp" style="max-width:220px;font-size:12px" placeholder="Zoek werkorder…" oninput="filterWO(this.value)">
     <select class="inp" style="width:auto;font-size:12px" onchange="filterWOStatus(this.value)">
       <option value="">Alle statussen</option>
-      <option value="OPEN">Nieuw</option>
+      <option value="OPEN">Ontvangen</option>
       <option value="WAITING_APPROVAL">Wacht goedkeuring</option>
-      <option value="IN_PROGRESS">Werken Gestart</option>
-      <option value="WAITING_PARTS">Wacht Onderdelen</option>
-      <option value="COMPLETED">Afgewerkt</option>
+      <option value="IN_PROGRESS">In behandeling</option>
+      <option value="WAITING_PARTS">Wacht onderdelen</option>
+      <option value="COMPLETED">Klaar</option>
       <option value="INVOICED">Gefactureerd</option>
       <option value="CANCELLED">Geannuleerd</option>
     </select>
@@ -461,7 +461,8 @@
       <select class="inp" style="width:auto;font-size:12px" onchange="filterFacturen(this.value)">
         <option value="">Alle statussen</option>
         <option value="concept">Concept (niet definitief)</option>
-        <option value="verstuurd">Verstuurd (wacht op betaling)</option>
+        <option value="open">Open (wacht op betaling)</option>
+        <option value="verstuurd">Verstuurd</option>
         <option value="betaald">Betaald (afgehandeld)</option>
         <option value="vervallen">Vervallen (te laat)</option>
       </select>
