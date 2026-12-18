@@ -715,8 +715,9 @@ async function renderInstSysteem() {
 window.initInstellingen = initInstellingen;
 
 // ──── Audit-log (admin, defensief) ────
-// Aangenomen: GET audit-log?limit=50 → items met created_at,
-// user_name|user, action, entity|resource, details|description.
+// Contract: GET audit-log?limit=50 → items met source
+// (garage_register|peppol|invoice_email|security), entity_id,
+// action, actor, created_at en error (alleen peppol).
 async function renderInstAudit() {
   const el = document.getElementById('inst-content');
   el.innerHTML = `<div class="sec u48">${esc(t('settings.tabAudit'))}</div><div class="u42"><div class="spin u30"></div>${esc(t('common.loading'))}</div>`;
@@ -742,15 +743,16 @@ async function renderInstAudit() {
     const items = j.data?.items || j.data || j.items || [];
     const list = Array.isArray(items) ? items : [];
     el.innerHTML = `<div class="sec u48">${esc(t('settings.tabAudit'))}</div>
-      ${list.length ? `<table class="tbl"><thead><tr><th>${esc(t('common.when'))}</th><th>${esc(t('common.user'))}</th><th>${esc(t('common.action'))}</th><th>${esc(t('common.item'))}</th><th>${esc(t('common.details'))}</th></tr></thead>
+      ${list.length ? `<table class="tbl"><thead><tr><th>${esc(t('common.when'))}</th><th>${esc(t('common.source'))}</th><th>${esc(t('common.user'))}</th><th>${esc(t('common.action'))}</th><th>${esc(t('common.item'))}</th><th>${esc(t('common.error'))}</th></tr></thead>
       <tbody>${list.map(x => `<tr>
         <td class="u8">${fmtDate(x.created_at || x.timestamp)}</td>
+        <td>${esc(x.source || '—')}</td>
         <td>${esc(x.user_name || x.user || x.actor || '—')}</td>
         <td>${esc(x.action || x.event || '—')}</td>
-        <td>${esc([x.entity || x.resource || x.model, x.entity_id || x.resource_id].filter(Boolean).join(' #') || '—')}</td>
-        <td class="u4">${esc(typeof (x.details || x.description) === 'string'
+        <td>${esc([x.entity || x.resource || x.model, x.entity_id ?? x.resource_id].filter(v => v !== null && v !== undefined && v !== '').join(' #') || '—')}</td>
+        <td class="u4">${esc(x.error || (typeof (x.details || x.description) === 'string'
           ? (x.details || x.description)
-          : JSON.stringify(x.details || x.description || ''))}</td>
+          : JSON.stringify(x.details || x.description || '')) || '—')}</td>
       </tr>`).join('')}</tbody></table>`
       : `<div class="gp-plate-hint">${esc(t('settings.noAudit'))}</div>`}`;
   } catch (e) {

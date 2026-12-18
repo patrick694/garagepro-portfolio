@@ -783,3 +783,13 @@ details.gp-section summary{cursor:pointer;font-size:13px;font-weight:700;color:#
   .gp-code-input{max-width:none}
   .gp-slot label{padding:8px 10px}
 }
+
+/* Frontend-gaten ronde: stock-picker, order-ontvangst, betaalmiddel.
+   Benoemde gp-*-classes (zoals gp-warn), geen inline styles (CSP). */
+.gp-stock-wrap{margin-bottom:10px}
+.gp-stock-hint{font-size:11px;color:#a89a78;margin-top:4px}
+.gp-stock-code{font-size:11px;color:#777}
+.gp-recv-qty{width:84px;text-align:center}
+.gp-pay-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+.gp-pay-field{min-width:170px}
+.gp-mt{margin-top:12px}

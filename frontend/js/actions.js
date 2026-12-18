@@ -45,7 +45,7 @@ const ALLOWED_ACTIONS = new Set([
   'openNewFactuur', 'openNewGebruiker', 'openNewKlant', 'openNewLeverancier', 'openNewMedewerker',
   'openNewReservering', 'openNewTijdregistratie', 'openNewVlootvoertuig', 'openNewVoertuig',
   'openNewWO', 'openPeppolSettings', 'openPersDetail', 'openPlanDetail', 'openSepaySettings',
-  'openWO', 'planWeekOffset', 'loadOnlineBookings', 'updateOnlineBooking', 'renderInstBooking', 'renderInstEmail', 'renderInstFacturatie', 'renderInstProfiel',
+  'openWO', 'planWeekOffset', 'receiveBestelling', 'registerFromWO', 'loadOnlineBookings', 'updateOnlineBooking', 'renderInstBooking', 'renderInstEmail', 'renderInstFacturatie', 'renderInstProfiel',
   'saveCarpassSettings', 'saveCodaSettings', 'saveDivSettings', 'saveGebruiker',
   'saveInstBooking', 'saveInstFacturatie', 'saveInstProfiel', 'saveKasboekEntry', 'saveKlant', 'saveNewAfspraak',
   'saveNewArtikel', 'saveNewBestelling', 'saveNewCarHotel', 'saveNewContract', 'saveNewFactuur',
@@ -65,7 +65,7 @@ const ALLOWED_ACTIONS = new Set([
   'toggleVCStatus', 'toggleWOView', 'toggleWoLineForm', 'triggerAutomation', 'twoFactorCopyRecovery',
   'twoFactorCopySecret', 'twoFactorDisable', 'twoFactorDownloadRecovery', 'twoFactorEnable',
   'twoFactorRecoveryDone', 'twoFactorRecoverySaved', 'twoFactorSetup', 'updateBestStatus',
-  'updateFactuurStatus', 'updateWOStatus', 'vtOpenDetail', 'wlTypeChange'
+  'updateFactuurStatus', 'updateWOStatus', 'vtOpenDetail', 'wlStockInput', 'wlTypeChange'
 ]);
 
 export function registerAction(name, fn) {

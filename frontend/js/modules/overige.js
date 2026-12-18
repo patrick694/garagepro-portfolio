@@ -426,8 +426,8 @@ export function renderBestellingen(list) {
   const open = best.filter(b => !['DELIVERED','CANCELLED','AFGEHANDELD','COMPLETED','GEANNULEERD','received','cancelled'].includes(b.status));
   document.getElementById('best-subtitle').textContent = t('orders.subtitle', { count: best.length, open: open.length });
 
-  const statusMap = {CONCEPT:'Aangevraagd',ORDERED:'Besteld',PARTIALLY_DELIVERED:'Gedeeltelijk',PARTIALLY_DELIVERED:'Gedeeltelijk',DELIVERED:'Ontvangen',GELEVERD:'Ontvangen',CANCELLED:'Geannuleerd',GEANNULEERD:'Geannuleerd',AFGEHANDELD:'Afgehandeld',COMPLETED:'Afgehandeld',draft:'Aangevraagd',ordered:'Besteld',partial:'Gedeeltelijk',received:'Ontvangen',cancelled:'Geannuleerd'};
-  const statusClass = {CONCEPT:'u490',ORDERED:'u473',PARTIALLY_DELIVERED:'u485',DELIVERED:'u32',GELEVERD:'u32',CANCELLED:'u34',GEANNULEERD:'u34',AFGEHANDELD:'u177',COMPLETED:'u177',draft:'u490',ordered:'u473',partial:'u485',received:'u32',cancelled:'u34'};
+  const statusMap = orderStatusLabels();
+  const statusClass = {CONCEPT:'u490',ORDERED:'u473',CONFIRMED:'u473',SHIPPED:'u485',PARTIALLY_DELIVERED:'u485',DELIVERED:'u32',GELEVERD:'u32',CANCELLED:'u34',GEANNULEERD:'u34',AFGEHANDELD:'u177',COMPLETED:'u177',draft:'u490',ordered:'u473',partial:'u485',received:'u32',cancelled:'u34'};
 
   document.getElementById('best-tbody').innerHTML = best.length ? best.map(b => {
     const st = b.status || 'draft';
@@ -503,47 +503,176 @@ export async function saveNewBestelling() {
   }
 }
 
-export function openBestelling(id) {
-  const b = (allBestellingen||[]).find(x => x.id == id);
+function orderStatusLabels() {
+  return {
+    CONCEPT: t('orders.statusConcept'), ORDERED: t('orders.statusOrdered'),
+    CONFIRMED: t('orders.statusConfirmed'), SHIPPED: t('orders.statusShipped'),
+    PARTIALLY_DELIVERED: t('orders.statusPartial'), DELIVERED: t('orders.statusDelivered'),
+    CANCELLED: t('orders.statusCancelled'),
+    GELEVERD: t('orders.statusDelivered'), GEANNULEERD: t('orders.statusCancelled'),
+    AFGEHANDELD: t('orders.statusDelivered'), COMPLETED: t('orders.statusDelivered'),
+    draft: t('orders.statusConcept'), ordered: t('orders.statusOrdered'),
+    partial: t('orders.statusPartial'), received: t('orders.statusDelivered'),
+    cancelled: t('orders.statusCancelled'),
+  };
+}
+
+// Spiegelt OrderService::STATUS_TRANSITIONS, maar PARTIALLY_DELIVERED
+// en DELIVERED staan er bewust niet in: die zet alleen de ontvangst
+// (POST /orders/{id}/receive), anders klopt de voorraad niet.
+// Annuleren na volledige ontvangst verbergt de UI ook: de backend
+// boekt de voorraad dan niet terug, dus dat zou misleidend zijn.
+const ORDER_UI_TRANSITIONS = {
+  CONCEPT: ['ORDERED', 'CANCELLED'],
+  ORDERED: ['CONFIRMED', 'SHIPPED', 'CANCELLED', 'CONCEPT'],
+  CONFIRMED: ['SHIPPED', 'CANCELLED'],
+  SHIPPED: ['CANCELLED'],
+  PARTIALLY_DELIVERED: ['CANCELLED'],
+  DELIVERED: [],
+  CANCELLED: ['CONCEPT'],
+};
+const ORDER_RECEIVABLE = ['ORDERED', 'CONFIRMED', 'SHIPPED', 'PARTIALLY_DELIVERED'];
+
+let _bestDetailSeq = 0;
+export async function openBestelling(id) {
+  const b = (allBestellingen || []).find(x => x.id == id);
   if (!b) return;
-  const statusMap = {CONCEPT:'Aangevraagd',ORDERED:'Besteld',PARTIALLY_DELIVERED:'Gedeeltelijk',DELIVERED:'Ontvangen',CANCELLED:'Geannuleerd'};
-  const statusClass = {CONCEPT:'u490',ORDERED:'u473',PARTIALLY_DELIVERED:'u485',DELIVERED:'u32',CANCELLED:'u34'};
-  const mo = document.getElementById('mo-bestelling-detail');
+  const seq = ++_bestDetailSeq;
+  const statusMap = orderStatusLabels();
+  const statusClass = {CONCEPT:'u490',ORDERED:'u473',CONFIRMED:'u473',SHIPPED:'u485',PARTIALLY_DELIVERED:'u485',DELIVERED:'u32',CANCELLED:'u34'};
+  const transitions = ORDER_UI_TRANSITIONS[b.status] || [];
   document.getElementById('mbd-content').innerHTML = `
     <div class="u243">
       <div>
-        <div class="u83">Bestelling ${esc(b.order_number||'#'+b.id)}</div>
-        <div class="u301">${esc(b.supplier_name||'\u2014')}</div>
+        <div class="u83">Bestelling ${esc(b.order_number || '#' + b.id)}</div>
+        <div class="u301">${esc(b.supplier_name || '—')}</div>
       </div>
-      <span class="badge ${statusClass[b.status]||'u477'}">${esc(statusMap[b.status]||b.status||'\u2014')}</span>
+      <span class="badge ${statusClass[b.status] || 'u477'}">${esc(statusMap[b.status] || b.status || '—')}</span>
     </div>
     <div class="u247">
-      <div><div class="lbl">Besteldatum</div>${fmtDate(b.ordered_at||b.order_date||b.date)}</div>
-      <div><div class="lbl">Verwachte levering</div>${fmtDate(b.expected_delivery)}</div>
-      <div><div class="lbl">Totaal</div><strong>${fmtEur(b.total_price||b.total||b.total_amount)}</strong></div>
-      <div><div class="lbl">Referentie</div>${esc(b.supplier_reference||b.reference||'\u2014')}</div>
-      ${b.notes ? `<div class="u1"><div class="lbl">Notities</div>${esc(b.notes)}</div>` : ''}
+      <div><div class="lbl">Besteldatum</div>${fmtDate(b.ordered_at || b.order_date || b.date || b.created_at)}</div>
+      <div><div class="lbl">${esc(t('orders.colExpected'))}</div>${fmtDate(b.expected_delivery)}</div>
+      <div><div class="lbl">${esc(t('common.total'))}</div><strong>${fmtEur(b.total_price || b.total || b.total_amount)}</strong></div>
+      <div><div class="lbl">${esc(t('common.reference'))}</div>${esc(b.supplier_reference || b.reference || '—')}</div>
+      ${b.notes ? `<div class="u1"><div class="lbl">${esc(t('common.notes'))}</div>${esc(b.notes)}</div>` : ''}
     </div>
-    <div class="lbl u33">Status wijzigen</div>
+    <div class="lbl u33">${esc(t('orders.items'))}</div>
+    <div id="mbd-items"><div class="u42"><div class="spin u30"></div>${esc(t('common.loading'))}</div></div>
+    ${transitions.length ? `<div class="lbl u33 gp-mt">${esc(t('orders.changeStatus'))}</div>
     <div class="u103">
-      ${/* Eén knop per label: statusMap bevat upper- én lowercase
-           varianten voor weergave, dat gaf 14 dubbele knoppen. */
-        Object.entries(statusMap)
-        .filter(([code,label], i, arr) => arr.findIndex(([,l]) => l === label) === i)
-        .map(([code,label]) =>
-        `<button class="btn-g u521${b.status===code?' u497':''}"
-           data-action-click="updateBestStatus" data-args-click='[${b.id},"${code}",{"$this":1}]'>${esc(label)}</button>`
+      ${transitions.map(code =>
+        `<button class="btn-g u521" data-action-click="updateBestStatus" data-args-click='[${b.id},"${code}",{"$this":1}]'>${esc(statusMap[code] || code)}</button>`
       ).join('')}
-    </div>
+    </div>` : ''}
     <div id="mbd-err" class="u204"></div>`;
   window.openModal('mo-bestelling-detail');
+
+  // Bestelregels echt ophalen: zonder regels is ontvangst onmogelijk
+  // te boeken (receive vraagt item_id + received_quantity per regel).
+  let items = null;
+  try {
+    const r = await apiFetchRaw(`${API}/orders/${id}/items`,
+      { headers: { Authorization: `Bearer ${token}` } });
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) items = j.data?.items || j.data || j.items || [];
+  } catch (_) { items = null; }
+  if (seq !== _bestDetailSeq) return;
+  const el = document.getElementById('mbd-items');
+  if (!el) return;
+  if (!Array.isArray(items)) {
+    el.innerHTML = `<div class="gp-err" role="alert">${esc(t('orders.itemsLoadFailed'))}</div>`;
+    return;
+  }
+  const receivable = ORDER_RECEIVABLE.includes(b.status);
+  el.innerHTML = items.length ? `
+    <table class="tbl"><thead><tr>
+      <th>${esc(t('orders.colPart'))}</th><th class="u142">${esc(t('orders.colOrdered'))}</th>
+      <th class="u142">${esc(t('orders.colReceived'))}</th>
+      ${receivable ? `<th class="u142">${esc(t('orders.colReceiveNow'))}</th>` : ''}
+      <th class="u31">${esc(t('common.price'))}</th>
+    </tr></thead><tbody>
+    ${items.map(it => {
+      const ordered = parseInt(it.quantity, 10) || 0;
+      const received = parseInt(it.received_quantity, 10) || 0;
+      const remaining = Math.max(0, ordered - received);
+      return `<tr>
+        <td>${esc(it.part_name || it.description || '—')}${it.part_code ? `<div class="gp-stock-code">${esc(it.part_code)}</div>` : ''}</td>
+        <td class="u142">${ordered}</td>
+        <td class="u142">${received}</td>
+        ${receivable ? `<td class="u142">${remaining > 0
+          ? `<input class="inp gp-recv-qty" type="number" min="0" max="${remaining}" step="1" value="${remaining}" data-item-id="${it.id}" aria-label="${esc(t('orders.colReceiveNow'))}">`
+          : '✓'}</td>` : ''}
+        <td class="u31">${fmtEur(it.unit_price)}</td>
+      </tr>`;
+    }).join('')}
+    </tbody></table>
+    ${receivable ? `<div class="gp-stock-hint">${esc(t('orders.receiveHint'))} ${esc(t('orders.deliveredViaReceive'))}</div>
+    <div class="u104"><button class="btn-p" id="mbd-receive-btn" data-action-click="receiveBestelling" data-args-click='[${b.id},{"$this":1}]'>${esc(t('orders.receive'))}</button></div>`
+    : (b.status === 'CONCEPT' ? `<div class="gp-warn">${esc(t('orders.receiveFirst'))}</div>` : '')}`
+    : `<div class="u190">${esc(t('orders.noItems'))}</div>`
+      + (b.status === 'CONCEPT' ? `<div class="gp-warn">${esc(t('orders.receiveFirst'))}</div>` : '');
+}
+
+export async function receiveBestelling(id, btn) {
+  const errEl = document.getElementById('mbd-err');
+  errEl.style.display = 'none';
+  const items = [...document.querySelectorAll('#mbd-items .gp-recv-qty')]
+    .map(input => ({
+      item_id: parseInt(input.dataset.itemId, 10),
+      received_quantity: parseInt(input.value, 10) || 0,
+    }))
+    .filter(x => x.item_id > 0 && x.received_quantity > 0);
+  if (!items.length) {
+    errEl.textContent = t('orders.nothingToReceive');
+    errEl.style.display = 'block';
+    return;
+  }
+  const origText = btn.textContent;
+  btn.disabled = true; btn.textContent = t('orders.receiving');
+  try {
+    // Backend-contract: POST /orders/{id}/receive
+    // { items: [{ item_id, received_quantity }] } — boekt voorraad
+    // bij en zet PARTIALLY_DELIVERED/DELIVERED zelf.
+    const r = await apiFetchRaw(`${API}/orders/${id}/receive`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items }),
+    });
+    const j = await readJson(r);
+    if (!isApiSuccess(r, j)) {
+      errEl.textContent = apiErrorMessage(j, t('orders.itemsLoadFailed'));
+      errEl.style.display = 'block';
+      btn.disabled = false; btn.textContent = origText;
+      return;
+    }
+    // Nieuwe status + totalen van de server halen (receive-response
+    // bevat alleen tellingen, geen status).
+    let fresh = null;
+    try {
+      const or = await apiFetchRaw(`${API}/orders/${id}`,
+        { headers: { Authorization: `Bearer ${token}` } });
+      const oj = await readJson(or);
+      if (isApiSuccess(or, oj)) fresh = oj.data || null;
+    } catch (_) { /* afgeleide status hieronder als fallback */ }
+    const idx = (allBestellingen || []).findIndex(x => x.id == id);
+    if (idx >= 0) {
+      if (fresh) allBestellingen[idx] = { ...allBestellingen[idx], ...fresh };
+      else allBestellingen[idx].status = j.data?.all_received ? 'DELIVERED' : 'PARTIALLY_DELIVERED';
+    }
+    renderBestellingen();
+    openBestelling(id);
+  } catch (e) {
+    errEl.textContent = networkErrorMessage(e);
+    errEl.style.display = 'block';
+    btn.disabled = false; btn.textContent = origText;
+  }
 }
 
 export async function updateBestStatus(id, newStatus, btn) {
   const errEl = document.getElementById('mbd-err');
   errEl.style.display = 'none';
   const origText = btn.textContent;
-  btn.disabled = true; btn.textContent = '\u2026';
+  btn.disabled = true; btn.textContent = '…';
   try {
     const r = await apiFetchRaw(`${API}/orders/${id}/status`, {
       method:'PATCH', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
@@ -1179,8 +1308,10 @@ export async function exportRegisterServer(btn) {
   }
 }
 
-export function nieuweOntvangst() {
-  ['ngr-kenteken','ngr-chassis','ngr-desc'].forEach(id => { document.getElementById(id).value = ''; });
+export function nieuweOntvangst(prefill) {
+  document.getElementById('ngr-kenteken').value = (prefill?.plate || '').toUpperCase();
+  document.getElementById('ngr-chassis').value = (prefill?.chassis || '').toUpperCase();
+  document.getElementById('ngr-desc').value = prefill?.desc || '';
   document.getElementById('ngr-err').style.display = 'none';
   window.openModal('mo-new-register');
 }
@@ -1194,16 +1325,31 @@ export async function saveOntvangst() {
   const btn = document.querySelector('#mo-new-register [data-action-click="saveOntvangst"]');
   if (btn?.disabled) return;
   if (btn) btn.disabled = true;
+  const payload = { license_plate: plate, chassis_number: chassis, description: desc, date_in: new Date().toISOString().slice(0, 10), code: 1 };
   try {
     const r = await apiFetchRaw(`${API}/garage-register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-      body: JSON.stringify({ license_plate: plate, chassis_number: chassis, description: desc, date_in: new Date().toISOString().slice(0, 10), code: 1 }),
+      body: JSON.stringify(payload),
     });
     const j = await readJson(r);
     if (!isApiSuccess(r, j)) { errEl.textContent = apiErrorMessage(j, 'Aanmaken mislukt'); errEl.style.display = 'block'; return; }
+    // POST-response bevat alleen {id, sequence_number}: de volledige
+    // rij ophalen, anders toont de tabel een lege kenteken/chassis.
+    // Valt de refetch uit, dan vult de payload de rij alsnog.
+    let row = { ...payload, ...(j.data || {}) };
+    if (j.data?.id) {
+      try {
+        const gr = await apiFetchRaw(`${API}/garage-register/${j.data.id}`,
+          { headers: { Authorization: 'Bearer ' + token } });
+        const gj = await readJson(gr);
+        if (isApiSuccess(gr, gj) && gj.data) row = { ...row, ...gj.data };
+      } catch (_) { /* payload-rij blijft staan */ }
+    }
     if (!DATA.garageregister) DATA.garageregister = [];
-    DATA.garageregister.unshift(j.data || { license_plate: plate, chassis_number: chassis, description: desc, date_in: new Date().toISOString().slice(0, 10) });
+    const existingIdx = DATA.garageregister.findIndex(x => x.id != null && x.id == row.id);
+    if (existingIdx >= 0) DATA.garageregister[existingIdx] = row;
+    else DATA.garageregister.unshift(row);
     renderGarageregister();
     window.closeModal('mo-new-register');
   } catch (e) { errEl.textContent = networkErrorMessage(e); errEl.style.display = 'block'; }
@@ -1231,6 +1377,7 @@ window.openNewBestelling    = openNewBestelling;
 window.saveNewBestelling    = saveNewBestelling;
 window.openBestelling       = openBestelling;
 window.updateBestStatus     = updateBestStatus;
+window.receiveBestelling    = receiveBestelling;
 window.renderPersoneel      = renderPersoneel;
 window.openNewMedewerker    = openNewMedewerker;
 window.saveNewMedewerker    = saveNewMedewerker;

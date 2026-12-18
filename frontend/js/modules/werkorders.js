@@ -6,7 +6,7 @@
  */
 
 import { API, token, allWO, allKlanten, allFacturen, allBestellingen, DATA, setAllWO } from '../state.js';
-import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
+import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage, fetchAll } from '../api.js';
 import { esc, fmtDate, fmtEur, plateHTML, woStatusBadge, woStatusLabel, invStatusBadge, WO_COLS, WO_STATUSES, WO_STATUS_SEQUENCE, woStatusLevel, WO_STATUS_SELECT_CLASS } from '../utils.js';
 import { beErrorMessage, copyText, guardStart, guardEnd, pick, carpassBadge, carpassStatusOf } from './wetgeving.js';
 import { t } from '../i18n.js';
@@ -136,7 +136,7 @@ export async function openWO(id) {
     </div>
     <div class="u252">
       <div>📅 Gepland: <strong>${fmtDate(wo.planned_date||wo.start_date)}</strong></div>
-      <div>🏁 Afwerking: <strong>${fmtDate(wo.expected_completion)}</strong></div>
+      <div>🏁 Afwerking: <strong>${fmtDate(wo.estimated_completion_date || wo.expected_completion)}</strong></div>
       <div>📍 Km in: <strong>${wo.km_in ? parseInt(wo.km_in).toLocaleString()+' km' : '—'}</strong></div>
       <div>📍 Km uit: <strong>${wo.km_out ? parseInt(wo.km_out).toLocaleString()+' km' : '—'}</strong></div>
     </div>
@@ -146,6 +146,14 @@ export async function openWO(id) {
       <button class="btn-p u121" data-action-click="toggleWoLineForm" data-args-click='[${wo.id}]'>+ Werkregel</button>
     </div>
     <div id="wo-add-line-form" class="u263">
+      <div id="wl-stock-wrap" class="hidden gp-stock-wrap">
+        <div class="u36">${esc(t('wo.stockItem'))}</div>
+        <input id="wl-stock" class="inp u4" list="wl-stock-list" autocomplete="off"
+          placeholder="${esc(t('wo.stockSearchPlaceholder'))}"
+          data-action-input="wlStockInput" data-args-input='[{"$this":1}]'>
+        <datalist id="wl-stock-list"></datalist>
+        <div id="wl-stock-hint" class="gp-stock-hint">${esc(t('wo.stockHint'))}</div>
+      </div>
       <div class="u254">
         <div><div class="u36">TYPE</div>
           <select id="wl-type" class="inp u4" data-action-change="wlTypeChange" data-args-change='[{"$this":1}]'><option value="arbeid">Arbeid</option><option value="onderdeel">Onderdeel</option><option value="extern">Extern</option></select></div>
@@ -161,7 +169,7 @@ export async function openWO(id) {
       ${lines.map(l => `<tr class="${l.from_stock ? 'u440' : 'u496'}">
         <td><span class="badge ${l.type==='arbeid' ? 'u444' : 'u447'}">${esc(l.type||'—')}</span></td>
         <td class="u411">${l.type==='onderdeel' ? `<label title="Uit eigen voorraad" class="${l.from_stock ? 'u510' : 'u511'}"><input type="checkbox" ${l.from_stock?'checked disabled':''} data-action-change="markUitEigenVoorraad" data-args-change='[${l.id},{"$this":1}]' class="${l.from_stock ? 'u438' : 'u439'}"> <span class="${l.from_stock ? 'u523' : 'u522'}">${l.from_stock?'✓ Eigen':'Eigen'}</span></label>` : '<span class="u185">—</span>'}</td>
-        <td class="u4">${esc(l.description||'—')}</td>
+        <td class="u4">${esc(l.description||'—')}${l.stock_item_id ? `<div class="gp-stock-code">${esc(stockCodeOf(l.stock_item_id))}</div>` : ''}</td>
         <td class="u142">${parseFloat(l.quantity||1).toFixed(2)}</td>
         <td class="u31">${fmtEur(l.unit_price)}</td>
         <td class="u408">${parseFloat(l.vat_percentage ?? 21).toFixed(0)}%</td>
@@ -184,6 +192,7 @@ export async function openWO(id) {
       <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-wo"]'>Sluiten</button>
       ${lines.some(l => l.type === 'onderdeel') ? `<button id="btn-bestel-${wo.id}" class="btn-g u182" data-action-click="bestelOnderdelenFromWO" data-args-click='[${wo.id}]'>🛒 Bestel onderdelen</button>` : ''}
       ${lines.length > 0 ? `<button class="btn-p" data-action-click="createInvoiceFromWO" data-args-click='[${wo.id}]'>📄 Factureer Werkbon</button>` : ''}
+      <button class="btn-g" data-action-click="registerFromWO" data-args-click='[${wo.id}]'>${esc(t('wo.registerIntake'))}</button>
       <button class="btn-g" data-action-click="__seq" data-args-click='[[["closeModal","mo-wo"],["show","facturatie",null]]]'>→ Facturatie</button>
     </div>`;
 }
@@ -198,6 +207,7 @@ export function toggleWoLineForm(woId) {
     document.getElementById('wl-qty').value   = '1';
     document.getElementById('wl-price').value = LABOR_RATE;
     document.getElementById('wl-type').value  = 'arbeid';
+    resetWlStock();
     document.getElementById('wl-err').style.display = 'none';
     const btn = document.getElementById('wl-save-btn');
     if (btn) { btn.disabled = false; btn.innerHTML = '&#43; Toevoegen'; }
@@ -219,14 +229,26 @@ export async function saveWoLijn(woId) {
   if (vat < 0 || vat > 100) { errEl.textContent = 'BTW moet tussen 0 en 100 liggen'; errEl.style.display = 'block'; return; }
   const total = qty * price;
 
+  const lineType = document.getElementById('wl-type').value;
+  // Onderdeel-regel zonder stock_item_id kan nooit besteld worden
+  // (orders/from-workorder groepeert via het artikel + leverancier),
+  // dus een keuze afdwingen i.p.v. stil een dode regel opslaan.
+  // Arbeid/extern blijven bewust zonder stock-koppeling.
+  if (lineType === 'onderdeel' && !_wlStockId) {
+    errEl.textContent = t('wo.stockRequired');
+    errEl.style.display = 'block';
+    document.getElementById('wl-stock')?.focus();
+    return;
+  }
   const payload = {
     workorder_id:   woId,
-    type:           document.getElementById('wl-type').value,
+    type:           lineType,
     description:    desc,
     quantity:       qty,
     unit_price:     price,
     vat_percentage: vat,
   };
+  if (lineType === 'onderdeel' && _wlStockId) payload.stock_item_id = _wlStockId;
 
   btn.disabled = true; btn.textContent = 'Opslaan…';
   try {
@@ -439,6 +461,7 @@ export async function bestelOnderdelenFromWO(woId) {
         return;
       }
       window.closeModal('mo-wo');
+      if (window.refreshData) window.refreshData(true);
       const details = d.orders.map(o => `Order #${o.order_id}: ${o.items_count} regel(s)`).join('\n');
       alert(`✅ ${d.message}\n\n${details}`);
     } else {
@@ -893,6 +916,98 @@ export async function inspectieGoedkeuring(id, btn) {
   }
 }
 
+// ── Voorraadartikel kiezen bij een onderdeel-regel ──────────────────
+// Zonder stock_item_id slaat orders/from-workorder de regel over
+// (geen artikel = geen leverancier), dus de picker is de enige
+// route naar een echte bestelling. Bron: GET /stock (DATA.voorraad,
+// vers opgehaald zodra het type op onderdeel gezet wordt).
+let _wlStockId = null;
+
+function stockItems() {
+  return (DATA.voorraad || []).filter(x => x && x.id != null && Number(x.is_active ?? 1) !== 0);
+}
+function stockLabel(x) {
+  return `${x.part_code || '#' + x.id} — ${x.part_name || ''}`;
+}
+function stockCodeOf(id) {
+  const x = stockItems().find(v => v.id == id);
+  return x ? stockLabel(x) : '#' + id;
+}
+function fillWlStockList() {
+  const dl = document.getElementById('wl-stock-list');
+  if (!dl) return;
+  dl.innerHTML = stockItems().map(x =>
+    `<option value="${esc(stockLabel(x))}" label="${esc(fmtEur(x.sell_price))} · ${esc(t('wo.stockInStock', { count: parseInt(x.quantity_in_stock ?? x.quantity ?? 0, 10) || 0 }))}"></option>`
+  ).join('');
+}
+async function loadWlStock() {
+  fillWlStockList();
+  try {
+    const r = await fetchAll('stock');
+    const items = r?.data?.items || r?.data?.data || (Array.isArray(r?.data) ? r.data : null);
+    if (Array.isArray(items) && items.length) {
+      DATA.voorraad = items;
+      fillWlStockList();
+    }
+  } catch (_) { /* bestaande DATA.voorraad blijft bruikbaar */ }
+}
+function resetWlStock() {
+  _wlStockId = null;
+  const input = document.getElementById('wl-stock');
+  if (input) input.value = '';
+  const wrap = document.getElementById('wl-stock-wrap');
+  if (wrap) wrap.classList.add('hidden');
+  const hint = document.getElementById('wl-stock-hint');
+  if (hint) hint.textContent = t('wo.stockHint');
+}
+export function wlStockInput(input) {
+  const val = (input.value || '').trim().toLowerCase();
+  const item = stockItems().find(x => stockLabel(x).toLowerCase() === val)
+    || stockItems().find(x => String(x.part_code || '').toLowerCase() === val);
+  const hint = document.getElementById('wl-stock-hint');
+  if (!item) {
+    _wlStockId = null;
+    if (hint) hint.textContent = t('wo.stockHint');
+    return;
+  }
+  _wlStockId = parseInt(item.id, 10);
+  document.getElementById('wl-desc').value = item.part_name || stockLabel(item);
+  const sell = parseFloat(item.sell_price);
+  if (!Number.isNaN(sell)) document.getElementById('wl-price').value = sell.toFixed(2);
+  const vatSel = document.getElementById('wl-vat');
+  const vat = parseFloat(item.vat_percentage);
+  if (vatSel && !Number.isNaN(vat)) {
+    const v = String(Math.round(vat * 100) / 100);
+    if (![...vatSel.options].some(o => o.value === v)) {
+      const opt = document.createElement('option');
+      opt.value = v; opt.textContent = v + '%';
+      vatSel.appendChild(opt);
+    }
+    vatSel.value = v;
+  }
+  if (hint) {
+    hint.textContent = item.supplier_id
+      ? `${stockLabel(item)} · ${fmtEur(item.sell_price)} · ${t('wo.stockInStock', { count: parseInt(item.quantity_in_stock ?? item.quantity ?? 0, 10) || 0 })}`
+      : t('wo.stockNoSupplier');
+  }
+}
+
+// Registerboek-ontvangst voorinvullen vanuit werkorder + voertuig,
+// zodat kenteken/chassis niet opnieuw overgetypt moeten worden.
+export function registerFromWO(woId) {
+  const wo = allWO.find(w => w.id == woId);
+  if (!wo) return;
+  const vehicle = (DATA.voertuigen || []).find(v => v.id == wo.vehicle_id) || {};
+  const plate = vehicle.license_plate || wo.license_plate || '';
+  // WO-modal (z-9999) dekt het register-modal (z-200) af: eerst sluiten.
+  window.closeModal('mo-wo');
+  window.nieuweOntvangst({
+    plate,
+    chassis: vehicle.vin || '',
+    desc: [wo.workorder_number, wo.description].filter(Boolean).join(' — '),
+  });
+}
+
 // Export LABOR_RATE for werkbrug
 export { LABOR_RATE, LABOR_VAT };
 
@@ -913,14 +1028,25 @@ window.markUitEigenVoorraad = markUitEigenVoorraad;
 window.wlTypeChange = function (select) {
   const price = document.getElementById('wl-price');
   const desc = document.getElementById('wl-desc');
-  if (select.value === 'arbeid') {
-    price.value = LABOR_RATE;
-    desc.placeholder = 'Arbeidsuren';
-  } else {
+  const wrap = document.getElementById('wl-stock-wrap');
+  if (select.value === 'onderdeel') {
+    if (wrap) wrap.classList.remove('hidden');
     price.value = '';
     desc.placeholder = 'Bijv. Olie verversen 5W30';
+    loadWlStock();
+  } else {
+    resetWlStock();
+    if (select.value === 'arbeid') {
+      price.value = LABOR_RATE;
+      desc.placeholder = 'Arbeidsuren';
+    } else {
+      price.value = '';
+      desc.placeholder = 'Bijv. Olie verversen 5W30';
+    }
   }
 };
+window.wlStockInput = wlStockInput;
+window.registerFromWO = registerFromWO;
 window.bestelOnderdelenFromWO = bestelOnderdelenFromWO;
 window.carpassSave = carpassSave;
 window.carpassRetry = carpassRetry;

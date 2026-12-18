@@ -124,12 +124,41 @@ export async function openFactuurDetail(id) {
     const tot = parseFloat(f.total_amount||f.total||0);
     const ps  = f.payment_status || 'concept';
 
+    // Alleen overgangen die de backend toestaat (InvoiceController::
+    // TRANSITIONS); de rest gaf alleen een 422 na de klik.
+    const INV_TRANSITIONS = {
+      concept: ['open', 'verstuurd', 'betaald', 'geannuleerd'],
+      open: ['verstuurd', 'deels_betaald', 'betaald', 'vervallen', 'geannuleerd'],
+      verstuurd: ['deels_betaald', 'betaald', 'vervallen', 'geannuleerd'],
+      deels_betaald: ['betaald', 'vervallen'],
+      vervallen: ['deels_betaald', 'betaald'],
+      betaald: [], geannuleerd: [],
+    };
+    const allowedNext = INV_TRANSITIONS[ps] || [];
     const statusBtns = [
-      {s:'betaald',      label:'\u2713 Betaald',    clsOn:'u513', clsOff:'u514'},
-      {s:'deels_betaald', label:'\xbd Gedeeltelijk', clsOn:'u517', clsOff:'u518'},
-      {s:'verstuurd',    label:'Verstuurd',   clsOn:'u515', clsOff:'u516'},
-      {s:'vervallen',    label:'\u26a0 Vervallen',   clsOn:'u519', clsOff:'u520'},
-    ].map(x => `<button data-action-click="updateFactuurStatus" data-args-click='[${f.id},"${x.s}"]' class="${ps===x.s ? x.clsOn : x.clsOff}">${x.label}</button>`).join('');
+      {s:'open',         label:'Open',              clsOff:'u516'},
+      {s:'betaald',      label:'\u2713 Betaald',    clsOff:'u514'},
+      {s:'deels_betaald', label:'\xbd Gedeeltelijk', clsOff:'u518'},
+      {s:'verstuurd',    label:'Verstuurd',         clsOff:'u516'},
+      {s:'vervallen',    label:'\u26a0 Vervallen', clsOff:'u520'},
+      {s:'geannuleerd',  label:'Geannuleerd',       clsOff:'u520'},
+    ].filter(x => allowedNext.includes(x.s))
+      .map(x => `<button data-action-click="updateFactuurStatus" data-args-click='[${f.id},"${x.s}"]' class="${x.clsOff}">${x.label}</button>`).join('');
+    // Betaalmiddel + betaaldatum gaan mee bij (deels) betaald zetten:
+    // payment_type belandt ook als payment_method in het kasboek.
+    // Een deelbedrag kent de backend niet, dus dat vragen we niet.
+    const payTypes = [
+      ['overschrijving', t('inv.payTransfer')], ['bank', t('inv.payBank')],
+      ['cash', t('inv.payCash')], ['kaart', t('inv.payCard')],
+    ];
+    const showPayRow = allowedNext.includes('betaald') || allowedNext.includes('deels_betaald');
+    const payRow = showPayRow ? `<div class="gp-pay-row">
+        <div class="gp-pay-field"><div class="u36">${esc(t('inv.paymentMethod'))}</div>
+          <select id="fd-pay-type" class="inp u4">${payTypes.map(([v, label]) =>
+            `<option value="${v}"${(f.payment_type || 'overschrijving') === v ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select></div>
+        <div class="gp-pay-field"><div class="u36">${esc(t('inv.paymentDate'))}</div>
+          <input id="fd-paid-date" class="inp u4" type="date" value="${esc(f.paid_date || new Date().toISOString().slice(0, 10))}"></div>
+      </div>` : '';
 
     fdEl.innerHTML = `
       <div class="u106">
@@ -142,7 +171,7 @@ export async function openFactuurDetail(id) {
       <div class="u73">
         <div class="card u17"><div class="u11">Factuurdatum</div><div class="u62">${fmtDate(f.issue_date)}</div></div>
         <div class="card u17"><div class="u11">Vervaldatum</div><div class="u62">${fmtDate(f.due_date)}</div></div>
-        <div class="card u17"><div class="u11">Betaald op</div><div class="u62">${fmtDate(f.paid_date)||'\u2014'}</div></div>
+        <div class="card u17"><div class="u11">Betaald op</div><div class="u62">${fmtDate(f.paid_date)||'\u2014'}${f.payment_type ? ` <span class="u8">(${esc(f.payment_type)})</span>` : ''}</div></div>
         <div class="card u17"><div class="u11">Type</div><div class="u130">${esc(f.type||'factuur')}</div></div>
       </div>
       <table class="tbl u87">
@@ -164,10 +193,11 @@ export async function openFactuurDetail(id) {
       </table>
       ${f.notes ? `<div class="card u375">${esc(f.notes)}</div>` : ''}
       ${factuurWetgevingHTML(f, lines)}
-      <div class="u87">
+      ${statusBtns ? `<div class="u87">
         <div class="u288">Betaalstatus wijzigen</div>
-        <div class="u103">${statusBtns}</div>
-      </div>
+        ${payRow}
+        <div class="u103 gp-mt">${statusBtns}</div>
+      </div>` : ''}
       <div class="u23">
         <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-fact-detail"]'>Sluiten</button>
         <button class="btn-g u177" data-action-click="sendFactuurEmail" data-args-click='[${f.id},{"$event":1}]'>E-mail versturen</button>
@@ -184,16 +214,29 @@ export async function openFactuurDetail(id) {
 export async function updateFactuurStatus(id, status) {
   const btns = document.querySelectorAll('#fd-content button');
   btns.forEach(b => { b.disabled = true; });
+  const body = { payment_status: status };
+  if (status === 'betaald' || status === 'deels_betaald') {
+    const payType = document.getElementById('fd-pay-type')?.value;
+    if (payType) body.payment_type = payType;
+  }
+  if (status === 'betaald') {
+    const paidDate = document.getElementById('fd-paid-date')?.value;
+    if (paidDate) body.paid_date = paidDate;
+  }
   try {
     const r = await apiFetchRaw(`${API}/invoices/${id}`, {
       method: 'PUT',
       headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},
-      body: JSON.stringify({payment_status: status})
+      body: JSON.stringify(body)
     });
     const j = await readJson(r);
     if (isApiSuccess(r, j)) {
       const idx = allFacturen.findIndex(x => x.id == id);
-      if (idx >= 0) allFacturen[idx].payment_status = status;
+      if (idx >= 0) {
+        allFacturen[idx].payment_status = status;
+        if (body.payment_type) allFacturen[idx].payment_type = body.payment_type;
+        if (body.paid_date) allFacturen[idx].paid_date = body.paid_date;
+      }
       renderFacturen();
       openFactuurDetail(id);
     } else {
