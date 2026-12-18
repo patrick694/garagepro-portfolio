@@ -180,10 +180,8 @@ class Permissions
             $roles = [];
         }
 
-        // Admin always allowed
-        if (!in_array('admin', $roles, true)) {
-            array_unshift($roles, 'admin');
-        }
+        // Admin always allowed (never listed in MATRIX)
+        array_unshift($roles, 'admin');
 
         return $roles;
     }

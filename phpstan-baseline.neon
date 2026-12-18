@@ -1,11 +1,6 @@
 parameters:
 	ignoreErrors:
 		-
-			message: "#^Call to function in_array\\(\\) with arguments 'admin', array\\{\\}\\|array\\{0\\: 'boekhouding', 1\\?\\: 'receptie'\\}\\|array\\{0\\: 'receptie', 1\\?\\: 'boekhouding'\\}\\|array\\{0\\: 'receptie', 1\\?\\: 'monteur', 2\\?\\: 'boekhouding'\\} and true will always evaluate to false\\.$#"
-			count: 1
-			path: src/Config/Permissions.php
-
-		-
 			message: "#^Offset 'from' on array\\{success\\: true, message_id\\?\\: string, error\\?\\: string\\} on left side of \\?\\? does not exist\\.$#"
 			count: 1
 			path: src/Controllers/EmailController.php
