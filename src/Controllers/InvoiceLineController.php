@@ -19,6 +19,7 @@ class InvoiceLineController extends ResourceController
     protected array $allowedColumns = [
         'invoice_id', 'description', 'quantity', 'unit_price', 'vat_percentage',
     ];
+    protected bool $strictFields = true;
 
     private function guardConcept(int $invoiceId): ?Response
     {
@@ -36,6 +37,9 @@ class InvoiceLineController extends ResourceController
     {
         $this->requirePermission('invoice_line', 'store');
         $data = $this->getRequest()->getJson();
+        if ($unknownError = $this->rejectUnknownFields($data)) {
+            return $unknownError;
+        }
         if ($err = $this->guardConcept((int)($data['invoice_id'] ?? 0))) {
             return $err;
         }
@@ -63,6 +67,9 @@ class InvoiceLineController extends ResourceController
             return $err;
         }
         $data = $this->getRequest()->getJson();
+        if ($unknownError = $this->rejectUnknownFields($data)) {
+            return $unknownError;
+        }
         unset($data['invoice_id']);
         if ($validationError = $this->validatePayload($data, false)) {
             return $validationError;
@@ -88,7 +95,7 @@ class InvoiceLineController extends ResourceController
             return $err;
         }
         $this->getRepo()->deleteRecord($id);
-        InvoiceController::recalculateTotals((int)$existing['invoice_id']);
+        InvoiceController::recalculateTotals((int)$existing['invoice_id'], true);
         return $this->success(['message' => 'Factuurlijn verwijderd']);
     }
 }

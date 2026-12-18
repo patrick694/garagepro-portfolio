@@ -7,6 +7,7 @@ namespace GaragePro\Controllers;
 use GaragePro\Core\Controller;
 use GaragePro\Core\Database;
 use GaragePro\Core\Response;
+use GaragePro\Services\CompanySettings;
 
 class SettingsController extends Controller
 {
@@ -18,7 +19,7 @@ class SettingsController extends Controller
         'iban','bic',
         'invoice_footer','payment_note',
         'default_vat_rate','payment_days',
-        'invoice_prefix','workorder_prefix',
+        'invoice_prefix','workorder_prefix','labor_rate',
         'logo_url',
     ];
 
@@ -41,29 +42,7 @@ class SettingsController extends Controller
         // de tabel extra/gevoelige kolommen krijgt)
         $row = array_intersect_key($row, array_flip(self::ALLOWED));
 
-        $defaults = [
-            'company_name' => '',
-            'legal_name' => '',
-            'legal_form' => '',
-            'address' => '',
-            'postal_code' => '',
-            'city' => '',
-            'phone' => '',
-            'email' => '',
-            'website' => '',
-            'vat_number' => '',
-            'kbo_number' => '',
-            'erkenning' => '',
-            'iban' => '',
-            'bic' => '',
-            'invoice_footer' => '',
-            'payment_note' => '',
-            'default_vat_rate' => 21,
-            'payment_days' => 30,
-            'invoice_prefix' => 'FACT',
-            'workorder_prefix' => 'WO',
-            'logo_url' => '',
-        ];
+        $defaults = CompanySettings::defaults();
 
         $merged = array_merge($defaults, $row);
 
@@ -103,11 +82,9 @@ class SettingsController extends Controller
 
             $sqlColumns = implode(', ', array_map(static fn(string $col): string => "`{$col}`", $columns));
             $row = Database::fetchOne("SELECT {$sqlColumns} FROM company_settings WHERE id = 1");
-            if (!$row) {
-                return $this->notFound('Geen instellingen');
-            }
-
-            return $this->success($this->normalizeSettingsPayload($row));
+            // Lege tabel (verse/demo installatie zonder seed-rij) is geen
+            // fout: geef de defaults terug zodat de UI kan opslaan.
+            return $this->success($this->normalizeSettingsPayload($row ?? []));
         } catch (\Throwable $e) {
             return $this->handleInternalError('Settings get error', $e);
         }
@@ -136,15 +113,35 @@ class SettingsController extends Controller
                             422
                         );
                     }
+                    if ($col === 'default_vat_rate' && ((float) $body[$col] < 0 || (float) $body[$col] > 100)) {
+                        return $this->error('default_vat_rate moet tussen 0 en 100 liggen', 'VALIDATION_ERROR', [], 422);
+                    }
+                    if ($col === 'payment_days' && ((int) $body[$col] < 0 || (int) $body[$col] > 365)) {
+                        return $this->error('payment_days moet tussen 0 en 365 liggen', 'VALIDATION_ERROR', [], 422);
+                    }
+                    if ($col === 'labor_rate' && (float) $body[$col] < 0) {
+                        return $this->error('labor_rate mag niet negatief zijn', 'VALIDATION_ERROR', [], 422);
+                    }
                     $fields[] = "`{$col}` = ?";
                     $values[] = in_array($col, ['default_vat_rate', 'payment_days'], true)
-                        ? (int) $body[$col] : (string) ($body[$col] ?? '');
+                        ? (int) $body[$col]
+                        : ($col === 'labor_rate' ? (float) $body[$col] : (string) ($body[$col] ?? ''));
                 }
             }
             if (empty($fields)) {
                 return $this->error('Geen geldige velden', 'NO_VALID_FIELDS', [], 400);
             }
-            Database::execute("UPDATE company_settings SET " . implode(', ', $fields) . " WHERE id = 1", $values);
+            // Upsert: bestaat de singleton-rij nog niet, maak hem aan.
+            $insertCols = array_map(
+                static fn(string $field): string => trim(explode('=', $field)[0]),
+                $fields
+            );
+            Database::execute(
+                'INSERT INTO company_settings (id, ' . implode(', ', $insertCols) . ') VALUES (1, '
+                . implode(', ', array_fill(0, count($values), '?')) . ') '
+                . 'ON DUPLICATE KEY UPDATE ' . implode(', ', $fields),
+                array_merge($values, $values)
+            );
             $sqlColumns = implode(', ', array_map(static fn(string $col): string => "`{$col}`", $allowedColumns));
             $updated = Database::fetchOne("SELECT {$sqlColumns} FROM company_settings WHERE id = 1");
             return $this->getResponse()->json([

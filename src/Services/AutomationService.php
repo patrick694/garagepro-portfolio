@@ -44,7 +44,7 @@ class AutomationService
             $result = Database::execute(
                 "UPDATE invoices
                  SET payment_status = 'vervallen', updated_at = NOW()
-                 WHERE payment_status = 'verstuurd'
+                 WHERE payment_status IN ('open', 'verstuurd', 'deels_betaald')
                    AND due_date IS NOT NULL
                    AND due_date < CURDATE()
                    AND deleted_at IS NULL"
@@ -232,50 +232,73 @@ class AutomationService
             // 2d) Auto-invoice: 1 factuur per periode, idempotent via last_auto_invoice_period
             $stats['auto_invoiced'] = 0;
             $due = Database::fetchAll(
-                "SELECT id, contract_number, customer_id, amount, frequency, last_auto_invoice_period
+                "SELECT id, contract_number, customer_id, amount, frequency, start_date, last_auto_invoice_period
                  FROM contracts
                  WHERE status = 'actief' AND auto_invoice = 1 AND customer_id IS NOT NULL
                    AND start_date <= CURDATE() AND end_date >= CURDATE()"
             ) ?: [];
             foreach ($due as $contract) {
-                $periodKey = match ($contract['frequency']) {
-                    'jaarlijks' => date('Y'),
-                    'driemaandelijks' => date('Y') . '-Q' . (int) ceil((int) date('n') / 3),
-                    default => date('Y-m'),
-                };
-                if (($contract['last_auto_invoice_period'] ?? null) === $periodKey) {
+                // Periode vanaf de contract-startdatum (kalenderperiode
+                // van het contract), niet vanaf 1 januari.
+                $periodKey = self::contractPeriodKey(
+                    (string) $contract['start_date'],
+                    (string) $contract['frequency'],
+                    date('Y-m-d')
+                );
+                if ($periodKey === null || ($contract['last_auto_invoice_period'] ?? null) === $periodKey) {
                     continue;
                 }
+                // Claim + factuur in één transactie: faalt de insert,
+                // dan rolt de claim mee terug en wordt de periode niet
+                // overgeslagen zonder factuur.
+                $ownTx = !Database::inTransaction();
                 try {
+                    if ($ownTx) {
+                        Database::beginTransaction();
+                    }
                     $claim = Database::execute(
                         "UPDATE contracts SET last_auto_invoice_period = ? WHERE id = ?
                          AND (last_auto_invoice_period IS NULL OR last_auto_invoice_period <> ?)",
                         [$periodKey, (int) $contract['id'], $periodKey]
                     );
                     if ($claim->rowCount() === 0) {
+                        if ($ownTx) {
+                            Database::rollback();
+                        }
                         continue;
                     }
                     $amount = round((float) $contract['amount'], 2);
-                    $vat = round($amount * 0.21, 2);
+                    $totals = CompanySettings::totalsFromLines([
+                        ['quantity' => 1, 'unit_price' => $amount],
+                    ]);
                     Database::execute(
                         "INSERT INTO invoices (invoice_number, type, customer_id, subtotal, vat_amount, total,
                             payment_status, issue_date, due_date, notes, created_at, updated_at)
-                         VALUES (?, 'factuur', ?, ?, ?, ?, 'concept', CURDATE(), DATE_ADD(CURDATE(), INTERVAL 30 DAY), ?, NOW(), NOW())",
-                        ['TMP-' . bin2hex(random_bytes(6)), (int) $contract['customer_id'], $amount, $vat,
-                         $amount + $vat, 'Contract ' . $contract['contract_number'] . ' periode ' . $periodKey]
+                         VALUES (?, 'factuur', ?, ?, ?, ?, 'concept', CURDATE(), DATE_ADD(CURDATE(), INTERVAL ? DAY), ?, NOW(), NOW())",
+                        ['TMP-' . bin2hex(random_bytes(6)), (int) $contract['customer_id'],
+                         $totals['subtotal'], $totals['vat_amount'], $totals['total'],
+                         CompanySettings::paymentDays(),
+                         'Contract ' . $contract['contract_number'] . ' periode ' . $periodKey]
                     );
                     $invId = (int) Database::getInstance()->lastInsertId();
                     Database::execute(
                         'UPDATE invoices SET invoice_number = ? WHERE id = ?',
-                        [sprintf('%02d-%04d', (int) date('y'), $invId), $invId]
+                        [CompanySettings::invoiceNumber($invId), $invId]
                     );
                     Database::execute(
                         "INSERT INTO invoice_lines (invoice_id, description, quantity, unit_price, vat_percentage, created_at)
-                         VALUES (?, ?, 1, ?, 21, NOW())",
-                        [$invId, 'Contract ' . $contract['contract_number'] . ' (' . $periodKey . ')', $amount]
+                         VALUES (?, ?, 1, ?, ?, NOW())",
+                        [$invId, 'Contract ' . $contract['contract_number'] . ' (' . $periodKey . ')',
+                         $amount, CompanySettings::vatRate()]
                     );
+                    if ($ownTx) {
+                        Database::commit();
+                    }
                     $stats['auto_invoiced']++;
-                } catch (\Exception $e) {
+                } catch (\Throwable $e) {
+                    if ($ownTx) {
+                        Database::rollback();
+                    }
                     $stats['errors']++;
                     $this->logger->error('Contract auto-invoice mislukt', ['error' => $e->getMessage()]);
                 }
@@ -286,6 +309,35 @@ class AutomationService
         }
 
         return $stats;
+    }
+
+
+    /**
+     * Huidige factuurperiode van een contract, gerekend vanaf de
+     * startdatum: maandelijks = start + n maanden, driemaandelijks =
+     * start + n*3, jaarlijks = start + n*12. Sleutel = periodestart
+     * (Y-m-d), zodat een contract dat op de 15e start ook op de 15e
+     * factureert in plaats van op de 1e van de kalendermaand.
+     */
+    public static function contractPeriodKey(string $startDate, string $frequency, string $today): ?string
+    {
+        $start = \DateTimeImmutable::createFromFormat('Y-m-d', $startDate);
+        $now = \DateTimeImmutable::createFromFormat('Y-m-d', $today);
+        if ($start === false || $now === false || $now < $start) {
+            return null;
+        }
+        $stepMonths = match ($frequency) {
+            'jaarlijks' => 12,
+            'driemaandelijks' => 3,
+            default => 1,
+        };
+        $months = ((int) $now->format('Y') - (int) $start->format('Y')) * 12
+            + ((int) $now->format('n') - (int) $start->format('n'));
+        if ((int) $now->format('j') < (int) $start->format('j')) {
+            $months--;
+        }
+        $periodIndex = intdiv(max(0, $months), $stepMonths);
+        return $start->modify('+' . ($periodIndex * $stepMonths) . ' months')->format('Y-m-d');
     }
 
     private function sendContractWarning(array $contract): void

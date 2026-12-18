@@ -153,10 +153,10 @@ export async function swStop() {
   const errEl = document.getElementById('sw-err');
   errEl.style.display = 'none';
 
-  if (!swPaused) swElapsed += Math.floor((Date.now() - swStartTime) / 1000);
+  // Niet muteren vóór het opslaan: bij een fout moet retry dezelfde
+  // duur opnieuw kunnen sturen in plaats van dubbel te tellen.
+  const totalActiveSecs = swElapsed + (swPaused ? 0 : Math.floor((Date.now() - swStartTime) / 1000));
   clearInterval(swInterval);
-
-  const totalActiveSecs = swElapsed;
   if (totalActiveSecs < 60) {
     errEl.textContent = 'Te kort \u2014 minimaal 1 minuut actief werken vereist.';
     errEl.style.display = 'block';
@@ -210,11 +210,13 @@ export async function swStop() {
       errEl.textContent = apiErrorMessage(j, 'Fout bij opslaan');
       errEl.style.display = 'block';
       stopBtn.disabled = false; stopBtn.textContent = origTxt;
+      if (!swPaused) { swStartTime = Date.now() - (totalActiveSecs - swElapsed) * 1000; swInterval = setInterval(swTick, 500); }
     }
   } catch(e) {
     errEl.textContent = 'Verbindingsfout: ' + e.message;
     errEl.style.display = 'block';
     stopBtn.disabled = false; stopBtn.textContent = origTxt;
+    if (!swPaused) { swStartTime = Date.now() - (totalActiveSecs - swElapsed) * 1000; swInterval = setInterval(swTick, 500); }
   }
 }
 

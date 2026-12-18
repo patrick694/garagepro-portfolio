@@ -14,10 +14,11 @@ $router->post('/api/v1/workorder-lines',         'WorkorderLineController@store'
 $router->put('/api/v1/workorder-lines/{id}',     'WorkorderLineController@update');
 $router->delete('/api/v1/workorder-lines/{id}',          'WorkorderLineController@destroy');
 $router->post('/api/v1/workorder-lines/{id}/from-stock', 'WorkorderLineController@fromStock');
-$router->get('/api/v1/workorder-costs/{id}',          'WorkorderCostController@cost');
-$router->post('/api/v1/workorder-costs/{id}/sync-time','WorkorderCostController@syncTime');
+// Vaste segmenten vóór {id}, anders schaduwt {id} summary/sync-all.
 $router->get('/api/v1/workorder-costs/summary',        'WorkorderCostController@summary');
 $router->post('/api/v1/workorder-costs/sync-all',      'WorkorderCostController@syncAll');
+$router->get('/api/v1/workorder-costs/{id}',          'WorkorderCostController@cost');
+$router->post('/api/v1/workorder-costs/{id}/sync-time','WorkorderCostController@syncTime');
 $router->get('/api/v1/workorder-revisions/by-workorder/{workorder_id}','WorkorderRevisionController@getByWorkorder');
 $router->get('/api/v1/workorder-revisions',          'WorkorderRevisionController@index');
 $router->post('/api/v1/workorder-revisions',         'WorkorderRevisionController@store');

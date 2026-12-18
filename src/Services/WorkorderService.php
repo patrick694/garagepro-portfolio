@@ -43,6 +43,8 @@ class WorkorderService extends Service
         }
 
         $data['status'] = 'OPEN';
+        // Nummer + completed_date zijn server-side.
+        unset($data['workorder_number'], $data['completed_date']);
         if (isset($data['priority'])) {
             $p = strtoupper((string) $data['priority']);
             $data['priority'] = $p === 'NORMAL' ? 'MEDIUM' : $p;
@@ -54,9 +56,7 @@ class WorkorderService extends Service
             }
         }
 
-        if (empty($data['workorder_number'])) {
-            $data['workorder_number'] = $this->generateWorkorderNumber();
-        }
+        $data['workorder_number'] = $this->generateWorkorderNumber();
 
         $id = null;
         for ($attempt = 0; $attempt < 3 && !$id; $attempt++) {
@@ -79,7 +79,7 @@ class WorkorderService extends Service
 
     private function generateWorkorderNumber(): string
     {
-        $prefix = 'WO-' . date('Y') . '-';
+        $prefix = CompanySettings::workorderNumberPrefix();
         $lastWo = Database::fetchOne(
             "SELECT workorder_number FROM workorders WHERE workorder_number LIKE ? ORDER BY id DESC LIMIT 1",
             [$prefix . '%']
@@ -241,6 +241,33 @@ class WorkorderService extends Service
         $existing = $this->repository->findById($id);
         if (!$existing) {
             throw new ResourceNotFoundException('Werkorder niet gevonden');
+        }
+
+        // Hernoemen kan niet; completed_date is server-side.
+        unset($data['workorder_number'], $data['completed_date']);
+        // Klant wisselen alleen zolang het werkorder nog niet gestart is
+        // en er geen facturen aan hangen.
+        if (
+            isset($data['customer_id'])
+            && (int) $data['customer_id'] !== (int) ($existing['customer_id'] ?? 0)
+        ) {
+            $invoiceCount = Database::fetchOne(
+                'SELECT COUNT(*) AS c FROM invoices WHERE workorder_id = ?',
+                [$id]
+            );
+            if (($existing['status'] ?? '') !== 'OPEN' || (int) ($invoiceCount['c'] ?? 0) > 0) {
+                throw new ValidationException(
+                    'Klant kan alleen gewijzigd worden op een nog niet gestart werkorder zonder facturen'
+                );
+            }
+        }
+        $mergedCustomer = (int) ($data['customer_id'] ?? $existing['customer_id'] ?? 0);
+        $mergedVehicle = (int) ($data['vehicle_id'] ?? $existing['vehicle_id'] ?? 0);
+        if ($mergedVehicle > 0 && $mergedCustomer > 0) {
+            $veh = Database::fetchOne('SELECT customer_id FROM vehicles WHERE id = ?', [$mergedVehicle]);
+            if ($veh && !empty($veh['customer_id']) && (int) $veh['customer_id'] !== $mergedCustomer) {
+                throw new ValidationException('Voertuig hoort niet bij deze klant');
+            }
         }
 
         $oldStatus = $existing['status'] ?? null;

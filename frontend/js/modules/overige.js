@@ -918,7 +918,7 @@ export async function saveNewVlootvoertuig() {
     make:       document.getElementById('nvl-merk').value.trim()||undefined,
     model:      document.getElementById('nvl-model').value.trim()||undefined,
     year:       parseInt(document.getElementById('nvl-jaar').value)||undefined,
-    fleet_name: document.getElementById('nvl-klant').value.trim()||undefined,
+    customer_name: document.getElementById('nvl-klant').value.trim()||undefined,
     mileage:    parseInt(document.getElementById('nvl-km').value)||undefined,
   };
   Object.keys(payload).forEach(k => payload[k] === undefined && delete payload[k]);

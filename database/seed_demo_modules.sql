@@ -25,8 +25,8 @@ INSERT IGNORE INTO replacement_vehicles (id, make, model, license_plate, fuel_ty
 
 INSERT IGNORE INTO contracts (id, contract_number, customer_id, customer_name, type, start_date, end_date, amount, frequency, status, auto_invoice, description, auto_renewal) VALUES
 (101, 'CON-2026-0101', 101, 'Jan Peeters', 'onderhoud', CURDATE() - INTERVAL 6 MONTH, CURDATE() + INTERVAL 6 MONTH, 29.99, 'maandelijks', 'actief', 1, 'Onderhoudscontract Golf', 1),
-(102, 'CON-2026-0102', 104, 'Bakkerij Voorbeeld BV', 'fleet', CURDATE() - INTERVAL 3 MONTH, CURDATE() + INTERVAL 9 MONTH, 249.00, 'maandelijks', 'actief', 1, 'Vlootcontract 3 voertuigen', 1),
-(103, 'CON-2026-0103', 103, 'Sofie Janssens', 'stalling', CURDATE() - INTERVAL 1 MONTH, CURDATE() + INTERVAL 11 MONTH, 75.00, 'maandelijks', 'actief', 0, 'Stalling winter', 0);
+(102, 'CON-2026-0102', 105, 'Bakkerij Voorbeeld BV', 'fleet', CURDATE() - INTERVAL 3 MONTH, CURDATE() + INTERVAL 9 MONTH, 249.00, 'maandelijks', 'actief', 1, 'Vlootcontract 3 voertuigen', 1),
+(103, 'CON-2026-0103', 103, 'Transport Demo BV', 'stalling', CURDATE() - INTERVAL 1 MONTH, CURDATE() + INTERVAL 11 MONTH, 75.00, 'maandelijks', 'actief', 0, 'Stalling winter', 0);
 
 INSERT IGNORE INTO car_hotel_spots (id, number, type, status, price, customer_name, vehicle_info, occupied_since) VALUES
 (101, 'A1', 'binnen', 'bezet', 75.00, 'Sofie Janssens', 'Renault Clio 1-ABC-103', CURDATE() - INTERVAL 1 MONTH),

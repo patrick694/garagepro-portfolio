@@ -78,10 +78,8 @@ class SupplierService extends Service
             throw new ValidationException('Validatie mislukt: ' . implode(', ', $validator->getErrorsFlat()));
         }
 
-        // Genereer leveranciersnummer als niet opgegeven
-        if (empty($data['supplier_number'])) {
-            $data['supplier_number'] = $this->repository->generateSupplierNumber();
-        }
+        // Leveranciersnummer is server-side (retry hieronder bij race).
+        unset($data['supplier_number']);
 
         // Defaults
         $data['status'] = $data['status'] ?? 'actief';
@@ -93,7 +91,17 @@ class SupplierService extends Service
         $data['created_at'] = date('Y-m-d H:i:s');
         $data['updated_at'] = date('Y-m-d H:i:s');
 
-        $supplierId = $this->repository->create($data);
+        $supplierId = null;
+        for ($attempt = 0; $attempt < 3 && !$supplierId; $attempt++) {
+            $data['supplier_number'] = $this->repository->generateSupplierNumber();
+            try {
+                $supplierId = $this->repository->create($data);
+            } catch (\PDOException $e) {
+                if ($attempt === 2 || !str_contains($e->getMessage(), 'Duplicate')) {
+                    throw $e;
+                }
+            }
+        }
         $this->logInfo('Supplier created', ['supplier_id' => $supplierId, 'number' => $data['supplier_number']]);
 
         return $supplierId;

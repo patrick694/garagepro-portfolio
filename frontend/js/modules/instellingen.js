@@ -65,6 +65,8 @@ async function renderInstProfiel() {
       <div><label class="lbl">Website</label><input class="inp" id="isp-website" value="${esc(s.website||'')}"></div>
       <div><label class="lbl">IBAN</label><input class="inp" id="isp-iban" value="${esc(s.iban||'')}"></div>
       <div><label class="lbl">Erkenningsnummer</label><input class="inp" id="isp-erkn" value="${esc(s.erkenning||'')}"></div>
+      <div><label class="lbl">Aantal werkbruggen</label><input class="inp" type="number" min="1" max="20" id="isp-bruggen" value="${esc(localStorage.getItem('gp_nr_bruggen')||'2')}"></div>
+      <div><label class="lbl">Uurtarief arbeid (€)</label><input class="inp" type="number" min="0" step="0.01" id="isp-uurtarief" value="${esc(String(s.labor_rate ?? localStorage.getItem('gp_labor_rate') ?? 60))}"></div>
       <div style="grid-column:span 2"><label class="lbl">Factuurvoetstuk (onderaan elke factuur)</label>
         <textarea class="inp" id="isp-footer" rows="2" style="resize:vertical">${esc(s.invoice_footer||'')}</textarea>
       </div>
@@ -77,10 +79,22 @@ async function renderInstProfiel() {
 }
 
 export function saveWerkplaatsSettings() {
-  const n = parseInt(document.getElementById('isp-bruggen')?.value||'2',10);
-  const r = parseFloat(document.getElementById('isp-uurtarief')?.value||'60');
-  if (n >= 1 && n <= 20) localStorage.setItem('gp_nr_bruggen', n);
-  if (r >= 0) { localStorage.setItem('gp_labor_rate', r); LABOR_RATE = r; }
+  // Alleen overschrijven als de velden echt in beeld staan; anders
+  // reset een profiel-save de werkplaats-instellingen naar defaults.
+  const bruggenEl = document.getElementById('isp-bruggen');
+  const tariefEl = document.getElementById('isp-uurtarief');
+  if (bruggenEl) {
+    const n = parseInt(bruggenEl.value, 10);
+    if (n >= 1 && n <= 20) localStorage.setItem('gp_nr_bruggen', n);
+  }
+  if (tariefEl) {
+    const r = parseFloat(tariefEl.value);
+    if (!Number.isNaN(r) && r >= 0) {
+      localStorage.setItem('gp_labor_rate', r);
+      LABOR_RATE = r;
+      window.LABOR_RATE = r;
+    }
+  }
 }
 
 export async function saveInstProfiel() {
@@ -102,6 +116,7 @@ export async function saveInstProfiel() {
     iban:           document.getElementById('isp-iban').value.trim(),
     erkenning:      document.getElementById('isp-erkn').value.trim(),
     invoice_footer: document.getElementById('isp-footer').value.trim(),
+    labor_rate:     parseFloat(document.getElementById('isp-uurtarief')?.value || '60'),
   };
   if (!payload.company_name) {
     msg.style.display = 'block'; msg.style.color = '#ef4444';
@@ -497,7 +512,7 @@ async function renderInstIntegraties() {
       ${integCard('\ud83d\udcc5','Google Calendar', g.connected===true,
         g.connected ? `Verbonden als ${g.email||'\u2014'}` : 'Niet gekoppeld',
         g.connected ? `<button class="btn-g" style="font-size:11px" onclick="triggerAutomation('google/sync',event)">Synchroniseer</button>` :
-        `<a href="${API}/google/auth" target="_blank" class="btn-p" style="font-size:11px;text-decoration:none;padding:5px 12px">Koppelen</a>`)}
+        `<button class="btn-p" style="font-size:11px" onclick="connectGoogle(event)">Koppelen</button>`)}
       ${integCard('\ud83d\udce7','Gmail (E-mail)', em.available===true, em.message||'Status onbekend', '')}
       ${integCard('\ud83c\udff7\ufe0f','CarPass Belgi\u00eb', carpassActive,
         `Gebruiker: ${cp.username||'\u2014'} \u00b7 Bedrijf: ${cp.enterprise_number||'\u2014'} \u00b7 Sandbox: ${cp.sandbox?'Ja':'Nee'}`,
@@ -705,6 +720,21 @@ window.renderInstFacturatie = renderInstFacturatie;
 window.renderInstEmail = renderInstEmail;
 window.sendInstTestEmail = sendInstTestEmail;
 window.triggerAutomation = triggerAutomation;
+window.connectGoogle = async function connectGoogle(ev) {
+  // /google/auth vereist een Bearer-token; een gewone link geeft 401.
+  // Haal de OAuth-URL geauthenticeerd op en open die daarna.
+  const btn = ev?.target;
+  if (btn) btn.disabled = true;
+  try {
+    const r = await apiFetchMeta('google/auth');
+    const url = r?.data?.auth_url;
+    if (url) window.open(url, '_blank');
+    else alert(apiErrorMessage(r, 'Google-koppeling kon niet gestart worden'));
+  } catch (e) {
+    alert('Verbindingsfout: ' + e.message);
+  }
+  if (btn) btn.disabled = false;
+};
 window.testIntegration = testIntegration;
 window.openDivSettings = openDivSettings;
 window.saveDivSettings = saveDivSettings;

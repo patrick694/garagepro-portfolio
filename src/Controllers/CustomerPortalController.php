@@ -23,8 +23,8 @@ class CustomerPortalController extends Controller
             $invoiceStats = Database::fetchOne(
                 'SELECT COUNT(*) as total_invoices,
                     SUM(CASE WHEN payment_status = "betaald" THEN 1 ELSE 0 END) as paid,
-                    SUM(CASE WHEN payment_status IN ("verstuurd","vervallen") THEN 1 ELSE 0 END) as open,
-                    COALESCE(SUM(CASE WHEN payment_status IN ("verstuurd","vervallen") THEN total ELSE 0 END), 0) as open_amount
+                    SUM(CASE WHEN payment_status IN ("open","verstuurd","deels_betaald","vervallen") THEN 1 ELSE 0 END) as open,
+                    COALESCE(SUM(CASE WHEN payment_status IN ("open","verstuurd","deels_betaald","vervallen") THEN total ELSE 0 END), 0) as open_amount
                  FROM invoices WHERE customer_id = ? AND type = "factuur" AND portal_visible = 1 AND deleted_at IS NULL',
                 [$ctx['customer_id']]
             );

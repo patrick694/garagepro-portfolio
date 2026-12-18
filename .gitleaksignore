@@ -4,3 +4,4 @@ tests/docker_api_test.sh:jwt:316
 tests/security_negative_smoke.sh:curl-auth-header:72
 tests/security_negative_smoke.sh:curl-auth-header:82
 tests/security_negative_smoke.sh:curl-auth-header:85
+0b1d0ed2bc3eac68d9653f7815cae90c34e18b11:.env.example:generic-api-key:40

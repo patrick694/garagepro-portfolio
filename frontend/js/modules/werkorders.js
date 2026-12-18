@@ -208,7 +208,6 @@ export async function saveWoLijn(woId) {
     quantity:       qty,
     unit_price:     price,
     vat_percentage: vat,
-    total:          total,
   };
 
   btn.disabled = true; btn.textContent = 'Opslaan…';

@@ -107,7 +107,7 @@ class InvoiceDataProvider
                 c.email         AS customer_email
             FROM invoices i
             LEFT JOIN customers c ON c.id = i.customer_id
-            WHERE i.payment_status = 'verstuurd'
+            WHERE i.payment_status IN ('open', 'verstuurd', 'deels_betaald')
               AND i.due_date < CURDATE()
               AND i.deleted_at IS NULL
             ORDER BY i.due_date ASC
@@ -123,7 +123,7 @@ class InvoiceDataProvider
             "UPDATE invoices
              SET payment_status = 'vervallen',
                  updated_at = NOW()
-             WHERE id = ? AND payment_status = 'verstuurd'",
+             WHERE id = ? AND payment_status IN ('open', 'verstuurd', 'deels_betaald')",
             [$invoiceId]
         );
     }

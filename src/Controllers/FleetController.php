@@ -19,4 +19,5 @@ class FleetController extends ResourceController
         'status', 'customer_name', 'purchase_price',
         'monthly_fuel', 'monthly_maintenance', 'monthly_insurance', 'monthly_depreciation',
     ];
+    protected bool $strictFields = true;
 }

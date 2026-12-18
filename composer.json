@@ -1,7 +1,7 @@
 {
   "name": "garagepro/backend",
   "description": "GaragePro Backend - Garage Management System",
-  "version": "1.0.0",
+  "version": "1.0.6",
   "type": "project",
   "license": "MIT",
   "require": {
@@ -28,8 +28,8 @@
   "scripts": {
     "test": "phpunit",
     "phpstan": "phpstan analyse src",
-    "phpcs": "phpcs src",
-    "phpcbf": "phpcbf src",
+    "phpcs": "phpcs",
+    "phpcbf": "phpcbf",
     "serve": "php -S localhost:8000 -t public"
   },
   "keywords": [

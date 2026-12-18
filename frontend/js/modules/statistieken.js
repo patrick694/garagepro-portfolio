@@ -9,7 +9,7 @@ import { allWO, allKlanten, allFacturen, allLeveranciers } from '../state.js';
 import { apiFetch } from '../api.js';
 import { esc, fmtEur } from '../utils.js';
 
-const LABELS = { OPEN: 'Ontvangen', WAITING_APPROVAL: 'Wacht goedkeuring', IN_PROGRESS: 'In behandeling', WAITING_PARTS: 'Wacht onderdelen', COMPLETED: 'Klaar', INVOICED: 'Gefactureerd', CANCELLED: 'Geannuleerd', concept: 'Concept', open: 'Open', verstuurd: 'Verstuurd', betaald: 'Betaald', vervallen: 'Vervallen', geannuleerd: 'Geannuleerd' };
+const LABELS = { OPEN: 'Ontvangen', WAITING_APPROVAL: 'Wacht goedkeuring', IN_PROGRESS: 'In behandeling', WAITING_PARTS: 'Wacht onderdelen', COMPLETED: 'Klaar', INVOICED: 'Gefactureerd', CANCELLED: 'Geannuleerd', concept: 'Concept', open: 'Open', verstuurd: 'Verstuurd', deels_betaald: 'Deels betaald', betaald: 'Betaald', vervallen: 'Vervallen', geannuleerd: 'Geannuleerd' };
 
 function countBy(rows, key) {
   const out = {};
@@ -31,7 +31,7 @@ export async function updateStats() {
   set('stat-fact', allFacturen.length);
   set('stat-lev', allLeveranciers.length);
 
-  const open = allFacturen.filter(f => ['concept', 'open', 'verstuurd', 'vervallen'].includes(f.payment_status));
+  const open = allFacturen.filter(f => ['concept', 'open', 'verstuurd', 'deels_betaald', 'vervallen'].includes(f.payment_status));
   const openTotal = open.reduce((s, f) => s + parseFloat(f.total || f.total_amount || 0), 0);
   const paid = allFacturen.filter(f => f.payment_status === 'betaald');
   const paidTotal = paid.reduce((s, f) => s + parseFloat(f.total || f.total_amount || 0), 0);
@@ -47,14 +47,21 @@ export async function updateStats() {
     }
   } catch (e) { /* KPI cards still work without reporting */ }
 
-  const ph = document.querySelector('#statistieken .ph');
-  if (ph) {
-    ph.outerHTML = `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
+  // Vaste container die elke keer opnieuw gevuld wordt; de oude code
+  // verving .ph door outerHTML, waarna statistieken bevroren.
+  let box = document.getElementById('stat-tables');
+  if (!box) {
+    const ph = document.querySelector('#statistieken .ph');
+    if (!ph) return;
+    box = document.createElement('div');
+    box.id = 'stat-tables';
+    ph.replaceWith(box);
+  }
+  box.innerHTML = `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
       ${table('Werkorders per status', countBy(allWO, 'status'))}
       ${table('Facturen per status', countBy(allFacturen, 'payment_status'))}
       ${table('Financieel', [['Betaald', fmtEur(paidTotal)], ['Openstaand', fmtEur(openTotal)], ...extra])}
     </div>`;
-  }
 }
 
 window.updateStats = updateStats;

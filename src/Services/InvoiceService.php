@@ -169,8 +169,9 @@ class InvoiceService extends Service
                 $workorderLines[] = [
                     'description' => 'Arbeid (' . $hours . 'u)',
                     'quantity' => $hours,
-                    'unit_price' => 60.00,
-                    'vat_percentage' => 21.0,
+                    // Tarief + BTW uit de instellingen, niet hardcoded.
+                    'unit_price' => CompanySettings::laborRate(),
+                    'vat_percentage' => CompanySettings::vatRate(),
                     'type' => 'arbeid',
                 ];
             }
@@ -180,19 +181,15 @@ class InvoiceService extends Service
             throw new ValidationException('Werkorder heeft geen lijnen om te factureren');
         }
 
-        $subtotal = 0.0;
-        $vatTotal = 0.0;
+        $totals = CompanySettings::totalsFromLines($workorderLines);
+        $subtotal = $totals['subtotal'];
+        $vatTotal = $totals['vat_amount'];
 
-        foreach ($workorderLines as $line) {
-            $lineExcl  = round((float) $line['quantity'] * (float) $line['unit_price'], 2);
-            $subtotal += $lineExcl;
-            $vatTotal += round($lineExcl * (float) ($line['vat_percentage'] ?? 21.0) / 100, 2);
-        }
-
-        $nextId = (int) $db->query('SELECT COALESCE(MAX(id), 0) + 1 FROM invoices')->fetchColumn();
-        $invoiceNumber = sprintf('%02d-%04d', (int) date('y'), $nextId);
+        // Tijdelijk uniek nummer; definitief nummer volgt uit het id
+        // (prefix uit instellingen), dus geen MAX(id)-race.
+        $invoiceNumber = 'TMP-' . bin2hex(random_bytes(8));
         $today = date('Y-m-d');
-        $dueDate = date('Y-m-d', strtotime('+30 days'));
+        $dueDate = date('Y-m-d', strtotime('+' . CompanySettings::paymentDays() . ' days'));
 
         $db->beginTransaction();
 
@@ -220,7 +217,7 @@ class InvoiceService extends Service
 
             $invoiceId = (int) $db->lastInsertId();
 
-            $realNumber = sprintf('%02d-%04d', (int) date('y'), $invoiceId);
+            $realNumber = CompanySettings::invoiceNumber($invoiceId);
             if ($realNumber !== $invoiceNumber) {
                 $db->prepare('UPDATE invoices SET invoice_number = ? WHERE id = ?')
                     ->execute([$realNumber, $invoiceId]);
@@ -239,7 +236,7 @@ class InvoiceService extends Service
                     $line['description'],
                     $line['quantity'],
                     $line['unit_price'],
-                    $line['vat_percentage'] ?? 21.0,
+                    $line['vat_percentage'] ?? CompanySettings::vatRate(),
                 ]);
             }
 
@@ -399,10 +396,13 @@ class InvoiceService extends Service
             throw new \RuntimeException('E-mail kon niet worden verstuurd (controleer de mailconfiguratie)');
         }
 
-        if (($invoice['payment_status'] ?? '') === 'concept') {
-            $db->prepare('UPDATE invoices SET payment_status = ? WHERE id = ?')
-                ->execute(['verstuurd', $invoiceId]);
-        }
+        // sent_date altijd zetten bij verzenden (ook als status al
+        // open/verstuurd was); concept gaat mee naar verstuurd.
+        $db->prepare(
+            "UPDATE invoices SET sent_date = COALESCE(sent_date, CURDATE()),
+             payment_status = CASE WHEN payment_status = 'concept' THEN 'verstuurd' ELSE payment_status END
+             WHERE id = ?"
+        )->execute([$invoiceId]);
 
         $this->logInfo('Invoice verstuurd per e-mail', [
             'invoice_id' => $invoiceId,

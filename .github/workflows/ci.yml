@@ -37,6 +37,9 @@ jobs:
       - name: Composer installeren
         run: composer install --no-interaction --prefer-dist --optimize-autoloader
 
+      - name: Composer audit
+        run: composer audit --no-interaction
+
       - name: PHPUnit tests
         run: vendor/bin/phpunit --testdox --no-coverage
 
@@ -44,4 +47,54 @@ jobs:
         run: vendor/bin/phpstan analyse src --level=6 --no-progress
 
       - name: PHP_CodeSniffer
-        run: vendor/bin/phpcs src --standard=PSR12 --warning-severity=0 --extensions=php --ignore=vendor
+        run: vendor/bin/phpcs --warning-severity=0
+
+  docker-boot:
+    name: Docker boot (verse DB)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Stack bouwen en starten
+        run: |
+          cp .env.example .env
+          docker compose up -d --build
+
+      - name: Wachten op health + login + settings
+        run: |
+          for i in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:8099/api/v1/health/ping >/dev/null; then break; fi
+            sleep 5
+          done
+          curl -sf http://127.0.0.1:8099/api/v1/health/ping
+          TOKEN=$(curl -sf -X POST http://127.0.0.1:8099/api/v1/auth/login \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"admin@garagepro.local","password":"demo1234"}' \
+            | python3 -c 'import sys,json; print(json.load(sys.stdin)["data"]["token"])')
+          test -n "$TOKEN"
+          curl -sf http://127.0.0.1:8099/api/v1/settings \
+            -H "Authorization: Bearer $TOKEN" | grep -q company_name
+          curl -sf http://127.0.0.1:8099/app/ >/dev/null
+
+      - name: Logs bij falen
+        if: failure()
+        run: docker compose logs --tail=100
+
+      - name: Opruimen
+        if: always()
+        run: docker compose down -v
+
+  gitleaks:
+    name: Gitleaks (secrets-scan)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (volledige historie)
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Gitleaks
+        run: |
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest \
+            detect --source /repo --redact --exit-code 1

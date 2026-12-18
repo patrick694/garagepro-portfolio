@@ -135,17 +135,19 @@ src/
   Core/            Router, Database (PDO), Auth, Logger, MigrationRunner
   Events/ Jobs/    Domain events and background jobs
   Validators/      Input validation per resource
-database/          Schema + migrations v3–v22, demo seed
+database/          Schema + migrations v3–v34, demo seed
 docker/            Apache vhost; MariaDB 10.11 + PHP 8.4 in Compose
 tests/             PHPUnit unit tests + shell smoke/security tests
 docs/              Design docs, audits, diagrams, training material
 ```
 
 - **Backend:** PHP 8.4, PDO/MySQL (MariaDB 10.11), JWT auth
-  (firebase/php-jwt), PHPMailer, Monolog, Guzzle, Google API client.
-- **API:** REST under `/api/v1/`, documented in `API.md` and `openapi.yaml`.
-- **Database:** 57 tables after all migrations; foreign keys, indexes and
-  data-integrity constraints are part of the migration chain.
+  (firebase/php-jwt), Google API client, Dompdf for invoice PDFs.
+  No framework: custom router/controllers/services in `src/`.
+- **API:** REST under `/api/v1/` (281 routes over 18 route files),
+  documented in `API.md` and `openapi.yaml`.
+- **Database:** 57 tables plus views after all migrations (v3–v34); foreign keys,
+  indexes and data-integrity constraints are part of the migration chain.
 - **Security:** role-based access (admin, monteur, receptie, boekhouding),
   rate limiting, token handling, negative security smoke tests, and a
   gitleaks-clean tree (`.gitleaksignore` only covers intentional bad
@@ -175,15 +177,17 @@ status workflow, all 20 modules seeded with fictional demo data, and a
 verified end-to-end flow (customer -> vehicle -> work order -> invoice
 -> payment).
 
-Quality gates on every push (PHP 8.4 + 8.5): 163 PHPUnit 13 tests,
+Quality gates on every push (PHP 8.4 + 8.5): 215 PHPUnit 13 tests,
 PHPStan level 6 with zero errors (no baseline; iterable value types
-exempted), PSR-12 code style.
+exempted), PSR-12 code style, composer audit, a gitleaks secrets scan
+and a Docker boot test from an empty database (health, login, settings).
 
-Latest release: **v1.0.4** — after a full audit, security (portal-token
-isolation, permission checks, trusted proxies, encrypted credentials,
-hashed portal tokens), UI create/edit alignment with the DB enums, and
-logic guards (no double invoicing, idempotent CODA/stock, atomic status
-transitions) were fixed and verified end to end.
+Latest release: **v1.0.6** — JWT refresh-token rotation with reuse
+detection, PHP 8.4, and the live demo. Since then a second full audit
+(v2) was worked through in six batches: migration path for existing
+databases, CODA import/reconciliation, guard bypasses in generic CRUD,
+frontend refresh flow, a P2 security block, and the remaining P2/P3
+logic, frontend, docs and CI items.
 
 - [x] Richer demo dataset (all modules)
 - [x] CI running tests, PHPStan and PHPCS on every push
@@ -191,6 +195,7 @@ transitions) were fixed and verified end to end.
 - [x] Short demo walkthrough
 - [x] PHPStan level 6 (iterable value types exempted)
 - [x] Full audit fixes (security, UI contract, logic guards) — v1.0.1–v1.0.4
+- [x] Second audit (v2) in six batches: migrations, CODA, CRUD guards, refresh flow, security, P2/P3 + CI docker-boot/gitleaks/audit
 - [x] Vertical-slice UI test of all modules; create/edit verified per module
 - [x] Live demo deployment (Tailscale Funnel, daily reset)
 

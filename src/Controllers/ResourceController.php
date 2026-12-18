@@ -25,6 +25,29 @@ abstract class ResourceController extends Controller
     protected string $resourceName = '';  // RBAC resource key, bijv. 'customer', 'invoice'
     protected array $filterableColumns = [];
     protected ?string $validatorClass = null;
+    /** Onbekende payload-velden afwijzen met 422 (opt-in per resource). */
+    protected bool $strictFields = false;
+
+    /**
+     * @param array<string, mixed> $data
+     * @param string[] $extraAllowed
+     */
+    protected function rejectUnknownFields(array $data, array $extraAllowed = []): ?Response
+    {
+        if (!$this->strictFields) {
+            return null;
+        }
+        $unknown = array_diff(array_keys($data), $this->allowedColumns, $extraAllowed);
+        if ($unknown === []) {
+            return null;
+        }
+        return $this->error(
+            'Onbekende velden: ' . implode(', ', $unknown),
+            'VALIDATION_ERROR',
+            [],
+            422
+        );
+    }
 
     /**
      * Get RBAC resource name. Falls back to lowercase entityName.
@@ -116,6 +139,9 @@ abstract class ResourceController extends Controller
             $this->requirePermission($this->getResourceName(), 'store');
             $data = $this->getRequest()->getJson();
 
+            if ($unknownError = $this->rejectUnknownFields($data)) {
+                return $unknownError;
+            }
             if ($validationError = $this->validatePayload($data, true)) {
                 return $validationError;
             }
@@ -146,6 +172,9 @@ abstract class ResourceController extends Controller
             $id = (int)$this->getRequest()->getParam('id');
             $data = $this->getRequest()->getJson();
 
+            if ($unknownError = $this->rejectUnknownFields($data)) {
+                return $unknownError;
+            }
             if ($validationError = $this->validatePayload($data, false)) {
                 return $validationError;
             }

@@ -226,6 +226,11 @@ class CodaService
 
     private function autoMatch(int $txId, array $tx, int $userId): bool
     {
+        // Alleen inkomende betalingen kunnen een factuur betalen;
+        // een uitgaande transactie met dezelfde referentie niet.
+        if ((float) ($tx['amount'] ?? 0) <= 0) {
+            return false;
+        }
         // 1. OGM matching (100% confidence)
         if (!empty($tx['structured_communication']) && $this->getSetting('ogm_match_enabled', '1') === '1') {
             $invoiceId = $this->matchByOGM($tx['structured_communication']);
@@ -276,7 +281,7 @@ class CodaService
             return null;
         }
         $invoice = Database::fetchOne(
-            "SELECT id FROM invoices WHERE id = ? AND payment_status IN ('open', 'verstuurd', 'vervallen', 'deels_betaald') LIMIT 1",
+            "SELECT id FROM invoices WHERE id = ? AND type = 'factuur' AND payment_status IN ('open', 'verstuurd', 'vervallen', 'deels_betaald') LIMIT 1",
             [(int)$base]
         );
         return $invoice ? (int)$invoice['id'] : null;
@@ -286,17 +291,21 @@ class CodaService
     {
         // Zoek factuurnummers in de mededeling (bijv. FAC-2024-0001, F2024001, etc.)
         $patterns = [
+            // Canoniek formaat F-2026-0101 + prefix-varianten
+            '/\b([A-Z]{1,6}[-\/]\d{4}[-\/]\d{3,6})\b/i',
             '/\b(FAC[-\/]?\d{4}[-\/]?\d{3,6})\b/i',
             '/\b(F\d{4,10})\b/i',
             '/\b(INV[-\/]?\d{4}[-\/]?\d{3,6})\b/i',
             '/\b(\d{4}[-\/]\d{3,6})\b/',
+            // Oud formaat yy-id (bv. 26-0101)
+            '/\b(\d{2}-\d{4})\b/',
         ];
 
         foreach ($patterns as $pattern) {
             if (preg_match($pattern, $communication, $matches)) {
                 $ref = $matches[1];
                 $invoice = Database::fetchOne(
-                    "SELECT id FROM invoices WHERE (invoice_number = ? OR invoice_number LIKE ?) AND payment_status IN ('open', 'verstuurd', 'vervallen', 'deels_betaald') LIMIT 1",
+                    "SELECT id FROM invoices WHERE (invoice_number = ? OR invoice_number LIKE ?) AND type = 'factuur' AND payment_status IN ('open', 'verstuurd', 'vervallen', 'deels_betaald') LIMIT 1",
                     [$ref, '%' . SecurityHelper::escapeSqlLike($ref) . '%']
                 );
                 if ($invoice) {
@@ -314,8 +323,18 @@ class CodaService
         // Alleen matchen als er precies één kandidaat is (gelijke bedragen
         // willekeurig matchen boekt op de verkeerde factuur); venster rond
         // vervaldatum, niet factuurdatum.
+        // Ook deels_betaald: match op het openstaande restbedrag
+        // (totaal min al geboekte CODA-betalingen), niet alleen totaal.
         $rows = Database::fetchAll(
-            "SELECT id FROM invoices WHERE total = ? AND payment_status IN ('verstuurd', 'vervallen', 'open') AND due_date BETWEEN DATE_SUB(?, INTERVAL ? DAY) AND DATE_ADD(?, INTERVAL ? DAY) ORDER BY due_date LIMIT 2",
+            "SELECT i.id FROM invoices i
+             WHERE i.type = 'factuur'
+               AND i.payment_status IN ('verstuurd', 'vervallen', 'open', 'deels_betaald')
+               AND ABS(i.total - COALESCE((
+                     SELECT SUM(ct.amount) FROM coda_transactions ct
+                     WHERE ct.matched_invoice_id = i.id AND ct.is_reconciled = 1 AND ct.amount > 0
+                   ), 0) - ?) < 0.01
+               AND i.due_date BETWEEN DATE_SUB(?, INTERVAL ? DAY) AND DATE_ADD(?, INTERVAL ? DAY)
+             ORDER BY i.due_date LIMIT 2",
             [$amount, $date, $dayRange, $date, $dayRange]
         );
         return count($rows) === 1 ? (int) $rows[0]['id'] : null;
@@ -347,9 +366,15 @@ class CodaService
             throw new \RuntimeException('Transactie niet gevonden');
         }
 
-        $invoice = Database::fetchOne('SELECT id, invoice_number, total FROM invoices WHERE id = ?', [$invoiceId]);
+        $invoice = Database::fetchOne(
+            'SELECT id, invoice_number, total, type, payment_status FROM invoices WHERE id = ?',
+            [$invoiceId]
+        );
         if (!$invoice) {
             throw new \RuntimeException('Factuur niet gevonden');
+        }
+        if (($invoice['type'] ?? '') !== 'factuur' || ($invoice['payment_status'] ?? '') === 'geannuleerd') {
+            throw new \RuntimeException('Alleen een actieve factuur kan gematcht worden');
         }
 
         $amountOk = abs(abs((float)$tx['amount']) - (float)$invoice['total']) < 0.01;

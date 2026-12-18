@@ -65,12 +65,19 @@ class CustomerController extends ResourceController
                 return $validationError;
             }
 
-            // Auto-generate customer_number if not provided
-            if (empty($data['customer_number'])) {
+            // Klantnummer is server-side; retry bij een race op de
+            // unique index in plaats van een 500.
+            $id = null;
+            for ($attempt = 0; $attempt < 3 && !$id; $attempt++) {
                 $data['customer_number'] = $this->getCustomerService()->generateCustomerNumber();
+                try {
+                    $id = $this->getRepo()->create($data);
+                } catch (\PDOException $e) {
+                    if ($attempt === 2 || !str_contains($e->getMessage(), 'Duplicate')) {
+                        throw $e;
+                    }
+                }
             }
-
-            $id = $this->getRepo()->create($data);
 
             return $this->success($this->getRepo()->findById((int) $id) ?? ['id' => $id], 201);
         } catch (\GaragePro\Exceptions\AuthenticationException $e) {

@@ -227,7 +227,7 @@ class MySQLOrderRepository extends Repository implements OrderRepositoryInterfac
     {
         $sql = "SELECT COALESCE(SUM(quantity * unit_price), 0) AS subtotal FROM order_items WHERE order_id = ?";
         $result = Database::fetchOne($sql, [$orderId]);
-        $subtotal = (float)($result['subtotal'] ?? 0);
+        $subtotal = round((float)($result['subtotal'] ?? 0), 2);
 
         $order = Database::fetchOne("SELECT vat_percentage FROM {$this->table} WHERE id = ?", [$orderId]);
         $vatPct = (float)($order['vat_percentage'] ?? 21.00);

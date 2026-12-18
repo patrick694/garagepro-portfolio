@@ -11,6 +11,7 @@ use GaragePro\Core\Database;
 use GaragePro\Services\Invoice\InvoiceDataProvider;
 use GaragePro\Services\Invoice\InvoiceEmailRenderer;
 use GaragePro\Services\Invoice\InvoicePdfService;
+use GaragePro\Services\CompanySettings;
 use GaragePro\Services\InvoiceService;
 use GaragePro\Validators\InvoiceValidator;
 
@@ -130,15 +131,7 @@ class InvoiceController extends ResourceController
     public static function computeManualTotals(?array $lines, float $subtotal, float $vatAmount): array
     {
         if ($lines !== null && $lines !== []) {
-            $sub = 0.0;
-            $vat = 0.0;
-            foreach ($lines as $line) {
-                $lineExcl = round((float) ($line['quantity'] ?? 1) * (float) ($line['unit_price'] ?? 0), 2);
-                $sub += $lineExcl;
-                $vat += round($lineExcl * (float) ($line['vat_percentage'] ?? 21.0) / 100, 2);
-            }
-            $subtotal = round($sub, 2);
-            $vatAmount = round($vat, 2);
+            return CompanySettings::totalsFromLines($lines);
         } else {
             $subtotal = round($subtotal, 2);
             $vatAmount = round($vatAmount, 2);
@@ -186,7 +179,7 @@ class InvoiceController extends ResourceController
         $data['type'] = $data['type'] ?? 'factuur';
         $data['issue_date'] = $data['issue_date'] ?? date('Y-m-d');
         $data['due_date'] = $data['due_date']
-            ?? date('Y-m-d', strtotime($data['issue_date'] . ' +30 days'));
+            ?? date('Y-m-d', strtotime($data['issue_date'] . ' +' . CompanySettings::paymentDays() . ' days'));
 
         $totals = self::computeManualTotals(
             $lines,
@@ -244,7 +237,7 @@ class InvoiceController extends ResourceController
                 $id = (int) $this->getRepo()->create($data);
                 Database::execute(
                     'UPDATE invoices SET invoice_number = ? WHERE id = ?',
-                    [sprintf('%02d-%04d', (int) date('y'), $id), $id]
+                    [CompanySettings::invoiceNumber($id), $id]
                 );
                 foreach ($lines ?? [] as $line) {
                     Database::execute(
@@ -255,7 +248,7 @@ class InvoiceController extends ResourceController
                             (string) ($line['description'] ?? ''),
                             (float) $line['quantity'],
                             (float) $line['unit_price'],
-                            (float) ($line['vat_percentage'] ?? 21.0),
+                            (float) ($line['vat_percentage'] ?? CompanySettings::vatRate()),
                         ]
                     );
                 }
@@ -295,14 +288,48 @@ class InvoiceController extends ResourceController
         if (!$existing) {
             return $this->notFound('Factuur niet gevonden');
         }
+        $from = (string)($existing['payment_status'] ?? 'concept');
+        $to = isset($data['payment_status']) ? (string)$data['payment_status'] : $from;
         if (isset($data['payment_status'])) {
-            $from = (string)($existing['payment_status'] ?? 'concept');
-            $to = (string)$data['payment_status'];
             if (!in_array($to, self::TRANSITIONS[$from] ?? [], true)) {
                 return $this->error("Statusovergang {$from} -> {$to} is niet toegestaan", 'VALIDATION_ERROR', [], 422);
             }
             if ($to === 'betaald' && empty($data['paid_date']) && empty($existing['paid_date'])) {
                 $data['paid_date'] = date('Y-m-d');
+            }
+            if ($to === 'verstuurd' && $from !== 'verstuurd' && empty($existing['sent_date'])) {
+                $data['sent_date'] = date('Y-m-d');
+            }
+        }
+        // Terminale factuur (betaald/geannuleerd): alleen notes mag nog.
+        // Datums/klant/type/betaalmethode wijzigen zou de boekhouding
+        // achteraf herschrijven.
+        if (in_array($from, ['betaald', 'geannuleerd'], true)) {
+            $blocked = array_diff(array_keys($data), ['payment_status', 'notes']);
+            if ($blocked !== []) {
+                return $this->error(
+                    'Een ' . $from . ' factuur kan niet meer gewijzigd worden (alleen notities)',
+                    'VALIDATION_ERROR',
+                    [],
+                    422
+                );
+            }
+        } elseif ($from !== 'concept') {
+            // Verstuurde/open factuur: factuurdatum en verzenddatum liggen
+            // vast; betaaldatum alleen via de overgang naar betaald.
+            unset($data['issue_date']);
+            if ($to !== 'verstuurd' || $from === 'verstuurd') {
+                unset($data['sent_date']);
+            }
+            if ($to !== 'betaald') {
+                unset($data['paid_date']);
+            }
+        } else {
+            if ($to !== 'verstuurd') {
+                unset($data['sent_date']);
+            }
+            if ($to !== 'betaald') {
+                unset($data['paid_date']);
             }
         }
         // Totalen zijn server-side: negeer clientwaarden, herbereken uit lijnen als die er zijn.
@@ -321,6 +348,33 @@ class InvoiceController extends ResourceController
                     $this->getRepo()->updateRecord($id, $data);
                 }
                 $this->recalculateTotals($id);
+                // Handmatig op betaald zetten boekt ook in het kasboek
+                // (CODA-boekingen doen dat al; zonder dit ontbreekt de
+                // ontvangst in het kasboek). Idempotent op referentie.
+                if ($to === 'betaald' && $from !== 'betaald') {
+                    $fresh = $this->getRepo()->findById($id) ?? $existing;
+                    $ref = (string) ($fresh['invoice_number'] ?? ('#' . $id));
+                    $already = Database::fetchOne(
+                        "SELECT id FROM cashbook_entries WHERE reference = ? AND category = 'factuur_betaling' AND deleted_at IS NULL",
+                        [$ref]
+                    );
+                    if (!$already && (float) ($fresh['total'] ?? 0) > 0) {
+                        Database::execute(
+                            'INSERT INTO cashbook_entries
+                                (date, type, amount, description, category, reference, payment_method, created_at)
+                             VALUES (?, ?, ?, ?, ?, ?, ?, NOW())',
+                            [
+                                $data['paid_date'] ?? $fresh['paid_date'] ?? date('Y-m-d'),
+                                'in',
+                                (float) $fresh['total'],
+                                'Betaling factuur ' . $ref,
+                                'factuur_betaling',
+                                $ref,
+                                (string) ($data['payment_type'] ?? $fresh['payment_type'] ?? 'bank'),
+                            ]
+                        );
+                    }
+                }
                 // Annuleren van de enige factuur: werkorder terug naar
                 // COMPLETED, anders blijft het permanent onfactureerbaar.
                 if (($data['payment_status'] ?? null) === 'geannuleerd' && !empty($existing['workorder_id'])) {
@@ -368,21 +422,26 @@ class InvoiceController extends ResourceController
         return $this->success(['message' => 'Factuur verwijderd']);
     }
 
-    public static function recalculateTotals(int $invoiceId): void
+    /**
+     * Herbereken totalen uit de lijnen (per-lijn afronding, zoals overal).
+     * $zeroWhenEmpty: na het verwijderen van de laatste lijn moeten de
+     * totalen naar 0; bij een gewone factuur-update niet, want een
+     * handmatige factuur zonder lijnen heeft legitieme totalen.
+     */
+    public static function recalculateTotals(int $invoiceId, bool $zeroWhenEmpty = false): void
     {
-        $row = Database::fetchOne(
-            'SELECT COUNT(*) AS n, COALESCE(SUM(quantity*unit_price),0) AS sub, '
-            . 'COALESCE(SUM(quantity*unit_price*vat_percentage/100),0) AS vat FROM invoice_lines WHERE invoice_id = ?',
+        $lines = Database::fetchAll(
+            'SELECT quantity, unit_price, vat_percentage FROM invoice_lines WHERE invoice_id = ?',
             [$invoiceId]
         );
-        if ($row && (int)$row['n'] > 0) {
-            $sub = round((float)$row['sub'], 2);
-            $vat = round((float)$row['vat'], 2);
-            Database::execute(
-                'UPDATE invoices SET subtotal = ?, vat_amount = ?, total = ? WHERE id = ?',
-                [$sub, $vat, round($sub + $vat, 2), $invoiceId]
-            );
+        if ($lines === [] && !$zeroWhenEmpty) {
+            return;
         }
+        $totals = CompanySettings::totalsFromLines($lines);
+        Database::execute(
+            'UPDATE invoices SET subtotal = ?, vat_amount = ?, total = ? WHERE id = ?',
+            [$totals['subtotal'], $totals['vat_amount'], $totals['total'], $invoiceId]
+        );
     }
 
     public function pdf(): Response

@@ -15,6 +15,7 @@ class SupplierValidator extends BaseValidator
     ];
 
     private const STATUSES = ['actief', 'inactief', 'geblokkeerd'];
+    private const TYPES = ['leverancier', 'fabrikant', 'beide'];
 
     protected function validateData(array $data): void
     {
@@ -43,6 +44,10 @@ class SupplierValidator extends BaseValidator
         // Status
         if (isset($data['status'])) {
             $this->inArray($data, 'status', self::STATUSES);
+        }
+
+        if (isset($data['type'])) {
+            $this->inArray($data, 'type', self::TYPES);
         }
 
         // Website

@@ -20,6 +20,7 @@ class WorkorderLineController extends ResourceController
         'workorder_id', 'type', 'description', 'quantity',
         'unit_price', 'vat_percentage', 'stock_item_id',
     ];
+    protected bool $strictFields = true;
 
     private const TERMINAL_WO_STATUSES = ['INVOICED', 'CANCELLED'];
 
@@ -67,7 +68,9 @@ class WorkorderLineController extends ResourceController
             $this->requirePermission('workorder_line', 'update');
             $id = (int) $this->getRequest()->getParam('id');
             $data = $this->getRequest()->getJson();
-            unset($data['from_stock'], $data['total']);
+            if ($unknownError = $this->rejectUnknownFields($data)) {
+                return $unknownError;
+            }
             if ($validationError = $this->validatePayload($data, false)) {
                 return $validationError;
             }

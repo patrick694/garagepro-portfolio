@@ -17,7 +17,7 @@ INSERT IGNORE INTO invoice_lines (id, invoice_id, description, quantity, unit_pr
 (101, 101, 'Hybride batterijdiagnose',          2.00, 65.00, 21.0),
 (102, 101, 'Software-update hybride systeem',   0.50, 65.00, 21.0),
 (103, 102, 'Bandenwissel + uitlijning (arbeid)',1.00, 65.00, 21.0),
-(104, 102, 'Uitlijning 3D',                     1.00, 41.61, 21.0),
+(104, 102, 'Band 205/55 R16 zomer', 2.00, 89.95, 21.0),
 (105, 103, 'Groot onderhoud + remmen',          1.00, 495.87, 21.0);
 
 INSERT IGNORE INTO time_entries (id, employee_id, employee_name, workorder_id, workorder_number, date, start_time, end_time, break_minutes, total_hours, description, status) VALUES

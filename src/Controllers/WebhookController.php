@@ -47,7 +47,7 @@ class WebhookController extends Controller
                 'order_status_changed' => $this->handleOrderStatusChange($data),
                 'order_delivered' => $this->handleOrderDelivered($data),
                 'order_cancelled' => $this->handleOrderCancelled($data),
-                default => $this->success(['message' => 'Webhook received']),
+                default => $this->error('Onbekend webhook event_type', 'VALIDATION_ERROR', [], 422),
             };
         } catch (\Exception $e) {
             $this->logger->error('Webhook processing error', [
@@ -64,10 +64,9 @@ class WebhookController extends Controller
             'new_status' => $data['status'] ?? null,
         ]);
 
-        // Update order status in database
-        // TODO: Implement actual update
+        // Nog niet geïmplementeerd: eerlijk 501 in plaats van nep-success.
 
-        return $this->success(['message' => 'Order status updated']);
+        return $this->error('Webhook-verwerking is nog niet geïmplementeerd', 'NOT_IMPLEMENTED', [], 501);
     }
 
     private function handleOrderDelivered(array $data): Response
@@ -76,10 +75,8 @@ class WebhookController extends Controller
             'reference' => $data['order_reference'] ?? null,
         ]);
 
-        // Mark order as delivered and update workorder
-        // TODO: Implement actual update
 
-        return $this->success(['message' => 'Order marked as delivered']);
+        return $this->error('Webhook-verwerking is nog niet geïmplementeerd', 'NOT_IMPLEMENTED', [], 501);
     }
 
     private function handleOrderCancelled(array $data): Response
@@ -88,10 +85,8 @@ class WebhookController extends Controller
             'reference' => $data['order_reference'] ?? null,
         ]);
 
-        // Cancel order in system
-        // TODO: Implement actual cancellation
 
-        return $this->success(['message' => 'Order cancelled']);
+        return $this->error('Webhook-verwerking is nog niet geïmplementeerd', 'NOT_IMPLEMENTED', [], 501);
     }
 
     /**

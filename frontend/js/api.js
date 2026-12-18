@@ -32,10 +32,24 @@ export async function parseJsonSafe(response) {
 
 export function apiErrorMessage(payload, fallback = 'Onbekende fout') {
   if (!payload) return fallback;
-  if (typeof payload.error === 'string' && payload.error.trim()) return payload.error;
-  if (payload.error && typeof payload.error.message === 'string' && payload.error.message.trim()) return payload.error.message;
-  if (typeof payload.message === 'string' && payload.message.trim()) return payload.message;
-  return fallback;
+  let base = '';
+  if (typeof payload.error === 'string' && payload.error.trim()) base = payload.error;
+  else if (payload.error && typeof payload.error.message === 'string' && payload.error.message.trim()) base = payload.error.message;
+  else if (typeof payload.message === 'string' && payload.message.trim()) base = payload.message;
+  // Validatiedetails (error.details) meenemen: anders ziet de gebruiker
+  // alleen 'Validatie mislukt' zonder welk veld fout is.
+  const details = payload.error?.details ?? payload.details;
+  const parts = [];
+  if (Array.isArray(details)) {
+    details.forEach(d => parts.push(typeof d === 'string' ? d : (d?.message || JSON.stringify(d))));
+  } else if (details && typeof details === 'object') {
+    Object.entries(details).forEach(([field, msgs]) => {
+      (Array.isArray(msgs) ? msgs : [msgs]).forEach(m => parts.push(`${field}: ${m}`));
+    });
+  }
+  const detailText = parts.filter(Boolean).join('; ');
+  if (base && detailText && !base.includes(detailText)) return `${base} — ${detailText}`;
+  return base || detailText || fallback;
 }
 
 // ── Core Fetch ──
@@ -111,36 +125,57 @@ export async function apiFetchMeta(endpoint, params = '', _retried = false) {
   } catch (e) { return { data: [], meta: {} }; }
 }
 
+function extractItems(resp) {
+  const d = resp?.data ?? resp;
+  if (Array.isArray(d)) return d;
+  if (Array.isArray(d?.items)) return d.items;
+  if (Array.isArray(d?.data)) return d.data;
+  return [];
+}
+
+function extractTotal(resp, fallback) {
+  const d = resp?.data ?? resp;
+  const total = d?.total ?? resp?.meta?.total ?? d?.meta?.total;
+  return Number.isFinite(Number(total)) && total !== undefined && total !== null
+    ? Number(total) : fallback;
+}
+
+/**
+ * Haal alle pagina's op, ongeacht de response-shape ({items,total},
+ * kale array, {data:[...]}). Zonder total: doorpagineren zolang een
+ * volle pagina terugkomt, zodat >100 rijen nooit stil afgekapt worden.
+ */
 export async function fetchAll(endpoint) {
-  const first = await apiFetchMeta(endpoint, '?per_page=100&page=1');
-  if (!first?.data) return { data: { items: [] } };
-  const items0 = first.data.items || first.data.data || [];
-  const total = first.data.total ?? items0.length;
-  const pages = Math.ceil(total / 100);
-  if (pages <= 1) return { data: { items: items0, total } };
-  const rest = await Promise.all(
-    Array.from({ length: pages - 1 }, (_, i) =>
-      apiFetchMeta(endpoint, `?per_page=100&page=${i + 2}`))
-  );
+  const perPage = 100;
+  const first = await apiFetchMeta(endpoint, `?per_page=${perPage}&page=1`);
+  const items0 = extractItems(first);
+  const total = extractTotal(first, null);
+  if (total !== null) {
+    const pages = Math.ceil(total / perPage);
+    if (pages <= 1) return { data: { items: items0, total } };
+    const rest = await Promise.all(
+      Array.from({ length: pages - 1 }, (_, i) =>
+        apiFetchMeta(endpoint, `?per_page=${perPage}&page=${i + 2}`))
+    );
+    const all = [...items0];
+    rest.forEach(r => all.push(...extractItems(r)));
+    return { data: { items: all, total } };
+  }
   const all = [...items0];
-  rest.forEach(r => { const it = r?.data?.items || r?.data?.data; if (it) all.push(...it); });
-  return { data: { items: all, total } };
+  let page = 2;
+  while (all.length >= (page - 1) * perPage && items0.length === perPage && page <= 50) {
+    const resp = await apiFetchMeta(endpoint, `?per_page=${perPage}&page=${page}`);
+    const items = extractItems(resp);
+    all.push(...items);
+    if (items.length < perPage) break;
+    page++;
+  }
+  return { data: { items: all, total: all.length } };
 }
 
 export async function fetchAllVehicles() {
-  const first = await apiFetchMeta('vehicles', '?per_page=100&page=1');
-  if (!first?.data) return [];
-  const total = first.data.total || 0;
-  const pages = Math.ceil(total / 100);
-  if (pages <= 1) return first.data.items || [];
-  const rest = await Promise.all(
-    Array.from({ length: pages - 1 }, (_, i) =>
-      apiFetchMeta('vehicles', `?per_page=100&page=${i + 2}`)
-    )
-  );
-  const all = [...(first.data.items || [])];
-  rest.forEach(r => { if (r?.data?.items) all.push(...r.data.items); });
-  return all;
+  const resp = await fetchAll('vehicles');
+  return resp.data.items;
 }
 
 // ── Register globals for inline onclick handlers ──

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: GaragePro REST API
-  version: "1.0"
+  version: "1.0.6"
   description: |
     REST API voor het GaragePro garage-managementsysteem.
 
@@ -11,8 +11,8 @@ info:
     Rollen: admin, monteur, receptie, boekhouding
 
 servers:
-  - url: https://garagepro.local/garagepro/api/v1
-    description: Productie-server
+  - url: http://127.0.0.1:8099/api/v1
+    description: Lokale Docker-stack (demo op :8100)
 
 security:
   - BearerAuth: []

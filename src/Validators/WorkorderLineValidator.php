@@ -6,7 +6,7 @@ namespace GaragePro\Validators;
 
 class WorkorderLineValidator extends BaseValidator
 {
-    private const TYPES = ['arbeid', 'onderdeel'];
+    private const TYPES = ['arbeid', 'onderdeel', 'extern'];
     private const VALID_VAT = [0, 6, 12, 21];
 
     protected function validateData(array $data): void

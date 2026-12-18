@@ -23,6 +23,9 @@ export function show(mod, el) {
       if (n.getAttribute('onclick') && n.getAttribute('onclick').includes("'" + mod + "'")) n.classList.add('active');
     });
   }
+  // Data verversen bij modulewissel (gethrottled in refreshData),
+  // zodat lijsten niet stale blijven tot een volledige reload.
+  if (typeof window.refreshData === 'function') window.refreshData();
   // Trigger module-specific init
   if (mod === 'statistieken') import('./modules/statistieken.js').then(m => m.updateStats());
   if (mod === 'instellingen') import('./modules/instellingen.js').then(m => m.initInstellingen());

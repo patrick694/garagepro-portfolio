@@ -58,7 +58,7 @@ class MySQLSupplierRepository extends Repository implements SupplierRepositoryIn
             'email_orders', 'phone', 'phone2', 'mobile', 'website', 'address',
             'postal_code', 'city', 'country', 'language', 'vat_number',
             'vat_percentage', 'customer_number', 'iban', 'category',
-            'result_account', 'hide_prices_on_order', 'avg_delivery_days',
+            'result_account', 'hide_prices_on_order', 'avg_delivery_days', 'type',
             'payment_terms', 'minimum_order_amount', 'status', 'is_active',
             'notes', 'created_at', 'updated_at',
         ];

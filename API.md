@@ -1,8 +1,11 @@
 # GARAGEPRO — REST API Documentatie
 
-> **Legacy API** — Custom PHP MVC endpoints (281 routes over 18 route-bestanden).
-> Deze API wordt gemigreerd naar WordPress REST API: `/wp-json/garage/v1/*`
-> Architectuur: zie `WHITEBOARD_MASTER.mmd` blok 6 · Database: zie `ERD.md` + `database/migration_v*.sql`
+> Standalone PHP API (geen WordPress): 281 routes over 18 route-bestanden
+> in `routes/`, allemaal onder `/api/v1/`. Auth: JWT Bearer (1u access +
+> roterende refresh tokens), RBAC via `src/Config/Permissions.php`.
+> Database: MariaDB, schema + migraties v3–v34 in `database/`.
+> Machineleesbare subset: `openapi.yaml` (kern-endpoints; de route-
+> bestanden zijn de volledige waarheid).
 
 ---
 

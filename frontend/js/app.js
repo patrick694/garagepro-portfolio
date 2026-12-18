@@ -118,7 +118,24 @@ export async function initApp() {
     document.getElementById('user-name').textContent = 'Ingelogd';
   }
 
-  // Load all data in parallel
+  await refreshData(true);
+  if (!window._gpRefreshTimer) {
+    window._gpRefreshTimer = setInterval(() => refreshData(), 5 * 60 * 1000);
+  }
+}
+
+let _lastRefresh = 0;
+let _refreshing = false;
+
+/**
+ * Herlaad alle moduledata (max. 1x per minuut, tenzij force) en
+ * render opnieuw, zodat schermen niet stale blijven tot een reload.
+ * Wordt aangeroepen bij modulewissel (ui.show) en elke 5 minuten.
+ */
+export async function refreshData(force = false) {
+  if (_refreshing || (!force && Date.now() - _lastRefresh < 60 * 1000)) return;
+  _refreshing = true;
+  try {
   const [
     woResp, klantResp, factResp, kasResp, levResp, bestResp,
     voorraadResp, grResp, persResp, planResp, vcResp,
@@ -141,6 +158,15 @@ export async function initApp() {
     fetchAll('car-hotel'),
     fetchAllVehicles(),
   ]);
+  // Uurtarief uit de server-instellingen (niet alleen localStorage).
+  try {
+    const s = await apiFetchMeta('settings');
+    const rate = parseFloat(s?.data?.labor_rate);
+    if (!Number.isNaN(rate) && rate > 0) {
+      localStorage.setItem('gp_labor_rate', rate);
+      window.LABOR_RATE = rate;
+    }
+  } catch (e) { /* settings optioneel */ }
 
   // Extract items array from various API response shapes
   function items(r) {
@@ -175,7 +201,6 @@ export async function initApp() {
   // Render all modules
   renderDashboard();
   loadReportingKPIs();
-  setInterval(loadReportingKPIs, 5 * 60 * 1000);
 
   renderWerkorders();
   renderKlanten();
@@ -193,7 +218,12 @@ export async function initApp() {
   renderGarageregister();
   renderCarHotel();
   renderVoertuigen();
+  _lastRefresh = Date.now();
+  } finally {
+    _refreshing = false;
+  }
 }
+window.refreshData = refreshData;
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
    EVENT LISTENERS

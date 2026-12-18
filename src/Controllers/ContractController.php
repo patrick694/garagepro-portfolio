@@ -26,16 +26,18 @@ class ContractController extends ResourceController
     {
         $this->requirePermission('contract', 'store');
         $data = $this->getRequest()->getJson();
-        if (empty($data['contract_number'])) {
-            $row = Database::fetchOne("SELECT COALESCE(MAX(id),0)+1 AS nxt FROM contracts");
-            $data['contract_number'] = 'CON-' . date('Y') . '-' . str_pad((string)($row['nxt'] ?? 1), 4, '0', STR_PAD_LEFT);
-        }
+        // Contractnummer server-side uit het id (geen MAX(id)-race).
+        $data['contract_number'] = 'TMP-' . bin2hex(random_bytes(8));
         $data['amount'] = $data['amount'] ?? 0;
         if ($validationError = $this->validatePayload($data, true)) {
             return $validationError;
         }
         try {
-            $id = $this->getRepo()->create($data);
+            $id = (int) $this->getRepo()->create($data);
+            Database::execute(
+                'UPDATE contracts SET contract_number = ? WHERE id = ?',
+                ['CON-' . date('Y') . '-' . str_pad((string) $id, 4, '0', STR_PAD_LEFT), $id]
+            );
             return $this->success($this->getRepo()->findById($id) ?? ['id' => $id], 201);
         } catch (\Exception $e) {
             return $this->handleInternalError('Contract store error', $e);

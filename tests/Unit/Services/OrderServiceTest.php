@@ -262,23 +262,19 @@ class OrderServiceTest extends TestCase
         $service->receiveItems(10, [['item_id' => 1, 'quantity' => 1]]);
     }
 
-    public function testReceiveItemsSkipsZeroOrNegativeQuantityEntries(): void
+    public function testReceiveItemsRejectsZeroOrNegativeQuantityEntries(): void
     {
+        // Audit v2 batch 6: geen stille skip meer bij ontvangst.
         /** @var OrderRepositoryInterface&MockObject $repo */
         $repo = $this->createMock(OrderRepositoryInterface::class);
         $repo->method('findById')->willReturn($this->orderFixture('ORDERED'));
         $repo->method('getItems')->willReturn($this->itemsFixture());
-        $repo->method('updateStatus')->willReturn(true);
-        $repo->method('addStatusHistory');
 
         $service = $this->makeService($repo);
-        $result  = $service->receiveItems(10, [
+        $this->expectException(ValidationException::class);
+        $service->receiveItems(10, [
             ['item_id' => 1, 'quantity' => 0],
-            ['item_id' => 2, 'quantity' => -1],
         ]);
-
-        $this->assertSame(0, $result['received_count']);
-        $this->assertFalse($result['all_received']);
     }
 
     public function testReceiveItemsReturnsExpectedStructureKeys(): void

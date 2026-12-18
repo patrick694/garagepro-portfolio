@@ -60,6 +60,8 @@ class MigrationRunner
         'migration_v30_p2_settings.sql' => ['column', 'company_settings', 'legal_name'],
         'migration_v31_settings_tables.sql' => ['table', 'peppol_settings', ''],
         'migration_v32_refresh_tokens.sql' => ['table', 'refresh_tokens', ''],
+        'migration_v33_revision_transitions.sql' => ['column_contains', 'status_definitions', 'can_transition_to', 'WAITING_APPROVAL'],
+        'migration_v34_batch6.sql' => ['column', 'company_settings', 'labor_rate'],
     ];
 
     public function __construct(?Logger $logger = null, ?string $migrationsDir = null)

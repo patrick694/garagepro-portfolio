@@ -106,6 +106,7 @@ export function invStatusBadge(s) {
     'open': ['inv-open', 'Open'],
     'betaald': ['inv-paid', 'Betaald'],
     'vervallen': ['inv-overdue', 'Vervallen'],
+    'deels_betaald': ['inv-open', 'Deels betaald'],
     'geannuleerd': ['inv-concept', 'Geannuleerd'],
   };
   const [cls, label] = map[s] || ['inv-concept', s || '—'];

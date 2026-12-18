@@ -115,6 +115,20 @@ class WorkorderStatusService
             throw new \InvalidArgumentException($validation['message']);
         }
 
+        // Goedkeuring afdwingen: vanuit WAITING_APPROVAL verder werken
+        // kan niet zolang er een revisie op klantgoedkeuring wacht.
+        if ($oldStatus === 'WAITING_APPROVAL' && $newStatus === 'IN_PROGRESS') {
+            $pending = Database::fetchOne(
+                "SELECT COUNT(*) AS c FROM workorder_revisions WHERE workorder_id = ? AND status = 'pending'",
+                [$workorderId]
+            );
+            if ((int) ($pending['c'] ?? 0) > 0) {
+                throw new \InvalidArgumentException(
+                    'Er wacht nog een revisie op goedkeuring van de klant'
+                );
+            }
+        }
+
         // 3+4. UPDATE (optimistische lock op oude status) + history atomair.
         // Als caller al een transactie open heeft, daarin meedoen.
         $ownTx = !$db->inTransaction();
@@ -122,8 +136,25 @@ class WorkorderStatusService
             $db->beginTransaction();
         }
         try {
-            $stmt = $db->prepare('UPDATE workorders SET status = ?, updated_at = NOW() WHERE id = ? AND status = ?');
-            $stmt->execute([$newStatus, $workorderId, $oldStatus]);
+            // completed_date server-side: zetten bij COMPLETED, wissen
+            // als het werkorder weer open gaat; INVOICED behoudt hem.
+            // pending_approval volgt WAITING_APPROVAL.
+            $stmt = $db->prepare(
+                'UPDATE workorders SET status = ?, updated_at = NOW(), '
+                . 'completed_date = CASE WHEN ? = \'COMPLETED\' THEN CURDATE() '
+                . 'WHEN ? IN (\'OPEN\', \'IN_PROGRESS\', \'WAITING_PARTS\', \'WAITING_APPROVAL\', \'CANCELLED\') THEN NULL '
+                . 'ELSE completed_date END, '
+                . 'pending_approval = ? '
+                . 'WHERE id = ? AND status = ?'
+            );
+            $stmt->execute([
+                $newStatus,
+                $newStatus,
+                $newStatus,
+                $newStatus === 'WAITING_APPROVAL' ? 1 : 0,
+                $workorderId,
+                $oldStatus,
+            ]);
             if ($stmt->rowCount() === 0) {
                 throw new \RuntimeException('Status is intussen gewijzigd, probeer opnieuw');
             }

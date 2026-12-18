@@ -256,6 +256,7 @@ class OrderService extends Service
         if ($existing['status'] !== 'CONCEPT') {
             throw new ValidationException('Alleen conceptbestellingen kunnen verwijderd worden');
         }
+        $this->releaseOrderedLines($id);
         $this->logInfo('Order deleted', ['order_id' => $id]);
         return $this->repository->delete($id);
     }
@@ -283,6 +284,9 @@ class OrderService extends Service
         }
 
         $result = $this->repository->updateStatus($id, $newStatus);
+        if ($newStatus === 'CANCELLED') {
+            $this->releaseOrderedLines($id);
+        }
 
         // Audit trail
         $this->repository->addStatusHistory($id, $currentStatus, $newStatus, $changedBy, $notes);
@@ -362,6 +366,12 @@ class OrderService extends Service
                 throw new ValidationException('Items verwijderen kan niet op een geleverde/geannuleerde bestelling');
             }
         }
+        // Werkorder-regel vrijgeven vóór het item weg is.
+        Database::execute(
+            'UPDATE workorder_lines wl JOIN order_items oi ON oi.workorder_line_id = wl.id
+             SET wl.is_ordered = 0 WHERE oi.id = ? AND oi.received_quantity = 0',
+            [$itemId]
+        );
         return $this->repository->removeItem($itemId);
     }
 
@@ -378,42 +388,14 @@ class OrderService extends Service
      */
     public function receiveItem(int $orderId, int $itemId, int $receivedQuantity, ?int $changedBy = null): bool
     {
-        $order = $this->repository->findById($orderId);
-        if (!$order) {
-            throw new ResourceNotFoundException('Bestelling niet gevonden');
-        }
-
-        if (!in_array($order['status'], ['ORDERED', 'CONFIRMED', 'SHIPPED', 'PARTIALLY_DELIVERED'], true)) {
-            throw new ValidationException('Kan alleen items ontvangen voor bestelde bestellingen');
-        }
-
-        // Update item
-        $this->repository->updateItem($itemId, [
-            'received_quantity' => $receivedQuantity,
-            'is_received' => 1,
-        ]);
-
-        // Check of alle items ontvangen zijn
-        $items = $this->repository->getItems($orderId);
-        $allReceived = true;
-        $anyReceived = false;
-
-        foreach ($items as $item) {
-            if (!empty($item['is_received'])) {
-                $anyReceived = true;
-            } else {
-                $allReceived = false;
-            }
-        }
-
-        // Automatische statusovergang
-        if ($allReceived) {
-            $this->updateOrderStatus($orderId, 'DELIVERED', $changedBy, 'Alle items ontvangen');
-        } elseif ($anyReceived && in_array($order['status'], ['ORDERED', 'CONFIRMED', 'SHIPPED'], true)) {
-            $this->updateOrderStatus($orderId, 'PARTIALLY_DELIVERED', $changedBy, 'Deels ontvangen');
-        }
-
-        return true;
+        // Eén ontvangstpad: delegeer naar receiveItems (voorraadboeking,
+        // cap op besteld aantal, onbekende part_code = fout).
+        $result = $this->receiveItems(
+            $orderId,
+            [['item_id' => $itemId, 'quantity' => $receivedQuantity]],
+            $changedBy
+        );
+        return $result['received_count'] > 0;
     }
 
     // ── Inkoop: werkorder → inkooporders ───────────────────────────────────
@@ -509,6 +491,19 @@ class OrderService extends Service
      * Markeer werkorder-regels als besteld na aanmaak inkooporder.
      * Protected — overschrijfbaar in tests.
      */
+    /**
+     * Geef werkorder-regels vrij als de inkooporder vervalt, anders
+     * blijven ze is_ordered=1 en worden ze nooit opnieuw besteld.
+     */
+    protected function releaseOrderedLines(int $orderId): void
+    {
+        Database::execute(
+            'UPDATE workorder_lines wl JOIN order_items oi ON oi.workorder_line_id = wl.id
+             SET wl.is_ordered = 0 WHERE oi.order_id = ? AND oi.received_quantity = 0',
+            [$orderId]
+        );
+    }
+
     protected function markWorkorderLinesOrdered(int $workorderId, ?int $supplierId, int $orderId): void
     {
         Database::execute(
@@ -561,8 +556,14 @@ class OrderService extends Service
                 $itemId = (int)($entry['item_id'] ?? 0);
                 $qty    = (int)($entry['quantity'] ?? 0);
 
-                if ($qty <= 0 || !isset($itemMap[$itemId])) {
-                    continue;
+                // Onbekend item / ongeldig aantal is een fout, geen
+                // stille skip: anders denkt de gebruiker dat alles
+                // ontvangen is terwijl er niets geboekt werd.
+                if (!isset($itemMap[$itemId])) {
+                    throw new ValidationException("Onbekend orderitem #{$itemId} voor deze bestelling");
+                }
+                if ($qty <= 0) {
+                    throw new ValidationException("Ontvangen aantal moet groter zijn dan 0 (item #{$itemId})");
                 }
 
                 $existing        = $itemMap[$itemId];
@@ -584,10 +585,18 @@ class OrderService extends Service
                 $itemMap[$itemId]['received_quantity'] = $newReceived;
                 $itemMap[$itemId]['is_received']        = $isFullyReceived;
 
-                // Voorraad ophogen (niet fataal als part_code onbekend)
-                $partCode = $existing['part_code'] ?? '';
-                if ($partCode !== '') {
-                    $this->stockService->incrementQuantity($partCode, $qty, $orderId);
+                // Voorraad ophogen; onbekende part_code = fout met
+                // rollback, geen ontvangst zonder voorraadboeking.
+                $partCode = trim((string) ($existing['part_code'] ?? ''));
+                if ($partCode === '') {
+                    throw new ValidationException(
+                        "Orderitem #{$itemId} heeft geen part_code; voorraad kan niet geboekt worden"
+                    );
+                }
+                if (!$this->stockService->incrementQuantity($partCode, $qty, $orderId)) {
+                    throw new ValidationException(
+                        "Onbekende part_code '{$partCode}'; ontvangst niet geboekt"
+                    );
                 }
 
                 $receivedCount++;

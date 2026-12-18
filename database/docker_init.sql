@@ -259,8 +259,9 @@ CREATE TABLE `company_settings` (
   `bic` varchar(20) NOT NULL DEFAULT '',
   `default_vat_rate` int NOT NULL DEFAULT 21,
   `payment_days` int NOT NULL DEFAULT 30,
-  `invoice_prefix` varchar(20) NOT NULL DEFAULT 'FACT',
-  `workorder_prefix` varchar(20) NOT NULL DEFAULT 'WO',
+  `invoice_prefix` varchar(20) NOT NULL DEFAULT 'F-',
+  `workorder_prefix` varchar(20) NOT NULL DEFAULT 'WO-',
+  `labor_rate` decimal(8,2) NOT NULL DEFAULT 60.00,
   `payment_note` text NULL,
   `updated_at` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
@@ -402,6 +403,7 @@ CREATE TABLE `customers` (
   `gdpr_erased_at` datetime DEFAULT NULL,
   `gdpr_erased_by` int(10) unsigned DEFAULT NULL,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_customers_customer_number` (`customer_number`),
   KEY `idx_name` (`name`),
   KEY `idx_email` (`email`),
   KEY `idx_is_active` (`is_active`),
@@ -936,7 +938,8 @@ INSERT IGNORE INTO `schema_migrations` (`filename`) VALUES
   ('migration_v30_p2_settings.sql'),
   ('migration_v31_settings_tables.sql'),
   ('migration_v32_refresh_tokens.sql'),
-  ('migration_v33_revision_transitions.sql');
+  ('migration_v33_revision_transitions.sql'),
+  ('migration_v34_batch6.sql');
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `sepay_transactions`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -1108,6 +1111,7 @@ CREATE TABLE `suppliers` (
   `customer_number` varchar(100) DEFAULT NULL COMMENT 'Ons klantnummer bij leverancier',
   `iban` varchar(34) DEFAULT NULL COMMENT 'Rekeningnummer (IBAN)',
   `category` enum('onderdelen','elektronica','banden','olie_vloeistoffen','carrosserie','gereedschap','diensten','overig') DEFAULT 'onderdelen',
+  `type` enum('leverancier','fabrikant','beide') NOT NULL DEFAULT 'leverancier',
   `result_account` varchar(100) DEFAULT NULL COMMENT 'Resultatenrekening aankoop',
   `hide_prices_on_order` tinyint(1) DEFAULT 0 COMMENT 'Prijzen op bestelbon verbergen',
   `avg_delivery_days` int(11) DEFAULT 3 COMMENT 'Gemiddelde levertijd in werkdagen',
@@ -1321,7 +1325,7 @@ DROP TABLE IF EXISTS `workorder_lines`;
 CREATE TABLE `workorder_lines` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `workorder_id` int(11) NOT NULL,
-  `type` enum('arbeid','onderdeel') NOT NULL DEFAULT 'onderdeel',
+  `type` enum('arbeid','onderdeel','extern') NOT NULL DEFAULT 'onderdeel',
   `description` varchar(500) NOT NULL,
   `quantity` decimal(10,2) NOT NULL DEFAULT 1.00,
   `unit_price` decimal(10,2) NOT NULL DEFAULT 0.00,
@@ -1586,6 +1590,14 @@ INSERT INTO users (email, password_hash, name, role, is_active) VALUES ('admin@g
 -- Customers, vehicles, work orders and invoices so the local demo
 -- shows a living workshop instead of empty screens.
 
+-- Singleton-instellingen (demo): zonder deze rij gaf GET /settings 404.
+INSERT IGNORE INTO company_settings
+  (id, company_name, legal_form, address, postal_code, city, phone, email,
+   default_vat_rate, payment_days, invoice_prefix, workorder_prefix, labor_rate)
+VALUES
+  (1, 'GaragePro Demo', 'BV', 'Voorbeeldstraat 1', '9000', 'Gent',
+   '+32 9 000 00 00', 'info@garagepro.local', 21, 30, 'F-', 'WO-', 65.00);
+
 INSERT IGNORE INTO customers (id, type, name, first_name, company_name, email, phone, address, city, postal_code, vat_number, gdpr_consent, last_visit) VALUES
 (101, 'particulier', 'Peeters', 'Jan', NULL, 'jan.peeters@example.be', '+32 470 00 00 01', 'Kerkstraat 12', 'Gent', '9000', NULL, 1, CURDATE() - INTERVAL 6 DAY),
 (102, 'particulier', 'Janssens', 'Marie', NULL, 'marie.janssens@example.be', '+32 470 00 00 02', 'Stationslaan 3', 'Aalst', '9300', NULL, 1, CURDATE() - INTERVAL 2 DAY),
@@ -1603,17 +1615,17 @@ INSERT IGNORE INTO vehicles (id, customer_id, license_plate, vin, make, model, y
 (106, 106, '1-ABC-106', 'JTDKB20U000000106', 'Toyota', 'Yaris', 2020, 'hybride', 67300, 'Zilver'),
 (107, 103, '1-ABC-107', 'WDB90663310000107', 'Mercedes-Benz', 'Vito', 2019, 'diesel', 189300, 'Zwart');
 
-INSERT IGNORE INTO workorders (id, workorder_number, customer_id, customer_name, vehicle_id, vehicle_info, description, status, priority, monteur_name, estimated_hours, planned_date, estimated_cost, created_at) VALUES
-(101, 'WO-2026-0101', 101, 'Jan Peeters', 101, 'Volkswagen Golf 1-ABC-101', 'Jaarlijks onderhoud: olie, filters en remcontrole', 'IN_PROGRESS', 'MEDIUM', 'Demo Monteur', 2.50, CURDATE(), 289.00, NOW() - INTERVAL 1 DAY),
-(102, 'WO-2026-0102', 102, 'Marie Janssens', 102, 'Renault Clio 1-ABC-102', 'Remblokken vooraan vervangen, piepend geluid bij remmen', 'WAITING_PARTS', 'HIGH', 'Demo Monteur', 1.50, CURDATE() + INTERVAL 1 DAY, 215.00, NOW() - INTERVAL 2 DAY),
-(103, 'WO-2026-0103', 103, 'Transport Demo BV', 103, 'Mercedes Sprinter 1-ABC-103', 'Keuring voorbereiden + distributieriem controleren', 'OPEN', 'MEDIUM', NULL, 3.00, CURDATE() + INTERVAL 3 DAY, 450.00, NOW() - INTERVAL 3 DAY),
-(104, 'WO-2026-0104', 104, 'Koen De Smet', 104, 'Skoda Octavia 1-ABC-104', 'Airco bijvullen en lekdetectie', 'WAITING_APPROVAL', 'LOW', NULL, 1.00, CURDATE() + INTERVAL 5 DAY, 149.00, NOW() - INTERVAL 4 DAY),
-(105, 'WO-2026-0105', 105, 'Bakkerij Voorbeeld BV', 105, 'Peugeot Partner 1-ABC-105', 'Bandenwissel + uitlijning', 'COMPLETED', 'MEDIUM', 'Demo Monteur', 1.00, CURDATE() - INTERVAL 2 DAY, 129.00, NOW() - INTERVAL 6 DAY),
-(106, 'WO-2026-0106', 106, 'Els Van Damme', 106, 'Toyota Yaris 1-ABC-106', 'Hybride batterijdiagnose en software-update', 'INVOICED', 'MEDIUM', 'Demo Monteur', 2.00, CURDATE() - INTERVAL 9 DAY, 198.00, NOW() - INTERVAL 11 DAY);
+INSERT IGNORE INTO workorders (id, workorder_number, customer_id, customer_name, vehicle_id, vehicle_info, description, status, priority, assigned_to, monteur_name, estimated_hours, planned_date, estimated_cost, completed_date, pending_approval, created_at) VALUES
+(101, 'WO-2026-0101', 101, 'Jan Peeters', 101, 'Volkswagen Golf 1-ABC-101', 'Jaarlijks onderhoud: olie, filters en remcontrole', 'IN_PROGRESS', 'MEDIUM', 101, 'Demo Monteur', 2.50, CURDATE(), 289.00, NULL, 0, NOW() - INTERVAL 1 DAY),
+(102, 'WO-2026-0102', 102, 'Marie Janssens', 102, 'Renault Clio 1-ABC-102', 'Remblokken vooraan vervangen, piepend geluid bij remmen', 'WAITING_PARTS', 'HIGH', 101, 'Demo Monteur', 1.50, CURDATE() + INTERVAL 1 DAY, 215.00, NULL, 0, NOW() - INTERVAL 2 DAY),
+(103, 'WO-2026-0103', 103, 'Transport Demo BV', 103, 'Mercedes Sprinter 1-ABC-103', 'Keuring voorbereiden + distributieriem controleren', 'OPEN', 'MEDIUM', NULL, NULL, 3.00, CURDATE() + INTERVAL 3 DAY, 450.00, NULL, 0, NOW() - INTERVAL 3 DAY),
+(104, 'WO-2026-0104', 104, 'Koen De Smet', 104, 'Skoda Octavia 1-ABC-104', 'Airco bijvullen en lekdetectie', 'WAITING_APPROVAL', 'LOW', 102, 'Lisa Voorbeeld', 1.00, CURDATE() + INTERVAL 5 DAY, 149.00, NULL, 1, NOW() - INTERVAL 4 DAY),
+(105, 'WO-2026-0105', 105, 'Bakkerij Voorbeeld BV', 105, 'Peugeot Partner 1-ABC-105', 'Bandenwissel + uitlijning', 'COMPLETED', 'MEDIUM', 102, 'Lisa Voorbeeld', 1.00, CURDATE() - INTERVAL 2 DAY, 244.90, CURDATE() - INTERVAL 2 DAY, 0, NOW() - INTERVAL 6 DAY),
+(106, 'WO-2026-0106', 106, 'Els Van Damme', 106, 'Toyota Yaris 1-ABC-106', 'Hybride batterijdiagnose en software-update', 'INVOICED', 'MEDIUM', 101, 'Demo Monteur', 2.00, CURDATE() - INTERVAL 9 DAY, 196.63, CURDATE() - INTERVAL 9 DAY, 0, NOW() - INTERVAL 11 DAY);
 
 INSERT IGNORE INTO invoices (id, invoice_number, type, customer_id, workorder_id, subtotal, vat_amount, total, payment_status, issue_date, due_date, paid_date, notes) VALUES
-(101, 'F-2026-0101', 'factuur', 106, 106, 163.64, 34.36, 198.00, 'betaald', CURDATE() - INTERVAL 8 DAY, CURDATE() + INTERVAL 6 DAY, CURDATE() - INTERVAL 5 DAY, 'Demo factuur'),
-(102, 'F-2026-0102', 'factuur', 105, 105, 106.61, 22.39, 129.00, 'open', CURDATE() - INTERVAL 1 DAY, CURDATE() + INTERVAL 13 DAY, NULL, 'Demo factuur'),
+(101, 'F-2026-0101', 'factuur', 106, 106, 162.50, 34.13, 196.63, 'betaald', CURDATE() - INTERVAL 8 DAY, CURDATE() + INTERVAL 6 DAY, CURDATE() - INTERVAL 5 DAY, 'Demo factuur'),
+(102, 'F-2026-0102', 'factuur', 105, 105, 244.90, 51.43, 296.33, 'open', CURDATE() - INTERVAL 1 DAY, CURDATE() + INTERVAL 13 DAY, NULL, 'Demo factuur'),
 (103, 'F-2026-0103', 'factuur', 103, NULL, 495.87, 104.13, 600.00, 'vervallen', CURDATE() - INTERVAL 40 DAY, CURDATE() - INTERVAL 10 DAY, NULL, 'Demo: vervallen factuur voor opvolging');
 -- GaragePro demo dataset, part 2 (fictional)
 -- Employees, suppliers and stock so Personeel, Werkbrug,
@@ -1657,7 +1669,7 @@ INSERT IGNORE INTO invoice_lines (id, invoice_id, description, quantity, unit_pr
 (101, 101, 'Hybride batterijdiagnose',          2.00, 65.00, 21.0),
 (102, 101, 'Software-update hybride systeem',   0.50, 65.00, 21.0),
 (103, 102, 'Bandenwissel + uitlijning (arbeid)',1.00, 65.00, 21.0),
-(104, 102, 'Uitlijning 3D',                     1.00, 41.61, 21.0),
+(104, 102, 'Band 205/55 R16 zomer', 2.00, 89.95, 21.0),
 (105, 103, 'Groot onderhoud + remmen',          1.00, 495.87, 21.0);
 
 INSERT IGNORE INTO time_entries (id, employee_id, employee_name, workorder_id, workorder_number, date, start_time, end_time, break_minutes, total_hours, description, status) VALUES
@@ -1699,8 +1711,8 @@ INSERT IGNORE INTO replacement_vehicles (id, make, model, license_plate, fuel_ty
 
 INSERT IGNORE INTO contracts (id, contract_number, customer_id, customer_name, type, start_date, end_date, amount, frequency, status, auto_invoice, description, auto_renewal) VALUES
 (101, 'CON-2026-0101', 101, 'Jan Peeters', 'onderhoud', CURDATE() - INTERVAL 6 MONTH, CURDATE() + INTERVAL 6 MONTH, 29.99, 'maandelijks', 'actief', 1, 'Onderhoudscontract Golf', 1),
-(102, 'CON-2026-0102', 104, 'Bakkerij Voorbeeld BV', 'fleet', CURDATE() - INTERVAL 3 MONTH, CURDATE() + INTERVAL 9 MONTH, 249.00, 'maandelijks', 'actief', 1, 'Vlootcontract 3 voertuigen', 1),
-(103, 'CON-2026-0103', 103, 'Sofie Janssens', 'stalling', CURDATE() - INTERVAL 1 MONTH, CURDATE() + INTERVAL 11 MONTH, 75.00, 'maandelijks', 'actief', 0, 'Stalling winter', 0);
+(102, 'CON-2026-0102', 105, 'Bakkerij Voorbeeld BV', 'fleet', CURDATE() - INTERVAL 3 MONTH, CURDATE() + INTERVAL 9 MONTH, 249.00, 'maandelijks', 'actief', 1, 'Vlootcontract 3 voertuigen', 1),
+(103, 'CON-2026-0103', 103, 'Transport Demo BV', 'stalling', CURDATE() - INTERVAL 1 MONTH, CURDATE() + INTERVAL 11 MONTH, 75.00, 'maandelijks', 'actief', 0, 'Stalling winter', 0);
 
 INSERT IGNORE INTO car_hotel_spots (id, number, type, status, price, customer_name, vehicle_info, occupied_since) VALUES
 (101, 'A1', 'binnen', 'bezet', 75.00, 'Sofie Janssens', 'Renault Clio 1-ABC-103', CURDATE() - INTERVAL 1 MONTH),
