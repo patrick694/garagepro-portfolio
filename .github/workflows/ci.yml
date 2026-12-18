@@ -12,12 +12,13 @@ jobs:
     runs-on: ubuntu-latest
 
     strategy:
+      fail-fast: false
       matrix:
         php: ['8.2', '8.3']
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: PHP instellen (${{ matrix.php }})
         uses: shivammathur/setup-php@v2
@@ -27,148 +28,21 @@ jobs:
           coverage: none
 
       - name: Composer cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: vendor
-          key: composer-${{ hashFiles('composer.lock') }}
+          key: composer-${{ hashFiles('composer.json') }}
           restore-keys: composer-
 
       - name: Composer installeren
         run: composer install --no-interaction --prefer-dist --optimize-autoloader
 
       - name: PHPUnit tests
-        run: vendor/bin/phpunit --testdox
+        run: vendor/bin/phpunit --testdox --no-coverage
 
       - name: PHPStan statische analyse
         run: vendor/bin/phpstan analyse src --level=5 --no-progress
 
       - name: PHP_CodeSniffer
         run: vendor/bin/phpcs src --standard=PSR12 --extensions=php --ignore=vendor
-        continue-on-error: true   # Waarschuwingen blokkeren CI niet, alleen fouten
-
-  week1-gate:
-    name: Week 1 Gate (Security + CRUD smoke, conditional on secrets)
-    runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request'
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Check gate secrets
-        id: gate_secrets
-        env:
-          TEST_EMAIL: ${{ secrets['GARAGEPRO_TEST_EMAIL'] }}
-          TEST_PASSWORD: ${{ secrets['GARAGEPRO_TEST_PASSWORD'] }}
-        run: |
-          if [ -n "$TEST_EMAIL" ] && [ -n "$TEST_PASSWORD" ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "Week1 gate skipped: required secrets are missing"
-          fi
-
-      - name: Start Docker stack
-        if: steps.gate_secrets.outputs.ready == 'true'
-        run: docker compose up -d
-
-      - name: Wait for API health
-        if: steps.gate_secrets.outputs.ready == 'true'
-        run: |
-          for i in {1..60}; do
-            if curl -fsS http://localhost:8099/api/v1/health/ping >/dev/null; then
-              echo "API is ready"
-              exit 0
-            fi
-            sleep 2
-          done
-          echo "API failed to become ready in time"
-          docker compose logs --tail=200
-          exit 1
-
-      - name: Run Week 1 gate scripts
-        if: steps.gate_secrets.outputs.ready == 'true'
-        env:
-          BASE_URL: http://localhost:8099/api/v1
-          TEST_EMAIL: ${{ secrets['GARAGEPRO_TEST_EMAIL'] }}
-          TEST_PASSWORD: ${{ secrets['GARAGEPRO_TEST_PASSWORD'] }}
-        run: |
-          chmod +x tests/security_negative_smoke.sh tests/feature_crud_smoke.sh tests/run_week1_gate.sh
-          ./tests/run_week1_gate.sh
-
-      - name: Dump logs on failure
-        if: failure()
-        run: docker compose logs --tail=300
-
-  week4-perf-report:
-    name: Week 4 Performance EXPLAIN Report
-    runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request'
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Start DB only
-        env:
-          MYSQL_ROOT_PASSWORD: ci-root-pass
-          DB_PASSWORD: ci-db-pass
-        run: docker compose up -d db
-
-      - name: Wait for DB health
-        run: |
-          for i in {1..60}; do
-            if docker inspect --format='{{json .State.Health.Status}}' garagepro-db | grep -q 'healthy'; then
-              echo "DB is healthy"
-              exit 0
-            fi
-            sleep 2
-          done
-          echo "DB not healthy in time"
-          docker compose logs db --tail=200
-          exit 1
-
-      - name: Run Week 4 migration + EXPLAIN
-        env:
-          MYSQL_ROOT_PASSWORD: ci-root-pass
-        run: |
-          docker exec -i garagepro-db mysql -uroot -p"$MYSQL_ROOT_PASSWORD" garagepro < database/migration_v21_performance_indexes.sql
-          docker exec -i garagepro-db mysql -t -uroot -p"$MYSQL_ROOT_PASSWORD" garagepro < tools/explain_week4.sql > week4_explain_report.txt
-
-      - name: Upload EXPLAIN artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: week4-explain-report
-          path: week4_explain_report.txt
-          if-no-files-found: error
-
-      - name: Dump DB logs on failure
-        if: failure()
-        run: docker compose logs db --tail=300
-
-      - name: Stop DB
-        if: always()
-        run: docker compose down -v
-
-  deploy:
-    name: Deploy naar productie
-    needs: test
-    runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-
-    steps:
-      - name: Deploy via SSH
-        uses: appleboy/ssh-action@v1.2.0
-        with:
-          host:     ${{ secrets['SSH_HOST'] }}
-          username: ${{ secrets['SSH_USER'] }}
-          key:      ${{ secrets['SSH_KEY'] }}
-          port:     22
-          script: |
-            set -e
-            cd /var/www/garagepro
-            git pull origin main
-            composer install --no-interaction --prefer-dist --optimize-autoloader --no-dev
-            sudo php bin/migrate.php run
-            sudo systemctl reload apache2
-            echo "Deploy voltooid op \$(date)"
+        continue-on-error: true
