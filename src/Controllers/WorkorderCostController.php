@@ -32,6 +32,8 @@ class WorkorderCostController extends Controller
      */
     public function cost(int $id): Response
     {
+        $this->requirePermission('workorder', 'cost');
+
         try {
             $result = $this->costService->calculateCost($id);
             return $this->success($result);
@@ -48,6 +50,8 @@ class WorkorderCostController extends Controller
      */
     public function syncTime(int $id): Response
     {
+        $this->requirePermission('workorder', 'sync_time');
+
         try {
             $result = $this->costService->syncTimeEntries($id);
             return $this->success([
@@ -65,6 +69,8 @@ class WorkorderCostController extends Controller
      */
     public function summary(): Response
     {
+        $this->requirePermission('workorder', 'cost_summary');
+
         try {
             $result = $this->costService->calculateCostSummary();
             return $this->success($result);
@@ -79,6 +85,8 @@ class WorkorderCostController extends Controller
      */
     public function syncAll(): Response
     {
+        $this->requirePermission('workorder', 'sync_all_time');
+
         try {
             $result = $this->costService->syncAllTimeEntries();
             return $this->success([

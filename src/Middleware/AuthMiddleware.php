@@ -37,7 +37,7 @@ class AuthMiddleware
 
         $payload = $this->auth->verifyToken($token);
 
-        if (!$payload) {
+        if (!$payload || !empty($payload['portal'])) {
             $response = new Response();
             return $response->unauthorized('Invalid or expired token');
         }

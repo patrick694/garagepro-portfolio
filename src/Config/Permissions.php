@@ -31,6 +31,10 @@ class Permissions
 
         // ── Workorders ─────────────────────────────────────
         'workorder.*'          => ['receptie', 'monteur'],
+        'workorder.cost' => ['boekhouding'], // kostprijzen/marges: admin + boekhouding
+        'workorder.cost_summary' => ['boekhouding'],
+        'workorder.sync_time' => ['receptie', 'boekhouding'],
+        'workorder.sync_all_time' => ['boekhouding'],
 
         // ── Workorder lines ────────────────────────────────
         'workorder_line.*'     => ['receptie', 'monteur'],
