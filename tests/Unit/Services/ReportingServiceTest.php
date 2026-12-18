@@ -43,7 +43,7 @@ class ReportingServiceTest extends TestCase
      */
     private function makeService(array $rows): ReportingService
     {
-        return new class($rows) extends ReportingService {
+        return new class ($rows) extends ReportingService {
             private array $stubRows;
 
             public function __construct(array $rows)

@@ -113,7 +113,8 @@ class WorkorderController extends ResourceController
             $data = $this->getRequest()->getJson();
 
             $id = $this->getWorkorderService()->create($data);
-            return $this->success(['id' => $id], 201);
+            $row = \GaragePro\Core\Database::fetchOne('SELECT * FROM workorders WHERE id = ?', [$id]);
+            return $this->success($row ?? ['id' => $id], 201);
         } catch (\GaragePro\Exceptions\AuthenticationException $e) {
             return $this->error($e->getMessage(), 'AUTH_ERROR', [], 401);
         } catch (\GaragePro\Exceptions\AuthorizationException $e) {

@@ -33,13 +33,38 @@ class TimeEntryController extends ResourceController
                 unset($data['duration']);
             }
 
+            if (!empty($data['employee_id']) && empty($data['employee_name'])) {
+                $emp = \GaragePro\Core\Database::fetchOne(
+                    'SELECT first_name, name FROM employees WHERE id = ?',
+                    [(int) $data['employee_id']]
+                );
+                if ($emp) {
+                    $data['employee_name'] = trim(($emp['first_name'] ?? '') . ' ' . ($emp['name'] ?? ''));
+                }
+            }
+            if (!empty($data['workorder_id']) && empty($data['workorder_number'])) {
+                $wo = \GaragePro\Core\Database::fetchOne(
+                    'SELECT workorder_number FROM workorders WHERE id = ?',
+                    [(int) $data['workorder_id']]
+                );
+                if ($wo) {
+                    $data['workorder_number'] = $wo['workorder_number'];
+                }
+            }
+            if (!empty($data['start_time']) && !empty($data['end_time'])) {
+                $mins = (strtotime($data['end_time']) - strtotime($data['start_time'])) / 60
+                    - (int) ($data['break_minutes'] ?? 0);
+                if ($mins > 0) {
+                    $data['total_hours'] = round($mins / 60, 2);
+                }
+            }
             $validator = new TimeEntryValidator(true);
             if (!$validator->validate($data)) {
                 return $this->error('Validatie mislukt', 'VALIDATION_ERROR', $validator->getErrors(), 422);
             }
 
             $id = $this->getRepo()->create($data);
-            return $this->success(['id' => $id], 201);
+            return $this->success($this->getRepo()->findById((int) $id) ?? ['id' => $id], 201);
         } catch (\GaragePro\Exceptions\AuthenticationException $e) {
             return $this->error($e->getMessage(), 'AUTH_ERROR', [], 401);
         } catch (\GaragePro\Exceptions\AuthorizationException $e) {

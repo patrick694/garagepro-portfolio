@@ -24,6 +24,24 @@ class CustomerController extends ResourceController
 
     private ?CustomerService $customerService = null;
 
+    protected function beforeDestroy(array $existing): ?\GaragePro\Core\Response
+    {
+        $count = \GaragePro\Core\Database::fetchOne(
+            'SELECT (SELECT COUNT(*) FROM workorders WHERE customer_id = ?)
+                  + (SELECT COUNT(*) FROM invoices WHERE customer_id = ?) AS c',
+            [(int) $existing['id'], (int) $existing['id']]
+        );
+        if ((int) ($count['c'] ?? 0) > 0) {
+            return $this->error(
+                'Klant heeft werkorders/facturen en kan niet verwijderd worden',
+                'HAS_RELATIONS',
+                [],
+                422
+            );
+        }
+        return null;
+    }
+
     private function getCustomerService(): CustomerService
     {
         return $this->customerService ??= new CustomerService();

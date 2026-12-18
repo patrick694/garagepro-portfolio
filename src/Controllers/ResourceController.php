@@ -120,9 +120,10 @@ abstract class ResourceController extends Controller
                 return $validationError;
             }
 
+            $data = $this->beforeStore($data);
             $id = $this->getRepo()->create($data);
 
-            return $this->success(['id' => $id], 201);
+            return $this->success($this->getRepo()->findById((int) $id) ?? ['id' => $id], 201);
         } catch (\GaragePro\Exceptions\AuthenticationException $e) {
             return $this->error($e->getMessage(), 'AUTH_ERROR', [], 401);
         } catch (\GaragePro\Exceptions\AuthorizationException $e) {
@@ -177,6 +178,9 @@ abstract class ResourceController extends Controller
                 return $this->notFound("{$this->entityName} niet gevonden");
             }
 
+            if ($guard = $this->beforeDestroy($existing)) {
+                return $guard;
+            }
             $this->getRepo()->deleteRecord($id);
 
             return $this->success(['message' => "{$this->entityName} verwijderd"]);
@@ -211,6 +215,16 @@ abstract class ResourceController extends Controller
         } catch (\Exception $e) {
             return $this->error('Interne fout', 'INTERNAL_ERROR', [], 500);
         }
+    }
+
+    protected function beforeStore(array $data): array
+    {
+        return $data;
+    }
+
+    protected function beforeDestroy(array $existing): ?Response
+    {
+        return null;
     }
 
     protected function validatePayload(array $data, bool $isNew): ?Response

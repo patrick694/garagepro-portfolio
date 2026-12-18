@@ -182,11 +182,11 @@ class KeuringReminderServiceTest extends TestCase
     private function makeTestableService(
         array $vehicles,
         bool $reminderAlreadySent = false,
-        bool $activeWorkorder     = false
+        bool $activeWorkorder = false
     ): KeuringReminderService {
         $gmailMock = $this->gmailMock;
 
-        $service = new class(
+        $service = new class (
             1,
             $gmailMock,
             $vehicles,
@@ -197,8 +197,8 @@ class KeuringReminderServiceTest extends TestCase
                 int $gmailUserId,
                 GmailService $gmail,
                 private readonly array $stubbedVehicles,
-                private readonly bool  $stubbedAlreadySent,
-                private readonly bool  $stubbedActiveWorkorder
+                private readonly bool $stubbedAlreadySent,
+                private readonly bool $stubbedActiveWorkorder
             ) {
                 parent::__construct($gmailUserId, $gmail);
             }
@@ -242,9 +242,9 @@ class KeuringReminderServiceTest extends TestCase
         $service = $this->makeTestableService([]);
         $result  = $service->processReminders();
 
-        $this->assertArrayHasKey('sent',    $result);
+        $this->assertArrayHasKey('sent', $result);
         $this->assertArrayHasKey('skipped', $result);
-        $this->assertArrayHasKey('errors',  $result);
+        $this->assertArrayHasKey('errors', $result);
         $this->assertArrayHasKey('details', $result);
         $this->assertIsArray($result['details']);
     }

@@ -19,4 +19,21 @@ class VehicleController extends ResourceController
         'fuel_type', 'mileage', 'color', 'notes', 'eerste_inschrijving',
         'keurings_datum', 'verzekering', 'carpass_id', 'is_active',
     ];
+
+    protected function beforeDestroy(array $existing): ?\GaragePro\Core\Response
+    {
+        $count = \GaragePro\Core\Database::fetchOne(
+            'SELECT COUNT(*) AS c FROM workorders WHERE vehicle_id = ?',
+            [(int) $existing['id']]
+        );
+        if ((int) ($count['c'] ?? 0) > 0) {
+            return $this->error(
+                'Voertuig heeft werkorders en kan niet verwijderd worden',
+                'HAS_RELATIONS',
+                [],
+                422
+            );
+        }
+        return null;
+    }
 }

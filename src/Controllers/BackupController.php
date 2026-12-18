@@ -46,6 +46,16 @@ class BackupController extends Controller
             foreach ($this->tables as $table) {
                 try {
                     $rows = Database::fetchAll("SELECT * FROM {$table}");
+                    if ($table === 'supplier_credentials') {
+                        foreach ($rows as &$row) {
+                            foreach (['api_key', 'password', 'auth_token'] as $field) {
+                                if (!empty($row[$field])) {
+                                    $row[$field] = '[masked]';
+                                }
+                            }
+                        }
+                        unset($row);
+                    }
                     $backup['tables'][$table] = $rows;
                 } catch (\Exception $e) {
                     // Table might not exist yet

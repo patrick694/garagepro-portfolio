@@ -7,6 +7,7 @@ namespace GaragePro\Repositories\Implementations;
 use GaragePro\Core\Repository;
 use GaragePro\Core\Database;
 use GaragePro\Repositories\Interfaces\SupplierRepositoryInterface;
+use GaragePro\Utils\Crypto;
 
 /**
  * MySQL Supplier Repository — V2
@@ -89,11 +90,26 @@ class MySQLSupplierRepository extends Repository implements SupplierRepositoryIn
     public function getCredentials(int $id): ?array
     {
         $sql = "SELECT * FROM supplier_credentials WHERE supplier_id = ?";
-        return Database::fetchOne($sql, [$id]);
+        $row = Database::fetchOne($sql, [$id]);
+        if ($row) {
+            foreach (['api_key', 'password', 'auth_token'] as $field) {
+                if (isset($row[$field])) {
+                    $row[$field] = Crypto::decrypt((string) $row[$field]);
+                }
+            }
+        }
+        return $row;
     }
 
     public function saveCredentials(int $supplierId, array $credentials): bool
     {
+        $allowed = ['api_key', 'api_endpoint', 'portal_url', 'username', 'password', 'auth_token', 'token_expires_at', 'is_active'];
+        $credentials = array_intersect_key($credentials, array_flip($allowed));
+        foreach (['api_key', 'password', 'auth_token'] as $field) {
+            if (isset($credentials[$field])) {
+                $credentials[$field] = Crypto::encrypt((string) $credentials[$field]);
+            }
+        }
         $existing = $this->getCredentials($supplierId);
 
         if ($existing) {
