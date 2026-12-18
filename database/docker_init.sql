@@ -941,7 +941,8 @@ INSERT IGNORE INTO `schema_migrations` (`filename`) VALUES
   ('migration_v38_status_definitions_collation.sql'),
   ('migration_v39_belgian_legislation.sql'),
   ('migration_v40_workorder_inspections.sql'),
-  ('migration_v41_remaining_points.sql');
+  ('migration_v41_remaining_points.sql'),
+  ('migration_v42_vin_chassis.sql');
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `sepay_transactions`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -1696,9 +1697,9 @@ INSERT IGNORE INTO cashbook_entries (id, date, type, amount, description, catego
 (104, CURDATE(), 'uit', 18.50, 'Klein materiaal werkplaats', 'werkplaats', NULL, 'kaart');
 
 INSERT IGNORE INTO garage_register (id, sequence_number, date_in, date_out, license_plate, chassis_number, code, invoice_number, description, is_locked) VALUES
-(101, 1, CURDATE() - INTERVAL 9 DAY, CURDATE() - INTERVAL 9 DAY, '1-ABC-106', 'DEMOVIN0000000106', 1, 'F-2026-0101', 'Hybride batterijdiagnose', 1),
-(102, 2, CURDATE() - INTERVAL 2 DAY, CURDATE() - INTERVAL 2 DAY, '1-ABC-105', 'DEMOVIN0000000105', 1, 'F-2026-0102', 'Bandenwissel + uitlijning', 1),
-(103, 3, CURDATE(), NULL, '1-ABC-101', 'DEMOVIN0000000101', 1, NULL, 'Jaarlijks onderhoud', 0);
+(101, 1, CURDATE() - INTERVAL 9 DAY, CURDATE() - INTERVAL 9 DAY, '1-ABC-106', 'JTDKB20U000000106', 1, 'F-2026-0101', 'Hybride batterijdiagnose', 1),
+(102, 2, CURDATE() - INTERVAL 2 DAY, CURDATE() - INTERVAL 2 DAY, '1-ABC-105', 'VF3YBBMFB00000105', 1, 'F-2026-0102', 'Bandenwissel + uitlijning', 1),
+(103, 3, CURDATE(), NULL, '1-ABC-101', 'WVWZZZ1KZAW000101', 1, NULL, 'Jaarlijks onderhoud', 0);
 
 INSERT IGNORE INTO replacement_vehicles (id, make, model, license_plate, fuel_type, mileage, status, daily_rate, color, renter, rental_start, rental_end) VALUES
 (101, 'Volkswagen', 'Polo', '1-XYZ-201', 'Benzine', 45200, 'beschikbaar', 35.00, 'Wit', NULL, NULL, NULL),
@@ -2129,3 +2130,74 @@ ALTER TABLE company_settings
   ADD COLUMN IF NOT EXISTS booking_close_time VARCHAR(5) NOT NULL DEFAULT '17:00',
   ADD COLUMN IF NOT EXISTS booking_slot_minutes INT NOT NULL DEFAULT 60,
   ADD COLUMN IF NOT EXISTS booking_capacity_per_slot INT NOT NULL DEFAULT 2;
+
+-- v42: chassisnummer (VIN) als kernveld (zie migration_v42_vin_chassis.sql)
+-- v42: chassisnummer (VIN) als kernveld.
+-- - vehicles.vin uniek onder actieve voertuigen (gegenereerde
+--   kolom vin_active + unique index, NULL voor inactief/leeg).
+-- - fleet_vehicles.vin (aankoopregistratie) en invoices.vin
+--   (verkoop/margeregeling + factuurvermelding) als nieuwe kolommen.
+-- - Fictieve demo-VINs backfillen waar ze ontbreken, registerboek
+--   demo-chassisnummers rechtzetten naar het echte voertuig-VIN.
+-- Idempotent (IF NOT EXISTS / alleen lege velden vullen) zodat
+-- docker_init + migratie samenvallen.
+
+-- Normaliseer bestaande VINs (uppercase, leeg wordt NULL).
+UPDATE vehicles SET vin = UPPER(TRIM(vin)) WHERE vin IS NOT NULL;
+UPDATE vehicles SET vin = NULL WHERE vin = '';
+
+-- Dubbele VINs onder actieve voertuigen: oudste record behoudt het
+-- chassisnummer, latere dubbels worden leeg gemaakt zodat de unique
+-- index kan ontstaan. Het voertuig zelf blijft bestaan.
+UPDATE vehicles v
+  JOIN vehicles o
+    ON o.vin = v.vin AND o.is_active = 1 AND v.is_active = 1 AND o.id < v.id
+  SET v.vin = NULL;
+
+ALTER TABLE vehicles
+  ADD COLUMN IF NOT EXISTS vin_active VARCHAR(17)
+    GENERATED ALWAYS AS (
+      CASE WHEN is_active = 1 AND vin IS NOT NULL AND vin <> ''
+        THEN UPPER(vin) ELSE NULL END
+    ) STORED;
+ALTER TABLE vehicles
+  ADD UNIQUE INDEX IF NOT EXISTS uk_vehicles_vin_active (vin_active);
+
+-- Vloot/aankoop: chassisnummer bij het voertuig zelf.
+ALTER TABLE fleet_vehicles
+  ADD COLUMN IF NOT EXISTS vin VARCHAR(17) NULL;
+ALTER TABLE fleet_vehicles
+  ADD INDEX IF NOT EXISTS idx_fleet_vin (vin);
+
+-- Factuur: chassisnummer van het verkochte/bewerkte voertuig,
+-- zodat legal/PDF/UBL het kunnen vermelden zonder werkorder.
+ALTER TABLE invoices
+  ADD COLUMN IF NOT EXISTS vin VARCHAR(17) NULL;
+ALTER TABLE invoices
+  ADD INDEX IF NOT EXISTS idx_invoices_vin (vin);
+
+-- Fictieve demo-VINs backfillen (alleen waar leeg).
+UPDATE vehicles SET vin = 'WVWZZZ1KZAW000101' WHERE id = 101 AND (vin IS NULL OR vin = '');
+UPDATE vehicles SET vin = 'VF1RFB00G00000102' WHERE id = 102 AND (vin IS NULL OR vin = '');
+UPDATE vehicles SET vin = 'WDB90663310000103' WHERE id = 103 AND (vin IS NULL OR vin = '');
+UPDATE vehicles SET vin = 'TMBAJ7NE500000104' WHERE id = 104 AND (vin IS NULL OR vin = '');
+UPDATE vehicles SET vin = 'VF3YBBMFB00000105' WHERE id = 105 AND (vin IS NULL OR vin = '');
+UPDATE vehicles SET vin = 'JTDKB20U000000106' WHERE id = 106 AND (vin IS NULL OR vin = '');
+UPDATE vehicles SET vin = 'WDB90663310000107' WHERE id = 107 AND (vin IS NULL OR vin = '');
+UPDATE fleet_vehicles SET vin = 'WF0XXXTTGX0000301' WHERE id = 101 AND (vin IS NULL OR vin = '');
+UPDATE fleet_vehicles SET vin = 'WV1ZZZ2KZ00000302' WHERE id = 102 AND (vin IS NULL OR vin = '');
+UPDATE fleet_vehicles SET vin = 'VF3YBBMFB00000303' WHERE id = 103 AND (vin IS NULL OR vin = '');
+
+-- Registerboek-seed had placeholder-chassisnummers met een I erin,
+-- zet ze recht naar het VIN van het voertuig met dezelfde plaat.
+UPDATE garage_register gr
+  JOIN vehicles v ON v.license_plate = gr.license_plate
+  SET gr.chassis_number = v.vin
+  WHERE gr.chassis_number LIKE 'DEMOVIN%' AND v.vin IS NOT NULL;
+
+-- Bestaande facturen: VIN overnemen van het werkorder-voertuig.
+UPDATE invoices i
+  JOIN workorders w ON w.id = i.workorder_id
+  JOIN vehicles v ON v.id = w.vehicle_id
+  SET i.vin = v.vin
+  WHERE (i.vin IS NULL OR i.vin = '') AND v.vin IS NOT NULL;

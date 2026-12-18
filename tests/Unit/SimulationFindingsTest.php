@@ -23,7 +23,7 @@ class SimulationFindingsTest extends TestCase
         $errors = GarageRegisterController::validateEntry([
             'date_in' => '2026-12-18',
             'license_plate' => '1-SIM-285',
-            'chassis_number' => 'SIM85591968174849',
+            'chassis_number' => 'WVWZZZ1KZAW000101',
             'code' => 'SIM',
         ], true);
         self::assertArrayHasKey('code', $errors);
@@ -35,7 +35,7 @@ class SimulationFindingsTest extends TestCase
             'date_in' => '2026-12-18',
             'date_out' => '2026-12-18',
             'license_plate' => '1-SIM-285',
-            'chassis_number' => 'SIM85591968174849',
+            'chassis_number' => 'WVWZZZ1KZAW000101',
             'vat_number_contractor' => 'BE0855919684',
             'code' => 1,
             'invoice_number' => 'FACT-2026-0151',

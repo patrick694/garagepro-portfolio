@@ -84,11 +84,17 @@ abstract class ResourceController extends Controller
             // Check if ?all=1 → return non-paginated list (admin only)
             if ($this->getRequest()->getQuery('all') === '1') {
                 $this->requirePermission($this->getResourceName(), 'index');
-                $items = $this->getRepo()->findAll();
+                $items = array_map(fn(array $row): array => $this->decorateItem($row), $this->getRepo()->findAll());
                 return $this->success(['items' => $items, 'total' => count($items)]);
             }
 
             $data = $this->getRepo()->paginateFiltered($pagination['page'], $pagination['per_page'], $filters);
+            if (isset($data['items']) && is_array($data['items'])) {
+                $data['items'] = array_map(
+                    fn(array $row): array => $this->decorateItem($row),
+                    $data['items']
+                );
+            }
             return $this->success($data);
         } catch (\GaragePro\Exceptions\AuthenticationException $e) {
             return $this->error($e->getMessage(), 'AUTH_ERROR', [], 401);
@@ -114,7 +120,7 @@ abstract class ResourceController extends Controller
                 return $this->notFound("{$this->entityName} niet gevonden");
             }
 
-            return $this->success($item);
+            return $this->success($this->decorateItem($item));
         } catch (\GaragePro\Exceptions\AuthenticationException $e) {
             return $this->error($e->getMessage(), 'AUTH_ERROR', [], 401);
         } catch (\GaragePro\Exceptions\AuthorizationException $e) {
@@ -146,7 +152,8 @@ abstract class ResourceController extends Controller
             $data = $this->beforeStore($data);
             $id = $this->getRepo()->create($data);
 
-            return $this->success($this->getRepo()->findById((int) $id) ?? ['id' => $id], 201);
+            $created = $this->getRepo()->findById((int) $id);
+            return $this->success($created !== null ? $this->decorateItem($created) : ['id' => $id], 201);
         } catch (\GaragePro\Exceptions\AuthenticationException $e) {
             return $this->error($e->getMessage(), 'AUTH_ERROR', [], 401);
         } catch (\GaragePro\Exceptions\AuthorizationException $e) {
@@ -181,6 +188,7 @@ abstract class ResourceController extends Controller
                 return $this->error('Geen velden om bij te werken', 'VALIDATION_ERROR', [], 422);
             }
 
+            $data = $this->beforeUpdateData($data, $existing);
             if ($guard = $this->beforeUpdate($id, $data, $existing)) {
                 return $guard;
             }
@@ -238,7 +246,10 @@ abstract class ResourceController extends Controller
                 return $this->error('Zoektekst moet minimaal 2 tekens zijn', 'VALIDATION_ERROR', [], 422);
             }
 
-            $results = $this->getRepo()->search($query);
+            $results = array_map(
+                fn(array $row): array => $this->decorateItem($row),
+                $this->getRepo()->search($query)
+            );
             return $this->success($results);
         } catch (\GaragePro\Exceptions\AuthenticationException $e) {
             return $this->error($e->getMessage(), 'AUTH_ERROR', [], 401);
@@ -262,6 +273,29 @@ abstract class ResourceController extends Controller
     protected function beforeUpdate(int $id, array $data, array $existing): ?Response
     {
         return null;
+    }
+
+    /**
+     * Transformeer update-data vóór guard + opslag (bv. VIN-normalisatie).
+     *
+     * @param array<string, mixed> $data
+     * @param array<string, mixed> $existing
+     * @return array<string, mixed>
+     */
+    protected function beforeUpdateData(array $data, array $existing): array
+    {
+        return $data;
+    }
+
+    /**
+     * Verrijk een rij voor de API-respons (bv. vin_check_digit_valid).
+     *
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    protected function decorateItem(array $row): array
+    {
+        return $row;
     }
 
     protected function beforeDestroy(array $existing): ?Response

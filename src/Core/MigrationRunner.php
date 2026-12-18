@@ -70,6 +70,7 @@ class MigrationRunner
         'migration_v39_belgian_legislation.sql' => ['table', 'incoming_invoices', ''],
         'migration_v40_workorder_inspections.sql' => ['table', 'workorder_inspections', ''],
         'migration_v41_remaining_points.sql' => ['table', 'user_two_factor', ''],
+        'migration_v42_vin_chassis.sql' => ['index', 'vehicles', 'uk_vehicles_vin_active'],
     ];
 
     public function __construct(?Logger $logger = null, ?string $migrationsDir = null)

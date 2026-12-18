@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace GaragePro\Validators;
 
+use GaragePro\Utils\Vin;
+
 class FleetValidator extends BaseValidator
 {
     private const STATUSES = ['actief', 'onderhoud', 'inactief'];
@@ -40,6 +42,21 @@ class FleetValidator extends BaseValidator
         if (isset($data['purchase_price'])) {
             $this->numeric($data, 'purchase_price');
             $this->minValue($data, 'purchase_price', 0);
+        }
+
+        // Aankoopregistratie (aankoopprijs ingevuld) vereist een
+        // chassisnummer: zonder VIN is het voertuig niet identificeerbaar
+        // voor registerboek, Car-Pass en latere verkoop.
+        if (!empty($data['vin']) && ($vinError = Vin::errorMessage($data['vin'])) !== null) {
+            $this->addError('vin', $vinError);
+        } elseif (
+            isset($data['purchase_price']) && is_numeric($data['purchase_price'])
+            && (float) $data['purchase_price'] > 0 && Vin::normalize($data['vin'] ?? null) === null
+        ) {
+            $this->addError(
+                'vin',
+                'Chassisnummer (VIN) is verplicht bij een aankoopregistratie (aankoopprijs ingevuld)'
+            );
         }
 
         foreach (['monthly_fuel', 'monthly_maintenance', 'monthly_insurance', 'monthly_depreciation'] as $field) {
@@ -88,6 +105,19 @@ class FleetValidator extends BaseValidator
         if (isset($data['purchase_price'])) {
             $this->numeric($data, 'purchase_price');
             $this->minValue($data, 'purchase_price', 0);
+        }
+
+        if (!empty($data['vin']) && ($vinError = Vin::errorMessage($data['vin'])) !== null) {
+            $this->addError('vin', $vinError);
+        } elseif (
+            isset($data['purchase_price']) && is_numeric($data['purchase_price'])
+            && (float) $data['purchase_price'] > 0
+            && array_key_exists('vin', $data) && Vin::normalize($data['vin']) === null
+        ) {
+            $this->addError(
+                'vin',
+                'Chassisnummer (VIN) is verplicht bij een aankoopregistratie (aankoopprijs ingevuld)'
+            );
         }
 
         foreach (['monthly_fuel', 'monthly_maintenance', 'monthly_insurance', 'monthly_depreciation'] as $field) {

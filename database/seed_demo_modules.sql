@@ -14,9 +14,9 @@ INSERT IGNORE INTO cashbook_entries (id, date, type, amount, description, catego
 (104, CURDATE(), 'uit', 18.50, 'Klein materiaal werkplaats', 'werkplaats', NULL, 'kaart');
 
 INSERT IGNORE INTO garage_register (id, sequence_number, date_in, date_out, license_plate, chassis_number, code, invoice_number, description, is_locked) VALUES
-(101, 1, CURDATE() - INTERVAL 9 DAY, CURDATE() - INTERVAL 9 DAY, '1-ABC-106', 'DEMOVIN0000000106', 1, 'F-2026-0101', 'Hybride batterijdiagnose', 1),
-(102, 2, CURDATE() - INTERVAL 2 DAY, CURDATE() - INTERVAL 2 DAY, '1-ABC-105', 'DEMOVIN0000000105', 1, 'F-2026-0102', 'Bandenwissel + uitlijning', 1),
-(103, 3, CURDATE(), NULL, '1-ABC-101', 'DEMOVIN0000000101', 1, NULL, 'Jaarlijks onderhoud', 0);
+(101, 1, CURDATE() - INTERVAL 9 DAY, CURDATE() - INTERVAL 9 DAY, '1-ABC-106', 'JTDKB20U000000106', 1, 'F-2026-0101', 'Hybride batterijdiagnose', 1),
+(102, 2, CURDATE() - INTERVAL 2 DAY, CURDATE() - INTERVAL 2 DAY, '1-ABC-105', 'VF3YBBMFB00000105', 1, 'F-2026-0102', 'Bandenwissel + uitlijning', 1),
+(103, 3, CURDATE(), NULL, '1-ABC-101', 'WVWZZZ1KZAW000101', 1, NULL, 'Jaarlijks onderhoud', 0);
 
 INSERT IGNORE INTO replacement_vehicles (id, make, model, license_plate, fuel_type, mileage, status, daily_rate, color, renter, rental_start, rental_end) VALUES
 (101, 'Volkswagen', 'Polo', '1-XYZ-201', 'Benzine', 45200, 'beschikbaar', 35.00, 'Wit', NULL, NULL, NULL),

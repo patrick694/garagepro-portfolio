@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace GaragePro\Validators;
 
+use GaragePro\Utils\Vin;
+
 class VehicleValidator extends BaseValidator
 {
     private const FUEL_TYPES = ['benzine', 'diesel', 'elektrisch', 'hybride', 'lpg'];
@@ -13,11 +15,10 @@ class VehicleValidator extends BaseValidator
         $this->required($data, 'license_plate');
         $this->maxLength($data, 'license_plate', 20);
 
-        if (!empty($data['vin'])) {
-            $this->maxLength($data, 'vin', 17);
-            if (strlen((string)$data['vin']) !== 17) {
-                $this->addError('vin', 'VIN moet exact 17 tekens zijn');
-            }
+        // Chassisnummer: ISO 3779-formaat is hard (422), het
+        // controlecijfer niet (EU-VINs, zie Utils\Vin).
+        if (!empty($data['vin']) && ($vinError = Vin::errorMessage($data['vin'])) !== null) {
+            $this->addError('vin', $vinError);
         }
 
         $this->maxLength($data, 'make', 100);
@@ -54,11 +55,10 @@ class VehicleValidator extends BaseValidator
             $this->maxLength($data, 'license_plate', 20);
         }
 
-        if (!empty($data['vin'])) {
-            $this->maxLength($data, 'vin', 17);
-            if (strlen((string)$data['vin']) !== 17) {
-                $this->addError('vin', 'VIN moet exact 17 tekens zijn');
-            }
+        // Chassisnummer: ISO 3779-formaat is hard (422), het
+        // controlecijfer niet (EU-VINs, zie Utils\Vin).
+        if (!empty($data['vin']) && ($vinError = Vin::errorMessage($data['vin'])) !== null) {
+            $this->addError('vin', $vinError);
         }
 
         if (isset($data['year'])) {
