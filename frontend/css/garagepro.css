@@ -814,3 +814,19 @@ details.gp-section summary{cursor:pointer;font-size:13px;font-weight:700;color:#
 
 .gp-insp-photos{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .gp-insp-photo{max-width:160px;max-height:120px;border-radius:8px;border:1px solid #3a3a3a;object-fit:cover}
+
+/* FE-06 + must-change (frontend P1): logout in de topbar alleen
+   <=900px (sidebar-footer is daar verborgen), geen overflow. */
+.gp-topbar-logout{display:none;flex-shrink:0;min-height:40px;padding:8px 14px;white-space:nowrap}
+.gp-pwdchange-banner{background:#713f12;color:#fef9c3;border-bottom:1px solid #ca8a04;padding:8px 16px;font-size:13px;font-weight:600;text-align:center}
+.gp-pay-row .gp-warn{flex:1 1 100%}
+@media (max-width:900px){
+  .gp-topbar-logout{display:inline-flex;align-items:center;justify-content:center}
+  .u268.u268.u268{min-width:0}
+  .u403.u403.u403{min-width:0}
+  .u355.u355.u355{max-width:100vw;box-sizing:border-box}
+}
+@media (max-width:560px){
+  .u355 .gp-lang-label>span{display:none}
+  .gp-topbar-logout{padding:8px 10px}
+}

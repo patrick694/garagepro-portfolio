@@ -85,6 +85,13 @@ export function isDemoModeError(payload) {
 }
 function noteDemoMode(payload) {
   if (isDemoModeError(payload)) setDemoMode(true);
+  // Restricted must-change-sessie (alleen echte productie): de
+  // backend geeft 403 PASSWORD_CHANGE_REQUIRED op alles behalve
+  // auth/me + auth/change-password. auth.js toont dan het verplichte
+  // wachtwoord-wijzigen-scherm in plaats van een leeg dashboard.
+  if ((payload?.error?.code || payload?.code) === 'PASSWORD_CHANGE_REQUIRED') {
+    try { window.dispatchEvent(new CustomEvent('gp:password-change-required')); } catch (_) {}
+  }
 }
 const ERROR_CODE_MESSAGES = {
   INVALID_TRANSITION: 'Deze statusovergang is niet toegestaan vanuit de huidige status.',

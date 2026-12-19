@@ -4,6 +4,8 @@
  * Contract: POST /api/v1/public/payment {token} ->
  *   {invoice_number, amount_due, currency, structured_communication,
  *    epc_payload, status, due_date, company_name}
+ * (iban/beneficiary_name worden tolerant meegenomen als de API ze
+ * ooit meegeeft; anders komen ze uit de EPC-payload zelf.)
  * (eventueel verpakt in {success,data:{...}}).
  *
  * Bewust géén Authorization-header en géén klantgegevens op deze
@@ -84,6 +86,57 @@ function statusLabel(status) {
   return key ? t(key) : String(status || '');
 }
 
+// Eind-/conceptstatussen zijn nooit betaalbaar, ook niet als een
+// eerder aangemaakte link nog een EPC-payload/bedrag meekrijgt:
+// dan géén QR, géén mededeling en géén IBAN tonen (FE-02).
+const CANCELLED_STATUSES = ['geannuleerd', 'cancelled', 'canceled'];
+const CONCEPT_STATUSES = ['concept', 'draft'];
+
+// IBAN alleen tonen als hij echt klopt (mod-97): nooit een
+// verzonnen of verminkt rekeningnummer als betaalfallback tonen.
+function validIban(raw) {
+  const iban = String(raw || '').replace(/\s+/g, '').toUpperCase();
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(iban)) return '';
+  const rearranged = iban.slice(4) + iban.slice(0, 4);
+  let rest = 0;
+  for (const ch of rearranged) {
+    const digits = ch >= 'A' && ch <= 'Z' ? String(ch.charCodeAt(0) - 55) : ch;
+    for (const d of digits) rest = (rest * 10 + Number(d)) % 97;
+  }
+  return rest === 1 ? iban : '';
+}
+function formatIban(iban) {
+  return iban.replace(/(.{4})/g, '$1 ').trim();
+}
+
+// EPC (BCD/002/1/SCT/BIC/begunstigde/IBAN/bedrag/…): begunstigde en
+// IBAN eruit halen als handmatige-overschrijving-fallback naast de QR.
+function parseEpc(payload) {
+  const lines = String(payload || '').split(/\r?\n/);
+  if (lines[0] !== 'BCD' || lines.length < 7) return {};
+  return { beneficiary: (lines[5] || '').trim(), iban: validIban(lines[6]) };
+}
+
+function bindCopy(btnId, text, msgId, sourceId) {
+  document.getElementById(btnId)?.addEventListener('click', async () => {
+    const msgEl = document.getElementById(msgId);
+    try {
+      await navigator.clipboard.writeText(text);
+      if (msgEl) msgEl.innerHTML = `<div class="gp-ok" role="status">${esc(t('common.copied'))}</div>`;
+    } catch (_) {
+      // Clipboard geblokkeerd: selecteer de tekst zodat kopiëren handmatig kan.
+      const node = document.getElementById(sourceId);
+      if (node) {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+    }
+  });
+}
+
 async function render() {
   const el = document.getElementById('pay-content');
   if (!el) return;
@@ -105,61 +158,67 @@ async function render() {
   }
 
   const d = _data;
-  const paid = PAID_STATUSES.includes(String(d.status || '').toLowerCase());
+  const status = String(d.status || '').toLowerCase();
+  const paid = PAID_STATUSES.includes(status);
+  const cancelled = CANCELLED_STATUSES.includes(status);
+  const concept = CONCEPT_STATUSES.includes(status);
+  const notPayable = cancelled || concept;
   const structured = d.structured_communication || d.structured_reference || d.ogm || '';
+  // Betaalgegevens alleen voor betaalbare facturen: API-veld wint,
+  // anders uit de EPC-payload; geen geldige IBAN = geen fallback-IBAN.
+  const epc = notPayable || paid ? {} : parseEpc(d.epc_payload);
+  const iban = notPayable || paid ? ''
+    : validIban(d.iban || d.creditor_iban || d.beneficiary_iban || epc.iban);
+  const beneficiary = iban
+    ? String(d.beneficiary_name || d.beneficiary || d.account_holder
+        || epc.beneficiary || d.company_name || '').trim()
+    : '';
+  const showManual = !paid && !notPayable && !!(iban || structured);
   el.innerHTML = `
     ${d.company_name ? `<div class="gp-public-company">${esc(d.company_name)}</div>` : ''}
     <div class="gp-kv">
       <div><div class="lbl">${esc(t('payment.invoice'))}</div>
         <div class="gp-public-strong">${esc(d.invoice_number || '—')}</div></div>
-      <div><div class="lbl">${esc(t('payment.amountDue'))}</div>
-        <div class="gp-public-amount">${esc(fmtAmount(d.amount_due ?? d.amount ?? d.total, d.currency))}</div></div>
-      ${d.due_date ? `<div><div class="lbl">${esc(t('payment.dueDate'))}</div>
+      ${notPayable ? '' : `<div><div class="lbl">${esc(t('payment.amountDue'))}</div>
+        <div class="gp-public-amount">${esc(fmtAmount(d.amount_due ?? d.amount ?? d.total, d.currency))}</div></div>`}
+      ${d.due_date && !notPayable ? `<div><div class="lbl">${esc(t('payment.dueDate'))}</div>
         <div>${esc(fmtDate(d.due_date))}</div></div>` : ''}
       ${d.status ? `<div><div class="lbl">${esc(t('payment.status'))}</div>
         <div>${esc(statusLabel(d.status))}</div></div>` : ''}
     </div>
-    ${paid ? `<div class="gp-ok" role="status">${esc(t('payment.paid'))}</div>` : `
-      ${d.epc_payload ? `
-        <div class="gp-qr-wrap gp-qr-center">
-          <canvas id="pay-qr" class="gp-qr-canvas" width="220" height="220" role="img"
-            aria-label="${esc(t('payment.qrAlt'))}"></canvas>
+    ${paid ? `<div class="gp-ok" role="status">${esc(t('payment.paid'))}</div>` : ''}
+    ${cancelled ? `<div class="gp-err" role="alert">${esc(t('payment.notPayableCancelled'))}</div>` : ''}
+    ${concept ? `<div class="gp-warn" role="alert">${esc(t('payment.notPayableConcept'))}</div>` : ''}
+    ${!paid && !notPayable && d.epc_payload ? `
+      <div class="gp-qr-wrap gp-qr-center">
+        <canvas id="pay-qr" class="gp-qr-canvas" width="220" height="220" role="img"
+          aria-label="${esc(t('payment.qrAlt'))}"></canvas>
+      </div>
+      <p class="gp-public-intro gp-center">${esc(t('payment.scanQr'))}</p>` : ''}
+    ${showManual ? `
+      <div class="gp-section">
+        <div class="gp-section-title">${esc(t('payment.manualTransfer'))}</div>
+        <div class="gp-kv">
+          ${beneficiary ? `<div><div class="lbl">${esc(t('payment.beneficiary'))}</div>
+            <div class="gp-public-strong">${esc(beneficiary)}</div></div>` : ''}
+          ${iban ? `<div><div class="lbl">${esc(t('payment.iban'))}</div>
+            <div class="gp-mono gp-public-strong" id="pay-iban">${esc(formatIban(iban))}</div></div>` : ''}
+          ${structured ? `<div><div class="lbl">${esc(t('payment.structured'))}</div>
+            <div class="gp-mono gp-public-strong" id="pay-structured">${esc(structured)}</div></div>` : ''}
         </div>
-        <p class="gp-public-intro gp-center">${esc(t('payment.scanQr'))}</p>` : ''}
-      ${structured ? `
-        <div class="gp-section">
-          <div class="lbl">${esc(t('payment.structured'))}</div>
-          <div class="gp-mono gp-public-strong" id="pay-structured">${esc(structured)}</div>
-          <div class="gp-actions">
-            <button type="button" class="btn-g gp-touch" id="pay-copy">${esc(t('payment.copyStructured'))}</button>
-          </div>
-          <div id="pay-copy-msg" aria-live="polite"></div>
+        <div class="gp-actions">
+          ${iban ? `<button type="button" class="btn-g gp-touch" id="pay-copy-iban">${esc(t('payment.copyIban'))}</button>` : ''}
+          ${structured ? `<button type="button" class="btn-g gp-touch" id="pay-copy">${esc(t('payment.copyStructured'))}</button>` : ''}
         </div>
-        <p class="gp-plate-hint">${esc(t('payment.orTransfer'))}</p>` : ''}
-    `}`;
+        <div id="pay-copy-msg" aria-live="polite"></div>
+      </div>` : ''}`;
 
-  if (!paid && d.epc_payload) {
+  if (!paid && !notPayable && d.epc_payload) {
     const ok = await renderQr(document.getElementById('pay-qr'), d.epc_payload);
     if (!ok) document.getElementById('pay-qr')?.classList.add('hidden');
   }
-  const copyBtn = document.getElementById('pay-copy');
-  copyBtn?.addEventListener('click', async () => {
-    const msgEl = document.getElementById('pay-copy-msg');
-    try {
-      await navigator.clipboard.writeText(structured);
-      if (msgEl) msgEl.innerHTML = `<div class="gp-ok" role="status">${esc(t('common.copied'))}</div>`;
-    } catch (_) {
-      // Clipboard geblokkeerd: selecteer de tekst zodat kopiëren handmatig kan.
-      const node = document.getElementById('pay-structured');
-      if (node) {
-        const range = document.createRange();
-        range.selectNodeContents(node);
-        const sel = window.getSelection();
-        sel.removeAllRanges();
-        sel.addRange(range);
-      }
-    }
-  });
+  if (iban) bindCopy('pay-copy-iban', iban, 'pay-copy-msg', 'pay-iban');
+  if (structured && showManual) bindCopy('pay-copy', structured, 'pay-copy-msg', 'pay-structured');
 }
 
 async function load() {

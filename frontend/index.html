@@ -20,6 +20,7 @@
       <div class="u311" data-i18n="login.title">Aanmelden bij beheerderspaneel</div>
     </div>
     <div id="login-err" class="login-err" role="alert"></div>
+    <div id="login-ok" class="gp-ok hidden" role="status"></div>
     <div id="login-form-wrap">
     <form data-action-submit="doLogin" data-prevent="1" autocomplete="on" novalidate>
     <div class="u39">
@@ -47,6 +48,29 @@
       <div class="gp-twofactor-expires" id="login-2fa-expires" aria-live="polite"></div>
       <div class="gp-login-links">
         <button type="button" class="btn-g" data-action-click="cancelTwoFactor" data-i18n="common.back">Terug</button>
+      </div>
+    </div>
+    <div id="login-pwdchange-wrap" class="hidden">
+      <div class="sec u21" data-i18n="login.passwordChangeTitle">Wijzig je wachtwoord</div>
+      <p class="gp-twofactor-intro" data-i18n="login.passwordChangeIntro">Je moet eerst een nieuw wachtwoord instellen voordat je verder kunt.</p>
+      <form data-action-submit="doChangePassword" data-prevent="1" autocomplete="off" novalidate>
+        <div class="u39">
+          <label class="lbl" for="pwdchange-current" data-i18n="login.passwordChangeCurrent">Huidig wachtwoord</label>
+          <input id="pwdchange-current" class="inp" type="password" required autocomplete="current-password">
+        </div>
+        <div class="u39">
+          <label class="lbl" for="pwdchange-new" data-i18n="login.passwordChangeNew">Nieuw wachtwoord</label>
+          <input id="pwdchange-new" class="inp" type="password" required autocomplete="new-password" aria-describedby="pwdchange-rules">
+        </div>
+        <div class="u358">
+          <label class="lbl" for="pwdchange-confirm" data-i18n="login.passwordChangeConfirm">Herhaal nieuw wachtwoord</label>
+          <input id="pwdchange-confirm" class="inp" type="password" required autocomplete="new-password">
+        </div>
+        <p class="gp-plate-hint" id="pwdchange-rules" data-i18n="login.passwordChangeRules">Minstens 8 tekens, met minstens 1 hoofdletter en 1 cijfer. Het nieuwe wachtwoord moet verschillen van het huidige.</p>
+        <button type="submit" id="pwdchange-btn" class="btn-p u425" data-i18n="login.passwordChangeSubmit">Wachtwoord wijzigen</button>
+      </form>
+      <div class="gp-login-links">
+        <button type="button" class="btn-g" data-action-click="cancelPasswordChange" data-i18n="nav.logout">Uitloggen</button>
       </div>
     </div>
     <div class="gp-login-links">
@@ -149,9 +173,12 @@
         <option value="en">EN</option>
       </select>
     </label>
+    <button type="button" class="btn-g gp-topbar-logout" id="topbar-logout"
+      data-action-click="doLogout" data-i18n="nav.logout">Uitloggen</button>
     <div class="u2" id="topbar-date">—</div>
   </header>
   <div id="gp-demo-banner" class="gp-demo-banner hidden" role="status"></div>
+  <div id="gp-pwdchange-banner" class="gp-pwdchange-banner hidden" role="status"></div>
   <!-- Content -->
   <main class="u270" id="content">
 

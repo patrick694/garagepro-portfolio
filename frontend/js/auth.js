@@ -42,13 +42,146 @@ function noteActivity() {
 export function checkAuth() {
   if (!token) {
     document.getElementById('login-overlay').classList.remove('hidden');
-  } else {
-    document.getElementById('login-overlay').classList.add('hidden');
-    armIdleLock();
+    return;
+  }
+  document.getElementById('login-overlay').classList.add('hidden');
+  armIdleLock();
+  // Herladen met een restricted must-change-token: auth/me is dan
+  // een van de twee toegestane endpoints en zegt
+  // password_change_required. Alleen bij expliciet true blokkeren;
+  // elke andere uitkomst (ook een fout) volgt het bestaande pad,
+  // zodat dev/demo en gewone sessies nooit extra geblokkeerd raken.
+  (async () => {
+    let me = null;
+    try {
+      const r = await fetch(buildApiUrl('auth/me'), {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout
+          ? AbortSignal.timeout(10_000) : undefined,
+      });
+      const j = await r.json().catch(() => null);
+      if (r.ok && j?.success) me = j.data ?? j;
+    } catch (_) { /* tolerant: bestaand pad hieronder */ }
+    if (me?.password_change_required === true) {
+      showPasswordChange();
+      return;
+    }
+    if (me?.must_change_password === true) showPasswordChangeAdvised(true);
     // initApp is called from app.js after all modules are loaded
     import('./app.js').then(m => m.initApp());
+  })();
+}
+
+// ── Verplicht wachtwoord wijzigen (must-change) ──────────────────
+// Backend-contract: login/me geven must_change_password (vlag) en
+// password_change_required (alleen true in echte productie, met
+// restricted token zonder refresh). Alleen dat laatste blokkeert;
+// in dev/demo is de vlag informatief (banner, niet blokkeren).
+export function showPasswordChange() {
+  cancelTwoFactor();
+  document.getElementById('login-form-wrap')?.classList.add('hidden');
+  document.getElementById('login-pwdchange-wrap')?.classList.remove('hidden');
+  document.getElementById('login-overlay')?.classList.remove('hidden');
+  const err = document.getElementById('login-err');
+  if (err) err.style.display = 'none';
+  document.getElementById('login-ok')?.classList.add('hidden');
+  document.getElementById('pwdchange-current')?.focus();
+}
+
+function hidePasswordChange() {
+  document.getElementById('login-pwdchange-wrap')?.classList.add('hidden');
+  document.getElementById('login-form-wrap')?.classList.remove('hidden');
+  ['pwdchange-current', 'pwdchange-new', 'pwdchange-confirm'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+}
+
+export function showPasswordChangeAdvised(on) {
+  const banner = document.getElementById('gp-pwdchange-banner');
+  if (!banner) return;
+  banner.textContent = on ? t('login.passwordChangeAdvised') : '';
+  banner.classList.toggle('hidden', !on);
+}
+
+export function cancelPasswordChange() {
+  hidePasswordChange();
+  doLogout();
+}
+
+export async function doChangePassword() {
+  const btn = document.getElementById('pwdchange-btn');
+  const err = document.getElementById('login-err');
+  const current = document.getElementById('pwdchange-current').value;
+  const next = document.getElementById('pwdchange-new').value;
+  const confirmNew = document.getElementById('pwdchange-confirm').value;
+  const fail = msg => {
+    err.textContent = msg;
+    err.style.display = 'block';
+  };
+  err.style.display = 'none';
+  if (!current || !next || !confirmNew) return fail(t('login.passwordChangeFillAll'));
+  if (next !== confirmNew) return fail(t('login.passwordChangeMismatch'));
+  if (next === current) return fail(t('login.passwordChangeSame'));
+  // Zelfde eisen als de backend, zodat de gebruiker niet pas na een
+  // 422 hoort wat er mis is.
+  if (next.length < 8 || !/[A-Z]/.test(next) || !/[0-9]/.test(next)) {
+    return fail(t('login.passwordChangeWeak'));
+  }
+  if (btn.disabled) return;
+  btn.textContent = t('login.passwordChangeSubmitting');
+  btn.disabled = true;
+  try {
+    const r = await fetch(buildApiUrl('auth/change-password'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ current_password: current, new_password: next }),
+      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout
+        ? AbortSignal.timeout(30_000) : undefined,
+    });
+    const j = await r.json().catch(() => null);
+    if (r.ok && j?.success) {
+      // Backend bumpt token_version + trekt refresh-tokens in:
+      // opnieuw inloggen met het nieuwe wachtwoord is verplicht.
+      hidePasswordChange();
+      doLogout();
+      const ok = document.getElementById('login-ok');
+      if (ok) {
+        ok.textContent = t('login.passwordChanged');
+        ok.classList.remove('hidden');
+      }
+      document.getElementById('login-pass')?.focus();
+    } else if (r.status === 401) {
+      fail(t('login.passwordChangeCurrentWrong'));
+      document.getElementById('pwdchange-current')?.focus();
+    } else if (r.status === 429) {
+      fail(t('login.passwordChangeRateLimited'));
+    } else {
+      fail(apiErrorMessage(j, t('login.serverError')));
+    }
+  } catch (e) {
+    fail(e?.name === 'TimeoutError' || e?.name === 'AbortError'
+      ? t('login.serverError') : t('common.networkError'));
+  } finally {
+    btn.textContent = t('login.passwordChangeSubmit');
+    btn.disabled = false;
   }
 }
+
+// 403 PASSWORD_CHANGE_REQUIRED ergens in de app (api.js-event):
+// restricted sessie -> verplicht scherm, geen leeg dashboard.
+window.addEventListener('gp:password-change-required', () => {
+  if (token) showPasswordChange();
+});
+window.addEventListener('gp:lang-change', () => {
+  const banner = document.getElementById('gp-pwdchange-banner');
+  if (banner && !banner.classList.contains('hidden')) {
+    banner.textContent = t('login.passwordChangeAdvised');
+  }
+});
 
 /**
  * Neem verse tokens over uit een response die de oude sessie dood
@@ -73,11 +206,25 @@ function finishLogin(data) {
   if (data.refresh_token) {
     setRefreshToken(data.refresh_token);
     localStorage.setItem('refresh_token', data.refresh_token);
+  } else {
+    // Restricted must-change-login geeft bewust geen refresh-token.
+    setRefreshToken(null);
+    localStorage.removeItem('refresh_token');
   }
   document.getElementById('login-pass').value = '';
   cancelTwoFactor();
-  document.getElementById('login-overlay').classList.add('hidden');
+  document.getElementById('login-ok')?.classList.add('hidden');
   armIdleLock();
+  if (data.password_change_required === true) {
+    // Alleen echte productie: eerst wachtwoord wijzigen, geen app.
+    showPasswordChange();
+    return;
+  }
+  hidePasswordChange();
+  // Dev/demo: must_change_password is informatief, niet blokkerend.
+  showPasswordChangeAdvised(
+    data.must_change_password === true || data.user?.must_change_password === true);
+  document.getElementById('login-overlay').classList.add('hidden');
   import('./app.js').then(m => m.initApp());
 }
 
@@ -401,6 +548,9 @@ function clearLocalSession() {
   const keuring = document.getElementById('keuring-alert');
   if (keuring) keuring.style.display = 'none';
   cancelTwoFactor();
+  hidePasswordChange();
+  showPasswordChangeAdvised(false);
+  document.getElementById('login-ok')?.classList.add('hidden');
   document.getElementById('login-overlay')?.classList.remove('hidden');
   document.getElementById('login-user')?.focus();
 }
@@ -426,6 +576,8 @@ export function doLogout() {
 
 // ── Register globals ──
 window.doLogin = doLogin;
+window.doChangePassword = doChangePassword;
+window.cancelPasswordChange = cancelPasswordChange;
 window.doLoginTwoFactor = doLoginTwoFactor;
 window.cancelTwoFactor = cancelTwoFactor;
 window.doLogout = doLogout;

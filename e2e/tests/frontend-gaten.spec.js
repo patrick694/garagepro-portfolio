@@ -252,7 +252,13 @@ test('factuur: betaalmiddel + betaaldatum mee, alleen geldige overgangen', async
   await expect(fd.getByRole('button', { name: 'Open', exact: true })).toHaveCount(0);
   await fd.locator('#fd-pay-type').selectOption('cash');
   await fd.locator('#fd-paid-date').fill('2099-01-20');
+  // Eindstatus betaald vraagt eerst bevestiging met bedrag/betaalmiddel.
+  const confirmMsgs = [];
+  page.on('dialog', async d => { confirmMsgs.push(d.message()); await d.accept(); });
   await fd.getByRole('button', { name: /Betaald/ }).first().click();
+  await expect.poll(() => confirmMsgs.length).toBe(1);
+  expect(confirmMsgs[0]).toContain('121');
+  expect(confirmMsgs[0]).toContain('Cash');
   await expect.poll(() => state.invoicePut).toEqual({
     path: 'invoices/31',
     body: { payment_status: 'betaald', payment_type: 'cash', paid_date: '2099-01-20' },

@@ -158,7 +158,9 @@ export async function openFactuurDetail(id) {
       .map(x => `<button data-action-click="updateFactuurStatus" data-args-click='[${Number(f.id)||0},${esc(JSON.stringify(x.s))}]' class="${x.clsOff}">${x.label}</button>`).join('');
     // Betaalmiddel + betaaldatum gaan mee bij (deels) betaald zetten:
     // payment_type belandt ook als payment_method in het kasboek.
-    // Een deelbedrag kent de backend niet, dus dat vragen we niet.
+    // Een deelbedrag kent de backend niet (geen veld in de PUT), dus
+    // dat vragen we niet — maar we waarschuwen er eerlijk voor in de
+    // UI in plaats van te suggereren dat het bedrag wordt bijgehouden.
     const payTypes = [
       ['overschrijving', t('inv.payTransfer')], ['bank', t('inv.payBank')],
       ['cash', t('inv.payCash')], ['kaart', t('inv.payCard')],
@@ -170,6 +172,8 @@ export async function openFactuurDetail(id) {
             `<option value="${esc(v)}"${(f.payment_type || 'overschrijving') === v ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select></div>
         <div class="gp-pay-field"><div class="u36">${esc(t('inv.paymentDate'))}</div>
           <input id="fd-paid-date" class="inp u4" type="date" value="${esc(f.paid_date || todayISO())}"></div>
+        ${allowedNext.includes('deels_betaald')
+          ? `<div class="gp-warn" id="fd-partial-warning" role="note">${esc(t('inv.partialNoAmountWarning'))}</div>` : ''}
       </div>` : '';
 
     fdEl.innerHTML = `
@@ -224,8 +228,6 @@ export async function openFactuurDetail(id) {
 }
 
 export async function updateFactuurStatus(id, status) {
-  const btns = document.querySelectorAll('#fd-content button');
-  btns.forEach(b => { b.disabled = true; });
   const body = { payment_status: status };
   if (status === 'betaald' || status === 'deels_betaald') {
     const payType = document.getElementById('fd-pay-type')?.value;
@@ -235,6 +237,28 @@ export async function updateFactuurStatus(id, status) {
     const paidDate = document.getElementById('fd-paid-date')?.value;
     if (paidDate) body.paid_date = paidDate;
   }
+  // Eindstatussen (betaald/geannuleerd) en deelbetaling eerst
+  // bevestigen met bedrag + betaalmiddel-samenvatting. Annuleren
+  // van de confirm = géén request en knoppen blijven actief.
+  if (['betaald', 'geannuleerd', 'deels_betaald'].includes(status)) {
+    const inv = allFacturen.find(x => x.id == id) || {};
+    const methodLabels = {
+      overschrijving: t('inv.payTransfer'), bank: t('inv.payBank'),
+      cash: t('inv.payCash'), kaart: t('inv.payCard'),
+    };
+    const vars = {
+      invoice: inv.invoice_number || `#${id}`,
+      amount: fmtEur(inv.total_amount || inv.total),
+      method: methodLabels[body.payment_type] || body.payment_type || '—',
+      date: body.paid_date ? fmtDate(body.paid_date) : '—',
+    };
+    const key = status === 'betaald' ? 'inv.confirmPaid'
+      : status === 'geannuleerd' ? 'inv.confirmCancelled'
+      : 'inv.confirmPartlyPaid';
+    if (!confirm(t(key, vars))) return;
+  }
+  const btns = document.querySelectorAll('#fd-content button');
+  btns.forEach(b => { b.disabled = true; });
   try {
     const r = await apiFetchRaw(`${API}/invoices/${id}`, {
       method: 'PUT',
