@@ -24,7 +24,7 @@ haar onderwerp en wordt hier niet gedupliceerd:
 | [UI_UX_AUDIT.md](UI_UX_AUDIT.md) | Frontend, mobiel, i18n, toegankelijkheid |
 | [TEST_RESULTS.md](TEST_RESULTS.md) | Testbewijs incl. wegwerp-restore-test |
 | [COMMERCIAL_READINESS.md](COMMERCIAL_READINESS.md) | Eindoordeel en voorwaarden |
-| [REMEDIATION_TRACKER.md](REMEDIATION_TRACKER.md) | Alle bevindingen GP-001…GP-079 met status |
+| [REMEDIATION_TRACKER.md](REMEDIATION_TRACKER.md) | Alle bevindingen GP-001…GP-100 met status |
 | [CHANGELOG_AUDIT.md](CHANGELOG_AUDIT.md) | Wat er tijdens deze audit is gewijzigd |
 
 ## Werkwijze en statussen
@@ -87,3 +87,16 @@ geverifieerd in smalle scope, maar DR bij serververlies met secrets
 [BELGIAN_COMPLIANCE_AUDIT.md](BELGIAN_COMPLIANCE_AUDIT.md),
 [TEST_RESULTS.md](TEST_RESULTS.md),
 [COMMERCIAL_READINESS.md](COMMERCIAL_READINESS.md).
+
+## Vervolgprompt C (fase 5 + 6, 2026-12-19)
+
+UX-scenario en testdekking verdiept; tracker loopt nu tot GP-100,
+eindoordeel ongewijzigd. Bekende-klant-route = 22 handelingen,
+nieuwe klant ±46 praktisch; pilot-relevante UX-blokkers
+GP-080…GP-083 (correctie onmogelijk, intake-doodlopende weg, geen
+dossier-afsluiting, factureren vanuit elke status). Tests exact:
+494 PHPUnit lokaal groen, CI 8/8 op HEAD; dekkingsgaten
+GP-093…GP-100 (geen MariaDB-API-integratie in CI, externe
+timeout-paden en rollback-gedrag ongetest, restore-test niet in
+CI). Detail: [UI_UX_AUDIT.md](UI_UX_AUDIT.md),
+[TEST_RESULTS.md](TEST_RESULTS.md).

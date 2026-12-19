@@ -88,6 +88,28 @@ themadocument; VERIFIED = aangetoond met test of live bewijs.
 | GP-078 | 2026-12-19 | Geen pre-restore snapshot/volledigheidscheck; version/row_counts genegeerd, onbekende tabellen overgeslagen met succes, deelbackup-replace slaagt | JSON-restore | P2 | OPEN | Snapshot + volledigheidscheck vóór replace |
 | GP-079 | 2026-12-19 | Retentie 30d zonder maand/jaar; cleanup verwijdert laatste goede backup als backups 30d falen; wringt met 10-jaar plicht ⚖ | backup-retentie | P2 | OPEN | Maand/jaar-archief, laatste-goede beschermen |
 
+| GP-080 | 2026-12-19 | Correctie onmogelijk in UI: werkregel/WO-kop/voertuig niet bewerkbaar, betaling niet terug te draaien | werkorders/facturatie UI | P1 | OPEN | Edit/delete met guards + betaalcorrectie met audit |
+| GP-081 | 2026-12-19 | Intake-doodlopende weg nieuwe klant, plaat verloren, geen vervolgactie na opslaan/factureren | intake, klanten/voertuigen UI | P1 | OPEN | Inline klant + plaat-behoud + vervolgacties (verdiept GP-029) |
+| GP-082 | 2026-12-19 | Geen dossier-afsluiting: geen AFGELEVERD, geen checklist, km-uit alleen via Car-Pass | werkorders UI | P1 | OPEN | Afleverstatus + afsluitchecklist |
+| GP-083 | 2026-12-19 | Factureren vanuit elke status (ook OPEN/GEANNULEERD), confirm zonder bedrag | werkorders UI/backend | P1 | OPEN | Statusguard + confirm met bedrag/status |
+| GP-084 | 2026-12-19 | Onderdeel alleen bestaand voorraadartikel exact, geen vrije regel/korting/12%, €0 stil ok | werkregel UI | P2 | OPEN | Vrije regel, inline artikel, korting, 12%, labels |
+| GP-085 | 2026-12-19 | Datakwaliteit te laat: geen duplicaatcheck, btw/VIN/plaat pas later blokkerend | klanten/voertuigen UI | P2 | OPEN | Duplicaatcheck + vroege waarschuwingen + plaatvalidatie |
+| GP-086 | 2026-12-19 | Werkverlies: modal sluiten/idle-lock zonder dirty-check, geen concept, scroll kwijt | frontend | P2 | OPEN | Dirty-confirm, conceptbewaring, scroll behouden |
+| GP-087 | 2026-12-19 | Mobiel/tablet: klanten-grid geen override, kleine touch-targets, tabellen/kanban horizontaal | CSS | P2 | OPEN | Mobiele layout + ≥44px targets (aanvulling GP-032) |
+| GP-088 | 2026-12-19 | Schaal: 16× fetchAll + alles renderen, select-cap 500 zonder zoek, onbegrensde lijsten | frontend data | P2 | OPEN | Lazy modules, zoekbare selects (aanvulling GP-033) |
+| GP-089 | 2026-12-19 | Primaire actie begraven: Peppol/UBL-jargon ±17 knoppen vóór betaling registreren | factuurdetail UI | P2 | OPEN | Balie-acties bovenaan, secties inklapbaar |
+| GP-090 | 2026-12-19 | Geen onboarding/setup-checklist/help bij 20 modules | frontend | P2 | OPEN | Setup-checklist + help (GP-025) |
+| GP-091 | 2026-12-19 | Terminologie inconsistent: werkorder/werkbon, kenteken/nummerplaat, statuslabels | frontend/docs | P3 | OPEN | Eén begrippenlijst |
+| GP-092 | 2026-12-19 | Validatiepresentatie: *-markering inconsistent, fouten zonder veldkoppeling, native alerts | frontend formulieren | P3 | OPEN | Veldniveau-fouten met focus |
+| GP-093 | 2026-12-19 | Geen API-integratietests tegen MariaDB in CI | tests/CI | P2 | OPEN | Wegwerp-MariaDB-job, API-tests per rol + foutinjectie |
+| GP-094 | 2026-12-19 | Externe API timeout/foutpaden ongetest (Peppol/CarPass/Sepay/Gmail) | tests/integraties | P2 | OPEN | Trage/falende fakes (aanvulling GP-007/008/009) |
+| GP-095 | 2026-12-19 | Rollback/atomiciteit alleen string-assertie, geen foutinjectie | tests | P2 | OPEN | Gedragstest halverwege transactie |
+| GP-096 | 2026-12-19 | Dubbele-submit backend onbewaakt buiten booking/UBL/CODA, geen idempotency-key | API/tests | P2 | OPEN | Idempotency + parallelle duplicate-test |
+| GP-097 | 2026-12-19 | Backup-restore-test (34 checks) niet in CI | CI/backup | P2 | OPEN | Als CI-job opnemen |
+| GP-098 | 2026-12-19 | Verweesde shell-tests 6 scripts/1.412 regels draaien nergens | tests/ | P3 | OPEN | Verwijderen of in CI hangen |
+| GP-099 | 2026-12-19 | Lokale tooling wijkt af van CI: gp-php-test mist composer/intl/apcu, PHPStan OOM 128M | tooling | P3 | OPEN | Commando documenteren / memoryLimit |
+| GP-100 | 2026-12-19 | Testoutput-ruis: RateLimiter DB-fout tegen SQLite, conditionele e2e-skip | tests | P3 | OPEN | Ruis weg, seed-plaat deterministisch |
+
 ## Telling
 
 - VERIFIED: 15 (GP-001…GP-005, GP-019…GP-024, GP-034, GP-036,
@@ -96,9 +118,10 @@ themadocument; VERIFIED = aangetoond met test of live bewijs.
 - OPEN P0: geen (GP-001 VERIFIED op 2026-12-19, `d729af4`)
 - OPEN P1: GP-006, GP-009…GP-013, GP-018 (bevestigd fase 3),
   GP-037…GP-041 (database fase 2), GP-066…GP-069 (België fase 4),
-  GP-076 (backup fase 7)
+  GP-076 (backup fase 7), GP-080…GP-083 (UX fase 5)
 - OPEN P2/P3: de rest, incl. GP-042…GP-052, GP-055…GP-065,
-  GP-070…GP-075 (België fase 4) en GP-077…GP-079 (backup fase 7);
+  GP-070…GP-075 (België fase 4), GP-077…GP-079 (backup fase 7),
+  GP-084…GP-092 (UX fase 5) en GP-093…GP-100 (tests fase 6);
   GP-014/GP-015 (fase 3), GP-016/GP-017 (fase 2) bevestigd OPEN;
   fase 4 bevestigde ook GP-006/GP-048, GP-011, GP-017, GP-037…GP-040,
   GP-049, GP-052, GP-055, GP-058, GP-059, GP-061 OPEN en

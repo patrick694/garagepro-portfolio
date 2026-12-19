@@ -3,6 +3,22 @@
 Wijzigingen die tijdens deze audit zijn doorgevoerd, nieuwste eerst.
 Reguliere releases staan in [../CHANGELOG.md](../CHANGELOG.md).
 
+## Vervolgprompt C (fase 5 + 6) — UI/UX en testdekking
+
+- Alleen documentatie, geen code-fixes/redesign: fase 5
+  (garagehouder-scenario met handelingentelling, GP-080…GP-092) in
+  UI_UX_AUDIT.md en fase 6 (testinventaris + dekkingsgaten,
+  GP-093…GP-100) in TEST_RESULTS.md; tracker tot GP-100.
+- Geen nieuwe P0. Nieuwe P1: GP-080…GP-083 (correctie onmogelijk,
+  intake-doodlopende weg nieuwe klant, geen dossier-afsluiting,
+  factureren vanuit elke status).
+- Bewijs: PHPUnit 494 tests/3.365 assertions lokaal exit 0,
+  PHPStan OK met --memory-limit=1G (OOM op 128M = GP-099), PHPCS
+  schoon, composer audit geen advisories, gitleaks 238 commits geen
+  leaks; Playwright/simulatie/docker-boot/Trivy/npm-audit via
+  CI-run 50440055394 op HEAD (8/8), lokaal bewust niet gedraaid om
+  dev/demo niet te muteren.
+
 ## Vervolgprompt B (fase 4 + 7) — België en backup/restore
 
 - Alleen documentatie, geen code-fixes: fase 4 (België,
