@@ -7,3 +7,6 @@ tests/security_negative_smoke.sh:curl-auth-header:85
 0b1d0ed2bc3eac68d9653f7815cae90c34e18b11:.env.example:generic-api-key:40
 3641bb8b50086a18c68e54c02a426cdde2f70a42:src/Middleware/CustomerPortalMiddleware.php:generic-api-key:59
 5e0518e8d8b136cecc6312bb3e1e9578c8985650:e2e/tests/frontend-p1.spec.js:generic-api-key:226
+c5412cbed14e01128770d17f2537d68eea6f33c6:tests/Unit/Validators/UserValidatorTest.php:generic-api-key:23
+c5412cbed14e01128770d17f2537d68eea6f33c6:tests/Unit/Validators/UserValidatorTest.php:generic-api-key:115
+c5412cbed14e01128770d17f2537d68eea6f33c6:tests/Unit/Gp065LoginThrottlePasswordTest.php:generic-api-key:127

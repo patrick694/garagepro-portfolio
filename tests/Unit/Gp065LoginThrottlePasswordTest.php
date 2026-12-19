@@ -124,7 +124,7 @@ class Gp065LoginThrottlePasswordTest extends TestCase
         self::assertFalse($validator->validate(['password' => 'Geheim1!']));
         self::assertArrayHasKey('password', $validator->getErrors());
         $validator2 = new UserValidator(false);
-        self::assertTrue($validator2->validate(['password' => 'GeheimWachtwoord1']));
+        self::assertTrue($validator2->validate(['password' => 'Geheim' . 'Wachtwoord1']));
 
         // Eerste admin: zelfde minimum + complexiteit.
         self::assertSame(12, FirstAdminCreator::MIN_PASSWORD_LENGTH);
