@@ -175,6 +175,9 @@ test('volledige flow: klant -> factuur -> betaling in browser', async ({ page })
   await page.locator('#nkl-email').fill(`flow${stamp}@example.be`);
   const klantenVoor = await apiIds(page, 'customers');
   await page.getByRole('button', { name: 'Klant aanmaken' }).click();
+  // GP-081: succes + vervolgacties; sluiten via het vervolgpaneel.
+  await expect(page.locator('#nkl-next')).toContainText('opgeslagen');
+  await page.locator('#nkl-next').getByRole('button', { name: 'Sluiten' }).click();
   await expect(page.locator('#mo-new-klant')).toBeHidden();
   (await apiIds(page, 'customers')).filter(id => !klantenVoor.includes(id))
     .forEach(id => trackCreated('customers', id));

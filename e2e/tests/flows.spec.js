@@ -19,6 +19,9 @@ test('klant (bedrijf) aanmaken', async ({ page }) => {
   await page.locator('#nkl-email').fill(`e2e${stamp}@example.be`);
   const before = await apiIds(page, 'customers');
   await page.getByRole('button', { name: 'Klant aanmaken' }).click();
+  // GP-081: succes + vervolgacties; sluiten via het vervolgpaneel.
+  await expect(page.locator('#nkl-next')).toContainText('opgeslagen');
+  await page.locator('#nkl-next').getByRole('button', { name: 'Sluiten' }).click();
   await expect(page.locator('#mo-new-klant')).toBeHidden();
   await expect(page.locator('#klanten-list')).toContainText(klantNaam);
   (await apiIds(page, 'customers')).filter(id => !before.includes(id))
