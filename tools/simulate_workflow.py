@@ -503,8 +503,12 @@ def main() -> int:
         sim.ids["invoice_id"] = invoice_id
         sim.ids["invoice_number"] = invoice.get("invoice_number")
 
-        # SIM-markeer via notes zolang het een concept is.
-        api.data("PUT", f"/invoices/{invoice_id}", {"notes": f"{marker} simulatie factuur"})
+        # SIM-markeer via notes zolang het een concept is. De
+        # klantreferentie is verplicht voor Peppol (GP-066/R003);
+        # zonder referentie faalt peppol validate terecht.
+        api.data("PUT", f"/invoices/{invoice_id}",
+                 {"notes": f"{marker} simulatie factuur",
+                  "buyer_reference": f"SIM-{marker}"})
 
         status, data, payload, _ = api.data("GET", f"/invoices/{invoice_id}")
         inv = data or {}
@@ -582,7 +586,8 @@ def main() -> int:
                     and str(sim.ids["invoice_number"]) in ubl
                     and vat in ubl.replace(" ", "")
                     and f"{total:.2f}" in ubl
-                    and f"Chassisnummer (VIN): {vin}" in ubl,
+                    and f"Chassisnummer (VIN): {vin}" in ubl
+                    and "<cbc:BuyerReference>" in ubl,
                     f"HTTP {status} bytes={len(ubl)} vin_note={'Chassisnummer' in ubl}")
 
         status, data, payload, _ = api.data("POST", f"/peppol/queue/{invoice_id}", {})
