@@ -39,11 +39,15 @@ class GoogleCalendarService extends Service
         $this->client->setClientId($config->get('google.client_id', ''));
         $this->client->setClientSecret($config->get('google.client_secret', ''));
         $this->client->setApplicationName($config->get('google.application_name', 'GaragePro Werkplaatsplanning'));
-        $this->client->addScope(GoogleCalendar::CALENDAR);
+        // Minimale scopes: alleen events op de eigen agenda lezen/
+        // schrijven (geen volledige Calendar-scope met agenda-beheer)
+        // + mail versturen. Geen include-granted-scopes: eerder
+        // verleende bredere scopes worden niet stil meegenomen.
+        $this->client->addScope(GoogleCalendar::CALENDAR_EVENTS);
         $this->client->addScope(\Google\Service\Gmail::GMAIL_SEND);
         $this->client->setAccessType('offline');        // Gets refresh_token
         $this->client->setPrompt('consent');            // Force consent to get refresh_token
-        $this->client->setIncludeGrantedScopes(true);
+        $this->client->setIncludeGrantedScopes(false);
 
         // Redirect URI — the frontend page that handles the callback
         $this->redirectUri = $config->get('google.redirect_uri');
@@ -51,15 +55,39 @@ class GoogleCalendarService extends Service
     }
 
     /**
-     * Generate the OAuth2 authorization URL with HMAC-signed state
+     * Generate the OAuth2 authorization URL. De state-nonce wordt
+     * server-side opgeslagen (alleen de hash), gebonden aan de
+     * gebruiker én aan een browser-cookie (binder) die alleen de
+     * browser heeft die de koppeling startte. Zo kan een aanvaller
+     * geen eigen Google-account aan een slachtoffer-account koppelen
+     * (login-CSRF / account-linking CSRF): de callback eist dezelfde
+     * cookie en consumeert de nonce eenmalig.
      */
-    public function getAuthUrl(int $userId): string
+    public function getAuthUrl(int $userId, string $binder): string
     {
         \GaragePro\Config\DemoMode::assertNotDemo('Google-integratie');
-        // Build signed state to prevent CSRF attacks
+        $nonce = bin2hex(random_bytes(32));
+        // Verlopen/gebruikte states van deze gebruiker opruimen en
+        // eerdere open pogingen intrekken: alleen de nieuwste telt.
+        Database::execute(
+            'DELETE FROM google_oauth_states
+              WHERE user_id = ? AND (used_at IS NOT NULL OR expires_at <= NOW())',
+            [$userId]
+        );
+        Database::execute(
+            'UPDATE google_oauth_states SET used_at = NOW()
+              WHERE user_id = ? AND used_at IS NULL',
+            [$userId]
+        );
+        Database::execute(
+            'INSERT INTO google_oauth_states
+                (nonce_hash, binder_hash, user_id, expires_at)
+             VALUES (?, ?, ?, DATE_ADD(NOW(), INTERVAL 10 MINUTE))',
+            [hash('sha256', $nonce), hash('sha256', $binder), $userId]
+        );
         $stateData = (string) json_encode([
             'user_id' => $userId,
-            'nonce' => bin2hex(random_bytes(16)),
+            'nonce' => $nonce,
             'ts' => time(),
         ]);
         $jwtSecret = \GaragePro\Config\Config::getInstance()->get('jwt.secret');
@@ -71,38 +99,59 @@ class GoogleCalendarService extends Service
     }
 
     /**
-     * Verify and extract the signed OAuth state parameter
+     * Pure payload-controle (testbaar): user_id + nonce aanwezig en
+     * timestamp binnen [nu-600, nu+60]. Een toekomstige ts werd
+     * vroeger geaccepteerd (negatieve leeftijd <= 600).
+     *
+     * @param array<string, mixed> $decoded
      */
-    public function verifyState(string $state): ?int
+    public static function statePayloadValid(array $decoded, int $now): bool
+    {
+        if (empty($decoded['user_id']) || empty($decoded['nonce']) || !isset($decoded['ts'])) {
+            return false;
+        }
+        $age = $now - (int) $decoded['ts'];
+        return $age >= -60 && $age <= 600;
+    }
+
+    /**
+     * Verifieer én consumeer de state eenmalig: HMAC + payload +
+     * server-side nonce die nog ongebruikt en onverlopen is en aan
+     * dezelfde browser-binder hangt. De UPDATE is atomair, dus
+     * hergebruik (ook parallel) faalt altijd.
+     */
+    public function consumeState(string $state, string $binder): ?int
     {
         $parts = explode('.', $state, 2);
-        if (count($parts) !== 2) {
+        if (count($parts) !== 2 || $binder === '') {
             return null;
         }
-
         [$encodedData, $hmac] = $parts;
         $data = base64_decode($encodedData, true);
         if ($data === false) {
             return null;
         }
-
         $jwtSecret = \GaragePro\Config\Config::getInstance()->get('jwt.secret');
-        $expectedHmac = hash_hmac('sha256', $data, $jwtSecret);
-
-        if (!hash_equals($expectedHmac, $hmac)) {
-            return null; // Tampered state
+        if (!hash_equals(hash_hmac('sha256', $data, $jwtSecret), $hmac)) {
+            return null;
         }
-
         $decoded = json_decode($data, true);
-        if (!$decoded || empty($decoded['user_id'])) {
+        if (!is_array($decoded) || !self::statePayloadValid($decoded, time())) {
             return null;
         }
-
-        // State tokens are valid for max 10 minutes
-        if (isset($decoded['ts']) && (time() - $decoded['ts']) > 600) {
+        $claim = Database::execute(
+            'UPDATE google_oauth_states SET used_at = NOW()
+              WHERE nonce_hash = ? AND binder_hash = ? AND user_id = ?
+                AND used_at IS NULL AND expires_at > NOW()',
+            [
+                hash('sha256', (string) $decoded['nonce']),
+                hash('sha256', $binder),
+                (int) $decoded['user_id'],
+            ]
+        );
+        if ($claim->rowCount() === 0) {
             return null;
         }
-
         return (int) $decoded['user_id'];
     }
 

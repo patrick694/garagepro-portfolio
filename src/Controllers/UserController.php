@@ -227,7 +227,7 @@ class UserController extends Controller
             if (
                 $unknownError = $this->unknownFieldsError(
                     $data,
-                    ['name', 'email', 'password', 'role', 'is_active']
+                    ['name', 'email', 'password', 'current_password', 'role', 'is_active']
                 )
             ) {
                 return $unknownError;
@@ -241,7 +241,7 @@ class UserController extends Controller
 
             // Check of gebruiker bestaat
             $checkStmt = $db->prepare(
-                'SELECT id, email, role, is_active FROM users WHERE id = :id LIMIT 1'
+                'SELECT id, email, role, is_active, password_hash FROM users WHERE id = :id LIMIT 1'
             );
             $checkStmt->execute([':id' => $id]);
             $existingUser = $checkStmt->fetch(\PDO::FETCH_ASSOC);
@@ -271,6 +271,33 @@ class UserController extends Controller
                     return $this->error('De hoofdbeheerder kan niet gedeactiveerd worden', 'PROTECTED_USER', [], 403);
                 }
             }
+
+            // Eigen wachtwoord wijzigen vereist het huidige wachtwoord
+            // (re-auth): een gestolen access-token alleen is niet genoeg
+            // om het account definitief over te nemen.
+            $isSelf = (int) ($actor['user_id'] ?? 0) === $id;
+            if ($isSelf && isset($data['password']) && !empty($data['password'])) {
+                $current = is_string($data['current_password'] ?? null)
+                    ? $data['current_password'] : '';
+                if (
+                    $current === ''
+                    || !$this->auth->verifyPassword($current, (string) $existingUser['password_hash'])
+                ) {
+                    return $this->error(
+                        'Huidig wachtwoord is verplicht en moet kloppen',
+                        'REAUTH_REQUIRED',
+                        [],
+                        401
+                    );
+                }
+            }
+            // Wachtwoord/e-mail/rol/activatie: sessies intrekken +
+            // token_version verhogen zodat ook access-JWTs dood zijn.
+            $securityChanged = (isset($data['password']) && !empty($data['password']))
+                || (isset($data['email']) && trim((string) $data['email']) !== $existingUser['email'])
+                || (isset($data['role']) && $data['role'] !== $existingUser['role'])
+                || (isset($data['is_active'])
+                    && (bool) $data['is_active'] !== (bool) $existingUser['is_active']);
 
             // Bouw update query dynamisch
             $fields = [];
@@ -325,18 +352,17 @@ class UserController extends Controller
                 return $this->error('Geen velden om te wijzigen', 'VALIDATION_ERROR', [], 422);
             }
 
+            if ($securityChanged) {
+                $fields[] = 'token_version = token_version + 1';
+                if (isset($params[':password_hash'])) {
+                    $fields[] = 'password_changed_at = NOW()';
+                }
+            }
             $fields[] = 'updated_at = NOW()';
             $sql = 'UPDATE users SET ' . implode(', ', $fields) . ' WHERE id = :id';
             $stmt = $db->prepare($sql);
             $stmt->execute($params);
 
-            // Wachtwoord-, rol- of activatiewijziging: bestaande
-            // refresh tokens intrekken zodat oude sessies niet met
-            // de oude rechten blijven doorvernieuwen.
-            $securityChanged = isset($params[':password_hash'])
-                || (isset($data['role']) && $data['role'] !== $existingUser['role'])
-                || (isset($data['is_active'])
-                    && (bool) $data['is_active'] !== (bool) $existingUser['is_active']);
             if ($securityChanged) {
                 (new RefreshTokenService($db))->revokeAllForUser($id);
             }

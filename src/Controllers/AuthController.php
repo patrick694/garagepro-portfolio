@@ -63,7 +63,7 @@ class AuthController extends Controller
 
             // Zoek gebruiker in database
             $db = Database::getInstance();
-            $stmt = $db->prepare('SELECT id, email, password_hash, name, role, is_active FROM users WHERE email = :email LIMIT 1');
+            $stmt = $db->prepare('SELECT id, email, password_hash, name, role, is_active, token_version FROM users WHERE email = :email LIMIT 1');
             $stmt->execute([':email' => $email]);
             $user = $stmt->fetch(\PDO::FETCH_ASSOC);
 
@@ -130,6 +130,7 @@ class AuthController extends Controller
             'user_id' => (int) $user['id'],
             'email' => $user['email'],
             'role' => $user['role'],
+            'tv' => (int) ($user['token_version'] ?? 0),
         ]);
         $refresh = (new RefreshTokenService($db))->issue(
             (int) $user['id'],
@@ -241,6 +242,7 @@ class AuthController extends Controller
                 'user_id' => $userId,
                 'email' => $email,
                 'role' => $role,
+                'tv' => 0,
             ];
 
             $token = $this->auth->generateToken($payload);
@@ -310,7 +312,7 @@ class AuthController extends Controller
             }
 
             $user = Database::fetchOne(
-                'SELECT id, email, name, role, is_active FROM users WHERE id = ? LIMIT 1',
+                'SELECT id, email, name, role, is_active, token_version FROM users WHERE id = ? LIMIT 1',
                 [$result['user_id']]
             );
             if (!$user || !$user['is_active']) {
@@ -322,6 +324,7 @@ class AuthController extends Controller
                 'user_id' => (int) $user['id'],
                 'email' => $user['email'],
                 'role' => $user['role'],
+                'tv' => (int) ($user['token_version'] ?? 0),
             ]);
 
             return $this->success([

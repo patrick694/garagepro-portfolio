@@ -108,7 +108,7 @@ class Auth
 
         try {
             $user = Database::fetchOne(
-                'SELECT id, email, role, is_active FROM users WHERE id = ? LIMIT 1',
+                'SELECT id, email, role, is_active, token_version FROM users WHERE id = ? LIMIT 1',
                 [$userId]
             );
 
@@ -122,6 +122,7 @@ class Auth
                 'user_id' => (int) $user['id'],
                 'email' => $user['email'],
                 'role' => $user['role'],
+                'tv' => (int) ($user['token_version'] ?? 0),
             ];
 
             $config = Config::getInstance();

@@ -86,6 +86,7 @@ class CustomerPortalAuthController extends Controller
                 'portal_account_id' => (int)$account['id'],
                 'customer_id'       => (int)$account['customer_id'],
                 'email'             => $account['email'],
+                'tv'                => (int) ($account['token_version'] ?? 0),
             ];
 
             $token = $this->auth->generateToken($payload, 7200);
@@ -140,19 +141,31 @@ class CustomerPortalAuthController extends Controller
                 return $this->error('Te veel pogingen. Probeer later opnieuw.', 'RATE_LIMITED', [], 429);
             }
 
+            // Hash-only: de DB-waarde zelf is nooit een bruikbaar
+            // token (geen legacy plaintext-fallback meer).
+            $tokenHash = hash('sha256', $token);
             $account = Database::fetchOne(
-                'SELECT * FROM customer_portal_accounts WHERE invite_token IN (?, ?) AND invite_expires > NOW() LIMIT 1',
-                [hash('sha256', $token), $token]
+                'SELECT * FROM customer_portal_accounts WHERE invite_token = ? AND invite_expires > NOW() LIMIT 1',
+                [$tokenHash]
             );
 
             if (!$account) {
                 return $this->error('Ongeldige of verlopen uitnodiging', 'INVALID_TOKEN', [], 422);
             }
 
-            Database::execute(
-                'UPDATE customer_portal_accounts SET password_hash = ?, invite_token = NULL, invite_expires = NULL, is_active = 1 WHERE id = ?',
-                [$this->auth->hashPassword($password), $account['id']]
+            // Atomair consumeren: twee gelijktijdige activaties met
+            // hetzelfde token geven één succes, geen dubbele set.
+            $claim = Database::execute(
+                'UPDATE customer_portal_accounts
+                    SET password_hash = ?, invite_token = NULL, invite_expires = NULL,
+                        is_active = 1, token_version = token_version + 1,
+                        password_changed_at = NOW()
+                  WHERE id = ? AND invite_token = ? AND invite_expires > NOW()',
+                [$this->auth->hashPassword($password), $account['id'], $tokenHash]
             );
+            if ($claim->rowCount() === 0) {
+                return $this->error('Ongeldige of verlopen uitnodiging', 'INVALID_TOKEN', [], 422);
+            }
 
             $this->logPortalAction((int)$account['id'], (int)$account['customer_id'], 'account_activated');
 
@@ -277,19 +290,32 @@ class CustomerPortalAuthController extends Controller
                 return $this->error('Wachtwoord moet minimaal 8 tekens bevatten', 'VALIDATION_ERROR', [], 422);
             }
 
+            if (!\GaragePro\Utils\SecurityHelper::checkRateLimit("portal_reset:{$ip}", 10, 600)) {
+                return $this->error('Te veel pogingen. Probeer later opnieuw.', 'RATE_LIMITED', [], 429);
+            }
+
+            $tokenHash = hash('sha256', $token);
             $account = Database::fetchOne(
-                'SELECT * FROM customer_portal_accounts WHERE reset_token IN (?, ?) AND reset_expires > NOW() LIMIT 1',
-                [hash('sha256', $token), $token]
+                'SELECT * FROM customer_portal_accounts WHERE reset_token = ? AND reset_expires > NOW() LIMIT 1',
+                [$tokenHash]
             );
 
             if (!$account) {
                 return $this->error('Ongeldige of verlopen reset-link. Vraag een nieuwe aan.', 'INVALID_TOKEN', [], 422);
             }
 
-            Database::execute(
-                'UPDATE customer_portal_accounts SET password_hash = ?, reset_token = NULL, reset_expires = NULL WHERE id = ?',
-                [$this->auth->hashPassword($password), $account['id']]
+            // Atomair consumeren + token_version verhogen: bestaande
+            // portaal-JWTs overleven een reset niet.
+            $claim = Database::execute(
+                'UPDATE customer_portal_accounts
+                    SET password_hash = ?, reset_token = NULL, reset_expires = NULL,
+                        token_version = token_version + 1, password_changed_at = NOW()
+                  WHERE id = ? AND reset_token = ? AND reset_expires > NOW()',
+                [$this->auth->hashPassword($password), $account['id'], $tokenHash]
             );
+            if ($claim->rowCount() === 0) {
+                return $this->error('Ongeldige of verlopen reset-link. Vraag een nieuwe aan.', 'INVALID_TOKEN', [], 422);
+            }
 
             $this->logPortalAction((int)$account['id'], (int)$account['customer_id'], 'password_reset');
 

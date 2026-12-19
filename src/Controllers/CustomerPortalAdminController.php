@@ -66,7 +66,7 @@ class CustomerPortalAdminController extends Controller
 
             if ($existing) {
                 Database::execute(
-                    'UPDATE customer_portal_accounts SET email = ?, invite_token = ?, invite_expires = ?, is_active = 0 WHERE id = ?',
+                    'UPDATE customer_portal_accounts SET email = ?, invite_token = ?, invite_expires = ?, is_active = 0, reset_token = NULL, reset_expires = NULL, token_version = token_version + 1 WHERE id = ?',
                     [$email, hash('sha256', $inviteToken), $inviteExpires, $existing['id']]
                 );
             } else {

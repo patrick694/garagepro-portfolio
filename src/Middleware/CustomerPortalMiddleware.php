@@ -49,14 +49,19 @@ class CustomerPortalMiddleware
         // niet pas bij token-expiry. customer_id komt uit de DB,
         // niet uit het token.
         $account = \GaragePro\Core\Database::fetchOne(
-            'SELECT cpa.id, cpa.customer_id, cpa.email
+            'SELECT cpa.id, cpa.customer_id, cpa.email, cpa.token_version
                FROM customer_portal_accounts cpa
                JOIN customers c ON c.id = cpa.customer_id
               WHERE cpa.id = ? AND cpa.is_active = 1 AND c.is_active = 1
               LIMIT 1',
             [(int) ($payload['portal_account_id'] ?? 0)]
         );
-        if (!$account) {
+        // token_version: reset/wachtwoordwijziging maakt bestaande
+        // portaal-JWTs direct ongeldig.
+        if (
+            !$account
+            || (int) ($payload['tv'] ?? -1) !== (int) $account['token_version']
+        ) {
             $response = new Response();
             return $response->unauthorized('Ongeldige of verlopen sessie. Log opnieuw in.');
         }

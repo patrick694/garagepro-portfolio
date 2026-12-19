@@ -59,7 +59,7 @@ class BackupController extends Controller
         'google_calendar_tokens', 'refresh_tokens', 'token_blacklist',
         'rate_limits', 'jobs', 'failed_jobs', 'schema_migrations',
         'backup_log', 'user_two_factor', 'two_factor_recovery_codes',
-        'two_factor_challenges', 'peppol_smp_cache',
+        'two_factor_challenges', 'peppol_smp_cache', 'google_oauth_states',
     ];
 
     /** @var array<string, string[]> Geheime velden per tabel: maskeren bij export. */

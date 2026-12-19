@@ -135,7 +135,7 @@ src/
   Core/            Router, Database (PDO), Auth, Logger, MigrationRunner
   Events/ Jobs/    Domain events and background jobs
   Validators/      Input validation per resource
-database/          Schema + migrations (v3–v44 and counting), demo seed
+database/          Schema + migrations (v3–v45 and counting), demo seed
 docker/            Apache vhost; MariaDB 10.11 + PHP 8.4 in Compose
 tests/             PHPUnit unit tests + shell smoke/security tests
 docs/              Design docs, audits, diagrams, training material
@@ -148,7 +148,7 @@ docs/              Design docs, audits, diagrams, training material
   the time of writing; `grep -c "router->" routes/*.php` is the source
   of truth), documented in `API.md` and `openapi.yaml` (coverage is
   enforced by a test, so the spec cannot silently drift).
-- **Database:** 57 tables plus views after all migrations (v3–v44
+- **Database:** 58 tables plus views after all migrations (v3–v45
   and counting — see `database/migration_v*.sql`); foreign keys,
   indexes and data-integrity constraints are part of the migration chain.
 - **Security:** role-based access (admin, monteur, receptie, boekhouding),

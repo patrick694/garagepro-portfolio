@@ -136,6 +136,7 @@ class TwoFactorService
                 $insert->execute([$userId, TotpService::hashRecoveryCode($recoveryCode)]);
             }
             $this->audit($userId, $userId, 'two_factor_enabled', $ip);
+            $this->bumpTokenVersion($userId);
             $this->db->commit();
         } catch (\Throwable $e) {
             if ($this->db->inTransaction()) {
@@ -162,6 +163,7 @@ class TwoFactorService
         }
         $this->clear($userId);
         $this->audit($userId, $userId, 'two_factor_disabled', $ip);
+        $this->bumpTokenVersion($userId);
         return ['status' => 'ok'];
     }
 
@@ -173,6 +175,7 @@ class TwoFactorService
     {
         $this->clear($targetUserId);
         $this->audit($actorUserId, $targetUserId, 'two_factor_admin_reset', $ip);
+        $this->bumpTokenVersion($targetUserId);
     }
 
     /** Maak een login-challenge na geslaagde wachtwoordcontrole. */
@@ -290,6 +293,19 @@ class TwoFactorService
             return $stmt->rowCount() > 0;
         }
         return false;
+    }
+
+    /**
+     * 2FA-wijziging maakt bestaande access-JWTs ongeldig en trekt
+     * refresh-families in; de controller geeft daarna verse tokens
+     * uit aan de sessie die de wijziging zelf deed.
+     */
+    private function bumpTokenVersion(int $userId): void
+    {
+        $this->db->prepare(
+            'UPDATE users SET token_version = token_version + 1 WHERE id = ?'
+        )->execute([$userId]);
+        (new RefreshTokenService($this->db))->revokeAllForUser($userId);
     }
 
     private function clear(int $userId): void

@@ -59,6 +59,18 @@ class RemainingPointsTest extends TestCase
                 ip_address TEXT, created_at TEXT)'
         );
         $db->exec(
+            'CREATE TABLE users (
+                id INTEGER PRIMARY KEY, token_version INTEGER NOT NULL DEFAULT 0)'
+        );
+        $db->exec("INSERT INTO users (id, token_version) VALUES (1, 0), (2, 0)");
+        $db->exec(
+            'CREATE TABLE refresh_tokens (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER,
+                family_id TEXT, token_hash TEXT, revoked_at TEXT,
+                expires_at TEXT, created_at TEXT, last_used_at TEXT,
+                user_agent TEXT, ip_address TEXT)'
+        );
+        $db->exec(
             'CREATE TABLE peppol_smp_cache (
                 participant_id TEXT PRIMARY KEY, registered INTEGER,
                 smp_url TEXT, checked_at TEXT, expires_at TEXT)'

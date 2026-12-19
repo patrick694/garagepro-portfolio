@@ -47,7 +47,24 @@ class GoogleCalendarController extends Controller
         $payload = $this->requirePermission('google', 'auth');
         $userId = (int) $payload['user_id'];
 
-        $authUrl = $this->gcal->getAuthUrl($userId);
+        // Binder-cookie: alleen deze browser kan de callback daarna
+        // afronden (account-linking CSRF-bescherming). HttpOnly +
+        // SameSite=Lax zodat de top-level redirect van Google de
+        // cookie meestuurt, maar cross-site POSTs niet.
+        $binder = bin2hex(random_bytes(32));
+        $secure = str_starts_with(
+            (string) (\GaragePro\Config\Config::getInstance()->get('google.app_url', '')),
+            'https://'
+        ) || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+        setcookie('gp_google_oauth_binder', $binder, [
+            'expires' => time() + 600,
+            'path' => '/api/v1/google',
+            'httponly' => true,
+            'samesite' => 'Lax',
+            'secure' => $secure,
+        ]);
+
+        $authUrl = $this->gcal->getAuthUrl($userId, $binder);
 
         return $this->success([
             'auth_url' => $authUrl,
@@ -61,6 +78,19 @@ class GoogleCalendarController extends Controller
      */
     public function callback(): Response
     {
+        // Callback is publiek (Google-redirect): rate-limit per IP
+        // tegen state/code-brute-force.
+        $ip = \GaragePro\Utils\SecurityHelper::getClientIp();
+        [$allowed] = \GaragePro\Utils\RateLimiter::check(
+            "google-callback:{$ip}",
+            20,
+            600,
+            failClosed: true
+        );
+        if (!$allowed) {
+            $this->redirectToFrontend('error', 'Te veel pogingen. Probeer later opnieuw.');
+            return $this->success();
+        }
         $code = $this->request->getQuery('code');
         $state = $this->request->getQuery('state');  // user_id
         $error = $this->request->getQuery('error');
@@ -76,8 +106,16 @@ class GoogleCalendarController extends Controller
             return $this->success();
         }
 
-        // Verify HMAC-signed state to prevent CSRF
-        $userId = $this->gcal->verifyState($state);
+        // Eenmalige server-side state + binder-cookie (CSRF).
+        $binder = is_string($_COOKIE['gp_google_oauth_binder'] ?? null)
+            ? $_COOKIE['gp_google_oauth_binder'] : '';
+        $userId = $this->gcal->consumeState($state, $binder);
+        setcookie('gp_google_oauth_binder', '', [
+            'expires' => time() - 3600,
+            'path' => '/api/v1/google',
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
         if (!$userId) {
             $this->redirectToFrontend('error', 'Ongeldige of verlopen state parameter');
             return $this->success();

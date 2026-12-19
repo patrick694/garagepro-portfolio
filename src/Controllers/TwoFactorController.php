@@ -15,8 +15,10 @@ use GaragePro\Utils\SecurityHelper;
 /**
  * TwoFactorController — TOTP-2FA (v41).
  *
- *   POST /api/v1/auth/2fa/setup    (auth)  {secret, otpauth_url}
- *   POST /api/v1/auth/2fa/enable   (auth)  {code} → {enabled, recovery_codes[]}
+ *   POST /api/v1/auth/2fa/setup    (auth+re-auth) {password} → {secret, otpauth_url}
+ *   POST /api/v1/auth/2fa/enable   (auth+re-auth) {password, code}
+ *          → {enabled, recovery_codes[], token, refresh_token} (verse
+ *          tokens: oude JWTs/refresh zijn door de 2FA-wijziging dood)
  *   POST /api/v1/auth/2fa/disable  (auth)  {password, code} → {enabled:false}
  *   GET  /api/v1/auth/2fa/status   (auth)  {enabled, recovery_codes_remaining}
  *   POST /api/v1/auth/2fa/verify   (publiek, challenge) {challenge_token, code}
@@ -43,9 +45,26 @@ class TwoFactorController extends Controller
     public function setup(): Response
     {
         $auth = $this->requireAuth();
+        [$allowed, , $retryAfter] = RateLimiter::check(
+            '2fa-setup:' . (int) $auth['user_id'],
+            10,
+            300,
+            failClosed: true
+        );
+        if (!$allowed) {
+            return $this->rateLimited($retryAfter);
+        }
         $data = $this->getRequest()->getJson();
-        if ($unknownError = $this->unknownFieldsError($data, [])) {
+        if ($unknownError = $this->unknownFieldsError($data, ['password'])) {
             return $unknownError;
+        }
+        if (!$this->verifyCurrentPassword((int) $auth['user_id'], $data['password'] ?? null)) {
+            return $this->error(
+                'Huidig wachtwoord is verplicht en moet kloppen',
+                'REAUTH_REQUIRED',
+                [],
+                401
+            );
         }
         $user = Database::fetchOne(
             'SELECT email FROM users WHERE id = ? LIMIT 1',
@@ -78,19 +97,27 @@ class TwoFactorController extends Controller
             return $this->rateLimited($retryAfter);
         }
         $data = $this->getRequest()->getJson();
-        if ($unknownError = $this->unknownFieldsError($data, ['code'])) {
+        if ($unknownError = $this->unknownFieldsError($data, ['code', 'password'])) {
             return $unknownError;
         }
         $code = is_string($data['code'] ?? null) ? trim($data['code']) : '';
         if ($code === '') {
             return $this->error('Verificatiecode is verplicht', 'VALIDATION_ERROR', [], 422);
         }
+        if (!$this->verifyCurrentPassword($userId, $data['password'] ?? null)) {
+            return $this->error(
+                'Huidig wachtwoord is verplicht en moet kloppen',
+                'REAUTH_REQUIRED',
+                [],
+                401
+            );
+        }
         $result = $this->service()->enable($userId, $code, SecurityHelper::getClientIp());
         return match ($result['status']) {
-            'ok' => $this->success([
+            'ok' => $this->success(array_merge([
                 'enabled' => true,
                 'recovery_codes' => $result['recovery_codes'],
-            ]),
+            ], $this->freshTokens($userId))),
             'already_enabled' => $this->error(
                 'Tweestapsverificatie is al actief',
                 'TWO_FACTOR_ALREADY_ENABLED',
@@ -138,7 +165,9 @@ class TwoFactorController extends Controller
         }
         $result = $this->service()->disable($userId, $code, SecurityHelper::getClientIp());
         return match ($result['status']) {
-            'ok' => $this->success(['enabled' => false]),
+            'ok' => $this->success(
+                array_merge(['enabled' => false], $this->freshTokens($userId))
+            ),
             'not_enabled' => $this->error(
                 'Tweestapsverificatie is niet actief',
                 'VALIDATION_ERROR',
@@ -191,7 +220,7 @@ class TwoFactorController extends Controller
             return $this->error($message, 'TWO_FACTOR_INVALID_CODE', [], 401);
         }
         $user = Database::fetchOne(
-            'SELECT id, email, name, role, is_active FROM users WHERE id = ? LIMIT 1',
+            'SELECT id, email, name, role, is_active, token_version FROM users WHERE id = ? LIMIT 1',
             [$result['user_id']]
         );
         if (!$user || !$user['is_active']) {
@@ -232,6 +261,46 @@ class TwoFactorController extends Controller
             'target_user_id' => $targetId,
         ]);
         return $this->success(['enabled' => false, 'user_id' => $targetId]);
+    }
+
+    /** Re-auth: huidig wachtwoord verplicht voor 2FA-wijzigingen. */
+    private function verifyCurrentPassword(int $userId, mixed $password): bool
+    {
+        if (!is_string($password) || $password === '') {
+            return false;
+        }
+        $user = Database::fetchOne(
+            'SELECT password_hash FROM users WHERE id = ? LIMIT 1',
+            [$userId]
+        );
+        return $user !== null
+            && (new Auth())->verifyPassword($password, (string) $user['password_hash']);
+    }
+
+    /**
+     * Verse tokens na een 2FA-wijziging (token_version is verhoogd,
+     * oude access/refresh zijn ingetrokken).
+     *
+     * @return array<string, mixed>
+     */
+    private function freshTokens(int $userId): array
+    {
+        $user = Database::fetchOne(
+            'SELECT id, email, name, role, token_version FROM users WHERE id = ? LIMIT 1',
+            [$userId]
+        );
+        if ($user === null) {
+            return [];
+        }
+        $token = (new Auth())->generateToken([
+            'user_id' => (int) $user['id'],
+            'email' => $user['email'],
+            'role' => $user['role'],
+            'tv' => (int) $user['token_version'],
+        ]);
+        $refresh = (new \GaragePro\Services\RefreshTokenService(Database::getInstance()))
+            ->issue($userId, $_SERVER['HTTP_USER_AGENT'] ?? null, SecurityHelper::getClientIp());
+        return ['token' => $token, 'refresh_token' => $refresh['token']];
     }
 
     private function rateLimited(int $retryAfter): Response

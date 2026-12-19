@@ -296,18 +296,40 @@ class CustomerPortalController extends Controller
                 return $this->error('Nieuw wachtwoord moet verschillen van het huidige', 'VALIDATION_ERROR', [], 422);
             }
 
-            $account = Database::fetchOne('SELECT password_hash FROM customer_portal_accounts WHERE id = ?', [$ctx['portal_account_id']]);
+            $account = Database::fetchOne(
+                'SELECT password_hash, customer_id, email FROM customer_portal_accounts WHERE id = ?',
+                [$ctx['portal_account_id']]
+            );
             $auth = new \GaragePro\Core\Auth();
             if (!$account || !$auth->verifyPassword($currentPassword, $account['password_hash'])) {
                 return $this->error('Huidig wachtwoord is onjuist', 'AUTH_ERROR', [], 401);
             }
 
             Database::execute(
-                'UPDATE customer_portal_accounts SET password_hash = ? WHERE id = ?',
+                'UPDATE customer_portal_accounts
+                    SET password_hash = ?, token_version = token_version + 1,
+                        password_changed_at = NOW()
+                  WHERE id = ?',
                 [$auth->hashPassword($newPassword), $ctx['portal_account_id']]
             );
             $this->logAction($ctx, 'password_change');
-            return $this->success(['message' => 'Wachtwoord succesvol gewijzigd']);
+            // Oude JWTs zijn dood (token_version); geef deze sessie
+            // direct een vers token terug.
+            $fresh = Database::fetchOne(
+                'SELECT token_version FROM customer_portal_accounts WHERE id = ?',
+                [$ctx['portal_account_id']]
+            );
+            $token = $auth->generateToken([
+                'portal' => true,
+                'portal_account_id' => (int) $ctx['portal_account_id'],
+                'customer_id' => (int) $account['customer_id'],
+                'email' => $account['email'],
+                'tv' => (int) ($fresh['token_version'] ?? 0),
+            ], 7200);
+            return $this->success([
+                'message' => 'Wachtwoord succesvol gewijzigd',
+                'token' => $token,
+            ]);
         } catch (\Exception $e) {
             $this->getLogger()->error('Portal change-password error', ['error' => $e->getMessage()]);
             return $this->error('Er is een fout opgetreden', 'INTERNAL_ERROR', [], 500);

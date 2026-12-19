@@ -44,10 +44,16 @@ class AuthMiddleware
 
         // Per-request check: gedeactiveerde user / rolwijziging direct effectief
         $user = \GaragePro\Core\Database::fetchOne(
-            'SELECT id, email, role, is_active FROM users WHERE id = ? LIMIT 1',
+            'SELECT id, email, role, is_active, token_version FROM users WHERE id = ? LIMIT 1',
             [(int) ($payload['user_id'] ?? 0)]
         );
-        if (!$user || !$user['is_active']) {
+        // token_version: wachtwoord-/2FA-wijziging verhoogt de versie
+        // in de DB; oudere access-JWTs (ook zonder 'tv'-claim) zijn
+        // daarmee direct ongeldig i.p.v. tot expiry te overleven.
+        if (
+            !$user || !$user['is_active']
+            || (int) ($payload['tv'] ?? -1) !== (int) $user['token_version']
+        ) {
             $response = new Response();
             return $response->unauthorized('Niet ingelogd of sessie verlopen');
         }
