@@ -712,6 +712,52 @@ class InvoiceController extends ResourceController
         }
     }
 
+
+    /**
+     * POST /api/v1/invoices/{id}/reverse-payment {reason}
+     *
+     * GP-080: betaling terugdraaien met kasboek-correctie +
+     * auditspoor (PaymentBookingService::reversePayment).
+     * Idempotent; CODA-afgestemde betalingen geven 422.
+     */
+    public function reversePayment(): Response
+    {
+        try {
+            $user = $this->requirePermission('invoice', 'update');
+            $id = (int) $this->getRequest()->getParam('id');
+            $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->unknownFieldsError($data, ['reason'])) {
+                return $unknownError;
+            }
+            if (!is_string($data['reason'] ?? null) || trim($data['reason']) === '') {
+                return $this->error(
+                    'Een reden is verplicht om een betaling terug te draaien',
+                    'VALIDATION_ERROR',
+                    ['reason' => ['Reden is verplicht']],
+                    422
+                );
+            }
+            $result = PaymentBookingService::reversePayment(
+                $id,
+                $data['reason'],
+                isset($user['user_id']) ? (int) $user['user_id'] : null
+            );
+            return $this->success($result + [
+                'message' => $result['already_reversed']
+                    ? 'Betaling was al teruggedraaid'
+                    : 'Betaling teruggedraaid',
+            ]);
+        } catch (\GaragePro\Exceptions\AuthorizationException $e) {
+            throw $e;
+        } catch (ResourceNotFoundException $e) {
+            return $this->notFound($e->getMessage());
+        } catch (ValidationException $e) {
+            return $this->error($e->getMessage(), 'VALIDATION_ERROR', [], 422);
+        } catch (\Exception $e) {
+            return $this->handleInternalError('reversePayment error', $e);
+        }
+    }
+
     public function destroy(): Response
     {
         $this->requirePermission('invoice', 'destroy');

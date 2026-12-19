@@ -231,6 +231,153 @@ class PaymentBookingService
         }
     }
 
+
+    /**
+     * GP-080: draai een (deel)betaling terug — verkeerd
+     * betaalmiddel/datum of per ongeluk op betaald gezet was
+     * vroeger een eindstation. Boekt een compenserende
+     * kasboekregel (type 'uit', zelfde categorie/referentie),
+     * herrekent de factuurstatus (betaald -> verstuurd/open/
+     * vervallen, paid_date leeg) en legt actor + reden vast in
+     * security_audit_log. Daarna kan opnieuw betaald gezet
+     * worden met het juiste betaalmiddel/datum.
+     *
+     * Idempotent: een tweede aanroep na een geslaagde
+     * terugdraaiing boekt niets extra en meldt
+     * already_reversed. Een via CODA afgestemde betaling wordt
+     * geweigerd: die moet eerst in CODA ontkoppeld worden,
+     * anders zou recalculate() hem meteen weer als betaald
+     * zien. Atomair in één transactie.
+     *
+     * @return array{invoice_id: int, reversed_amount: float,
+     *               payment_status: string, already_reversed: bool}
+     */
+    public static function reversePayment(
+        int $invoiceId,
+        string $reason,
+        ?int $actorUserId = null
+    ): array {
+        $reason = trim($reason);
+        if ($reason === '' || mb_strlen($reason) > 500) {
+            throw new ValidationException(
+                'Een reden (max. 500 tekens) is verplicht om een betaling terug te draaien'
+            );
+        }
+        $ownTx = !Database::inTransaction();
+        if ($ownTx) {
+            Database::beginTransaction();
+        }
+        try {
+            $lock = Database::getInstance()->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'mysql'
+                ? ' FOR UPDATE' : '';
+            $invoice = Database::fetchOne(
+                'SELECT * FROM invoices WHERE id = ?' . $lock,
+                [$invoiceId]
+            );
+            if (!$invoice || !empty($invoice['deleted_at'])) {
+                throw new ResourceNotFoundException('Factuur niet gevonden');
+            }
+            $status = (string) ($invoice['payment_status'] ?? 'concept');
+            $ref = (string) ($invoice['invoice_number'] ?? ('#' . $invoiceId));
+            if (!in_array($status, ['betaald', 'deels_betaald'], true)) {
+                $previous = Database::fetchOne(
+                    "SELECT COUNT(*) AS c FROM cashbook_entries
+                     WHERE reference = ? AND category = 'factuur_betaling'
+                       AND type = 'uit' AND deleted_at IS NULL",
+                    [$ref]
+                );
+                if (
+                    in_array($status, ['open', 'verstuurd', 'vervallen'], true)
+                    && (int) ($previous['c'] ?? 0) > 0
+                ) {
+                    if ($ownTx) {
+                        Database::commit();
+                    }
+                    return [
+                        'invoice_id' => $invoiceId,
+                        'reversed_amount' => 0.0,
+                        'payment_status' => $status,
+                        'already_reversed' => true,
+                    ];
+                }
+                throw new ValidationException(
+                    "Alleen een betaalde of deels betaalde factuur kan teruggedraaid worden; "
+                    . "huidige status: {$status}"
+                );
+            }
+            $coda = Database::fetchOne(
+                'SELECT COALESCE(SUM(amount), 0) AS paid FROM coda_transactions
+                 WHERE matched_invoice_id = ? AND is_reconciled = 1 AND amount > 0',
+                [$invoiceId]
+            );
+            if ((float) ($coda['paid'] ?? 0) > 0.005) {
+                throw new ValidationException(
+                    'Deze betaling is via CODA afgestemd; ontkoppel de CODA-transactie '
+                    . 'eerst voordat je de betaling terugdraait'
+                );
+            }
+            $manualNet = Database::fetchOne(
+                "SELECT COALESCE(SUM(CASE WHEN type = 'uit' THEN -amount ELSE amount END), 0) AS net
+                 FROM cashbook_entries
+                 WHERE reference = ? AND category = 'factuur_betaling' AND deleted_at IS NULL",
+                [$ref]
+            );
+            $amount = round(max(0.0, (float) ($manualNet['net'] ?? 0)), 2);
+            if ($amount > 0) {
+                Database::execute(
+                    'INSERT INTO cashbook_entries
+                        (date, type, amount, description, category, reference, payment_method, created_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                    [
+                        date('Y-m-d'),
+                        'uit',
+                        $amount,
+                        'Correctie betaling factuur ' . $ref . ': ' . $reason,
+                        'factuur_betaling',
+                        $ref,
+                        (string) ($invoice['payment_type'] ?? 'bank'),
+                        date('Y-m-d H:i:s'),
+                    ]
+                );
+            }
+            Database::execute(
+                "INSERT INTO security_audit_log
+                    (actor_user_id, target_user_id, action, details_json, created_at)
+                 VALUES (?, NULL, 'invoice_payment_reversed', ?, ?)",
+                [
+                    $actorUserId,
+                    json_encode([
+                        'invoice_id' => $invoiceId,
+                        'invoice_number' => $ref,
+                        'reversed_amount' => $amount,
+                        'previous_status' => $status,
+                        'reason' => $reason,
+                    ], JSON_UNESCAPED_UNICODE),
+                    date('Y-m-d H:i:s'),
+                ]
+            );
+            self::recalculate($invoiceId);
+            $fresh = Database::fetchOne(
+                'SELECT payment_status FROM invoices WHERE id = ?',
+                [$invoiceId]
+            );
+            if ($ownTx) {
+                Database::commit();
+            }
+            return [
+                'invoice_id' => $invoiceId,
+                'reversed_amount' => $amount,
+                'payment_status' => (string) ($fresh['payment_status'] ?? $status),
+                'already_reversed' => false,
+            ];
+        } catch (\Throwable $e) {
+            if ($ownTx) {
+                Database::rollback();
+            }
+            throw $e;
+        }
+    }
+
     /**
      * Synchroniseer de factuurstatus na een handmatige kasboekregel
      * (aanmaak of soft-delete): alleen regels met categorie

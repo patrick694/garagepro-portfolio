@@ -135,15 +135,22 @@ class InvoiceService extends Service
         // uit v44 vangt de rest af).
         $db->beginTransaction();
         try {
-            $stmt = $db->prepare('SELECT * FROM workorders WHERE id = ? LIMIT 1 FOR UPDATE');
+            $lock = $db->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'mysql' ? ' FOR UPDATE' : '';
+            $stmt = $db->prepare('SELECT * FROM workorders WHERE id = ? LIMIT 1' . $lock);
             $stmt->execute([$workorderId]);
             $workorder = $stmt->fetch(\PDO::FETCH_ASSOC);
 
             if (!$workorder) {
                 throw new ResourceNotFoundException('Werkorder niet gevonden');
             }
-            if (($workorder['status'] ?? '') !== 'COMPLETED') {
-                throw new ValidationException('Alleen een afgerond werkorder (COMPLETED) kan gefactureerd worden');
+            // GP-083: factureren alleen vanuit COMPLETED (of
+            // DELIVERED als de auto al mee is vóór facturatie,
+            // GP-082) — nooit vanuit OPEN/GEANNULEERD e.d.
+            if (!in_array($workorder['status'] ?? '', ['COMPLETED', 'DELIVERED'], true)) {
+                throw new ValidationException(
+                    'Alleen een afgerond werkorder (COMPLETED) kan gefactureerd worden; '
+                    . 'huidige status: ' . (string) ($workorder['status'] ?? 'onbekend')
+                );
             }
             $stmt = $db->prepare(
                 "SELECT COUNT(*) FROM invoices WHERE workorder_id = ?
@@ -649,6 +656,9 @@ class InvoiceService extends Service
         if ($stmt->rowCount() > 0) {
             self::logWorkorderStatus($workorderId, 'COMPLETED', 'INVOICED', 'Factuur aangemaakt');
         }
+        // GP-082: al afgeleverd vóór facturatie blijft DELIVERED;
+        // de actieve factuur is dan de facturatiecontext, geen
+        // statusregressie naar INVOICED.
     }
 
     /**

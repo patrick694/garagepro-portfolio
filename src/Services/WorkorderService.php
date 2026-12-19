@@ -247,6 +247,29 @@ class WorkorderService extends Service
 
         // Hernoemen kan niet; completed_date is server-side.
         unset($data['workorder_number'], $data['completed_date']);
+        // GP-080: kop-correctie (klant/voertuig/monteur/km/
+        // omschrijving) kan zolang er niet gefactureerd is. Na
+        // INVOICED/CANCELLED/DELIVERED ligt de kop vast — de
+        // factuur verwijst ernaar — alleen notities mogen nog.
+        // Ongewijzigde velden meesturen is geen wijziging.
+        $existingStatus = (string) ($existing['status'] ?? '');
+        if (in_array($existingStatus, ['INVOICED', 'CANCELLED', 'DELIVERED'], true)) {
+            $blocked = [];
+            foreach ($data as $field => $value) {
+                if (in_array($field, ['notes', 'status', 'status_change_reason'], true)) {
+                    continue;
+                }
+                if ((string) ($value ?? '') !== (string) ($existing[$field] ?? '')) {
+                    $blocked[] = $field;
+                }
+            }
+            if ($blocked !== []) {
+                throw new ValidationException(
+                    "Werkorderkop kan niet meer gewijzigd worden bij status {$existingStatus}"
+                    . ' (velden: ' . implode(', ', $blocked) . '); alleen notities mogen nog'
+                );
+            }
+        }
         // Klant wisselen alleen zolang het werkorder nog niet gestart is
         // en er geen facturen aan hangen.
         if (

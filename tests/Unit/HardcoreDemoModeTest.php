@@ -265,6 +265,7 @@ class HardcoreDemoModeTest extends TestCase
         'POST /api/v1/invoices' => 'allowed',
         'POST /api/v1/invoices/from-workorder/{wo_id}' => 'allowed',
         'POST /api/v1/invoices/{id}/credit-note' => 'allowed',
+        'POST /api/v1/invoices/{id}/reverse-payment' => 'allowed',
         'POST /api/v1/invoices/{id}/payment-link' => 'blocked',
         'POST /api/v1/invoices/{id}/send' => 'blocked',
         'POST /api/v1/jobs/retry/{id}' => 'blocked',

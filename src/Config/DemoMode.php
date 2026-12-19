@@ -84,6 +84,7 @@ class DemoMode
         'POST /api/v1/invoices',
         'POST /api/v1/invoices/from-workorder/{wo_id}',
         'POST /api/v1/invoices/{id}/credit-note',
+        'POST /api/v1/invoices/{id}/reverse-payment',
         'POST /api/v1/orders',
         'POST /api/v1/orders/from-workorder/{id}',
         'POST /api/v1/orders/{id}/items',

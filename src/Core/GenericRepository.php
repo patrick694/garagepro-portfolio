@@ -134,9 +134,16 @@ class GenericRepository extends Repository
         $key = $this->table;
 
         if (!isset($cache[$key])) {
-            $sql = "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?";
-            $rows = Database::fetchAll($sql, [$this->table]);
-            $cache[$key] = array_map(fn($r) => $r['COLUMN_NAME'], $rows);
+            if (Database::getInstance()->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'sqlite') {
+                // Gedragstests draaien op SQLite; INFORMATION_SCHEMA
+                // bestaat daar niet.
+                $rows = Database::fetchAll("PRAGMA table_info({$this->table})");
+                $cache[$key] = array_map(fn($r) => $r['name'], $rows);
+            } else {
+                $sql = "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?";
+                $rows = Database::fetchAll($sql, [$this->table]);
+                $cache[$key] = array_map(fn($r) => $r['COLUMN_NAME'], $rows);
+            }
         }
 
         return in_array($col, $cache[$key]);

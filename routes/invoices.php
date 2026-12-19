@@ -15,6 +15,7 @@ $router->post('/api/v1/invoices/{id}/send', 'InvoiceController@sendEmail');
 $router->get('/api/v1/invoices/{id}/pdf', 'InvoiceController@pdf');
 $router->get('/api/v1/invoices/{id}/legal', 'InvoiceController@legal');
 $router->post('/api/v1/invoices/{id}/credit-note', 'InvoiceController@creditNote');
+$router->post('/api/v1/invoices/{id}/reverse-payment', 'InvoiceController@reversePayment');
 $router->get('/api/v1/invoices/{id}/peppol-lookup', 'PeppolController@invoiceLookup');
 $router->post('/api/v1/invoices/{id}/payment-link', 'PublicPaymentController@createLink');
 $router->delete('/api/v1/invoices/{id}/payment-link', 'PublicPaymentController@revokeLink');
