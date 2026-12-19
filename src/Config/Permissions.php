@@ -82,7 +82,12 @@ class Permissions
         'employee.show'        => ['receptie', 'monteur', 'boekhouding'],
 
         'coda.*'               => ['boekhouding'],
+        'coda.getSettings'     => [],
+        'coda.updateSettings'  => [],
         'div.*'                => ['boekhouding'],
+        'div.getSettings'      => [],
+        'div.updateSettings'   => [],
+        'div.testConnection'   => [],
 
         // ── Cashbook ───────────────────────────────────────
         'cashbook.*'           => ['boekhouding'],
@@ -96,7 +101,7 @@ class Permissions
 
         // ── Garage Register ────────────────────────────────
         'garage_register.*'    => ['receptie'],
-        'garage_register.export' => ['receptie', 'boekhouding'],
+        'garage_register.export' => ['receptie'], // wettelijk register: geen boekhouding-export
         'audit.*'              => [],             // admin only
 
         // ── Fleet ──────────────────────────────────────────
@@ -115,18 +120,26 @@ class Permissions
         'notification.log'     => [],            // admin only (ontvanger-e-mails)
 
         // ── Google Calendar ────────────────────────────────
+        // Koppelen/ontkoppelen = credential-actie: alleen admin.
+        // Sync/import blijft operationeel voor receptie.
         'google.*'             => ['receptie'],
+        'google.auth'          => [],
+        'google.disconnect'    => [],
+        'google.callback'      => [],
 
         // ── Peppol / e-invoicing ───────────────────────────
         'peppol.*'             => ['boekhouding'],
+        'peppol.getSettings'   => [],   // integratie-instellingen: admin
+        'peppol.updateSettings' => [],
+        'peppol.testConnection' => [],
         'peppol.status'        => ['receptie', 'boekhouding'],
         'peppol.log'           => ['receptie', 'boekhouding'],
 
         // ── Car-Pass ───────────────────────────────────────
         'carpass.*'            => ['receptie', 'monteur'],
-        'carpass.getSettings'  => ['receptie'],
-        'carpass.updateSettings' => ['receptie'],
-        'carpass.testConnection' => ['receptie'],
+        'carpass.getSettings'  => [],   // integratie-instellingen: admin
+        'carpass.updateSettings' => [],
+        'carpass.testConnection' => [],
 
         // ── Sepay (payments) ───────────────────────────────
         'sepay.*'              => [],             // admin only
@@ -151,7 +164,7 @@ class Permissions
         'health.index'         => [],
         'search.*'             => ['receptie', 'monteur', 'boekhouding'],
         'status.*'             => ['receptie', 'monteur', 'boekhouding'],
-        'report.index'         => ['boekhouding', 'receptie'],
+        'report.index'         => ['boekhouding'], // financiële rapporten: geen receptie
     ];
 
     /**

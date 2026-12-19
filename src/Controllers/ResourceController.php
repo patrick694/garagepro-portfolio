@@ -30,6 +30,15 @@ abstract class ResourceController extends Controller
      * alle resources; alleen uitzetten met een gedocumenteerde reden.
      */
     protected bool $strictFields = true;
+    /**
+     * Gevoelige velden per rol: veld => rollen die ze mogen zien
+     * (admin altijd). Wordt in decorateItem() toegepast op index/
+     * show/search/?all, zodat bv. monteur geen uurtarieven of
+     * inkoopprijzen ziet.
+     *
+     * @var array<string, string[]>
+     */
+    protected array $sensitiveFields = [];
 
     /**
      * @param array<string, mixed> $data
@@ -81,9 +90,11 @@ abstract class ResourceController extends Controller
                 $filters['search'] = $search;
             }
 
-            // Check if ?all=1 → return non-paginated list (admin only)
+            // ?all=1 = volledige dump zonder paginering: alleen admin.
+            // Andere rollen gebruiken de gepagineerde lijst (met
+            // veld-filter), geen bulk-PII-export.
             if ($this->getRequest()->getQuery('all') === '1') {
-                $this->requirePermission($this->getResourceName(), 'index');
+                $this->requireRole('admin');
                 $items = array_map(fn(array $row): array => $this->decorateItem($row), $this->getRepo()->findAll());
                 return $this->success(['items' => $items, 'total' => count($items)]);
             }
@@ -295,7 +306,7 @@ abstract class ResourceController extends Controller
      */
     protected function decorateItem(array $row): array
     {
-        return $row;
+        return $this->filterFieldsForRole($row, $this->sensitiveFields);
     }
 
     protected function beforeDestroy(array $existing): ?Response

@@ -15,6 +15,14 @@ use GaragePro\Exceptions\ResourceNotFoundException;
  */
 class OrderController extends Controller
 {
+    /** Inkoopbedragen: niet voor monteur. */
+    private const SENSITIVE = [
+        'subtotal' => ['receptie', 'boekhouding'],
+        'vat_amount' => ['receptie', 'boekhouding'],
+        'total_price' => ['receptie', 'boekhouding'],
+        'unit_price' => ['receptie', 'boekhouding'],
+    ];
+
     private OrderService $service;
 
     public function __construct(?\GaragePro\Core\Request $request = null)
@@ -45,8 +53,8 @@ class OrderController extends Controller
                 $filters['search'] = $search;
             }
 
-            // Check if ?all=1 → return non-paginated list
             if ($this->getRequest()->getQuery('all') === '1') {
+                $this->requireRole('admin');
                 $data = $this->service->getAllOrders(1, 1000, $filters); // cap, geen ongelimiteerde dump
                 $items = $data['data'] ?? [];
                 return $this->success(['items' => $items, 'total' => count($items)]);
@@ -60,6 +68,11 @@ class OrderController extends Controller
                 'per_page' => min(max(1, (int)($this->getRequest()->getQuery('per_page') ?? 20)), 100),
             ];
             $data = $this->service->getAllOrders($pagination['page'], $pagination['per_page'], $filters);
+            foreach (['items', 'data'] as $key) {
+                if (isset($data[$key]) && is_array($data[$key])) {
+                    $data[$key] = $this->filterRowsForRole($data[$key], self::SENSITIVE);
+                }
+            }
             return $this->success($data);
         } catch (\GaragePro\Exceptions\AuthorizationException $e) {
             throw $e;
@@ -83,7 +96,9 @@ class OrderController extends Controller
                 return $this->notFound('Bestelling niet gevonden');
             }
 
-            return $this->success($order);
+            return $this->success(
+                $this->filterFieldsForRole($order, self::SENSITIVE)
+            );
         } catch (\GaragePro\Exceptions\AuthorizationException $e) {
             throw $e;
         } catch (\Exception $e) {
@@ -247,7 +262,7 @@ class OrderController extends Controller
             $id = (int)$this->getRequest()->getParam('id');
             $items = $this->service->getOrderItems($id);
 
-            return $this->success(['items' => $items]);
+            return $this->success(['items' => $this->filterRowsForRole($items, self::SENSITIVE)]);
         } catch (\GaragePro\Exceptions\AuthorizationException $e) {
             throw $e;
         } catch (\Exception $e) {

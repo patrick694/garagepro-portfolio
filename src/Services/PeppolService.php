@@ -68,6 +68,10 @@ class PeppolService extends Service
         $sets = [];
         $params = [];
         foreach ($data as $key => $value) {
+            // Leeg/gemaskeerd secret overschrijft het echte nooit.
+            if ($key === 'api_key' && ((string) $value === '' || str_starts_with((string) $value, '*'))) {
+                continue;
+            }
             if (in_array($key, $allowed, true)) {
                 $sets[] = "{$key} = ?";
                 $params[] = $key === 'api_key' ? Crypto::encrypt((string) $value) : $value;

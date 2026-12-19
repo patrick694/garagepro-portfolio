@@ -28,6 +28,11 @@ class StockController extends ResourceController
     protected string $resourceName = 'stock';
     protected ?string $validatorClass = StockValidator::class;
     protected array $filterableColumns = ['category', 'supplier_id', 'is_active'];
+    // Inkoopprijzen/marge niet voor monteur.
+    protected array $sensitiveFields = [
+        'unit_cost' => ['receptie', 'boekhouding'],
+        'purchase_price' => ['receptie', 'boekhouding'],
+    ];
     protected array $searchColumns = ['part_code', 'part_number', 'part_name', 'ean', 'category', 'location'];
     protected array $allowedColumns = [
         'part_code', 'part_number', 'part_name', 'ean', 'category', 'supplier_id',
@@ -197,7 +202,7 @@ class StockController extends ResourceController
             unset($item);
 
             return $this->success([
-                'items' => $items,
+                'items' => $this->filterRowsForRole($items, $this->sensitiveFields),
                 'total' => $total,
                 'page' => $page,
                 'per_page' => $perPage,

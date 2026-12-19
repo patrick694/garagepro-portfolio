@@ -15,6 +15,20 @@ class CustomerController extends ResourceController
     protected string $resourceName = 'customer';
     protected ?string $validatorClass = CustomerValidator::class;
     protected array $filterableColumns = ['type', 'is_active'];
+    // Monteur ziet klantnaam, geen contact-/adres-/btw-PII.
+    protected array $sensitiveFields = [
+        'email' => ['receptie', 'boekhouding'],
+        'phone' => ['receptie', 'boekhouding'],
+        'address' => ['receptie', 'boekhouding'],
+        'city' => ['receptie', 'boekhouding'],
+        'postal_code' => ['receptie', 'boekhouding'],
+        'vat_number' => ['receptie', 'boekhouding'],
+        'notes' => ['receptie', 'boekhouding'],
+        'gdpr_consent' => ['receptie', 'boekhouding'],
+        'gdpr_consent_date' => ['receptie', 'boekhouding'],
+        'gdpr_erased_at' => ['receptie', 'boekhouding'],
+        'gdpr_erased_by' => ['receptie', 'boekhouding'],
+    ];
     protected array $searchColumns = ['id', 'customer_number', 'name', 'first_name', 'company_name', 'email', 'phone', 'city', 'vat_number'];
     protected array $allowedColumns = [
         'customer_number', 'type', 'name', 'first_name', 'company_name', 'email', 'phone',

@@ -41,7 +41,7 @@ class VehicleController extends ResourceController
 
     protected function decorateItem(array $row): array
     {
-        return Vin::decorate($row);
+        return parent::decorateItem(Vin::decorate($row));
     }
 
     protected function beforeStore(array $data): array

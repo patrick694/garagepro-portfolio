@@ -79,6 +79,9 @@ class CarPassService extends Service
         $sets = [];
         $params = [];
         foreach ($data as $key => $value) {
+            if ($key === 'password' && ((string) $value === '' || str_contains((string) $value, '•'))) {
+                continue;
+            }
             if (in_array($key, $allowed, true)) {
                 $sets[] = "{$key} = ?";
                 $params[] = $key === 'password' ? Crypto::encrypt((string) $value) : $value;

@@ -25,6 +25,17 @@ class SupplierController extends Controller
             'minimum_order_amount', 'status', 'is_active', 'notes',
         ];
 
+    /** Financiële leveranciersvelden: niet voor monteur. */
+    private const SENSITIVE = [
+        'iban' => ['receptie', 'boekhouding'],
+        'result_account' => ['receptie', 'boekhouding'],
+        'vat_number' => ['receptie', 'boekhouding'],
+        'payment_terms' => ['receptie', 'boekhouding'],
+        'minimum_order_amount' => ['receptie', 'boekhouding'],
+        'notes' => ['receptie', 'boekhouding'],
+        'email_invoicing' => ['receptie', 'boekhouding'],
+    ];
+
     private SupplierService $service;
 
     public function __construct(?\GaragePro\Core\Request $request = null)
@@ -53,13 +64,18 @@ class SupplierController extends Controller
                 $filters['search'] = $search;
             }
 
-            // Check if ?all=1 → return non-paginated list
             if ($this->getRequest()->getQuery('all') === '1') {
+                $this->requireRole('admin');
                 $items = $this->service->getActiveSuppliers();
                 return $this->success(['items' => $items, 'total' => count($items)]);
             }
 
             $data = $this->service->getAllSuppliers($pagination['page'], $pagination['per_page'], $filters);
+            foreach (['items', 'data'] as $key) {
+                if (isset($data[$key]) && is_array($data[$key])) {
+                    $data[$key] = $this->filterRowsForRole($data[$key], self::SENSITIVE);
+                }
+            }
             return $this->success($data);
         } catch (\GaragePro\Exceptions\AuthorizationException $e) {
             throw $e;
@@ -83,7 +99,9 @@ class SupplierController extends Controller
                 return $this->notFound('Leverancier niet gevonden');
             }
 
-            return $this->success($supplier);
+            return $this->success(
+                $this->filterFieldsForRole($supplier, self::SENSITIVE)
+            );
         } catch (\GaragePro\Exceptions\AuthorizationException $e) {
             throw $e;
         } catch (\Exception $e) {
@@ -179,7 +197,9 @@ class SupplierController extends Controller
             }
 
             $results = $this->service->searchSuppliers($query);
-            return $this->success($results);
+            return $this->success(
+                $this->filterRowsForRole($results, self::SENSITIVE)
+            );
         } catch (\GaragePro\Exceptions\AuthorizationException $e) {
             throw $e;
         } catch (\Exception $e) {

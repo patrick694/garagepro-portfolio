@@ -168,6 +168,7 @@ class GarageRegisterController extends Controller
             }
 
             if ($this->getRequest()->getQuery('all') === '1') {
+                $this->requireRole('admin');
                 $items = array_map(
                     static fn(array $row): array => self::decorateRow($row),
                     $this->repo->findAll()

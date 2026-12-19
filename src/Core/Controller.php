@@ -178,6 +178,48 @@ abstract class Controller
     /**
      * Require specific role (legacy — prefer requirePermission())
      */
+    /** Huidige rol uit de auth-context ('' als onbekend). */
+    protected function currentRole(): string
+    {
+        $ctx = $this->request->getAuthContext();
+        return is_string($ctx['role'] ?? null) ? $ctx['role'] : '';
+    }
+
+    /**
+     * Veld-allowlist per rol: verwijder gevoelige velden voor rollen
+     * die ze niet mogen zien. Admin ziet alles.
+     *
+     * @param array<string, mixed> $row
+     * @param array<string, string[]> $sensitive veld => toegestane rollen (naast admin)
+     * @return array<string, mixed>
+     */
+    protected function filterFieldsForRole(array $row, array $sensitive): array
+    {
+        $role = $this->currentRole();
+        if ($role === 'admin' || $sensitive === []) {
+            return $row;
+        }
+        foreach ($sensitive as $field => $roles) {
+            if (!in_array($role, $roles, true)) {
+                unset($row[$field]);
+            }
+        }
+        return $row;
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $rows
+     * @param array<string, string[]> $sensitive
+     * @return array<int, array<string, mixed>>
+     */
+    protected function filterRowsForRole(array $rows, array $sensitive): array
+    {
+        return array_map(
+            fn(array $row): array => $this->filterFieldsForRole($row, $sensitive),
+            $rows
+        );
+    }
+
     protected function requireRole(string $role): array
     {
         $payload = $this->requireAuth();

@@ -20,6 +20,14 @@ class WorkorderController extends ResourceController
     protected string $entityName = 'Werkorder';
     protected string $resourceName = 'workorder';
     protected array $filterableColumns = ['status', 'priority', 'customer_id', 'vehicle_id', 'assigned_to'];
+    // Kostprijzen alleen admin/boekhouding (zoals workorder.cost).
+    protected array $sensitiveFields = [
+        'total_cost' => ['boekhouding'],
+        'estimated_cost' => ['boekhouding'],
+        'actual_cost' => ['boekhouding'],
+        'customer_email' => ['receptie', 'boekhouding'],
+        'customer_phone' => ['receptie', 'boekhouding'],
+    ];
     protected array $searchColumns = ['id', 'workorder_number', 'customer_id', 'description', 'customer_name', 'vehicle_info'];
     protected array $allowedColumns = [
         'workorder_number', 'customer_id', 'customer_name', 'vehicle_id', 'vehicle_info',
@@ -62,12 +70,18 @@ class WorkorderController extends ResourceController
             }
 
             $all = $this->getRequest()->getQuery('all') === '1';
+            if ($all) {
+                $this->requireRole('admin');
+            }
             $data = $this->getWorkorderService()->listWithRelations(
                 $pagination['page'],
                 $pagination['per_page'],
                 $filters,
                 $all
             );
+            if (isset($data['items']) && is_array($data['items'])) {
+                $data['items'] = $this->filterRowsForRole($data['items'], $this->sensitiveFields);
+            }
 
             return $this->success($data);
         } catch (\GaragePro\Exceptions\AuthenticationException $e) {
@@ -91,7 +105,9 @@ class WorkorderController extends ResourceController
                 return $this->notFound("{$this->entityName} niet gevonden");
             }
 
-            return $this->success($item);
+            return $this->success(
+                $this->filterFieldsForRole($item, $this->sensitiveFields)
+            );
         } catch (\GaragePro\Exceptions\AuthenticationException $e) {
             return $this->error($e->getMessage(), 'AUTH_ERROR', [], 401);
         } catch (\GaragePro\Exceptions\AuthorizationException $e) {

@@ -299,8 +299,12 @@ class SettingsController extends Controller
             // Lege tabel (verse/demo installatie zonder seed-rij) is geen
             // fout: geef de defaults terug zodat de UI kan opslaan.
             $payload = self::normalizePayload($row ?? []);
-            if (\GaragePro\Config\DemoMode::enabled()) {
-                // Demo-login is publiek: IBAN/BIC nooit volledig tonen.
+            if (
+                \GaragePro\Config\DemoMode::enabled()
+                || $this->currentRole() === 'receptie'
+            ) {
+                // Demo-login is publiek en receptie heeft de volledige
+                // IBAN/BIC niet nodig: nooit volledig tonen.
                 foreach (['iban', 'bic'] as $field) {
                     $value = (string) ($payload[$field] ?? '');
                     $payload[$field] = $value === ''

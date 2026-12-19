@@ -14,6 +14,14 @@ class EmployeeController extends ResourceController
     protected string $resourceName = 'employee';
     protected ?string $validatorClass = EmployeeValidator::class;
     protected array $filterableColumns = ['role', 'is_active'];
+    // Uurtarief = kostprijs: alleen admin/boekhouding. Contactgegevens
+    // niet voor monteur-collega's.
+    protected array $sensitiveFields = [
+        'hourly_rate' => ['boekhouding'],
+        'email' => ['receptie', 'boekhouding'],
+        'phone' => ['receptie', 'boekhouding'],
+        'start_date' => ['receptie', 'boekhouding'],
+    ];
     protected array $searchColumns = ['name', 'first_name', 'email', 'function_title'];
     protected array $allowedColumns = [
         'name', 'first_name', 'email', 'phone', 'function_title',

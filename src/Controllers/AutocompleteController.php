@@ -61,7 +61,13 @@ class AutocompleteController extends Controller
                   LIMIT ?"
             );
             $stmt->execute([$like, $like, $like, $like, self::MAX_RESULTS]);
-            return $this->success($stmt->fetchAll(\PDO::FETCH_ASSOC));
+            return $this->success($this->filterRowsForRole(
+                $stmt->fetchAll(\PDO::FETCH_ASSOC),
+                [
+                    'email' => ['receptie', 'boekhouding'],
+                    'phone' => ['receptie', 'boekhouding'],
+                ]
+            ));
         } catch (\GaragePro\Exceptions\AuthenticationException $e) {
             return $this->error($e->getMessage(), 'AUTH_ERROR', [], 401);
         } catch (\GaragePro\Exceptions\AuthorizationException $e) {

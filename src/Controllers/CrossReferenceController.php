@@ -569,6 +569,11 @@ class CrossReferenceController extends Controller
      */
     private function gateSections(array $result, string $role, array $sectionResources): array
     {
+        // Veld-niveau: monteur mag secties zien (customer.index) maar
+        // geen contact-PII of bedragen.
+        if ($role === 'monteur') {
+            $result = $this->stripMonteurFields($result);
+        }
         foreach ($sectionResources as $section => $resource) {
             if (!array_key_exists($section, $result)) {
                 continue;
@@ -587,5 +592,24 @@ class CrossReferenceController extends Controller
             }
         }
         return $result;
+    }
+
+    /** @param array<string, mixed> $data @return array<string, mixed> */
+    private function stripMonteurFields(array $data): array
+    {
+        $strip = [
+            'email', 'phone', 'address', 'city', 'postal_code',
+            'vat_number', 'total', 'total_amount', 'total_cost',
+            'estimated_cost', 'actual_cost', 'unit_price',
+            'hourly_rate', 'purchase_price', 'unit_cost', 'iban',
+        ];
+        foreach ($data as $key => $value) {
+            if (in_array($key, $strip, true)) {
+                unset($data[$key]);
+            } elseif (is_array($value)) {
+                $data[$key] = $this->stripMonteurFields($value);
+            }
+        }
+        return $data;
     }
 }

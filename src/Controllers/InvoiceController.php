@@ -59,6 +59,9 @@ class InvoiceController extends ResourceController
             }
 
             $all = $this->getRequest()->getQuery('all') === '1';
+            if ($all) {
+                $this->requireRole('admin');
+            }
             $data = $this->getInvoiceService()->listWithRelations(
                 $pagination['page'],
                 $pagination['per_page'],

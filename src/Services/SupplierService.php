@@ -160,15 +160,49 @@ class SupplierService extends Service
 
     // ── Credentials ────────────────────────────────────────────────────
 
+    /**
+     * Credentials voor de API: alleen maskers + has_*-vlaggen, nooit
+     * plaintext secrets (ook niet voor admin — wie ze nodig heeft
+     * zet ze opnieuw). Interne code die het echte secret nodig heeft
+     * gebruikt de repository direct.
+     */
     public function getSupplierCredentials(int $id): ?array
     {
         $this->logInfo('Fetching supplier credentials', ['supplier_id' => $id]);
-        return $this->repository->getCredentials($id);
+        $row = $this->repository->getCredentials($id);
+        if ($row === null) {
+            return null;
+        }
+        foreach (['api_key', 'password', 'auth_token'] as $field) {
+            $value = (string) ($row[$field] ?? '');
+            $row['has_' . $field] = $value !== '';
+            $row[$field . '_masked'] = $value === ''
+                ? ''
+                : str_repeat('*', max(0, strlen($value) - 4)) . substr($value, -4);
+            unset($row[$field]);
+        }
+        $username = (string) ($row['username'] ?? '');
+        $row['has_username'] = $username !== '';
+        $row['username_masked'] = $username === ''
+            ? ''
+            : substr($username, 0, 2) . str_repeat('*', max(0, strlen($username) - 2));
+        unset($row['username']);
+        return $row;
     }
 
     public function saveSupplierCredentials(int $id, array $credentials): bool
     {
         $this->logInfo('Saving supplier credentials', ['supplier_id' => $id]);
+        // Lege of gemaskeerde secret-waarden nooit opslaan: dat zou
+        // het echte secret overschrijven met het masker uit de GET.
+        foreach (['api_key', 'password', 'auth_token'] as $field) {
+            if (isset($credentials[$field])) {
+                $value = (string) $credentials[$field];
+                if ($value === '' || preg_match('/^\*+/', $value) === 1) {
+                    unset($credentials[$field]);
+                }
+            }
+        }
         return $this->repository->saveCredentials($id, $credentials);
     }
 
