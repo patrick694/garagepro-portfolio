@@ -156,7 +156,7 @@ Peppol-status gesplitst:
   Endpoint-EAS per land (9932 was GB). ⚖ De regime-keuze en
   vermelding per dossier blijven boekhouder-verificatie.
 
-### GP-068 — Car-Pass-auto-flow stuurt alleen kilometerstand (P1, OPEN) ⚖
+### GP-068 — Car-Pass-auto-flow stuurt alleen kilometerstand (P1, VERIFIED) ⚖
 - Bevinding: de automatische flow meldt alleen de km-stand aan;
   `submitDescription`/`checkStatus` worden nooit automatisch
   aangeroepen, `description_sent` blijft 0. De mock simuleert geen
@@ -165,8 +165,19 @@ Peppol-status gesplitst:
   verplicht is voor de activiteit; extern verifiëren (GP-008).
 - Oplossing: beschrijving + statuscontrole in de auto-flow opnemen,
   mock uitbreiden zodat het pad echt getest wordt.
+- Fix (`e31c200`, 2026-12-19): de verzendflow doet nu observatie →
+  statuscontrole → werkbeschrijving (tenzij Car-Pass een probleem
+  meldt) → eindstatus. Mock simuleert `ONGOING` met
+  beschrijving-gevraagd en daarna `PROCESSED`, zonder netwerk.
+  Expliciete `{mileage, work_description}`-body én fallback
+  werkbon+lijnen live op dev (mock) geverifieerd:
+  `description_sent=1`, status `processed`, Nederlandse
+  `status_label`/`description_pending` voor de garagehouder.
+  Mislukt alleen de beschrijving, dan hervat opnieuw proberen
+  alleen status+beschrijving. ⚖ Live productie blijft onbevestigd
+  (GP-008 BLOCKED); geen claim over echte Car-Pass-verwerking.
 
-### GP-069 — Car-Pass-duplicaten en ontbrekende controles (P1, OPEN) ⚖
+### GP-069 — Car-Pass-duplicaten en ontbrekende controles (P1, VERIFIED) ⚖
 - Bevinding: directe submit omzeilt de queue-idempotentie; een retry
   maakt een nieuwe rij met geresette attempts; de queue heeft geen
   lock/unique tegen races; bij retry worden datum/km herberekend.
@@ -178,6 +189,20 @@ Peppol-status gesplitst:
 - Oplossing: één idempotent pad (ook voor directe submit), unieke
   sleutel + lock in de queue, retry met oorspronkelijke datum/km,
   invoervalidatie, log-retentie en dataminimalisatie.
+- Fix (`e31c200`, 2026-12-19): queue/directe submit/job/retry delen
+  één pad; dubbele aanvragen geven `duplicate:true` met dezelfde
+  rij/guid terug. Werkbon-lock + sending-claim + unieke actieve
+  observatie per werkbon in de database (migratie v50; bestaande
+  duplicaten worden `superseded`, niet verwijderd). Retry
+  hergebruikt dezelfde rij met oorspronkelijke km/datum/
+  beschrijving en behouden `attempts` (expliciete body mag
+  corrigeren). Validatie: werkbon `COMPLETED`/`INVOICED`,
+  km-sanity (positief, niet lager dan km-in, geen absurde stand),
+  geldig ondernemingsnummer (ook in mock), strikte body-validatie.
+  `carpass.log` redigeert VIN/plaat/ondernemingsnummer/guid en
+  verwijdert entries ouder dan 30 dagen. Live geverifieerd:
+  dubbele queue/submit/retry, 8× gelijktijdige queue = 1
+  observatie, failed-retry behoudt rij/datum/attempts.
 
 ### GP-070 — Geannuleerde/verwijderde factuur via Peppol verstuurbaar (P2, OPEN)
 - Bevinding: een geannuleerde of soft-deleted factuur kan nog via
@@ -238,8 +263,9 @@ Peppol-status gesplitst:
 - GP-008 (Car-Pass, P1 BLOCKED ⚖): productie vereist een
   overeenkomst per vestiging (beta/prod), ondernemingsnummer, een
   testobservatie in beta, actuele activiteitencodes en ⚖ bevestiging
-  van de plichten per activiteit. Samen met GP-068/GP-069 is ook de
-  codekant nog niet pilot-klaar voor automatische melding.
+  van de plichten per activiteit. De codekant (GP-068/GP-069) is
+  gefixt en in mock geverifieerd; alleen de externe
+  productiebevestiging blijft BLOCKED.
 - GP-011 (P1 OPEN ⚖): geen DPA/privacyverklaring/voorwaarden.
 - GP-017 (P2 OPEN ⚖): GDPR-export onvolledig met hardgecodeerde
   controller; erasure-gaten voor o.a. `peppol_id`, foto's, uploads,
@@ -250,8 +276,9 @@ Peppol-status gesplitst:
 Eerlijke samenvatting fase 4 (update 2026-12-19): Peppol-generatie
 is gefixt met Schematron/XSD-CI-gate (GP-066/GP-067 VERIFIED),
 Peppol-transactie en -productie
-zijn BLOCKED (GP-007) met open gaten GP-070/GP-071; Car-Pass is
-BLOCKED (GP-008) én de auto-flow is onvolledig (GP-068/GP-069);
+zijn BLOCKED (GP-007) met open gaten GP-070/GP-071; Car-Pass-code
+is gefixt (GP-068/GP-069 VERIFIED in mock) maar productie blijft
+BLOCKED (GP-008);
 GDPR blijft onvolledig (GP-011/GP-017); het register heeft
 vormgaten (GP-075); e-reporting is export-only met telfouten
 (GP-072) tot de wet definitief is ⚖.

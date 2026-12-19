@@ -75,8 +75,8 @@ themadocument; VERIFIED = aangetoond met test of live bewijs.
 
 | GP-066 | 2026-12-19 | UBL mist BuyerReference/OrderReference (PEPPOL-EN16931-R003 fatal), interne validate mist Schematron | Peppol UBL-generatie/validatie | P1 | VERIFIED | `b5ca183`+`fd1793f`+`75f1fb1`: buyer/purchase-order reference (migratie v49) verplicht in validate/build, één Note (R002), root-PaymentReference weg (XSD-fataal), officiële CEN 1.3.16 + Peppol BIS 3.0.22 Schematron + UBL-XSD als CI-gate op 9 samples (0 fataal); claim afgezwakt tot interne validatie; echte verzending blijft GP-007 BLOCKED |
 | GP-067 | 2026-12-19 | Btw-regime niet afgedwongen met lijnen (AE toch 21% in UBL/BR-AE, marge cat. S volledig bedrag, validateUpdate mist vat_regime/service_date) ⚖ | factuurmodule, Peppol UBL | P1 | VERIFIED | `135d647`: regime × lijnen bij create/update/lijn-CRUD/uitgifte/UBL (niet-standaard = 0%-lijnen), categorieën AE/K/E/E + VATEX-codes, intracommunautair Delivery (BR-IC-11/12), validateUpdate dekt vat_regime/service_date; tests per regime + 21/6/12 + creditnota, live 422/validate/UBL; regime-keuze blijft ⚖ boekhouder |
-| GP-068 | 2026-12-19 | Car-Pass-auto-flow stuurt alleen km; submitDescription/checkStatus nooit automatisch, description_sent blijft 0, mock simuleert geen beschrijving ⚖ | Car-Pass-module | P1 | OPEN | Beschrijving+status in auto-flow, mock uitbreiden |
-| GP-069 | 2026-12-19 | Car-Pass-duplicaten: direct submit omzeilt queue-idempotentie, retry nieuwe rij/attempts reset, queue-race zonder lock/unique, datum/km herberekend, geen WO-status/km-sanity/enterprise-validatie, carpass.log VIN/plaat zonder retentie ⚖ | Car-Pass queue/log | P1 | OPEN | Eén idempotent pad, unique+lock, vaste retry-data, validatie, log-retentie |
+| GP-068 | 2026-12-19 | Car-Pass-auto-flow stuurt alleen km; submitDescription/checkStatus nooit automatisch, description_sent blijft 0, mock simuleert geen beschrijving ⚖ | Car-Pass-module | P1 | VERIFIED | `e31c200`: auto-flow observatie → statuscontrole → werkbeschrijving → eindstatus; mock simuleert ONGOING+beschrijving-gevraagd → PROCESSED (geen netwerk); expliciete {mileage,work_description} én fallback werkbon+lijnen live getest (description_sent=1, processed); beschrijving-idempotent + hervatten na beschrijvingsfout; live productie blijft GP-008 BLOCKED |
+| GP-069 | 2026-12-19 | Car-Pass-duplicaten: direct submit omzeilt queue-idempotentie, retry nieuwe rij/attempts reset, queue-race zonder lock/unique, datum/km herberekend, geen WO-status/km-sanity/enterprise-validatie, carpass.log VIN/plaat zonder retentie ⚖ | Car-Pass queue/log | P1 | VERIFIED | `e31c200`: één idempotent pad queue/submit/job/retry (duplicate:true, zelfde rij/guid), werkbon-lock + sending-claim + unieke actieve observatie per werkbon (migratie v50, bestaande duplicaten superseded); retry behoudt rij/km/datum/beschrijving/attempts; validatie WO-status COMPLETED/INVOICED, km-sanity, ondernemingsnummer; carpass.log geredigeerd + 30d retentie; 8× gelijktijdige queue live = 1 observatie |
 | GP-070 | 2026-12-19 | Geannuleerde/soft-deleted factuur via Peppol verstuurbaar | Peppol verzendpad | P2 | OPEN | Statusguard + regressietest |
 | GP-071 | 2026-12-19 | Storecove hardgecodeerd BE:EN (buitenlandse klant onmogelijk), idempotency-guid bevat updated_at (dubbele submission), geen webhook/polling | Storecove-koppeling | P2 | OPEN | Land/taal uit klant, stabiele sleutel, status-terugkoppeling |
 | GP-072 | 2026-12-19 | Boekhoudexport telt concept/geannuleerd, mist creditnota/deleted-filter; e-reporting telt geannuleerd positief, archief neemt offertes; geen btw-aangifte/klantenlisting ⚖ | exports, e-reporting | P2 | OPEN | Eén definitie uitgereikte factuur, scope met boekhouder |
@@ -113,13 +113,13 @@ themadocument; VERIFIED = aangetoond met test of live bewijs.
 
 ## Telling
 
-- VERIFIED: 23 (GP-001…GP-006, GP-019…GP-024, GP-034, GP-036…GP-041,
-  GP-053, GP-054, GP-066, GP-067)
+- VERIFIED: 25 (GP-001…GP-006, GP-019…GP-024, GP-034, GP-036…GP-041,
+  GP-053, GP-054, GP-066…GP-069)
 - BLOCKED: 2 (GP-007, GP-008 — externe accounts)
 - OPEN P0: geen (GP-001 VERIFIED op 2026-12-19, `d729af4`)
 - OPEN P1: GP-009…GP-013, GP-018 (bevestigd fase 3),
-  GP-068…GP-069 (België fase 4; GP-066/GP-067 VERIFIED 2026-12-19),
   GP-076 (backup fase 7), GP-080…GP-083 (UX fase 5)
+  (GP-066…GP-069 VERIFIED 2026-12-19)
 - OPEN P2/P3: de rest, incl. GP-042…GP-052, GP-055…GP-065,
   GP-070…GP-075 (België fase 4), GP-077…GP-079 (backup fase 7),
   GP-084…GP-092 (UX fase 5) en GP-093…GP-100 (tests fase 6) en GP-101 (pilot-checklist C3);
