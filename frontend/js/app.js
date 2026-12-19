@@ -110,9 +110,9 @@ export async function refreshData(force = false) {
     if (s?.data?.labor_rate !== undefined) setLaborRate(s.data.labor_rate);
     // Demo-contract: health/ping (en auth/me) geven demo_mode;
     // settings tolerant meenemen. Alleen zetten als boolean.
-    const dm = ping?.data?.demo_mode ?? ping?.demo_mode
-      ?? s?.data?.demo_mode ?? s?.demo_mode;
-    if (typeof dm === 'boolean') setDemoMode(dm);
+    const flags = [ping?.data?.demo_mode, ping?.demo_mode,
+      s?.data?.demo_mode, s?.demo_mode].filter(v => typeof v === 'boolean');
+    if (flags.length) setDemoMode(flags.includes(true));
   } catch (e) { /* settings/ping optioneel */ }
 
   // Extract items array from various API response shapes
