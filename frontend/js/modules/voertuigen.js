@@ -37,7 +37,7 @@ export function renderVoertuigen(list) {
     const klantCell = klant
       ? `<span class="u28">${esc(klant.name)}</span>`
       : (v.customer_id ? `<span class="u94">#${v.customer_id}</span>` : '\u2014');
-    return `<tr class="u27" data-action-click="vtOpenDetail" data-args-click='[${v.id}]'>
+    return `<tr class="u27" data-action-click="vtOpenDetail" data-args-click='[${Number(v.id)||0}]'>
       <td>${plateHTML(v.license_plate)}</td>
       <td>${vinHTML(v, { label: false, missing: true })}</td>
       <td class="u12">${esc(v.make||'\u2014')} ${esc(v.model||'')}</td>
@@ -46,7 +46,7 @@ export function renderVoertuigen(list) {
       <td class="u4">${v.mileage ? parseInt(v.mileage).toLocaleString()+' km' : '\u2014'}</td>
       <td>${klantCell}</td>
       <td>${keurCell}</td>
-      <td data-action-click="__stop" data-args-click='[{"$event":1}]'><button class="btn-p u78" data-action-click="openNewWO" data-args-click='[${v.id}]'>+ WO</button></td>
+      <td data-action-click="__stop" data-args-click='[{"$event":1}]'><button class="btn-p u78" data-action-click="openNewWO" data-args-click='[${Number(v.id)||0}]'>+ WO</button></td>
     </tr>`;
   }).join('') + truncatedRow(200, vts.length, 9);
 }
@@ -67,7 +67,7 @@ function applyVtFilter() {
 export function openNewVoertuig(preKlantId, prePlate, preVin) {
   const sel = document.getElementById('nvt-klant');
   sel.innerHTML = '<option value="">\u2014 Selecteer klant \u2014</option>' +
-    allKlanten.slice(0,500).map(k => `<option value="${k.id}">${esc(k.name)}</option>`).join('') + truncatedOption(500, allKlanten.length);
+    allKlanten.slice(0,500).map(k => `<option value="${Number(k.id)||0}">${esc(k.name)}</option>`).join('') + truncatedOption(500, allKlanten.length);
   if (preKlantId) sel.value = preKlantId;
   ['nvt-kenteken','nvt-merk','nvt-model','nvt-vin','nvt-kleur','nvt-note'].forEach(id => {
     const el = document.getElementById(id); if (el) el.value = '';
@@ -172,7 +172,7 @@ export function vtOpenDetail(vid) {
       <div>
         <div class="u359">${plateHTML(v.license_plate)}</div>
         <div class="u323">${esc(v.make||'')} ${esc(v.model||'')}${v.year?' ('+esc(v.year)+')':''}</div>
-        ${klant ? `<div class="u302">Klant: <a href="#" data-action-click="__seq" data-args-click='[[["closeModal","mo-wo"],["showKlant",${klant.id}],["show","klanten",null]]]' class="u200">${esc(klant.name)}</a></div>` : ''}
+        ${klant ? `<div class="u302">Klant: <a href="#" data-action-click="__seq" data-args-click='[[["closeModal","mo-wo"],["showKlant",${Number(klant.id)||0}],["show","klanten",null]]]' class="u200">${esc(klant.name)}</a></div>` : ''}
       </div>
     </div>
     <div class="u73">
@@ -184,7 +184,7 @@ export function vtOpenDetail(vid) {
     <div class="u283">${vinHTML(v, { missing: true })}</div>
     <div class="sec u81">Werkorders voor dit voertuig</div>
     ${woList.length ? `<table class="tbl"><thead><tr><th>WO#</th><th>Status</th><th>Omschrijving</th><th>Datum</th><th>Kostprijs</th></tr></thead><tbody>
-      ${woList.map(w => `<tr class="u27" data-action-click="__seq" data-args-click='[[["closeModal","mo-wo"],["openWO",${w.id}]]]'>
+      ${woList.map(w => `<tr class="u27" data-action-click="__seq" data-args-click='[[["closeModal","mo-wo"],["openWO",${Number(w.id)||0}]]]'>
         <td class="u29">${esc(w.workorder_number||'#'+w.id)}</td>
         <td>${woStatusBadge(w.status)}</td>
         <td class="u4">${esc((w.description||'\u2014').substring(0,40))}</td>
@@ -194,7 +194,7 @@ export function vtOpenDetail(vid) {
     </tbody></table>` : '<div class="u189">Geen werkorders voor dit voertuig.</div>'}
     <div class="u104">
       <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-wo"]'>Sluiten</button>
-      <button class="btn-p" data-action-click="__seq" data-args-click='[[["closeModal","mo-wo"],["openNewWO",${v.id}]]]'>+ Nieuw werkorder</button>
+      <button class="btn-p" data-action-click="__seq" data-args-click='[[["closeModal","mo-wo"],["openNewWO",${Number(v.id)||0}]]]'>+ Nieuw werkorder</button>
     </div>`;
   window.openModal('mo-wo');
 }

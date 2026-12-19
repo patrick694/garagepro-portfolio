@@ -119,7 +119,7 @@ export function brugGoS0() {
   const n = getNrBruggen();
   const grid = document.getElementById('brug-nr-grid');
   grid.innerHTML = Array.from({length: n}, (_,i) => i+1).map(nr => `
-    <button data-action-click="brugSelectBrug" data-args-click='[${nr}]' class="u156" data-action-mouseover="__hoverStyle" data-args-mouseover='["#25251a","#D4AF37"]' data-action-mouseout="__hoverStyle" data-args-mouseout='["#1a1a1e","#c18e1f44"]'>
+    <button data-action-click="brugSelectBrug" data-args-click='[${Number(nr)||0}]' class="u156" data-action-mouseover="__hoverStyle" data-args-mouseover='["#25251a","#D4AF37"]' data-action-mouseout="__hoverStyle" data-args-mouseout='["#1a1a1e","#c18e1f44"]'>
       &#128296; ${nr}
     </button>`).join('');
   document.getElementById('brug-s0').style.display = 'flex';
@@ -143,7 +143,7 @@ export function brugGoS1() {
   const emps = DATA.personeel || [];
   grid.innerHTML = emps.length ? emps.map(p => {
     const nm = p.name || [p.first_name, p.last_name].filter(Boolean).join(' ') || '#'+p.id;
-    return `<button data-action-click="brugSelectEmp" data-args-click='[${p.id}]' class="u155" data-action-mouseover="__hoverStyle" data-args-mouseover='["#25251a","#D4AF37"]' data-action-mouseout="__hoverStyle" data-args-mouseout='["#1a1a1e","#3a3a3e"]'>${esc(nm)}</button>`;
+    return `<button data-action-click="brugSelectEmp" data-args-click='[${Number(p.id)||0}]' class="u155" data-action-mouseover="__hoverStyle" data-args-mouseover='["#25251a","#D4AF37"]' data-action-mouseout="__hoverStyle" data-args-mouseout='["#1a1a1e","#3a3a3e"]'>${esc(nm)}</button>`;
   }).join('') : `<div class="u191">${esc(t('lift.noEmployees'))}</div>`;
   document.getElementById('brug-s0').style.display = 'none';
   document.getElementById('brug-s1').style.display = 'flex';
@@ -192,7 +192,7 @@ export function brugRenderWOList(q) {
   const el = document.getElementById('brug-wo-list');
   el.innerHTML = filtered.length ? filtered.slice(0,40).map(w => {
     const ws = WO_STATUSES.find(s=>s.code===w.status)||{label:w.status||'\u2014',cls:'u508'};
-    return `<button data-action-click="brugSelectWO" data-args-click='[${w.id}]' class="u154" data-action-mouseover="__hoverStyle" data-args-mouseover='[null,"#D4AF37"]' data-action-mouseout="__hoverStyle" data-args-mouseout='[null,"#2a2a2e"]'>
+    return `<button data-action-click="brugSelectWO" data-args-click='[${Number(w.id)||0}]' class="u154" data-action-mouseover="__hoverStyle" data-args-mouseover='[null,"#D4AF37"]' data-action-mouseout="__hoverStyle" data-args-mouseout='[null,"#2a2a2e"]'>
       <div class="u213">
         <div class="u173">${esc(w.license_plate||'\u2014')}</div>
         <div class="u74">
@@ -240,7 +240,7 @@ export function brugRefreshStatusGrid() {
   const grid = document.getElementById('brug-status-grid');
   grid.innerHTML = BRUG_STATUSES.map(s => {
     const isActive = brugWO.status === s.code;
-    return `<button data-code="${s.code}" data-action-click="brugChangeStatus" data-args-click='["${s.code}"]' class="brug-status-btn ${isActive ? s.clsOn : s.clsOff}">${esc(s.labelKey ? t(s.labelKey) : s.label)}</button>`;
+    return `<button data-code="${esc(s.code)}" data-action-click="brugChangeStatus" data-args-click='[${esc(JSON.stringify(s.code))}]' class="brug-status-btn ${isActive ? s.clsOn : s.clsOff}">${esc(s.labelKey ? t(s.labelKey) : s.label)}</button>`;
   }).join('');
 }
 

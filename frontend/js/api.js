@@ -186,10 +186,32 @@ export async function apiFetch(endpoint, params = '', method = 'GET', body = nul
  * header wordt altijd vers gezet, zodat een retry nooit het verlopen
  * token van de caller hergebruikt.
  */
+export function isSameOriginUrl(url) {
+  try {
+    const u = new URL(String(url), window.location.origin);
+    return (u.protocol === 'http:' || u.protocol === 'https:')
+      && u.origin === window.location.origin;
+  } catch (_) { return false; }
+}
+
 export async function apiFetchRaw(url, options = {}, _retried = false) {
   const headers = { ...(options.headers || {}) };
-  if (token) headers['Authorization'] = `Bearer ${token}`;
-  const r = await fetch(url, withTimeout({ ...options, headers }));
+  // Origin-guard: het Bearer-token gaat alleen naar de eigen origin.
+  // Een externe URL (bv. een foto-URL uit een API-response) krijgt
+  // nooit Authorization mee — ook niet als de caller die zelf zette —
+  // en een externe 401 mag geen refresh/logout triggeren.
+  const sameOrigin = isSameOriginUrl(url);
+  if (!sameOrigin) {
+    delete headers['Authorization'];
+    delete headers['authorization'];
+  } else if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  const r = await fetch(url, withTimeout({
+    ...options, headers,
+    ...(sameOrigin ? {} : { credentials: 'omit', referrerPolicy: 'no-referrer' }),
+  }));
+  if (!sameOrigin) return r;
   if (r.status === 403) {
     // Alleen peek: body blijft leesbaar voor de caller.
     try { noteDemoMode(await r.clone().json()); } catch (_) { /* geen JSON */ }
@@ -305,3 +327,4 @@ window.apiErrorMessage = apiErrorMessage;
 window.isApiSuccess = isApiSuccess;
 window.networkErrorMessage = networkErrorMessage;
 window.buildApiUrl = buildApiUrl;
+window.isSameOriginUrl = isSameOriginUrl;

@@ -20,7 +20,39 @@
  * "return false"); submit-acties doen dat altijd.
  */
 
+import { isDemoMode } from './state.js';
+
 const registry = new Map();
+
+// Acties die in de publieke demo nooit mogen draaien (server blokkeert
+// ze ook met 403 DEMO_MODE). Centraal afgedwongen in runAction, zodat
+// ook later gerenderde schermen en niet-knop-elementen (divs met
+// data-action-*) gedekt zijn; ui.js gebruikt dezelfde lijst om ze
+// zichtbaar uit te schakelen.
+export const DEMO_DISABLED_ACTIONS = new Set([
+  'gdprAnonimiseerKlant', 'twoFactorDisable', 'deletePlanItem',
+  'woBetaallinkIntrekken', 'revokePaymentLink',
+]);
+
+// Niet-destructieve acties per eventtype. Hover/focus/input mogen
+// nooit een mutatie of navigatie triggeren: een HTML-injectie-gadget
+// (string-id die uit een data-args-attribuut breekt) zou anders bij
+// alleen hoveren al bv. doLogout of een delete kunnen afvuren.
+// Destructieve/muterende acties lopen alleen via click/submit/change.
+const SAFE_ACTIONS_BY_EVENT = {
+  mouseover: new Set(['__hoverStyle', '__stop']),
+  mouseout: new Set(['__hoverStyle', '__stop']),
+  mousedown: new Set(['__stop']),
+  focus: new Set(['__removeReadonly', '__focusScroll', '__stop']),
+  blur: new Set(['__blurHide', '__stop']),
+  input: new Set([
+    '__uppercase', '__stop', 'brugFilterWO', 'filterKlanten',
+    'filterLeveranciers', 'filterVoertuigen', 'filterVoorraad',
+    'filterVoorraadVin', 'filterWO', 'globalSearch', 'nfactCalcTotal',
+    'plateIntakeInput', 'vinInput', 'vinIntakeInput', 'wlStockInput',
+  ]),
+};
+const DESTRUCTIVE_EVENTS = new Set(['click', 'submit', 'change']);
 
 // Allowlist van acties die via data-action-* aangeroepen mogen worden.
 // Zonder deze lijst is elk window-global bereikbaar vanuit een
@@ -82,7 +114,32 @@ function resolveArg(arg, el, event) {
   return arg;
 }
 
+function isDisabledEl(el) {
+  if (!el || el === document) return false;
+  if (el.disabled) return true;
+  if (el.getAttribute && el.getAttribute('aria-disabled') === 'true') return true;
+  // Uitgeschakelde voorouder (bv. demo-disabled container/fieldset):
+  // delegatie moet dat respecteren, ook voor divs zonder disabled.
+  const anc = el.closest && el.closest('[aria-disabled="true"], fieldset[disabled]');
+  return !!anc;
+}
+
 function runAction(name, args, el, event) {
+  const type = event?.type || 'click';
+  // Event-subset: alleen click/submit/change mogen alles; de rest
+  // alleen de veilige lijst hierboven (ook via __seq-stappen).
+  if (!DESTRUCTIVE_EVENTS.has(type)
+      && !(SAFE_ACTIONS_BY_EVENT[type] && SAFE_ACTIONS_BY_EVENT[type].has(name))) {
+    console.error(`[actions] Actie ${name} niet toegestaan op event ${type}`);
+    return;
+  }
+  if (isDisabledEl(el)) return;
+  if (isDemoMode() && DEMO_DISABLED_ACTIONS.has(name)) {
+    try {
+      window.dispatchEvent(new CustomEvent('gp:demo-blocked', { detail: { action: name } }));
+    } catch (_) { /* geen window (tests) */ }
+    return;
+  }
   if (!registry.has(name) && !ALLOWED_ACTIONS.has(name)) {
     console.error(`[actions] Actie niet toegestaan: ${name}`);
     return;

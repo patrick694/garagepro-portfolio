@@ -48,7 +48,7 @@ export function swInitDropdowns() {
   empSel.innerHTML = '<option value="">\u2014 Selecteer \u2014</option>' +
     (DATA.personeel||[]).map(p => {
       const nm = p.name || [p.first_name,p.last_name].filter(Boolean).join(' ') || '#'+p.id;
-      return `<option value="${p.id}" ${p.id==curEmp?'selected':''}>${esc(nm)}</option>`;
+      return `<option value="${Number(p.id)||0}" ${p.id==curEmp?'selected':''}>${esc(nm)}</option>`;
     }).join('');
 
   const woSel = document.getElementById('sw-wo');
@@ -57,7 +57,7 @@ export function swInitDropdowns() {
   woSel.innerHTML = '<option value="">\u2014 Geen \u2014</option>' +
     openWO.slice(0,100).map(w => {
         const lbl = (w.workorder_number||'#'+w.id) + (w.customer_name?' \u2014 '+w.customer_name:'');
-        return `<option value="${w.id}" ${w.id==curWO?'selected':''}>${esc(lbl)}</option>`;
+        return `<option value="${Number(w.id)||0}" ${w.id==curWO?'selected':''}>${esc(lbl)}</option>`;
       }).join('') + truncatedOption(100, openWO.length);
   swRestore();
 }
@@ -306,12 +306,12 @@ export async function openNewTijdregistratie() {
   empSel.innerHTML = '<option value="">\u2014 Selecteer \u2014</option>' +
     (DATA.personeel||[]).map(p => {
       const nm = p.name || [p.first_name,p.last_name].filter(Boolean).join(' ') || '#'+p.id;
-      return `<option value="${p.id}">${esc(nm)}</option>`;
+      return `<option value="${Number(p.id)||0}">${esc(nm)}</option>`;
     }).join('');
 
   const woSel = document.getElementById('ntijd-wo');
   woSel.innerHTML = '<option value="">\u2014 Optioneel \u2014</option>' +
-    allWO.slice(0,100).map(w => `<option value="${w.id}">#${w.id} ${esc((w.description||'').substring(0,30))}</option>`).join('') + truncatedOption(100, allWO.length);
+    allWO.slice(0,100).map(w => `<option value="${Number(w.id)||0}">#${w.id} ${esc((w.description||'').substring(0,30))}</option>`).join('') + truncatedOption(100, allWO.length);
 
   window.openModal('mo-new-tijd');
 }

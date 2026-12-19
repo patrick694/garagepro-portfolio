@@ -48,7 +48,7 @@ export function renderWerkorders(list) {
         const plate = w.vehicle_info || w.license_plate || '';
         const plateMatch = plate.match(/^([A-Z0-9][-A-Z0-9]*)/i);
         const plateDisp = plateMatch ? plateMatch[1] : plate;
-        html += `<div class="k-card u27" data-action-click="openWO" data-args-click='[${w.id}]'>
+        html += `<div class="k-card u27" data-action-click="openWO" data-args-click='[${Number(w.id)||0}]'>
           <div class="u245">
             <span class="u346">${esc(w.workorder_number)}</span>
             <span class="u55">${fmtDate(w.planned_date || w.start_date || w.created_at)}</span>
@@ -69,7 +69,7 @@ export function renderWerkorders(list) {
   const listEl = document.getElementById('wo-list');
   kanban.innerHTML = html || `<div class="u95">${esc(t('wo.none'))}</div>`;
   if (listEl) {
-    const rows = wos.map(w => `<tr data-action-click="openWO" data-args-click='[${w.id}]' class="u27">
+    const rows = wos.map(w => `<tr data-action-click="openWO" data-args-click='[${Number(w.id)||0}]' class="u27">
       <td class="u401">${esc(w.workorder_number)}</td>
       <td class="u25">${esc(w.customer_name || w.customer_id || '—')}</td>
       <td class="u25">${esc(w.vehicle_info || w.license_plate || '—')}${vinOfWo(w) ? `<div>${vinHTML(vinOfWo(w))}</div>` : ''}</td>
@@ -142,7 +142,7 @@ export async function openWO(id) {
       </div>
       <div class="u51">
         <div class="u273">Handmatige<br>correctie</div>
-        <select id="wo-status-sel-${wo.id}" class="inp ${_scls}" data-action-change="updateWOStatus" data-args-change='[${wo.id},{"$value":1},true]'>${statusOptions}</select>
+        <select id="wo-status-sel-${Number(wo.id)||0}" class="inp ${_scls}" data-action-change="updateWOStatus" data-args-change='[${Number(wo.id)||0},{"$value":1},true]'>${statusOptions}</select>
       </div>
     </div>
     <div class="u73">
@@ -160,7 +160,7 @@ export async function openWO(id) {
     ${wo.description ? `<div class="card u387">${esc(wo.description)}</div>` : ''}
     <div class="u235">
       <div class="sec u3">Werkregels (${lines.length})</div>
-      <button class="btn-p u121" data-action-click="toggleWoLineForm" data-args-click='[${wo.id}]'>+ Werkregel</button>
+      <button class="btn-p u121" data-action-click="toggleWoLineForm" data-args-click='[${Number(wo.id)||0}]'>+ Werkregel</button>
     </div>
     <div id="wo-add-line-form" class="u263">
       <div id="wl-stock-wrap" class="hidden gp-stock-wrap">
@@ -179,14 +179,14 @@ export async function openWO(id) {
         <div><div class="u36">AANTAL</div><input id="wl-qty" class="inp u4" type="number" step="0.5" value="1"></div>
         <div><div class="u36">PRIJS (€)</div><input id="wl-price" class="inp u4" type="number" step="0.01" placeholder="0.00"></div>
         <div><div class="u36">BTW%</div><select id="wl-vat" class="inp u4"><option value="21">21%</option><option value="6">6%</option><option value="0">0%</option></select></div>
-        <div><button class="btn-p u310" id="wl-save-btn" data-action-click="saveWoLijn" data-args-click='[${wo.id}]'>&#43; Toevoegen</button></div>
+        <div><button class="btn-p u310" id="wl-save-btn" data-action-click="saveWoLijn" data-args-click='[${Number(wo.id)||0}]'>&#43; Toevoegen</button></div>
       </div>
       <div id="wl-err" class="u97"></div>
     </div>
     ${lines.length ? `<table class="tbl"><thead><tr><th>Type</th><th>Voorraad</th><th>Omschrijving</th><th>Aantal</th><th>Prijs/stuk</th><th>BTW%</th><th>Totaal excl.</th></tr></thead><tbody>
       ${lines.map(l => `<tr class="${l.from_stock ? 'u440' : 'u496'}">
         <td><span class="badge ${l.type==='arbeid' ? 'u444' : 'u447'}">${esc(l.type||'—')}</span></td>
-        <td class="u411">${l.type==='onderdeel' ? `<label title="Uit eigen voorraad" class="${l.from_stock ? 'u510' : 'u511'}"><input type="checkbox" ${l.from_stock?'checked disabled':''} data-action-change="markUitEigenVoorraad" data-args-change='[${l.id},{"$this":1}]' class="${l.from_stock ? 'u438' : 'u439'}"> <span class="${l.from_stock ? 'u523' : 'u522'}">${l.from_stock?'✓ Eigen':'Eigen'}</span></label>` : '<span class="u185">—</span>'}</td>
+        <td class="u411">${l.type==='onderdeel' ? `<label title="Uit eigen voorraad" class="${l.from_stock ? 'u510' : 'u511'}"><input type="checkbox" ${l.from_stock?'checked disabled':''} data-action-change="markUitEigenVoorraad" data-args-change='[${Number(l.id)||0},{"$this":1}]' class="${l.from_stock ? 'u438' : 'u439'}"> <span class="${l.from_stock ? 'u523' : 'u522'}">${l.from_stock?'✓ Eigen':'Eigen'}</span></label>` : '<span class="u185">—</span>'}</td>
         <td class="u4">${esc(l.description||'—')}${l.stock_item_id ? `<div class="gp-stock-code">${esc(stockCodeOf(l.stock_item_id))}</div>` : ''}</td>
         <td class="u142">${parseFloat(l.quantity||1).toFixed(2)}</td>
         <td class="u31">${fmtEur(l.unit_price)}</td>
@@ -208,9 +208,9 @@ export async function openWO(id) {
     ${woInspectieHTML(wo)}
     <div class="u104">
       <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-wo"]'>Sluiten</button>
-      ${lines.some(l => l.type === 'onderdeel') ? `<button id="btn-bestel-${wo.id}" class="btn-g u182" data-action-click="bestelOnderdelenFromWO" data-args-click='[${wo.id}]'>🛒 Bestel onderdelen</button>` : ''}
-      ${lines.length > 0 ? `<button class="btn-p" data-action-click="createInvoiceFromWO" data-args-click='[${wo.id}]'>📄 Factureer Werkbon</button>` : ''}
-      <button class="btn-g" data-action-click="registerFromWO" data-args-click='[${wo.id}]'>${esc(t('wo.registerIntake'))}</button>
+      ${lines.some(l => l.type === 'onderdeel') ? `<button id="btn-bestel-${Number(wo.id)||0}" class="btn-g u182" data-action-click="bestelOnderdelenFromWO" data-args-click='[${Number(wo.id)||0}]'>🛒 Bestel onderdelen</button>` : ''}
+      ${lines.length > 0 ? `<button class="btn-p" data-action-click="createInvoiceFromWO" data-args-click='[${Number(wo.id)||0}]'>📄 Factureer Werkbon</button>` : ''}
+      <button class="btn-g" data-action-click="registerFromWO" data-args-click='[${Number(wo.id)||0}]'>${esc(t('wo.registerIntake'))}</button>
       <button class="btn-g" data-action-click="__seq" data-args-click='[[["closeModal","mo-wo"],["show","facturatie",null]]]'>→ Facturatie</button>
     </div>`;
   loadInspectionPhotos(wo);
@@ -303,10 +303,10 @@ export function openNewWO(vehicleId) {
   const mo = document.getElementById('mo-new-wo');
   const klantSel = document.getElementById('nwo-klant');
   klantSel.innerHTML = '<option value="">— Selecteer klant —</option>' +
-    allKlanten.slice(0,500).map(k => `<option value="${k.id}">${esc(k.name)}</option>`).join('') + truncatedOption(500, allKlanten.length);
+    allKlanten.slice(0,500).map(k => `<option value="${Number(k.id)||0}">${esc(k.name)}</option>`).join('') + truncatedOption(500, allKlanten.length);
   const monteurSel = document.getElementById('nwo-monteur');
   monteurSel.innerHTML = '<option value="">— Geen —</option>' +
-    (DATA.personeel||[]).map(p => `<option value="${p.id}">${esc(p.name||p.first_name||'#'+p.id)}</option>`).join('');
+    (DATA.personeel||[]).map(p => `<option value="${Number(p.id)||0}">${esc(p.name||p.first_name||'#'+p.id)}</option>`).join('');
   if (vehicleId) {
     const v = (DATA.voertuigen||[]).find(x => x.id == vehicleId);
     if (v && v.customer_id) {
@@ -340,7 +340,7 @@ export function nwoLoadVoertuigen(preSelectId) {
   if (!klantId) { vSel.innerHTML = '<option value="">— Selecteer eerst klant —</option>'; return; }
   const vts = (DATA.voertuigen||[]).filter(v => v.customer_id == klantId);
   vSel.innerHTML = '<option value="">— Geen voertuig —</option>' +
-    vts.map(v => `<option value="${v.id}" ${v.id==preSelectId?'selected':''}>${esc(v.license_plate)} – ${esc(v.make||'')} ${esc(v.model||'')}${vinOf(v) ? ' · VIN ' + esc(vinOf(v)) : ''}</option>`).join('');
+    vts.map(v => `<option value="${Number(v.id)||0}" ${v.id==preSelectId?'selected':''}>${esc(v.license_plate)} – ${esc(v.make||'')} ${esc(v.model||'')}${vinOf(v) ? ' · VIN ' + esc(vinOf(v)) : ''}</option>`).join('');
   nwoVehicleChange();
 }
 
@@ -655,11 +655,11 @@ function woWetgevingHTML(wo) {
     </div>
     <div id="wo-wetgeving-msg" aria-live="polite"></div>
     <div class="gp-actions">
-      <button class="btn-p gp-touch" data-action-click="carpassSave" data-args-click='[${wo.id},{"$this":1}]'>Car-Pass doorsturen</button>
+      <button class="btn-p gp-touch" data-action-click="carpassSave" data-args-click='[${Number(wo.id)||0},{"$this":1}]'>Car-Pass doorsturen</button>
       ${['failed', 'error', 'issue', 'rejected'].includes(status)
-        ? `<button class="btn-g gp-touch" data-action-click="carpassRetry" data-args-click='[${wo.id},{"$this":1}]'>Car-Pass opnieuw proberen</button>` : ''}
-      ${klaar ? `<button class="btn-g gp-touch" data-action-click="woAutoKlaar" data-args-click='[${wo.id},{"$this":1}]'>Bericht: auto klaar</button>` : ''}
-      <button class="btn-g gp-touch" data-action-click="woBetaallinkKopieer" data-args-click='[${wo.id},{"$this":1}]'>Betaallink kopiëren</button>
+        ? `<button class="btn-g gp-touch" data-action-click="carpassRetry" data-args-click='[${Number(wo.id)||0},{"$this":1}]'>Car-Pass opnieuw proberen</button>` : ''}
+      ${klaar ? `<button class="btn-g gp-touch" data-action-click="woAutoKlaar" data-args-click='[${Number(wo.id)||0},{"$this":1}]'>Bericht: auto klaar</button>` : ''}
+      <button class="btn-g gp-touch" data-action-click="woBetaallinkKopieer" data-args-click='[${Number(wo.id)||0},{"$this":1}]'>Betaallink kopiëren</button>
     </div>
   </div>`;
 }
@@ -854,9 +854,19 @@ async function loadInspectionPhotos(wo) {
   if (!el || !refs.length) return;
   el.innerHTML = `<div class="lbl">${esc(t('inspection.existingPhotos'))}</div>`;
   for (const [i, ref] of refs.entries()) {
-    const url = /^https?:\/\//i.test(ref) || ref.startsWith('/api/')
+    // Externe foto-URL's weigeren: een URL uit de API-response mag
+    // geen request (met of zonder auth) naar een vreemde origin
+    // triggeren. Alleen eigen API-paden / kale bestandsnamen.
+    if (/^(https?:)?\/\//i.test(String(ref))) {
+      const d = document.createElement('div');
+      d.className = 'gp-plate-hint';
+      d.textContent = t('inspection.photoLoadFailed');
+      el.appendChild(d);
+      continue;
+    }
+    const url = ref.startsWith('/api/')
       ? ref
-      : `${API}/workorders/${wo.id}/inspection/photos/${encodeURIComponent(ref)}`;
+      : `${API}/workorders/${Number(wo.id)||0}/inspection/photos/${encodeURIComponent(ref)}`;
     try {
       const r = await apiFetchRaw(url, {});
       if (!r.ok) throw new Error('photo');
@@ -909,7 +919,7 @@ function woInspectieHTML(wo) {
     <div id="insp-existing-photos" class="gp-insp-photos" aria-live="polite"></div>
     <div id="insp-msg" aria-live="polite"></div>
     <div class="gp-actions">
-      <button class="btn-p gp-touch" data-action-click="inspectieGoedkeuring" data-args-click='[${wo.id},{"$this":1}]'>${esc(t('inspection.askApproval'))}</button>
+      <button class="btn-p gp-touch" data-action-click="inspectieGoedkeuring" data-args-click='[${Number(wo.id)||0},{"$this":1}]'>${esc(t('inspection.askApproval'))}</button>
     </div>
   </details>`;
 }

@@ -630,7 +630,7 @@ function renderApp() {
 
 function renderNavItem(page, label, svgPath) {
     const active = state.currentPage === page || (page === 'invoices' && state.currentPage === 'invoice-detail') || (page === 'quotes' && state.currentPage === 'quote-detail');
-    return `<button data-action-click="navigate" data-args-click='["${page}"]' class="w-full flex items-center gap-3 px-4 py-3 text-left text-sm transition ${active ? 'bg-blue-50 text-blue-700 font-medium border-l-3 border-blue-600' : 'text-gray-600 hover:bg-gray-50'}">
+    return `<button data-action-click="navigate" data-args-click='[${escHtml(JSON.stringify(page))}]' class="w-full flex items-center gap-3 px-4 py-3 text-left text-sm transition ${active ? 'bg-blue-50 text-blue-700 font-medium border-l-3 border-blue-600' : 'text-gray-600 hover:bg-gray-50'}">
         <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">${svgPath}</svg>
         ${label}
     </button>`;
@@ -697,7 +697,7 @@ function renderDashboard() {
 function emptyState(message, page) {
     return `<div class="bg-white rounded-xl border border-gray-200 p-8 text-center fade-in">
         <p class="text-gray-600 mb-4">${escHtml(message)}</p>
-        <button data-action-click="navigate" data-args-click='["${page}"]'
+        <button data-action-click="navigate" data-args-click='[${escHtml(JSON.stringify(page))}]'
             class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium">Opnieuw proberen</button>
     </div>`;
 }
@@ -728,7 +728,7 @@ function renderInvoices() {
                     </thead>
                     <tbody class="divide-y divide-gray-100">
                         ${invoices.map(inv => `
-                        <tr class="hover:bg-gray-50 transition cursor-pointer" data-action-click="navigate" data-args-click='["invoice-detail",${inv.id}]'>
+                        <tr class="hover:bg-gray-50 transition cursor-pointer" data-action-click="navigate" data-args-click='["invoice-detail",${Number(inv.id)||0}]'>
                             <td class="px-4 py-3 text-sm font-medium text-gray-900">${escHtml(inv.invoice_number)}</td>
                             <td class="px-4 py-3 text-sm text-gray-500">${fmtDate(inv.issue_date)}</td>
                             <td class="px-4 py-3 text-sm text-right font-medium">€ ${fmt(inv.total_amount)}</td>
@@ -800,7 +800,7 @@ function renderQuotes() {
         ${quotes.length === 0 ? '<p class="text-gray-500">Geen offertes beschikbaar.</p>' : `
         <div class="space-y-4">
             ${quotes.map(q => `
-            <div class="bg-white rounded-xl border border-gray-200 p-5 hover:shadow-md transition cursor-pointer" data-action-click="navigate" data-args-click='["quote-detail",${q.id}]'>
+            <div class="bg-white rounded-xl border border-gray-200 p-5 hover:shadow-md transition cursor-pointer" data-action-click="navigate" data-args-click='["quote-detail",${Number(q.id)||0}]'>
                 <div class="flex justify-between items-center">
                     <div>
                         <p class="font-medium text-gray-900">${escHtml(q.invoice_number)}</p>
@@ -915,7 +915,7 @@ function renderQuoteDetail() {
                 <label for="agreeTerms" class="text-sm text-gray-600">Ik ga akkoord met de werkzaamheden en prijzen zoals vermeld in deze offerte.</label>
             </div>
 
-            <button id="submitSignature" data-action-click="submitSignature" data-args-click='[${q.id}]'
+            <button id="submitSignature" data-action-click="submitSignature" data-args-click='[${Number(q.id)||0}]'
                 class="w-full py-3 px-4 bg-green-600 hover:bg-green-700 text-white font-medium rounded-lg transition flex items-center justify-center gap-2 disabled:opacity-50" disabled>
                 ✅ Offerte ondertekenen
             </button>

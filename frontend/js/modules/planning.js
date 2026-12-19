@@ -150,11 +150,11 @@ export function renderPlanning() {
         const label = (p.title || p.type || t('plan.appointment')).substring(0,22);
         const sub   = (p.employee_name || p.customer_name || p.description || '').substring(0,20);
         const brug = planBrugOf(p);
-        cellContent += `<div draggable="true" data-plan-id="${Number(p.id)}" data-action-click="__seq" data-args-click='[[["__stop"],["openPlanDetail",${p.id}]]]' class="${pal.chip}" title="${esc(p.title||'')} \u2014 ${esc(p.start_time||'')} (${esc(t('plan.dragTitle'))})">
+        cellContent += `<div draggable="true" data-plan-id="${Number(p.id)}" data-action-click="__seq" data-args-click='[[["__stop"],["openPlanDetail",${Number(p.id)||0}]]]' class="${pal.chip}" title="${esc(p.title||'')} \u2014 ${esc(p.start_time||'')} (${esc(t('plan.dragTitle'))})">
           ${esc(label)}${brug ? ' · ' + esc(t('plan.lift')) + ' ' + esc(brug) : ''}${sub ? '<br><span class="u338">'+esc(sub)+'</span>' : ''}
         </div>`;
       });
-      html += `<div class="${cellCls}" data-plan-date="${cellDateStr}" data-plan-hour="${h}" data-action-click="openNewAfspraak" data-args-click='["${cellDateStr}"]'>${cellContent}</div>`;
+      html += `<div class="${cellCls}" data-plan-date="${esc(cellDateStr)}" data-plan-hour="${h}" data-action-click="openNewAfspraak" data-args-click='[${esc(JSON.stringify(cellDateStr))}]'>${cellContent}</div>`;
     });
   });
   html += `</div>`;
@@ -174,7 +174,7 @@ export function renderPlanning() {
       const pal = palettes[i % palettes.length];
       const d = parsePlanDate(p);
       const timeStr = p.start_time ? p.start_time.substring(0,5) + (p.end_time ? '\u2013'+p.end_time.substring(0,5) : '') : '';
-      return `<div data-action-click="openPlanDetail" data-args-click='[${p.id}]' class="u448 ${pal.card}" data-action-mouseover="__hoverStyle" data-args-mouseover='[null,"${pal.bl}"]' data-action-mouseout="__hoverStyle" data-args-mouseout='[null,"#333"]'>
+      return `<div data-action-click="openPlanDetail" data-args-click='[${Number(p.id)||0}]' class="u448 ${pal.card}" data-action-mouseover="__hoverStyle" data-args-mouseover='[null,${esc(JSON.stringify(pal.bl))}]' data-action-mouseout="__hoverStyle" data-args-mouseout='[null,"#333"]'>
          <div class="u36">${nlDayCaps[d.getDay()]} ${d.getDate()} ${nlMonths[d.getMonth()]}${timeStr ? ' \xb7 '+timeStr : ''}</div>
          <div class="u348">${esc(p.title||p.type||t('plan.appointment'))}</div>
          ${p.employee_name ? `<div class="u293">\ud83d\udc64 ${esc(p.employee_name)}</div>` : ''}
@@ -304,10 +304,10 @@ export async function openNewAfspraak(preDate, prefill) {
 
   const woSel = document.getElementById('nplan-wo');
   woSel.innerHTML = '<option value="">\u2014 Optioneel \u2014</option>' +
-    allWO.slice(0,100).map(w => `<option value="${w.id}">#${w.id} ${esc((w.description||'').substring(0,30))}</option>`).join('') + truncatedOption(100, allWO.length);
+    allWO.slice(0,100).map(w => `<option value="${Number(w.id)||0}">#${w.id} ${esc((w.description||'').substring(0,30))}</option>`).join('') + truncatedOption(100, allWO.length);
 
   empSel.innerHTML = '<option value="">\u2014 Selecteer medewerker \u2014</option>' +
-    personeel.map(e => `<option value="${e.id}">${esc(e.first_name||'')} ${esc(e.name||e.full_name||'')}</option>`).join('');
+    personeel.map(e => `<option value="${Number(e.id)||0}">${esc(e.first_name||'')} ${esc(e.name||e.full_name||'')}</option>`).join('');
   if (personeel.length === 0) empSel.innerHTML = '<option value="">Geen medewerkers gevonden</option>';
 }
 
@@ -399,7 +399,7 @@ export async function openPlanDetail(id) {
         <div><label class="lbl">Eind</label><input class="inp" type="time" id="pe-eind" value="${esc(String(p.end_time||'').slice(0,5))}"></div>
         <div><label class="lbl" for="pe-emp">Monteur</label><select class="inp" id="pe-emp">
           <option value="">— Niet toegewezen —</option>
-          ${(DATA.personeel||[]).map(e => `<option value="${e.id}" ${e.id == p.employee_id ? 'selected' : ''}>${esc([e.first_name, e.name || e.full_name].filter(Boolean).join(' '))}</option>`).join('')}
+          ${(DATA.personeel||[]).map(e => `<option value="${Number(e.id)||0}" ${e.id == p.employee_id ? 'selected' : ''}>${esc([e.first_name, e.name || e.full_name].filter(Boolean).join(' '))}</option>`).join('')}
         </select></div>
         ${planBrugOf(p) ? `<div><label class="lbl" for="pe-brug">Brug</label><input class="inp" id="pe-brug" type="number" min="1" max="20" value="${esc(planBrugOf(p))}"></div>` : ''}
         <div class="u1"><label class="lbl">Omschrijving</label><textarea class="inp" id="pe-desc" rows="2">${esc(p.description||'')}</textarea></div>
@@ -407,12 +407,12 @@ export async function openPlanDetail(id) {
       <div id="pe-err" class="u97"></div>
       <div class="u231">
         <button class="btn-g" data-action-click="__hide" data-args-click='["plan-edit-form"]'>${esc(t('common.cancel'))}</button>
-        <button class="btn-p" id="pe-save-btn" data-action-click="savePlanEdit" data-args-click='[${p.id}]'>Opslaan</button>
+        <button class="btn-p" id="pe-save-btn" data-action-click="savePlanEdit" data-args-click='[${Number(p.id)||0}]'>Opslaan</button>
       </div>
     </div>
     <div class="u23">
       <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-wo"]'>Sluiten</button>
-      <button class="btn-g u183" data-action-click="deletePlanItem" data-args-click='[${p.id}]'>Verwijderen</button>
+      <button class="btn-g u183" data-action-click="deletePlanItem" data-args-click='[${Number(p.id)||0}]'>Verwijderen</button>
       <button class="btn-p" data-action-click="__showEl" data-args-click='["plan-edit-form"]'>Bewerken</button>
     </div>`;
   window.openModal('mo-wo');
@@ -562,9 +562,9 @@ export async function loadOnlineBookings(force = false) {
           </div>
           ${b.notes ? `<div class="gp-plate-hint">${esc(t('plan.extraInfo'))} ${esc(b.notes)}</div>` : ''}
           <div class="gp-actions">
-            ${isPending ? `<button class="btn-p gp-touch" data-action-click="updateOnlineBooking" data-args-click='[${id},"confirmed",{"$this":1}]'>${esc(t('plan.confirm'))}</button>
-            <button class="btn-g gp-touch" data-action-click="updateOnlineBooking" data-args-click='[${id},"rejected",{"$this":1}]'>${esc(t('plan.decline'))}</button>`
-            : `<button class="btn-g gp-touch" data-action-click="updateOnlineBooking" data-args-click='[${id},"cancelled",{"$this":1}]'>${esc(t('common.cancel'))}</button>`}
+            ${isPending ? `<button class="btn-p gp-touch" data-action-click="updateOnlineBooking" data-args-click='[${Number(id)||0},"confirmed",{"$this":1}]'>${esc(t('plan.confirm'))}</button>
+            <button class="btn-g gp-touch" data-action-click="updateOnlineBooking" data-args-click='[${Number(id)||0},"rejected",{"$this":1}]'>${esc(t('plan.decline'))}</button>`
+            : `<button class="btn-g gp-touch" data-action-click="updateOnlineBooking" data-args-click='[${Number(id)||0},"cancelled",{"$this":1}]'>${esc(t('common.cancel'))}</button>`}
           </div>
         </div>`;
       }).join('') : `<div class="gp-plate-hint">${esc(t('plan.noPendingBookings'))}</div>`}

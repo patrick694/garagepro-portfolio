@@ -28,7 +28,7 @@ export function renderFacturen(list) {
   document.getElementById('fact-subtitle').textContent = t('inv.subtitle', { count: fact.length, unit: t(fact.length === 1 ? 'inv.unitOne' : 'inv.unitMany'), amount: fmtEur(openTotal) });
 
   document.getElementById('fact-tbody').innerHTML = fact.length ? fact.map(f => `
-    <tr class="u27" data-action-click="openFactuurDetail" data-args-click='[${f.id}]'>
+    <tr class="u27" data-action-click="openFactuurDetail" data-args-click='[${Number(f.id)||0}]'>
       <td class="u29">${esc(f.invoice_number)}</td>
       <td class="u28">${esc(f.customer_name || f.customer_id || '\u2014')}</td>
       <td class="u8">${fmtDate(f.issue_date)}</td>
@@ -38,8 +38,8 @@ export function renderFacturen(list) {
       <td>${invStatusBadge(f.payment_status)}</td>
       <td>${peppolBadge(f) || '<span class="u186">\u2014</span>'}</td>
       <td class="u102">
-        <button class="btn-g u58" data-action-click="downloadFactuurPdf" data-args-click='[${f.id},{"$event":1}]'>PDF</button>
-        <button class="btn-g u299" data-action-click="sendFactuurEmail" data-args-click='[${f.id},{"$event":1}]' title="Stuur factuur per e-mail">E-mail</button>
+        <button class="btn-g u58" data-action-click="downloadFactuurPdf" data-args-click='[${Number(f.id)||0},{"$event":1}]'>PDF</button>
+        <button class="btn-g u299" data-action-click="sendFactuurEmail" data-args-click='[${Number(f.id)||0},{"$event":1}]' title="Stuur factuur per e-mail">E-mail</button>
       </td>
     </tr>`).join('') : `<tr><td colspan="9" class="u7">${esc(t('inv.none'))}</td></tr>`;
 }
@@ -155,7 +155,7 @@ export async function openFactuurDetail(id) {
       {s:'vervallen',    label:'\u26a0 Vervallen', clsOff:'u520'},
       {s:'geannuleerd',  label:'Geannuleerd',       clsOff:'u520'},
     ].filter(x => allowedNext.includes(x.s))
-      .map(x => `<button data-action-click="updateFactuurStatus" data-args-click='[${f.id},"${x.s}"]' class="${x.clsOff}">${x.label}</button>`).join('');
+      .map(x => `<button data-action-click="updateFactuurStatus" data-args-click='[${Number(f.id)||0},${esc(JSON.stringify(x.s))}]' class="${x.clsOff}">${x.label}</button>`).join('');
     // Betaalmiddel + betaaldatum gaan mee bij (deels) betaald zetten:
     // payment_type belandt ook als payment_method in het kasboek.
     // Een deelbedrag kent de backend niet, dus dat vragen we niet.
@@ -167,7 +167,7 @@ export async function openFactuurDetail(id) {
     const payRow = showPayRow ? `<div class="gp-pay-row">
         <div class="gp-pay-field"><div class="u36">${esc(t('inv.paymentMethod'))}</div>
           <select id="fd-pay-type" class="inp u4">${payTypes.map(([v, label]) =>
-            `<option value="${v}"${(f.payment_type || 'overschrijving') === v ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select></div>
+            `<option value="${esc(v)}"${(f.payment_type || 'overschrijving') === v ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select></div>
         <div class="gp-pay-field"><div class="u36">${esc(t('inv.paymentDate'))}</div>
           <input id="fd-paid-date" class="inp u4" type="date" value="${esc(f.paid_date || todayISO())}"></div>
       </div>` : '';
@@ -212,10 +212,10 @@ export async function openFactuurDetail(id) {
       </div>` : ''}
       <div class="u23">
         <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-fact-detail"]'>Sluiten</button>
-        <button class="btn-g u177" data-action-click="sendFactuurEmail" data-args-click='[${f.id},{"$event":1}]'>E-mail versturen</button>
+        <button class="btn-g u177" data-action-click="sendFactuurEmail" data-args-click='[${Number(f.id)||0},{"$event":1}]'>E-mail versturen</button>
         ${String(f.type || 'factuur').toLowerCase() !== 'creditnota'
-          ? `<button class="btn-g" data-action-click="createCreditnota" data-args-click='[${f.id},{"$this":1}]'>Creditnota maken</button>` : ''}
-        <button class="btn-p" data-action-click="downloadFactuurPdf" data-args-click='[${f.id},{"$event":1}]'>PDF downloaden</button>
+          ? `<button class="btn-g" data-action-click="createCreditnota" data-args-click='[${Number(f.id)||0},{"$this":1}]'>Creditnota maken</button>` : ''}
+        <button class="btn-p" data-action-click="downloadFactuurPdf" data-args-click='[${Number(f.id)||0},{"$event":1}]'>PDF downloaden</button>
       </div>`;
     initFactuurExtras(f);
   } catch(e) {
@@ -302,11 +302,11 @@ export async function sendFactuurEmail(id, e) {
 export function openNewFactuur(preKlantId, preWoId) {
   const klSel = document.getElementById('nfact-klant');
   klSel.innerHTML = '<option value="">\u2014 Selecteer klant \u2014</option>' +
-    allKlanten.map(k => `<option value="${k.id}" ${k.id==preKlantId?'selected':''}>${esc(k.name)}</option>`).join('');
+    allKlanten.map(k => `<option value="${Number(k.id)||0}" ${k.id==preKlantId?'selected':''}>${esc(k.name)}</option>`).join('');
 
   const woSel = document.getElementById('nfact-wo');
   woSel.innerHTML = '<option value="">\u2014 Optioneel \u2014</option>' +
-    allWO.map(w => `<option value="${w.id}" ${w.id==preWoId?'selected':''}>#${w.id} ${esc(w.description||'').substring(0,30)}</option>`).join('');
+    allWO.map(w => `<option value="${Number(w.id)||0}" ${w.id==preWoId?'selected':''}>#${w.id} ${esc(w.description||'').substring(0,30)}</option>`).join('');
 
   document.getElementById('nfact-type').value = 'factuur';
   document.getElementById('nfact-status').value = 'concept';
@@ -529,11 +529,11 @@ function factuurWetgevingHTML(f, lines) {
     <div id="peppol-actie-msg" aria-live="polite"></div>
     <div class="gp-actions">
       ${['failed', 'error', 'rejected'].includes(peppolStatus)
-        ? `<button class="btn-p gp-touch" data-action-click="sendPeppolFactuur" data-args-click='[${f.id},{"$this":1},true]'>Opnieuw versturen via Peppol</button>`
-        : `<button class="btn-p gp-touch" data-action-click="sendPeppolFactuur" data-args-click='[${f.id},{"$this":1},false]'>Versturen via Peppol</button>`}
-      <button class="btn-g gp-touch" data-action-click="validatePeppolFactuur" data-args-click='[${f.id},{"$this":1}]'>UBL valideren</button>
-      <button class="btn-g gp-touch" data-action-click="downloadPeppolUBL" data-args-click='[${f.id},{"$this":1}]'>UBL downloaden</button>
-      <button class="btn-g gp-touch" data-action-click="checkPeppolLookup" data-args-click='[${f.id},{"$this":1}]'>Peppol-registratie controleren</button>
+        ? `<button class="btn-p gp-touch" data-action-click="sendPeppolFactuur" data-args-click='[${Number(f.id)||0},{"$this":1},true]'>Opnieuw versturen via Peppol</button>`
+        : `<button class="btn-p gp-touch" data-action-click="sendPeppolFactuur" data-args-click='[${Number(f.id)||0},{"$this":1},false]'>Versturen via Peppol</button>`}
+      <button class="btn-g gp-touch" data-action-click="validatePeppolFactuur" data-args-click='[${Number(f.id)||0},{"$this":1}]'>UBL valideren</button>
+      <button class="btn-g gp-touch" data-action-click="downloadPeppolUBL" data-args-click='[${Number(f.id)||0},{"$this":1}]'>UBL downloaden</button>
+      <button class="btn-g gp-touch" data-action-click="checkPeppolLookup" data-args-click='[${Number(f.id)||0},{"$this":1}]'>Peppol-registratie controleren</button>
     </div>
   </div>
   ${(structured || epcPayload || epcImage || iban) ? `
@@ -823,9 +823,9 @@ function betaallinkHTML(f) {
       Wie de link heeft, kan ze gebruiken — deel ze alleen met de klant.</div>
     <div id="betaallink-state" aria-live="polite"></div>
     <div class="gp-actions">
-      <button class="btn-p gp-touch" data-action-click="generatePaymentLink" data-args-click='[${f.id},{"$this":1}]'>Betaallink genereren</button>
-      <button class="btn-g gp-touch" id="betaallink-copy" data-action-click="copyPaymentLink" data-args-click='[${f.id}]'>Link kopiëren</button>
-      <button class="btn-g gp-touch" id="betaallink-revoke" data-action-click="revokePaymentLink" data-args-click='[${f.id},{"$this":1}]'>Link intrekken</button>
+      <button class="btn-p gp-touch" data-action-click="generatePaymentLink" data-args-click='[${Number(f.id)||0},{"$this":1}]'>Betaallink genereren</button>
+      <button class="btn-g gp-touch" id="betaallink-copy" data-action-click="copyPaymentLink" data-args-click='[${Number(f.id)||0}]'>Link kopiëren</button>
+      <button class="btn-g gp-touch" id="betaallink-revoke" data-action-click="revokePaymentLink" data-args-click='[${Number(f.id)||0},{"$this":1}]'>Link intrekken</button>
     </div>
   </div>`;
 }

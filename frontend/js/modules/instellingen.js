@@ -172,7 +172,7 @@ async function renderInstGebruikers() {
             <td><span class="badge ${roleCls}">${esc(u.role)}</span></td>
             <td>${u.is_active ? `<span class="badge u176">${esc(t('common.active'))}</span>` : `<span class="badge u34">${esc(t('common.inactive'))}</span>`}</td>
             <td class="u8">${fmtDate(u.last_login)}</td>
-            <td><button class="btn-g u78" data-action-click="openEditGebruiker" data-args-click='[${u.id}]'>${esc(t('common.edit'))}</button></td>
+            <td><button class="btn-g u78" data-action-click="openEditGebruiker" data-args-click='[${Number(u.id)||0}]'>${esc(t('common.edit'))}</button></td>
           </tr>`;
         }).join('')}
       </tbody>
@@ -443,7 +443,7 @@ async function renderInstAutomatie() {
           <div class="u57">Laatste: ${t.last_run ? fmtDate(t.last_run) : 'Nooit uitgevoerd'}</div></div></div>
       <div class="u51">
         <span class="badge ${stCls}">${esc(t.last_status||'\u2014')}</span>
-        <button class="btn-g u298" data-action-click="triggerAutomation" data-args-click='["${endpoint}",{"$event":1}]'>\u25b6 Nu</button></div></div>`;
+        <button class="btn-g u298" data-action-click="triggerAutomation" data-args-click='[${esc(JSON.stringify(endpoint))},{"$event":1}]'>\u25b6 Nu</button></div></div>`;
   });
   html += '</div>';
   document.getElementById('inst-content').innerHTML = html;

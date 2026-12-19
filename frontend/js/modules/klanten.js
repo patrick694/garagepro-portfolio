@@ -26,7 +26,7 @@ export function renderKlanten(list) {
 
   document.getElementById('klanten-list').innerHTML = (klanten.length
     ? klanten.slice(0,100).map(k => `
-    <div class="kl-item ${k.id == _selectedKlantId ? 'active' : ''}" tabindex="0" role="button" data-action-click="showKlant" data-args-click='[${k.id}]'>
+    <div class="kl-item ${k.id == _selectedKlantId ? 'active' : ''}" tabindex="0" role="button" data-action-click="showKlant" data-args-click='[${Number(k.id)||0}]'>
       <div class="u49">${esc(k.name)}</div>
       ${k.email ? `<div class="u2">${esc(k.email)}</div>` : ''}
       ${k.phone ? `<div class="u119">${esc(k.phone)}</div>` : ''}
@@ -77,7 +77,7 @@ export function showKlant(id) {
             <div class="u8">Klant #${k.id}${k.customer_number ? ' \xb7 '+esc(k.customer_number) : ''}</div>
           </div>
         </div>
-        <div class="u9"><button class="btn-g" data-action-click="gdprExportKlant" data-args-click='[${k.id},{"$this":1}]'>GDPR-export</button><button class="btn-g" data-action-click="gdprAnonimiseerKlant" data-args-click='[${k.id},{"$this":1}]'>Anonimiseer</button><button class="btn-g" data-action-click="openEditKlant" data-args-click='[${k.id}]'>Bewerken</button><button class="btn-g" data-action-click="openNewVoertuig" data-args-click='[${k.id}]'>+ Voertuig</button><button class="btn-p" data-action-click="openNewWOForKlant" data-args-click='[${k.id}]'>+ Werkorder</button></div>
+        <div class="u9"><button class="btn-g" data-action-click="gdprExportKlant" data-args-click='[${Number(k.id)||0},{"$this":1}]'>GDPR-export</button><button class="btn-g" data-action-click="gdprAnonimiseerKlant" data-args-click='[${Number(k.id)||0},{"$this":1}]'>Anonimiseer</button><button class="btn-g" data-action-click="openEditKlant" data-args-click='[${Number(k.id)||0}]'>Bewerken</button><button class="btn-g" data-action-click="openNewVoertuig" data-args-click='[${Number(k.id)||0}]'>+ Voertuig</button><button class="btn-p" data-action-click="openNewWOForKlant" data-args-click='[${Number(k.id)||0}]'>+ Werkorder</button></div>
       </div>
       <div class="u102">
         <button data-action-click="showKlantTab" data-args-click='["info"]'        id="ktab-info"        ${tabClass(true)}>Info</button>
@@ -130,7 +130,7 @@ export function showKlantTab(tab) {
     </div>`;
   } else if (tab === 'voertuigen') {
     tc.innerHTML = `<div class="u389">` + (klantVtg.length
-      ? klantVtg.map(v => `<div class="u238" data-action-click="vtOpenDetail" data-args-click='[${v.id}]'>
+      ? klantVtg.map(v => `<div class="u238" data-action-click="vtOpenDetail" data-args-click='[${Number(v.id)||0}]'>
           <div>
             <div class="u29">${esc(v.license_plate||'\u2014')}</div>
             <div class="u123">${esc(v.make||'')} ${esc(v.model||'')}${v.year?' ('+esc(v.year)+')':''}</div>
@@ -145,7 +145,7 @@ export function showKlantTab(tab) {
   } else if (tab === 'werkorders') {
     tc.innerHTML = klantWO.length
       ? `<table class="tbl"><thead><tr><th>WO#</th><th>Status</th><th>Omschrijving</th><th>Datum</th><th>Kostprijs</th></tr></thead><tbody>
-          ${klantWO.map(w => `<tr class="u27" data-action-click="openWO" data-args-click='[${w.id}]'>
+          ${klantWO.map(w => `<tr class="u27" data-action-click="openWO" data-args-click='[${Number(w.id)||0}]'>
             <td class="u29">${esc(w.workorder_number||'#'+w.id)}</td>
             <td>${woStatusBadge(w.status)}</td>
             <td class="u4">${esc((w.description||'\u2014').substring(0,40))}</td>
@@ -157,7 +157,7 @@ export function showKlantTab(tab) {
   } else if (tab === 'facturen') {
     tc.innerHTML = klantFact.length
       ? `<table class="tbl"><thead><tr><th>Factuur#</th><th>Datum</th><th>Totaal</th><th>Status</th></tr></thead><tbody>
-          ${klantFact.map(f => `<tr class="u27" data-action-click="openFactuurDetail" data-args-click='[${f.id}]'>
+          ${klantFact.map(f => `<tr class="u27" data-action-click="openFactuurDetail" data-args-click='[${Number(f.id)||0}]'>
             <td class="u29">${esc(f.invoice_number||'#'+f.id)}</td>
             <td class="u8">${fmtDate(f.issue_date)}</td>
             <td class="u12">${fmtEur(f.total_amount||f.total)}</td>

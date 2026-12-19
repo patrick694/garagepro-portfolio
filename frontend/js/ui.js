@@ -118,7 +118,7 @@ document.addEventListener('keydown', e => {
   }
 });
 
-import { registerAction } from './actions.js';
+import { registerAction, DEMO_DISABLED_ACTIONS } from './actions.js';
 
 // ── Global Search ──
 
@@ -296,6 +296,7 @@ new MutationObserver(() => {
     document.querySelectorAll('.modal-close').forEach(b => {
       if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', 'Sluiten');
     });
+    if (isDemoMode()) applyDemoMode();
   }, 150);
 }).observe(document.body, { childList: true, subtree: true });
 
@@ -338,8 +339,9 @@ window.addEventListener('gp:api-read-error', () => {
 // Server is leidend (demo_mode / 403 DEMO_MODE); frontend toont de
 // banner en schakelt onomkeerbare acties uit, de rest wordt netjes
 // afgevangen via de DEMO_MODE-melding in api.js.
-const DEMO_DISABLED_ACTIONS = ['gdprAnonimiseerKlant', 'twoFactorDisable',
-  'deletePlanItem', 'woBetaallinkIntrekken', 'revokePaymentLink'];
+// Lijst staat centraal in actions.js (runAction dwingt af); hier
+// alleen zichtbaar uitschakelen, ook voor later gerenderde schermen
+// (de MutationObserver hieronder herpast dit toe).
 export function applyDemoMode() {
   const on = isDemoMode();
   const banner = document.getElementById('gp-demo-banner');
@@ -350,7 +352,7 @@ export function applyDemoMode() {
   document.body.classList.toggle('gp-demo', on);
   if (on) {
     document.querySelectorAll('[data-action-click]').forEach(el => {
-      if (DEMO_DISABLED_ACTIONS.includes(el.dataset.actionClick)) {
+      if (DEMO_DISABLED_ACTIONS.has(el.dataset.actionClick)) {
         el.setAttribute('disabled', '');
         el.setAttribute('aria-disabled', 'true');
         el.title = t('demo.blocked');
@@ -359,6 +361,21 @@ export function applyDemoMode() {
   }
 }
 window.addEventListener('gp:demo-mode', applyDemoMode);
+window.addEventListener('gp:demo-blocked', () => {
+  let toast = document.getElementById('gp-toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'gp-toast';
+    toast.className = 'gp-toast';
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
+    document.body.appendChild(toast);
+  }
+  toast.textContent = t('demo.blocked');
+  toast.classList.add('show');
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => toast.classList.remove('show'), 6000);
+});
 window.addEventListener('gp:lang-change', applyDemoMode);
 
 // ── Register globals ──

@@ -170,7 +170,7 @@ export function filterVoorraadVin(el) {
 
 export function openNewArtikel() {
   document.getElementById('nar-lev').innerHTML = '<option value="">\u2014 Optioneel \u2014</option>' +
-    allLeveranciers.map(l => `<option value="${l.id}">${esc(l.name)}</option>`).join('');
+    allLeveranciers.map(l => `<option value="${Number(l.id)||0}">${esc(l.name)}</option>`).join('');
   ['nar-naam','nar-code','nar-cat','nar-qty','nar-min','nar-inkoop','nar-verkoop','nar-loc'].forEach(id => {
     const el = document.getElementById(id); if (el) el.value = '';
   });
@@ -250,7 +250,7 @@ export function renderLeveranciers(list) {
 
   document.getElementById('lev-list').innerHTML = (levs.length
     ? levs.slice(0,100).map(l => `
-    <div class="kl-item ${l.id == _selectedLevId ? 'active' : ''}" tabindex="0" role="button" data-action-click="showLeverancier" data-args-click='[${l.id}]'>
+    <div class="kl-item ${l.id == _selectedLevId ? 'active' : ''}" tabindex="0" role="button" data-action-click="showLeverancier" data-args-click='[${Number(l.id)||0}]'>
       <div class="u49">${esc(l.name)}</div>
       ${l.category ? `<div class="u2">${esc(l.category.replace(/_/g,' '))}</div>` : ''}
       ${l.city ? `<div class="u119">${esc(l.city)}</div>` : ''}
@@ -284,7 +284,7 @@ export function showLeverancier(id) {
     <div class="u395">
       <div class="u242">
         <div><div class="u83">${esc(l.name)}</div><div class="u8">${esc((l.category||'').replace(/_/g,' '))}${l.supplier_number?' \u00b7 '+esc(l.supplier_number):''}</div></div>
-        <button class="btn-g" data-action-click="openEditLeverancier" data-args-click='[${l.id}]'>Bewerken</button>
+        <button class="btn-g" data-action-click="openEditLeverancier" data-args-click='[${Number(l.id)||0}]'>Bewerken</button>
       </div>
       <div class="u248">
         <div><div class="lbl">Contactpersoon</div><div class="u3">${esc(l.contact_person||'\u2014')}</div></div>
@@ -461,7 +461,7 @@ export function renderBestellingen(list) {
       <td class="u4">${fmtDate(b.expected_delivery||b.delivery_date)}</td>
       <td class="u12">${fmtEur(b.total_price||b.total||b.total_amount)}</td>
       <td><span class="badge ${statusClass[st]||''}">${esc(statusMap[st]||st)}</span></td>
-      <td><button class="btn-g u58" data-action-click="openBestelling" data-args-click='[${b.id}]'>Detail</button></td>
+      <td><button class="btn-g u58" data-action-click="openBestelling" data-args-click='[${Number(b.id)||0}]'>Detail</button></td>
     </tr>`;
   }).join('') : `<tr><td colspan="7" class="u7">${esc(t('orders.none'))}</td></tr>`;
 }
@@ -473,11 +473,11 @@ export function filterBestellingen(s) {
 
 export function openNewBestelling() {
   document.getElementById('nbes-lev').innerHTML = '<option value="">\u2014 Selecteer \u2014</option>' +
-    allLeveranciers.map(l => `<option value="${l.id}">${esc(l.name)}</option>`).join('');
+    allLeveranciers.map(l => `<option value="${Number(l.id)||0}">${esc(l.name)}</option>`).join('');
   document.getElementById('nbes-wo').innerHTML = '<option value="">\u2014 Optioneel \u2014</option>' +
     allWO.slice(0,100).map(w => {
       const vin = vinOf(w) || vinOf((DATA.voertuigen || []).find(v => v.id == w.vehicle_id) || {});
-      return `<option value="${w.id}">#${w.id} ${esc((w.description||'').substring(0,30))}${vin ? ' · VIN ' + esc(vin) : ''}</option>`;
+      return `<option value="${Number(w.id)||0}">#${w.id} ${esc((w.description||'').substring(0,30))}${vin ? ' · VIN ' + esc(vin) : ''}</option>`;
     }).join('') + truncatedOption(100, allWO.length);
   document.getElementById('nbes-datum').value  = '';
   document.getElementById('nbes-note').value   = '';
@@ -594,7 +594,7 @@ export async function openBestelling(id) {
     ${transitions.length ? `<div class="lbl u33 gp-mt">${esc(t('orders.changeStatus'))}</div>
     <div class="u103">
       ${transitions.map(code =>
-        `<button class="btn-g u521" data-action-click="updateBestStatus" data-args-click='[${b.id},"${code}",{"$this":1}]'>${esc(statusMap[code] || code)}</button>`
+        `<button class="btn-g u521" data-action-click="updateBestStatus" data-args-click='[${Number(b.id)||0},${esc(JSON.stringify(code))},{"$this":1}]'>${esc(statusMap[code] || code)}</button>`
       ).join('')}
     </div>` : ''}
     <div id="mbd-err" class="u204"></div>`;
@@ -633,14 +633,14 @@ export async function openBestelling(id) {
         <td class="u142">${ordered}</td>
         <td class="u142">${received}</td>
         ${receivable ? `<td class="u142">${remaining > 0
-          ? `<input class="inp gp-recv-qty" type="number" min="0" max="${remaining}" step="1" value="${remaining}" data-item-id="${it.id}" aria-label="${esc(t('orders.colReceiveNow'))}">`
+          ? `<input class="inp gp-recv-qty" type="number" min="0" max="${Number(remaining)||0}" step="1" value="${Number(remaining)||0}" data-item-id="${Number(it.id)||0}" aria-label="${esc(t('orders.colReceiveNow'))}">`
           : '✓'}</td>` : ''}
         <td class="u31">${fmtEur(it.unit_price)}</td>
       </tr>`;
     }).join('')}
     </tbody></table>
     ${receivable ? `<div class="gp-stock-hint">${esc(t('orders.receiveHint'))} ${esc(t('orders.deliveredViaReceive'))}</div>
-    <div class="u104"><button class="btn-p" id="mbd-receive-btn" data-action-click="receiveBestelling" data-args-click='[${b.id},{"$this":1}]'>${esc(t('orders.receive'))}</button></div>`
+    <div class="u104"><button class="btn-p" id="mbd-receive-btn" data-action-click="receiveBestelling" data-args-click='[${Number(b.id)||0},{"$this":1}]'>${esc(t('orders.receive'))}</button></div>`
     : (b.status === 'CONCEPT' ? `<div class="gp-warn">${esc(t('orders.receiveFirst'))}</div>` : '')}`
     : `<div class="u190">${esc(t('orders.noItems'))}</div>`
       + (b.status === 'CONCEPT' ? `<div class="gp-warn">${esc(t('orders.receiveFirst'))}</div>` : '');
@@ -744,7 +744,7 @@ export function renderPersoneel() {
       ${p.phone ? `<div class="u77">${esc(p.phone)}</div>` : ''}
       <div class="u236">
         <span class="badge u32">Actief</span>
-        <button class="btn-g u58" data-action-click="openPersDetail" data-args-click='[${p.id}]'>Profiel</button>
+        <button class="btn-g u58" data-action-click="openPersDetail" data-args-click='[${Number(p.id)||0}]'>Profiel</button>
       </div>
     </div>`).join('') : `<div class="u143">${esc(t('staff.none'))}</div>`;
 }
@@ -855,8 +855,8 @@ export function renderVervangwagens() {
       <div>${vinHTML(v, { missing: true })}</div>
       ${v.mileage ? `<div class="u290">${parseInt(v.mileage).toLocaleString()} km</div>` : ''}
       <div class="u361">
-        <button class="btn-p u121" data-action-click="openNewReservering" data-args-click='[${v.id}]'>Reserveer</button>
-        <button class="btn-g u58" data-action-click="toggleVCStatus" data-args-click='[${v.id},{"$event":1}]'>
+        <button class="btn-p u121" data-action-click="openNewReservering" data-args-click='[${Number(v.id)||0}]'>Reserveer</button>
+        <button class="btn-g u58" data-action-click="toggleVCStatus" data-args-click='[${Number(v.id)||0},{"$event":1}]'>
           ${(v.status==='available'||v.status==='beschikbaar'||v.is_available) ? '\u2192 In gebruik' : '\u2192 Beschikbaar'}
         </button>
       </div>
@@ -1174,7 +1174,7 @@ export function renderCarHotel() {
       ${s.occupied_since ? `<div class="u272">${esc(t('carhotel.takenSince'))} ${fmtDate(s.occupied_since)}</div>` : ''}
       <div class="u367">
         <span class="u305">${fmtEur(s.price)}/seizoen</span>
-        <button class="btn-g u78" data-action-click="openCarHotelSpot" data-args-click='[${s.id},${isVrij?1:0}]'>${isVrij ? 'Innemen' : 'Detail'}</button>
+        <button class="btn-g u78" data-action-click="openCarHotelSpot" data-args-click='[${Number(s.id)||0},${isVrij?1:0}]'>${isVrij ? 'Innemen' : 'Detail'}</button>
       </div>
     </div>`;
   }).join('');
