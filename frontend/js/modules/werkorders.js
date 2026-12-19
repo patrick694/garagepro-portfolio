@@ -841,7 +841,7 @@ export async function woBetaallinkKopieer(id, btn) {
 // id's of {url|id|name}) worden ze geauthenticeerd opgehaald als blob
 // (geen token in een <img src>). Zonder data/endpoint: niets tonen.
 function inspectionPhotoRefs(wo) {
-  const raw = wo?.inspection_photos ?? wo?.inspection?.photos ?? wo?.photos ?? [];
+  const raw = wo?.inspection_photos ?? wo?.photo_urls ?? wo?.inspection?.photo_urls ?? wo?.inspection?.photos ?? wo?.photos ?? [];
   const list = Array.isArray(raw) ? raw : [];
   return list.map(x => {
     if (typeof x === 'string') return x;
@@ -953,6 +953,7 @@ export async function inspectieGoedkeuring(id, btn) {
       if (isApiSuccess(r, j)) {
         const wo = allWO.find(w => w.id == id);
         if (wo && j.data?.workorder_status) wo.status = j.data.workorder_status;
+        if (wo && Array.isArray(j.data?.photo_urls)) wo.inspection_photos = j.data.photo_urls;
         showMsg(j.data?.message || 'Inspectie opgeslagen en goedkeuring gevraagd aan de klant.',
           j.data?.status_changed === false && j.data?.workorder_status !== 'WAITING_APPROVAL'
             ? 'gp-warn' : 'gp-ok');
