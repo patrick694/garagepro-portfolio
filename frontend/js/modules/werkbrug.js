@@ -5,9 +5,9 @@
  * @module modules/werkbrug
  */
 
-import { API, token, allWO, DATA, getLaborRate } from '../state.js';
-import { apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
-import { esc, WO_STATUSES, truncatedNote } from '../utils.js';
+import { API, allWO, DATA, getLaborRate } from '../state.js';
+import { apiErrorMessage, apiFetchRaw, readJson, isApiSuccess } from '../api.js';
+import { esc, WO_STATUSES, truncatedNote, fmtDuration, saveTimerState, loadTimerState, clearTimerState } from '../utils.js';
 import { t } from '../i18n.js';
 
 const LABOR_VAT = 21;
@@ -21,7 +21,7 @@ export async function addLaborLine(workorderId, durationH, employeeName) {
   try {
     const r = await apiFetchRaw(`${API}/workorder-lines`, {
       method: 'POST',
-      headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         workorder_id:   parseInt(workorderId),
         type:           'arbeid',
@@ -55,15 +55,59 @@ let brugPauseStart = null, brugPauseSecs = 0;
 let brugPauseLog = [], brugDayStart = null;
 let brugInterval = null;
 
-// Use swFmtTime from tijdregistratie
-function fmtTime(totalSecs) {
-  const h = Math.floor(totalSecs / 3600);
-  const m = Math.floor((totalSecs % 3600) / 60);
-  const s = totalSecs % 60;
-  return [h,m,s].map(v => String(v).padStart(2,'0')).join(':');
+function fmtTime(totalSecs) { return fmtDuration(totalSecs); }
+
+const BRUG_TIMER_KEY = 'gp_timer_brug';
+function brugPersist() {
+  if (!brugRunning || !brugWO) { clearTimerState(BRUG_TIMER_KEY); return; }
+  saveTimerState(BRUG_TIMER_KEY, {
+    nr: brugNr, empId: brugEmpId, empName: brugEmpName, woId: brugWO.id,
+    paused: brugPaused, startTime: brugStartTime, elapsed: brugElapsed,
+    pauseStart: brugPauseStart ? brugPauseStart.getTime() : null,
+    pauseSecs: brugPauseSecs, pauseLog: brugPauseLog, dayStart: brugDayStart,
+  });
 }
+window.addEventListener('beforeunload', (e) => {
+  if (brugRunning) { brugPersist(); e.preventDefault(); e.returnValue = ''; }
+});
 
 export function brugInit() {
+  if (brugRunning && brugWO) {
+    // Al lopend in deze sessie: terug naar het werkscherm, niet resetten.
+    document.getElementById('brug-s0').style.display = 'none';
+    document.getElementById('brug-s1').style.display = 'none';
+    document.getElementById('brug-s2').style.display = 'none';
+    document.getElementById('brug-s3').style.display = 'block';
+    brugRenderS3();
+    brugTick();
+    return;
+  }
+  // Lopende timer herstellen na herladen i.p.v. stil te resetten.
+  if (!brugRunning) {
+    const st = loadTimerState(BRUG_TIMER_KEY);
+    const wo = st?.woId ? allWO.find(w => w.id == st.woId) : null;
+    if (st && wo && st.dayStart) {
+      brugNr = st.nr || 1; brugEmpId = st.empId; brugEmpName = st.empName || '';
+      brugWO = wo; brugRunning = true; brugPaused = !!st.paused;
+      brugStartTime = st.startTime; brugElapsed = st.elapsed || 0;
+      brugPauseStart = st.pauseStart ? new Date(st.pauseStart) : null;
+      brugPauseSecs = st.pauseSecs || 0; brugPauseLog = st.pauseLog || [];
+      brugDayStart = st.dayStart;
+      document.getElementById('brug-s0').style.display = 'none';
+      document.getElementById('brug-s1').style.display = 'none';
+      document.getElementById('brug-s2').style.display = 'none';
+      document.getElementById('brug-s3').style.display = 'block';
+      brugRenderS3();
+      document.getElementById('brug-btn-start').style.display = brugPaused ? 'inline-block' : 'none';
+      document.getElementById('brug-btn-pause').style.display = brugPaused ? 'none' : 'inline-block';
+      document.getElementById('brug-btn-stop').style.display = 'inline-block';
+      brugUpdatePauseInfo();
+      brugTick();
+      if (!brugPaused) brugInterval = setInterval(brugTick, 500);
+      return;
+    }
+    if (st) clearTimerState(BRUG_TIMER_KEY);
+  }
   brugNr = 0;
   if (getNrBruggen() > 1) brugGoS0();
   else { brugNr = 1; brugGoS1(); }
@@ -238,6 +282,7 @@ export function brugStart() {
     document.getElementById('brug-btn-start').style.display = 'none';
     document.getElementById('brug-btn-pause').style.display = 'inline-block';
     brugUpdatePauseInfo();
+    brugPersist();
     return;
   }
   if (brugRunning) return;
@@ -252,6 +297,7 @@ export function brugStart() {
   document.getElementById('brug-btn-pause').style.display = 'inline-block';
   document.getElementById('brug-btn-stop').style.display = 'inline-block';
   document.getElementById('brug-pause-info').textContent = '';
+  brugPersist();
 }
 
 export function brugPause() {
@@ -267,6 +313,7 @@ export function brugPause() {
   startBtn.style.background = '#1d4ed8';
   startBtn.style.display = 'inline-block';
   document.getElementById('brug-btn-pause').style.display = 'none';
+  brugPersist();
 }
 
 export function brugUpdatePauseInfo() {
@@ -305,7 +352,7 @@ export async function brugStop() {
   btn.disabled = true; btn.textContent = 'Opslaan\u2026';
   try {
     const r = await apiFetchRaw(`${API}/time-entries`, {
-      method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
+      method:'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     const j = await readJson(r);
@@ -340,6 +387,7 @@ export async function brugStop() {
 }
 
 export function brugReset() {
+  clearTimerState(BRUG_TIMER_KEY);
   clearInterval(brugInterval);
   brugRunning = brugPaused = false;
   brugStartTime = brugPauseStart = brugDayStart = null;

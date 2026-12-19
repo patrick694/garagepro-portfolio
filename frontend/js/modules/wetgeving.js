@@ -12,8 +12,8 @@
  * @module modules/wetgeving
  */
 
-import { API, token, allKlanten, DATA } from '../state.js';
-import { apiFetchRaw, readJson, apiErrorMessage, networkErrorMessage } from '../api.js';
+import { API, allKlanten, DATA } from '../state.js';
+import { apiFetchRaw, readJson, apiErrorMessage } from '../api.js';
 import { esc, plateHTML, plateKey, formatPlateBE, normalizeVin, isValidVin, vinOf, vinHTML } from '../utils.js';
 import { t } from '../i18n.js';
 
@@ -54,15 +54,15 @@ export async function copyText(text, label, event) {
   // Kopieerknop in een klikbare rij/modal: niet mee navigeren.
   if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
   const value = String(text ?? '');
-  if (!value) { alert('Niets om te kopiëren.'); return false; }
+  if (!value) { alert(t('msg.nothingToCopy')); return false; }
   try {
     await navigator.clipboard.writeText(value);
-    alert(`${label || 'Tekst'} gekopieerd: ${value}`);
+    alert(t('msg.copiedLabel', { label: label || t('msg.text'), value }));
     return true;
   } catch (_) {
     // Clipboard kan geblokkeerd zijn (http, permissies): toon de waarde
     // zodat de gebruiker ze handmatig kan overnemen.
-    prompt(`${label || 'Tekst'} — kopieer handmatig:`, value);
+    prompt(t('msg.copyManual', { label: label || t('msg.text') }), value);
     return false;
   }
 }
@@ -321,7 +321,7 @@ export async function plateIntakeSearch(source) {
     const q = vin || plateKey(raw);
     const r = await apiFetchRaw(
       `${API}/vehicles?search=${encodeURIComponent(q)}&per_page=20`,
-      { headers: { Authorization: `Bearer ${token}` } });
+      {});
     if (seq !== _plateSeq) return;
     if (r.ok) {
       const j = await readJson(r);

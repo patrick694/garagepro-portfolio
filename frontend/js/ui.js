@@ -5,7 +5,7 @@
  * @module ui
  */
 
-import { API, token } from './state.js';
+import { API } from './state.js';
 import { esc, vinOf, vinHTML } from './utils.js';
 import { apiFetchRaw } from './api.js';
 import { t } from './i18n.js';
@@ -148,7 +148,7 @@ export function globalSearch(q) {
     drop.innerHTML = `<div class="u384">${esc(t('common.searching'))}</div>`;
     try {
       const r = await apiFetchRaw(`${API}/search/quick?q=${encodeURIComponent(q)}`, {
-        headers: { 'Authorization': `Bearer ${token}` }
+        headers: {}
       });
       const j = await r.json().catch(() => ({}));
       if (seq !== _gsSeq) return; // verouderd antwoord: nieuwere zoekopdracht loopt

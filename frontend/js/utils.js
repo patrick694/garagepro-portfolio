@@ -57,6 +57,23 @@ export function truncatedOption(shown, total) {
     ? `<option value="" disabled>${esc(t('common.truncated', { shown, count: total }))}</option>` : '';
 }
 
+/** Duur als HH:MM:SS (één implementatie voor stopwatch + werkbrug). */
+export function fmtDuration(totalSecs) {
+  const sec = Math.max(0, Math.floor(totalSecs || 0));
+  return [Math.floor(sec / 3600), Math.floor((sec % 3600) / 60), sec % 60]
+    .map(v => String(v).padStart(2, '0')).join(':');
+}
+/** Timer-state bewaren zodat herladen/sluiten geen uren wist. */
+export function saveTimerState(key, state) {
+  try { localStorage.setItem(key, JSON.stringify(state)); } catch (_) {}
+}
+export function loadTimerState(key) {
+  try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) { return null; }
+}
+export function clearTimerState(key) {
+  try { localStorage.removeItem(key); } catch (_) {}
+}
+
 export function fmtDate(d) {
   if (!d) return '—';
   // Datum-only strings als lokale datum parsen: new Date('2026-01-01')

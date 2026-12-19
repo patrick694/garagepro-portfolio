@@ -6,8 +6,8 @@
  */
 
 import { API, token, allWO, allKlanten, allFacturen, DATA } from '../state.js';
-import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
-import { esc, fmtDate, fmtEur, invStatusBadge, vinOf, vinHTML, todayISO, truncatedRow } from '../utils.js';
+import { apiFetch, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
+import { esc, fmtDate, fmtEur, invStatusBadge, vinOf, vinHTML, todayISO } from '../utils.js';
 import {
   beErrorMessage, downloadResponseBlob, guardStart, guardEnd, pick,
   peppolBadge, peppolStatusOf,
@@ -56,7 +56,7 @@ export function filterFacturen(s) {
 async function fetchFactuurLegal(id) {
   try {
     const r = await apiFetchRaw(`${API}/invoices/${id}/legal`,
-      { headers: { Authorization: `Bearer ${token}` } });
+      {});
     if (!r.ok) return null;
     const j = await readJson(r);
     return isApiSuccess(r, j) ? (j.data || null) : null;
@@ -116,8 +116,8 @@ export async function openFactuurDetail(id) {
   window.openModal('mo-fact-detail');
   try {
     const [fr, lr, legal] = await Promise.all([
-      apiFetchRaw(`${API}/invoices/${id}`,                              {headers:{Authorization:`Bearer ${token}`}}),
-      apiFetchRaw(`${API}/invoice-lines?invoice_id=${id}&per_page=50`, {headers:{Authorization:`Bearer ${token}`}}),
+      apiFetchRaw(`${API}/invoices/${id}`,                              {}),
+      apiFetchRaw(`${API}/invoice-lines?invoice_id=${id}&per_page=50`, {}),
       fetchFactuurLegal(id),
     ]);
     const fj = await readJson(fr);
@@ -238,7 +238,7 @@ export async function updateFactuurStatus(id, status) {
   try {
     const r = await apiFetchRaw(`${API}/invoices/${id}`, {
       method: 'PUT',
-      headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
     });
     const j = await readJson(r);
@@ -252,11 +252,11 @@ export async function updateFactuurStatus(id, status) {
       renderFacturen();
       openFactuurDetail(id);
     } else {
-      alert('Fout: ' + apiErrorMessage(j, 'Kon status niet wijzigen'));
+      alert(t('msg.errorPrefix') + apiErrorMessage(j, t('msg.statusChangeFailed')));
       btns.forEach(b => { b.disabled = false; });
     }
   } catch(e) {
-    alert('Verbindingsfout — probeer opnieuw');
+    alert(t('msg.connRetry'));
     btns.forEach(b => { b.disabled = false; });
   }
 }
@@ -264,8 +264,8 @@ export async function updateFactuurStatus(id, status) {
 export async function downloadFactuurPdf(id, e) {
   if (e) e.stopPropagation();
   try {
-    const r = await apiFetchRaw(`${API}/invoices/${id}/pdf`, {headers:{'Authorization':`Bearer ${token}`}});
-    if (!r.ok) { alert('PDF niet beschikbaar'); return; }
+    const r = await apiFetchRaw(`${API}/invoices/${id}/pdf`, {});
+    if (!r.ok) { alert(t('msg.pdfUnavailable')); return; }
     const blob = await r.blob();
     const url  = URL.createObjectURL(blob);
     const a    = document.createElement('a');
@@ -275,13 +275,13 @@ export async function downloadFactuurPdf(id, e) {
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   } catch(err) {
     console.warn('PDF download error:', err);
-    alert('PDF download mislukt');
+    alert(t('msg.pdfFailed'));
   }
 }
 
 export async function sendFactuurEmail(id, e) {
   if (e) e.stopPropagation();
-  if (!confirm('Factuur per e-mail versturen naar de klant?')) return;
+  if (!confirm(t('msg.emailInvoiceConfirm'))) return;
   try {
     const btn = e?.target;
     const origText = btn?.textContent;
@@ -289,9 +289,9 @@ export async function sendFactuurEmail(id, e) {
     const r = await apiFetch(`/invoices/${id}/send`, '', 'POST');
     if (btn) { btn.disabled = false; btn.textContent = origText ?? 'E-mail'; }
     if (r?.success) {
-      alert(r.data?.message ?? 'E-mail verstuurd!');
+      alert(r.data?.message ?? t('msg.emailSent'));
     } else {
-      alert('Fout: ' + (r?.error?.message ?? r?.message ?? 'Onbekende fout'));
+      alert(t('msg.errorPrefix') + (r?.error?.message ?? r?.message ?? t('msg.unknownError')));
     }
   } catch(err) {
     console.error('sendFactuurEmail error:', err);
@@ -367,7 +367,7 @@ export async function saveNewFactuur() {
   try {
     const r = await apiFetchRaw(`${API}/invoices`, {
       method: 'POST',
-      headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     const j = await readJson(r);
@@ -600,7 +600,7 @@ export async function sendPeppolFactuur(id, btn, isRetry) {
     const endpoint = isRetry ? `peppol/retry/${id}` : `peppol/send/${id}`;
     const r = await apiFetchRaw(`${API}/${endpoint}`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({}),
     });
     const j = await readJson(r);
@@ -628,7 +628,7 @@ export async function validatePeppolFactuur(id, btn) {
   try {
     const r = await apiFetchRaw(`${API}/peppol/validate/${id}`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({}),
     });
     const j = await readJson(r);
@@ -658,7 +658,7 @@ export async function downloadPeppolUBL(id, btn) {
     // Zonder ?format=xml geeft de backend JSON {xml, filename} terug;
     // voor een echte .xml-download is format=xml nodig.
     const r = await apiFetchRaw(`${API}/peppol/ubl/${id}?format=xml`,
-      { headers: { Authorization: `Bearer ${token}` } });
+      {});
     if (!r.ok) {
       const j = await readJson(r);
       peppolMsg(beErrorMessage(r.status, j, 'UBL-download mislukt.'), 'gp-err');
@@ -677,14 +677,14 @@ export async function downloadPeppolUBL(id, btn) {
 export async function createCreditnota(id, btn) {
   const key = `creditnota-${id}`;
   if (!guardStart(key)) return;
-  if (!confirm('Creditnota aanmaken voor deze factuur? De oorspronkelijke factuur blijft bestaan.')) {
+  if (!confirm(t('msg.creditConfirm'))) {
     guardEnd(key); return;
   }
   if (btn) btn.disabled = true;
   try {
     const r = await apiFetchRaw(`${API}/invoices/${id}/credit-note`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({}),
     });
     const j = await readJson(r);
@@ -692,10 +692,10 @@ export async function createCreditnota(id, btn) {
       const credit = j.data?.invoice || j.data || {};
       if (credit.id) allFacturen.unshift({ type: 'creditnota', ...credit });
       renderFacturen();
-      alert(`Creditnota ${credit.invoice_number || ''} aangemaakt.`.trim());
+      alert(t('msg.creditCreated', { nr: credit.invoice_number || '' }).trim());
       if (credit.id) openFactuurDetail(credit.id);
     } else {
-      alert(beErrorMessage(r.status, j, 'Creditnota aanmaken mislukt.'));
+      alert(beErrorMessage(r.status, j, t('msg.creditFailed')));
       if (btn) btn.disabled = false;
     }
   } catch (e) {
@@ -710,10 +710,10 @@ export async function exportFacturenArchief(btn) {
   if (btn) btn.disabled = true;
   try {
     const r = await apiFetchRaw(`${API}/invoices/archive-export`,
-      { headers: { Authorization: `Bearer ${token}` } });
+      {});
     if (!r.ok) {
       const j = await readJson(r);
-      alert(beErrorMessage(r.status, j, 'Archief-export mislukt.'));
+      alert(beErrorMessage(r.status, j, t('msg.archiveFailed')));
       return;
     }
     const type = r.headers.get('content-type') || '';
@@ -738,7 +738,7 @@ export async function loadPeppolInbox(force = false) {
   _peppolInboxBusy = true;
   try {
     const r = await apiFetchRaw(`${API}/peppol/incoming?per_page=20`,
-      { headers: { Authorization: `Bearer ${token}` } });
+      {});
     _peppolInboxAt = Date.now();
     if (r.status === 404 || r.status === 403) { el.classList.add('hidden'); return; }
     if (!r.ok) { el.classList.add('hidden'); return; }
@@ -784,7 +784,7 @@ export async function importPeppolUBL(btn) {
     const xml = await file.text();
     const r = await apiFetchRaw(`${API}/peppol/incoming`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/xml' },
+      headers: { 'Content-Type': 'application/xml' },
       body: xml,
     });
     const j = await readJson(r);
@@ -874,7 +874,7 @@ export async function generatePaymentLink(id, btn) {
   try {
     const r = await apiFetchRaw(`${API}/invoices/${id}/payment-link`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({}),
     });
     const j = await readJson(r);
@@ -923,7 +923,7 @@ export async function copyPaymentLink(id) {
 export async function revokePaymentLink(id, btn) {
   const key = `betaallink-revoke-${id}`;
   if (!guardStart(key)) return;
-  if (!confirm('Betaallink intrekken? De link werkt daarna niet meer voor de klant.')) {
+  if (!confirm(t('msg.revokeLinkConfirm'))) {
     guardEnd(key);
     return;
   }
@@ -931,7 +931,7 @@ export async function revokePaymentLink(id, btn) {
   try {
     const r = await apiFetchRaw(`${API}/invoices/${id}/payment-link`, {
       method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
+      
     });
     const j = await readJson(r);
     if (isApiSuccess(r, j) || r.status === 404) {
@@ -940,7 +940,7 @@ export async function revokePaymentLink(id, btn) {
       const el = document.getElementById('betaallink-state');
       if (el) el.innerHTML = '<div class="gp-warn" role="status">Betaallink ingetrokken.</div>';
     } else {
-      alert(beErrorMessage(r.status, j, 'Betaallink intrekken mislukt.'));
+      alert(beErrorMessage(r.status, j, t('msg.revokeLinkFailed')));
       if (btn) btn.disabled = false;
     }
   } catch (e) {
@@ -990,10 +990,10 @@ export async function checkPeppolLookup(id, btn, force = true) {
     // Primair: lookup op factuurniveau (backend kent de klant);
     // fallback op btw-nummer als dat endpoint er niet is.
     let r = await apiFetchRaw(`${API}/invoices/${id}/peppol-lookup`,
-      { headers: { Authorization: `Bearer ${token}` } });
+      {});
     if (r.status === 404 && vat) {
       r = await apiFetchRaw(`${API}/peppol/lookup?vat=${encodeURIComponent(vat)}`,
-        { headers: { Authorization: `Bearer ${token}` } });
+        {});
     }
     const j = await readJson(r);
     const data = j.data ?? j ?? {};

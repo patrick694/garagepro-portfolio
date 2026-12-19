@@ -9,7 +9,7 @@ import {
   token, setToken, refreshToken, setRefreshToken, DATA,
   setAllWO, setAllKlanten, setAllFacturen, setAllLeveranciers, setAllBestellingen,
 } from './state.js';
-import { buildApiUrl, apiErrorMessage, networkErrorMessage } from './api.js';
+import { buildApiUrl, apiErrorMessage } from './api.js';
 import { t } from './i18n.js';
 
 export function checkAuth() {

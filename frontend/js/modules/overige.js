@@ -8,16 +8,9 @@
  * @module modules/overige
  */
 
-import {
-  API, token, DATA,
-  allWO, allKlanten, allFacturen,
-  allLeveranciers, allBestellingen,
-} from '../state.js';
-import { apiFetch, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
-import {
-  esc, fmtDate, fmtEur, plateHTML,
-  initials, avatarColor, isValidEmailAddress, invStatusBadge, csvCell,
-  normalizeVin, isValidVin, vinOf, vinHTML, compatibleVinsOf, todayISO, truncatedRow, truncatedOption } from '../utils.js';
+import { API, DATA, allWO, allKlanten, allLeveranciers, allBestellingen } from '../state.js';
+import { apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
+import { esc, fmtDate, fmtEur, plateHTML, initials, avatarColor, isValidEmailAddress, csvCell, normalizeVin, isValidVin, vinOf, vinHTML, compatibleVinsOf, todayISO, truncatedRow, truncatedOption } from '../utils.js';
 import { beErrorMessage, downloadResponseBlob, guardStart, guardEnd, pick, vinServerError } from './wetgeving.js';
 import { t } from '../i18n.js';
 
@@ -81,7 +74,7 @@ export async function saveKasboekEntry() {
   btn.disabled = true; btn.textContent = t('cash.booking');
   try {
     const r = await apiFetchRaw(`${API}/cashbook`, {
-      method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
+      method:'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     const j = await readJson(r);
@@ -109,17 +102,15 @@ export async function saveKasboekEntry() {
 
 export async function exportKasboekCODA() {
   try {
-    const r = await apiFetchRaw(`${API}/coda/export`, {headers:{'Authorization':`Bearer ${token}`}});
+    const r = await apiFetchRaw(`${API}/coda/export`, {});
     if (r.ok) {
-      const blob = await r.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = 'kasboek_export.csv'; a.click();
-      URL.revokeObjectURL(url);
+      // downloadResponseBlob revoket pas na 5s: direct revoken brak
+      // de download in sommige browsers (lege/mislukte CODA-export).
+      await downloadResponseBlob(r, 'kasboek_export.csv');
     } else {
-      alert('CODA export niet beschikbaar. Controleer integratie-instellingen.');
+      alert(t('msg.codaUnavailable'));
     }
-  } catch(e) { alert('CODA export mislukt — ' + networkErrorMessage(e)); }
+  } catch(e) { alert(t('msg.codaFailed') + networkErrorMessage(e)); }
 }
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -222,7 +213,7 @@ export async function saveNewArtikel() {
   btn.disabled = true; btn.textContent = 'Aanmaken\u2026';
   try {
     const r = await apiFetchRaw(`${API}/stock`, {
-      method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
+      method:'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     const j = await readJson(r);
@@ -353,7 +344,7 @@ export async function saveNewLeverancier() {
   btn.disabled = true; btn.textContent = 'Toevoegen\u2026';
   try {
     const r = await apiFetchRaw(`${API}/suppliers`, {
-      method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
+      method:'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     const j = await readJson(r);
@@ -423,7 +414,7 @@ export async function saveEditLeverancier() {
   btn.disabled = true; btn.textContent = 'Opslaan\u2026';
   try {
     const r = await apiFetchRaw(`${API}/suppliers/${_editLevId}`, {
-      method:'PUT', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
+      method:'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     const j = await readJson(r);
@@ -516,7 +507,7 @@ export async function saveNewBestelling() {
   btn.disabled = true; btn.textContent = 'Aanmaken\u2026';
   try {
     const r = await apiFetchRaw(`${API}/orders`, {
-      method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
+      method:'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     const j = await readJson(r);
@@ -614,7 +605,7 @@ export async function openBestelling(id) {
   let items = null;
   try {
     const r = await apiFetchRaw(`${API}/orders/${id}/items`,
-      { headers: { Authorization: `Bearer ${token}` } });
+      {});
     const j = await readJson(r);
     if (isApiSuccess(r, j)) items = j.data?.items || j.data || j.items || [];
   } catch (_) { items = null; }
@@ -677,7 +668,7 @@ export async function receiveBestelling(id, btn) {
     // bij en zet PARTIALLY_DELIVERED/DELIVERED zelf.
     const r = await apiFetchRaw(`${API}/orders/${id}/receive`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ items }),
     });
     const j = await readJson(r);
@@ -692,7 +683,7 @@ export async function receiveBestelling(id, btn) {
     let fresh = null;
     try {
       const or = await apiFetchRaw(`${API}/orders/${id}`,
-        { headers: { Authorization: `Bearer ${token}` } });
+        {});
       const oj = await readJson(or);
       if (isApiSuccess(or, oj)) fresh = oj.data || null;
     } catch (_) { /* afgeleide status hieronder als fallback */ }
@@ -717,7 +708,7 @@ export async function updateBestStatus(id, newStatus, btn) {
   btn.disabled = true; btn.textContent = '…';
   try {
     const r = await apiFetchRaw(`${API}/orders/${id}/status`, {
-      method:'PATCH', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
+      method:'PATCH', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: newStatus }),
     });
     const j = await readJson(r);
@@ -792,7 +783,7 @@ export async function saveNewMedewerker() {
   btn.disabled = true; btn.textContent = 'Aanmaken\u2026';
   try {
     const r = await apiFetchRaw(`${API}/employees`, {
-      method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
+      method:'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     const j = await readJson(r);
@@ -883,7 +874,7 @@ export async function toggleVCStatus(id, ev) {
   if (btn) { btn.disabled = true; btn.textContent = '\u2026'; }
   try {
     const r = await apiFetchRaw(`${API}/replacement-vehicles/${id}`, {
-      method:'PUT', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
+      method:'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: newStatus }),
     });
     const j = await readJson(r);
@@ -910,7 +901,7 @@ export function openNewReservering(vehicleId) {
     sel.appendChild(opt);
   });
   if (vehicleId) sel.value = vehicleId;
-  document.getElementById('nrv-start').value    = new Date().toISOString().split('T')[0];
+  document.getElementById('nrv-start').value    = todayISO();
   document.getElementById('nrv-end').value      = '';
   document.getElementById('nrv-renter').value   = '';
   document.getElementById('nrv-rate').value     = '';
@@ -950,7 +941,7 @@ export async function saveNewReservering() {
   btn.disabled = true; btn.textContent = 'Registreren\u2026';
   try {
     const r = await apiFetchRaw(`${API}/replacement-vehicles/${vehicleId}`, {
-      method:'PUT', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
+      method:'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     const j = await readJson(r);
@@ -1001,7 +992,7 @@ export function openNewContract() {
     sel.appendChild(opt);
   });
   ['ncon-start','ncon-end'].forEach(id => document.getElementById(id).value = '');
-  document.getElementById('ncon-start').value = new Date().toISOString().split('T')[0];
+  document.getElementById('ncon-start').value = todayISO();
   document.getElementById('ncon-amount').value = '';
   document.getElementById('ncon-desc').value   = '';
   document.getElementById('ncon-autoinv').checked   = false;
@@ -1045,7 +1036,7 @@ export async function saveNewContract() {
   btn.disabled = true; btn.textContent = 'Aanmaken\u2026';
   try {
     const r = await apiFetchRaw(`${API}/contracts`, {
-      method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
+      method:'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     const j = await readJson(r);
@@ -1133,7 +1124,7 @@ export async function saveNewVlootvoertuig() {
   if (btn) { btn.disabled = true; btn.textContent = 'Toevoegen\u2026'; }
   try {
     const r = await apiFetchRaw(`${API}/fleet`, {
-      method:'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
+      method:'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     const j = await readJson(r);
@@ -1228,7 +1219,7 @@ export async function saveNewCarHotel() {
   btn.disabled = true; btn.textContent = 'Registreren\u2026';
   try {
     const r = await apiFetchRaw(_editCarHotelId ? `${API}/car-hotel/${_editCarHotelId}` : `${API}/car-hotel`, {
-      method: _editCarHotelId ? 'PUT' : 'POST', headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
+      method: _editCarHotelId ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     const j = await readJson(r);
@@ -1344,7 +1335,7 @@ export async function exportRegisterServer(btn) {
   if (btn) btn.disabled = true;
   try {
     const r = await apiFetchRaw(`${API}/garage-register/export`,
-      { headers: { Authorization: `Bearer ${token}` } });
+      {});
     if (!r.ok) {
       const j = await readJson(r);
       alert(beErrorMessage(r.status, j, 'Register-export mislukt.') +
@@ -1386,7 +1377,7 @@ export async function saveOntvangst() {
   try {
     const r = await apiFetchRaw(`${API}/garage-register`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     const j = await readJson(r);
@@ -1403,7 +1394,7 @@ export async function saveOntvangst() {
     if (j.data?.id) {
       try {
         const gr = await apiFetchRaw(`${API}/garage-register/${j.data.id}`,
-          { headers: { Authorization: 'Bearer ' + token } });
+          {});
         const gj = await readJson(gr);
         if (isApiSuccess(gr, gj) && gj.data) row = { ...row, ...gj.data };
       } catch (_) { /* payload-rij blijft staan */ }

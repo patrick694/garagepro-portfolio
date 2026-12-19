@@ -5,8 +5,8 @@
  * @module modules/planning
  */
 
-import { API, token, allWO, DATA } from '../state.js';
-import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
+import { API, allWO, DATA } from '../state.js';
+import { apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
 import { esc, fmtDate, todayISO, truncatedNote, truncatedOption } from '../utils.js';
 import { doLogout } from '../auth.js';
 import { t, currentLang } from '../i18n.js';
@@ -249,7 +249,7 @@ document.addEventListener('drop', async (e) => {
   try {
     const r = await apiFetchRaw(`${API}/planning/${id}`, {
       method: 'PUT',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     const j = await readJson(r);
@@ -288,9 +288,7 @@ export async function openNewAfspraak(preDate, prefill) {
   let personeel = DATA.personeel || [];
   if (personeel.length === 0) {
     try {
-      const r = await apiFetchRaw(`${API}/employees?per_page=100`, {
-        headers: {'Authorization': `Bearer ${token}`}
-      });
+      const r = await apiFetchRaw(`${API}/employees?per_page=100`, {});
       if (r.status === 401) {
         document.getElementById('mo-new-plan').classList.add('hidden');
         doLogout();
@@ -346,7 +344,7 @@ export async function saveNewAfspraak() {
   try {
     const r = await apiFetchRaw(`${API}/planning`, {
       method: 'POST',
-      headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     const j = await readJson(r);
@@ -453,7 +451,7 @@ export async function savePlanEdit(id) {
   try {
     const r = await apiFetchRaw(`${API}/planning/${id}`, {
       method: 'PUT',
-      headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     const j = await readJson(r);
@@ -477,12 +475,11 @@ export async function savePlanEdit(id) {
 let _deletingPlan = false;
 export async function deletePlanItem(id) {
   if (_deletingPlan) return;
-  if (!confirm('Afspraak verwijderen? Dit kan niet ongedaan worden gemaakt.')) return;
+  if (!confirm(t('msg.deleteApptConfirm'))) return;
   _deletingPlan = true;
   try {
     const r = await apiFetchRaw(`${API}/planning/${id}`, {
       method: 'DELETE',
-      headers: {'Authorization': `Bearer ${token}`},
     });
     if (r.ok) {
       DATA.planning = (DATA.planning||[]).filter(x => x.id != id);
@@ -521,7 +518,7 @@ export async function loadOnlineBookings(force = false) {
   _bookingsBusy = true;
   try {
     const r = await apiFetchRaw(`${API}/bookings`, {
-      headers: { Authorization: `Bearer ${token}` },
+      
     });
     if (r.status === 403) {
       // Rol zonder booking-permissie (bv. monteur): sectie stil
@@ -595,7 +592,7 @@ export async function updateOnlineBooking(id, status, btn) {
   try {
     const r = await apiFetchRaw(`${API}/bookings/${Number(id) || 0}`, {
       method: 'PUT',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status }),
     });
     const j = await readJson(r);

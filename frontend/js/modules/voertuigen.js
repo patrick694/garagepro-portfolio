@@ -5,7 +5,7 @@
  * @module modules/voertuigen
  */
 
-import { API, token, allWO, allKlanten, DATA } from '../state.js';
+import { API, allWO, allKlanten, DATA } from '../state.js';
 import { apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
 import { esc, fmtDate, fmtEur, plateHTML, woStatusBadge, formatPlateBE, normalizeVin, isValidVin, vinOf, vinHTML, truncatedRow, truncatedOption } from '../utils.js';
 import { vinServerError } from './wetgeving.js';
@@ -135,7 +135,7 @@ export async function saveNewVoertuig() {
   try {
     const r = await apiFetchRaw(`${API}/vehicles`, {
       method: 'POST',
-      headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     const j = await readJson(r);

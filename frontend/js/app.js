@@ -12,87 +12,21 @@ import {
 } from './state.js';
 import { apiFetchMeta, fetchAll, fetchAllVehicles } from './api.js';
 import './actions.js'; // data-action-* event delegation (CSP zonder unsafe-inline)
-import { checkAuth, doLogin, doLogout } from './auth.js';
-import { show, openModal, closeModal, globalSearch } from './ui.js';
-import {
-  esc, fmtDate, fmtEur, plateHTML,
-  woStatusBadge, invStatusBadge,
-  initials, avatarColor, isValidEmailAddress,
-  WO_COLS, WO_STATUSES, WO_STATUS_SEQUENCE,
-  woStatusLevel, WO_STATUS_SELECT_CLASS,
-} from './utils.js';
+import { checkAuth, doLogin } from './auth.js';
+import { show } from './ui.js';
+import './utils.js'; // window-helpers (esc/fmtDate/…)
 
 // ── Domain modules ──
 import { renderDashboard, loadReportingKPIs } from './modules/dashboard.js';
-import {
-  renderWerkorders, filterWO, filterWOStatus,
-  openWO, openNewWO, saveNewWO, updateWOStatus,
-  toggleWoLineForm, saveWoLijn, nwoLoadVoertuigen,
-  createInvoiceFromWO, markUitEigenVoorraad, bestelOnderdelenFromWO,
-} from './modules/werkorders.js';
-import {
-  renderKlanten, showKlant, showKlantTab,
-  filterKlanten, openNewKlant, openEditKlant,
-  nklToggleType, saveKlant,
-} from './modules/klanten.js';
-import {
-  renderFacturen, filterFacturen,
-  openFactuurDetail, updateFactuurStatus,
-  downloadFactuurPdf, sendFactuurEmail,
-  openNewFactuur, nfactCalcTotal, saveNewFactuur,
-} from './modules/facturatie.js';
-import {
-  renderVoertuigen, filterVoertuigen, filterVoertuigenBrandstof,
-  openNewVoertuig, saveNewVoertuig, vtOpenDetail,
-} from './modules/voertuigen.js';
-import {
-  renderPlanning, planWeekOffset, loadOnlineBookings,
-  openNewAfspraak, saveNewAfspraak,
-  openPlanDetail, savePlanEdit, deletePlanItem,
-} from './modules/planning.js';
-import {
-  brugInit, brugGoS0, brugGoS1, brugGoS2,
-  brugSelectBrug, brugSelectEmp,
-  brugRenderWOList, brugFilterWO, brugSelectWO,
-  brugRenderS3, brugRefreshStatusGrid, brugChangeStatus,
-  brugTick, brugStart, brugPause, brugStop, brugReset,
-  getNrBruggen, addLaborLine,
-} from './modules/werkbrug.js';
-import {
-  renderTijdregistratie,
-  swInitDropdowns, swFmtTime,
-  swStart, swPause, swStop, swReset,
-  openNewTijdregistratie, saveNewTijdregistratie, exportTijdCSV,
-} from './modules/tijdregistratie.js';
-import {
-  initInstellingen, showInstTab,
-  saveInstProfiel, saveInstFacturatie, saveWerkplaatsSettings,
-  openNewGebruiker, saveNewGebruiker,
-  openEditGebruiker, saveEditGebruiker,
-  sendInstTestEmail, triggerAutomation, testIntegration,
-  openDivSettings, saveDivSettings,
-  openSepaySettings, saveSepaySettings,
-  openCarpassSettings, saveCarpassSettings,
-  openPeppolSettings, savePeppolSettings,
-  openCodaSettings, saveCodaSettings,
-} from './modules/instellingen.js';
-import {
-  renderKasboek, saveKasboekEntry, exportKasboekCODA,
-  renderVoorraad, filterVoorraad, openNewArtikel, saveNewArtikel,
-  renderLeveranciers, showLeverancier, filterLeveranciers,
-  openNewLeverancier, saveNewLeverancier,
-  openEditLeverancier, saveEditLeverancier,
-  renderBestellingen, filterBestellingen,
-  openNewBestelling, saveNewBestelling,
-  openBestelling, updateBestStatus,
-  renderPersoneel, openNewMedewerker, saveNewMedewerker, openPersDetail,
-  renderVervangwagens, toggleVCStatus,
-  openNewReservering, saveNewReservering,
-  renderContracten, openNewContract, saveNewContract,
-  renderFleet, openNewVlootvoertuig, saveNewVlootvoertuig,
-  renderCarHotel, openNewCarHotel, saveNewCarHotel, openCarHotelSpot,
-  renderGarageregister,
-} from './modules/overige.js';
+import { renderWerkorders } from './modules/werkorders.js';
+import { renderKlanten } from './modules/klanten.js';
+import { renderFacturen } from './modules/facturatie.js';
+import { renderVoertuigen } from './modules/voertuigen.js';
+import { renderPlanning, loadOnlineBookings } from './modules/planning.js';
+import { brugRefreshStatusGrid } from './modules/werkbrug.js';
+import { renderTijdregistratie } from './modules/tijdregistratie.js';
+import { showInstTab } from './modules/instellingen.js';
+import { renderKasboek, renderVoorraad, renderLeveranciers, renderBestellingen, renderPersoneel, renderVervangwagens, renderContracten, renderFleet, renderCarHotel, renderGarageregister } from './modules/overige.js';
 import './modules/wetgeving.js'; // nummerplaat-intake + Peppol/Car-Pass helpers (globals)
 import './modules/twofactor.js'; // 2FA-instellingen (globals)
 import { applyI18n } from './i18n.js';

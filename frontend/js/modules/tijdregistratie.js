@@ -5,9 +5,9 @@
  * @module modules/tijdregistratie
  */
 
-import { API, token, allWO, DATA } from '../state.js';
+import { API, allWO, DATA } from '../state.js';
 import { apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
-import { esc, fmtDate, csvCell, todayISO, truncatedRow, truncatedOption } from '../utils.js';
+import { esc, fmtDate, csvCell, todayISO, truncatedRow, truncatedOption, fmtDuration, saveTimerState, loadTimerState, clearTimerState } from '../utils.js';
 import { addLaborLine } from './werkbrug.js';
 import { t } from '../i18n.js';
 
@@ -59,14 +59,52 @@ export function swInitDropdowns() {
         const lbl = (w.workorder_number||'#'+w.id) + (w.customer_name?' \u2014 '+w.customer_name:'');
         return `<option value="${w.id}" ${w.id==curWO?'selected':''}>${esc(lbl)}</option>`;
       }).join('') + truncatedOption(100, openWO.length);
+  swRestore();
 }
 
-export function swFmtTime(totalSecs) {
-  const h = Math.floor(totalSecs / 3600);
-  const m = Math.floor((totalSecs % 3600) / 60);
-  const s = totalSecs % 60;
-  return [h,m,s].map(v => String(v).padStart(2,'0')).join(':');
+export function swFmtTime(totalSecs) { return fmtDuration(totalSecs); }
+
+const SW_TIMER_KEY = 'gp_timer_sw';
+let _swRestored = false;
+function swPersist() {
+  if (!swRunning) { clearTimerState(SW_TIMER_KEY); return; }
+  saveTimerState(SW_TIMER_KEY, {
+    paused: swPaused, startTime: swStartTime, elapsed: swElapsed,
+    pauseStart: swPauseStart ? swPauseStart.getTime() : null,
+    pauseSecs: swPauseSecs, pauseLog: swPauseLog, dayStart: swDayStart,
+    empId: document.getElementById('sw-emp')?.value || '',
+    woId: document.getElementById('sw-wo')?.value || '',
+    desc: document.getElementById('sw-desc')?.value || '',
+  });
 }
+function swRestore() {
+  if (_swRestored || swRunning) return;
+  _swRestored = true;
+  const st = loadTimerState(SW_TIMER_KEY);
+  if (!st || !st.dayStart) return;
+  swRunning = true; swPaused = !!st.paused;
+  swStartTime = st.startTime; swElapsed = st.elapsed || 0;
+  swPauseStart = st.pauseStart ? new Date(st.pauseStart) : null;
+  swPauseSecs = st.pauseSecs || 0; swPauseLog = st.pauseLog || [];
+  swDayStart = st.dayStart;
+  const emp = document.getElementById('sw-emp');
+  if (emp && st.empId) { emp.value = st.empId; emp.disabled = true; }
+  const wo = document.getElementById('sw-wo');
+  if (wo && st.woId) wo.value = st.woId;
+  const desc = document.getElementById('sw-desc');
+  if (desc && st.desc) desc.value = st.desc;
+  document.getElementById('sw-btn-start').style.display = swPaused ? 'flex' : 'none';
+  document.getElementById('sw-btn-pause').style.display = swPaused ? 'none' : 'flex';
+  document.getElementById('sw-btn-stop').style.display = 'flex';
+  document.getElementById('sw-status').textContent =
+    swPaused ? t('time.pauseLunch') : t('common.activeDot');
+  swUpdatePauseLog();
+  swTick();
+  if (!swPaused) swInterval = setInterval(swTick, 500);
+}
+window.addEventListener('beforeunload', (e) => {
+  if (swRunning) { swPersist(); e.preventDefault(); e.returnValue = ''; }
+});
 
 function swTick() {
   if (!swRunning || swPaused) return;
@@ -104,6 +142,7 @@ export function swStart() {
     document.getElementById('sw-btn-pause').style.display = 'flex';
     document.getElementById('sw-btn-stop').style.display = 'flex';
     swUpdatePauseLog();
+    swPersist();
     return;
   }
 
@@ -125,6 +164,7 @@ export function swStart() {
   document.getElementById('sw-btn-stop').style.display  = 'flex';
   document.getElementById('sw-pause-log').style.display = 'none';
   document.getElementById('sw-emp').disabled = true;
+  swPersist();
 }
 
 export function swPause() {
@@ -139,6 +179,7 @@ export function swPause() {
   document.getElementById('sw-btn-start').style.background = '#1d4ed8';
   document.getElementById('sw-btn-start').style.display = 'flex';
   document.getElementById('sw-btn-pause').style.display = 'none';
+  swPersist();
 }
 
 export function swUpdatePauseLog() {
@@ -196,7 +237,7 @@ export async function swStop() {
   try {
     const r = await apiFetchRaw(`${API}/time-entries`, {
       method: 'POST',
-      headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     const j = await readJson(r);
@@ -225,6 +266,7 @@ export async function swStop() {
 }
 
 export function swReset() {
+  clearTimerState(SW_TIMER_KEY);
   clearInterval(swInterval);
   swRunning    = false;
   swPaused     = false;
@@ -310,7 +352,7 @@ export async function saveNewTijdregistratie() {
   try {
     const r = await apiFetchRaw(`${API}/time-entries`, {
       method: 'POST',
-      headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     const j = await readJson(r);
@@ -337,7 +379,7 @@ export async function saveNewTijdregistratie() {
 
 export function exportTijdCSV() {
   const tijd = DATA.tijd || [];
-  if (!tijd.length) { alert('Geen tijdregistraties om te exporteren.'); return; }
+  if (!tijd.length) { alert(t('msg.noTimeEntries')); return; }
   const headers = ['Datum','Medewerker','WO#','Omschrijving','Start','Eind','Uren'];
   const rows = tijd.map(t => [
     t.date||'',

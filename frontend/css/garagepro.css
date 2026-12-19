@@ -811,3 +811,6 @@ details.gp-section summary{cursor:pointer;font-size:13px;font-weight:700;color:#
 
 .gp-demo-banner{background:#713f12;color:#fef9c3;border-bottom:1px solid #ca8a04;padding:8px 16px;font-size:13px;font-weight:600;text-align:center}
 .gp-truncated-row td{text-align:center;color:#a89a78;font-size:12px}
+
+.gp-insp-photos{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.gp-insp-photo{max-width:160px;max-height:120px;border-radius:8px;border:1px solid #3a3a3a;object-fit:cover}

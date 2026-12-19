@@ -30,7 +30,7 @@ const registry = new Map();
 // Geregistreerde acties (registerAction, namen met __) mogen altijd.
 const ALLOWED_ACTIONS = new Set([
   '__backdropClose', '__blurHide', '__focusScroll', '__hide', '__hoverStyle', '__print',
-  '__removeReadonly', '__searchNav', '__seq', '__setValue', '__showEl', '__stop', '__uppercase',
+  '__removeReadonly', '__searchNav', '__seq', '__showEl', '__stop', '__uppercase',
   'bestelOnderdelenFromWO', 'brugChangeStatus', 'brugFilterWO', 'brugGoS0', 'brugGoS1', 'brugGoS2',
   'brugPause', 'brugSelectBrug', 'brugSelectEmp', 'brugSelectWO', 'brugStart', 'brugStop',
   'clearSignature', 'closeModal', 'connectGoogle', 'createInvoiceFromWO', 'deletePlanItem',
@@ -44,7 +44,7 @@ const ALLOWED_ACTIONS = new Set([
   'openNewAfspraak', 'openNewArtikel', 'openNewBestelling', 'openNewCarHotel', 'openNewContract',
   'openNewFactuur', 'openNewGebruiker', 'openNewKlant', 'openNewLeverancier', 'openNewMedewerker',
   'openNewReservering', 'openNewTijdregistratie', 'openNewVlootvoertuig', 'openNewVoertuig',
-  'openNewWO', 'openPeppolSettings', 'openPersDetail', 'openPlanDetail', 'openSepaySettings',
+  'openNewWO', 'openNewWOForKlant', 'openPeppolSettings', 'openPersDetail', 'openPlanDetail', 'openSepaySettings',
   'openWO', 'planWeekOffset', 'receiveBestelling', 'registerFromWO', 'loadOnlineBookings', 'updateOnlineBooking', 'renderInstBooking', 'renderInstEmail', 'renderInstFacturatie', 'renderInstProfiel',
   'saveCarpassSettings', 'saveCodaSettings', 'saveDivSettings', 'saveGebruiker',
   'saveInstBooking', 'saveInstFacturatie', 'saveInstProfiel', 'saveKasboekEntry', 'saveKlant', 'saveNewAfspraak',
@@ -138,10 +138,6 @@ registerAction('__blurHide', (id, delay) => {
 });
 registerAction('__backdropClose', function (id) {
   if (window.event && window.event.target === this) window.closeModal(id);
-});
-registerAction('__setValue', (id, value) => {
-  const el = document.getElementById(id);
-  if (el) el.value = value;
 });
 
 const EVENTS = ['click', 'change', 'submit', 'input', 'focus', 'blur',

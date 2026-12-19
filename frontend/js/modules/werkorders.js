@@ -5,9 +5,9 @@
  * @module modules/werkorders
  */
 
-import { API, token, allWO, allKlanten, allFacturen, allBestellingen, DATA, setAllWO, getLaborRate } from '../state.js';
+import { API, allWO, allKlanten, allFacturen, DATA, getLaborRate } from '../state.js';
 import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage, fetchAll } from '../api.js';
-import { esc, fmtDate, fmtEur, plateHTML, woStatusBadge, woStatusLabel, invStatusBadge, WO_COLS, WO_STATUSES, WO_STATUS_SEQUENCE, woStatusLevel, WO_STATUS_SELECT_CLASS, vinOf, vinHTML, compatibleVinsOf, truncatedNote, truncatedOption } from '../utils.js';
+import { esc, fmtDate, fmtEur, woStatusBadge, woStatusLabel, WO_COLS, WO_STATUSES, woStatusLevel, WO_STATUS_SELECT_CLASS, vinOf, vinHTML, compatibleVinsOf, truncatedNote, truncatedOption, todayISO } from '../utils.js';
 import { beErrorMessage, copyText, guardStart, guardEnd, pick, carpassBadge, carpassStatusOf, vinServerError } from './wetgeving.js';
 import { t } from '../i18n.js';
 
@@ -213,6 +213,7 @@ export async function openWO(id) {
       <button class="btn-g" data-action-click="registerFromWO" data-args-click='[${wo.id}]'>${esc(t('wo.registerIntake'))}</button>
       <button class="btn-g" data-action-click="__seq" data-args-click='[[["closeModal","mo-wo"],["show","facturatie",null]]]'>→ Facturatie</button>
     </div>`;
+  loadInspectionPhotos(wo);
 }
 
 export function toggleWoLineForm(woId) {
@@ -272,7 +273,7 @@ export async function saveWoLijn(woId) {
   try {
     const r = await apiFetchRaw(`${API}/workorder-lines`, {
       method: 'POST',
-      headers: {Authorization: `Bearer ${token}`, 'Content-Type': 'application/json'},
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     const j = await readJson(r);
@@ -319,11 +320,18 @@ export function openNewWO(vehicleId) {
   ['nwo-desc', 'nwo-note', 'nwo-km', 'nwo-uren', 'nwo-klaar'].forEach(id => {
     const el = document.getElementById(id); if (el) el.value = '';
   });
-  document.getElementById('nwo-datum').value = new Date().toISOString().split('T')[0];
+  document.getElementById('nwo-datum').value = todayISO();
   document.getElementById('nwo-err').style.display = 'none';
   const btn = document.getElementById('nwo-save-btn');
   btn.disabled = false; btn.textContent = 'Werkorder aanmaken';
   window.openModal('mo-new-wo');
+}
+
+export function openNewWOForKlant(klantId) {
+  openNewWO();
+  const sel = document.getElementById('nwo-klant');
+  if (sel) sel.value = klantId;
+  nwoLoadVoertuigen();
 }
 
 export function nwoLoadVoertuigen(preSelectId) {
@@ -377,7 +385,7 @@ export async function saveNewWO() {
   try {
     const r = await apiFetchRaw(`${API}/workorders`, {
       method: 'POST',
-      headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
     const j = await readJson(r);
@@ -421,7 +429,7 @@ export async function updateWOStatus(id, newStatus, withWarning = false) {
   try {
     const r = await apiFetchRaw(`${API}/workorders/${id}`, {
       method: 'PUT',
-      headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({status: newStatus}),
     });
     const j = await readJson(r);
@@ -433,14 +441,14 @@ export async function updateWOStatus(id, newStatus, withWarning = false) {
       const statusCard = document.querySelector('#mo-wo-content .wo-status-card');
       if (statusCard) statusCard.innerHTML = woStatusBadge(newStatus);
     } else {
-      alert('Fout: kon status niet wijzigen (' + apiErrorMessage(j, 'HTTP ' + r.status) + ')');
+      alert(t('msg.statusChangeFailed') + ' (' + apiErrorMessage(j, 'HTTP ' + r.status) + ')');
       const wo = allWO.find(w => w.id == id);
       if (sel && wo) sel.value = wo.status;
       return false;
     }
   } catch(e) {
     console.error('Status update failed', e);
-    alert('Verbindingsfout bij statuswijziging');
+    alert(t('msg.statusConnFailed'));
     const wo = allWO.find(w => w.id == id);
     if (sel && wo) sel.value = wo.status;
     return false;
@@ -507,12 +515,12 @@ export async function bestelOnderdelenFromWO(woId) {
 let _creatingInvoice = false;
 export async function createInvoiceFromWO(woId) {
   if (_creatingInvoice) return;
-  if (!confirm('Factuur aanmaken vanuit werkorder? Alle werkregels worden gekopieerd als factuurregels.')) return;
+  if (!confirm(t('msg.invoiceFromWoConfirm'))) return;
   _creatingInvoice = true;
   try {
     const r = await apiFetchRaw(`${API}/invoices/from-workorder/${woId}`, {
       method: 'POST',
-      headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
     });
     const j = await readJson(r);
     if (isApiSuccess(r, j)) {
@@ -521,12 +529,12 @@ export async function createInvoiceFromWO(woId) {
       allFacturen.unshift({ ...inv, lines });
       window.closeModal('mo-wo');
       window.show('facturatie', null);
-      setTimeout(() => alert(`✅ Factuur ${inv.invoice_number} aangemaakt met ${lines.length} regel${lines.length !== 1 ? 's' : ''}.`), 200);
+      setTimeout(() => alert('✅ ' + t('msg.invoiceCreated', { nr: inv.invoice_number, count: lines.length })), 200);
     } else {
-      alert('Fout: ' + (j.error?.message || j.message || 'Onbekende fout'));
+      alert(t('msg.errorPrefix') + (j.error?.message || j.message || t('msg.unknownError')));
     }
   } catch (e) {
-    alert('Verbindingsfout — probeer opnieuw');
+    alert(t('msg.connRetry'));
   } finally {
     _creatingInvoice = false;
   }
@@ -552,7 +560,7 @@ function fetchCarpassTerms() {
     _carpassTermsPromise = (async () => {
       try {
         const r = await apiFetchRaw(`${API}/carpass/standard-terms`,
-          { headers: { Authorization: `Bearer ${token}` } });
+          {});
         if (!r.ok) return null;
         const j = await readJson(r);
         if (!isApiSuccess(r, j)) return null;
@@ -578,7 +586,7 @@ async function syncCarpassDetail(wo) {
   try {
     const [statusResp, terms] = await Promise.all([
       apiFetchRaw(`${API}/carpass/workorder-status/${wo.id}`,
-        { headers: { Authorization: `Bearer ${token}` } })
+        {})
         .then(async r => (r.ok ? readJson(r) : null))
         .catch(() => null),
       fetchCarpassTerms(),
@@ -686,7 +694,7 @@ export async function carpassSave(id, btn) {
     };
     let r = await apiFetchRaw(`${API}/carpass/queue/${id}`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
     if (r.status === 404) {
@@ -699,7 +707,7 @@ export async function carpassSave(id, btn) {
       const endpoint = guid ? `carpass/description/${encodeURIComponent(guid)}` : `carpass/submit/${id}`;
       r = await apiFetchRaw(`${API}/${endpoint}`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(legacyBody),
       });
     }
@@ -739,13 +747,13 @@ export async function carpassRetry(id, btn) {
     };
     let r = await apiFetchRaw(`${API}/carpass/retry/${id}`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
     if (r.status === 404) {
       r = await apiFetchRaw(`${API}/carpass/submit/${id}`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(kmOutRaw ? { mileage: parseInt(kmOutRaw, 10) } : {}),
       });
     }
@@ -767,12 +775,12 @@ export async function carpassRetry(id, btn) {
 export async function woAutoKlaar(id, btn) {
   const key = `auto-klaar-${id}`;
   if (!guardStart(key)) return;
-  if (!confirm('Bericht "auto klaar" naar de klant sturen (portaal/e-mail)?')) { guardEnd(key); return; }
+  if (!confirm(t('msg.carReadyConfirm'))) { guardEnd(key); return; }
   if (btn) btn.disabled = true;
   try {
     const r = await apiFetchRaw(`${API}/workorders/${id}/notify-ready`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({}),
     });
     const j = await readJson(r);
@@ -801,7 +809,7 @@ export async function woBetaallinkKopieer(id, btn) {
     let link = pick(wo || {}, ['payment_link', 'payment_url', 'portal_url', 'portal_link']);
     if (!link) {
       const r = await apiFetchRaw(`${API}/workorders/${id}/payment-link`,
-        { headers: { Authorization: `Bearer ${token}` } });
+        {});
       const j = await readJson(r);
       if (isApiSuccess(r, j)) {
         link = pick(j.data || {}, ['payment_link', 'payment_url', 'url', 'portal_url', 'link']);
@@ -828,14 +836,54 @@ export async function woBetaallinkKopieer(id, btn) {
 }
 
 // ── Digitale inspectie + klantgoedkeuring extra werk ──
+// Bestaande foto's: tolerant contract. Zodra de backend foto's op de
+// werkorder/inspectie meestuurt (inspection_photos/photos: namen,
+// id's of {url|id|name}) worden ze geauthenticeerd opgehaald als blob
+// (geen token in een <img src>). Zonder data/endpoint: niets tonen.
+function inspectionPhotoRefs(wo) {
+  const raw = wo?.inspection_photos ?? wo?.inspection?.photos ?? wo?.photos ?? [];
+  const list = Array.isArray(raw) ? raw : [];
+  return list.map(x => {
+    if (typeof x === 'string') return x;
+    return x?.url || x?.path || x?.name || x?.filename || x?.id || '';
+  }).filter(Boolean).slice(0, 12);
+}
+async function loadInspectionPhotos(wo) {
+  const refs = inspectionPhotoRefs(wo);
+  const el = document.getElementById('insp-existing-photos');
+  if (!el || !refs.length) return;
+  el.innerHTML = `<div class="lbl">${esc(t('inspection.existingPhotos'))}</div>`;
+  for (const [i, ref] of refs.entries()) {
+    const url = /^https?:\/\//i.test(ref) || ref.startsWith('/api/')
+      ? ref
+      : `${API}/workorders/${wo.id}/inspection/photos/${encodeURIComponent(ref)}`;
+    try {
+      const r = await apiFetchRaw(url, {});
+      if (!r.ok) throw new Error('photo');
+      const blob = await r.blob();
+      if (!blob.type.startsWith('image/')) throw new Error('photo');
+      const img = document.createElement('img');
+      img.className = 'gp-insp-photo';
+      img.alt = t('inspection.photoAlt', { n: i + 1 });
+      img.src = URL.createObjectURL(blob);
+      img.addEventListener('load', () => setTimeout(() => URL.revokeObjectURL(img.src), 60_000));
+      el.appendChild(img);
+    } catch (_) {
+      const d = document.createElement('div');
+      d.className = 'gp-plate-hint';
+      d.textContent = t('inspection.photoLoadFailed');
+      el.appendChild(d);
+    }
+  }
+}
 const INSPECTIE_ITEMS = ['Remmen', 'Banden', 'Verlichting', 'Vloeistoffen',
   'Ophanging', 'Uitlaat', 'Accu', 'Ruitenwissers'];
 
 function woInspectieHTML(wo) {
   const approval = pick(wo, ['approval_status', 'goedkeuring_status']);
   return `
-  <details class="gp-section" aria-label="Digitale inspectie">
-    <summary>Digitale inspectie &amp; goedkeuring extra werk
+  <details class="gp-section" aria-label="${esc(t('inspection.title'))}">
+    <summary>${esc(t('inspection.title'))}
       ${approval ? `<span class="badge u68">${esc(approval)}</span>` : ''}
       ${wo.status === 'WAITING_APPROVAL' ? '<span class="badge u492">Wacht goedkeuring</span>' : ''}
     </summary>
@@ -851,16 +899,17 @@ function woInspectieHTML(wo) {
       </div>`).join('')}
     </div>
     <div>
-      <label class="lbl" for="insp-note">Extra werk / toelichting voor de klant</label>
+      <label class="lbl" for="insp-note">${esc(t('inspection.noteLabel'))}</label>
       <textarea id="insp-note" class="inp u18" rows="2" placeholder="Bv. remblokken achter versleten, vervanging aangeraden…"></textarea>
     </div>
     <div>
-      <label class="lbl" for="insp-photos">Foto's (optioneel)</label>
+      <label class="lbl" for="insp-photos">${esc(t('inspection.photos'))}</label>
       <input id="insp-photos" class="inp" type="file" accept="image/*" multiple>
     </div>
+    <div id="insp-existing-photos" class="gp-insp-photos" aria-live="polite"></div>
     <div id="insp-msg" aria-live="polite"></div>
     <div class="gp-actions">
-      <button class="btn-p gp-touch" data-action-click="inspectieGoedkeuring" data-args-click='[${wo.id},{"$this":1}]'>Goedkeuring vragen aan klant</button>
+      <button class="btn-p gp-touch" data-action-click="inspectieGoedkeuring" data-args-click='[${wo.id},{"$this":1}]'>${esc(t('inspection.askApproval'))}</button>
     </div>
   </details>`;
 }
@@ -881,7 +930,7 @@ export async function inspectieGoedkeuring(id, btn) {
     showMsg('Markeer minstens één punt als aandacht/actie of vul extra werk in.', 'gp-warn');
     guardEnd(key); return;
   }
-  if (!confirm('Inspectie opslaan en goedkeuring vragen aan de klant? De werkbon gaat naar "Wacht goedkeuring".')) {
+  if (!confirm(t('inspection.confirm'))) {
     guardEnd(key); return;
   }
   if (btn) btn.disabled = true;
@@ -896,7 +945,7 @@ export async function inspectieGoedkeuring(id, btn) {
     if (photos) [...photos].forEach(f => form.append('photos[]', f));
     const r = await apiFetchRaw(`${API}/workorders/${id}/inspection`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
+      
       body: form,
     });
     if (r.ok) {
@@ -920,7 +969,7 @@ export async function inspectieGoedkeuring(id, btn) {
     //    status WAITING_APPROVAL. Foto's kunnen dan niet mee.
     const lr = await apiFetchRaw(`${API}/workorder-lines`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         workorder_id: id, type: 'extern', description: summary,
         quantity: 1, unit_price: 0, vat_percentage: 21,
@@ -1078,6 +1127,7 @@ window.toggleWOView = toggleWOView;
 window.filterWOStatus = filterWOStatus;
 window.openWO = openWO;
 window.openNewWO = openNewWO;
+window.openNewWOForKlant = openNewWOForKlant;
 window.saveNewWO = saveNewWO;
 window.updateWOStatus = updateWOStatus;
 window.toggleWoLineForm = toggleWoLineForm;

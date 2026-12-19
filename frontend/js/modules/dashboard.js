@@ -6,7 +6,7 @@
  */
 
 import { allWO, allKlanten, allFacturen, allBestellingen } from '../state.js';
-import { apiFetch, apiFetchMeta } from '../api.js';
+import { apiFetch } from '../api.js';
 import { esc, fmtDate, fmtEur, plateHTML, woStatusBadge } from '../utils.js';
 import { t } from '../i18n.js';
 

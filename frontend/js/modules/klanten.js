@@ -5,9 +5,9 @@
  * @module modules/klanten
  */
 
-import { API, token, allWO, allKlanten, allFacturen, DATA } from '../state.js';
-import { apiFetch, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
-import { esc, fmtDate, fmtEur, plateHTML, initials, woStatusBadge, invStatusBadge, isValidEmailAddress, vinHTML } from '../utils.js';
+import { API, allWO, allKlanten, allFacturen, DATA } from '../state.js';
+import { apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
+import { esc, fmtDate, fmtEur, initials, woStatusBadge, invStatusBadge, isValidEmailAddress, vinHTML } from '../utils.js';
 import { beErrorMessage, downloadResponseBlob, guardStart, guardEnd } from './wetgeving.js';
 import { t } from '../i18n.js';
 
@@ -77,7 +77,7 @@ export function showKlant(id) {
             <div class="u8">Klant #${k.id}${k.customer_number ? ' \xb7 '+esc(k.customer_number) : ''}</div>
           </div>
         </div>
-        <div class="u9"><button class="btn-g" data-action-click="gdprExportKlant" data-args-click='[${k.id},{"$this":1}]'>GDPR-export</button><button class="btn-g" data-action-click="gdprAnonimiseerKlant" data-args-click='[${k.id},{"$this":1}]'>Anonimiseer</button><button class="btn-g" data-action-click="openEditKlant" data-args-click='[${k.id}]'>Bewerken</button><button class="btn-g" data-action-click="openNewVoertuig" data-args-click='[${k.id}]'>+ Voertuig</button><button class="btn-p" data-action-click="__seq" data-args-click='[[["openNewWO"],["__setValue","nwo-klant",${k.id}],["nwoLoadVoertuigen"]]]'>+ Werkorder</button></div>
+        <div class="u9"><button class="btn-g" data-action-click="gdprExportKlant" data-args-click='[${k.id},{"$this":1}]'>GDPR-export</button><button class="btn-g" data-action-click="gdprAnonimiseerKlant" data-args-click='[${k.id},{"$this":1}]'>Anonimiseer</button><button class="btn-g" data-action-click="openEditKlant" data-args-click='[${k.id}]'>Bewerken</button><button class="btn-g" data-action-click="openNewVoertuig" data-args-click='[${k.id}]'>+ Voertuig</button><button class="btn-p" data-action-click="openNewWOForKlant" data-args-click='[${k.id}]'>+ Werkorder</button></div>
       </div>
       <div class="u102">
         <button data-action-click="showKlantTab" data-args-click='["info"]'        id="ktab-info"        ${tabClass(true)}>Info</button>
@@ -251,7 +251,7 @@ export async function saveKlant() {
     const url = id ? `${API}/customers/${id}` : `${API}/customers`;
     const r = await apiFetchRaw(url, {
       method,
-      headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     const j = await readJson(r);
@@ -287,10 +287,10 @@ export async function gdprExportKlant(id, btn) {
   if (btn) btn.disabled = true;
   try {
     const r = await apiFetchRaw(`${API}/customers/${id}/gdpr-export`,
-      { headers: { Authorization: `Bearer ${token}` } });
+      {});
     if (!r.ok) {
       const j = await readJson(r);
-      alert(beErrorMessage(r.status, j, 'GDPR-export mislukt.'));
+      alert(beErrorMessage(r.status, j, t('msg.gdprExportFailed')));
       return;
     }
     const type = r.headers.get('content-type') || '';
@@ -312,14 +312,14 @@ export async function gdprAnonimiseerKlant(id, btn) {
   if (!confirm(`Persoonsgegevens van ${naam} anonimiseren? Dit kan niet ongedaan worden gemaakt. Facturen blijven bewaard voor de boekhouding.`)) {
     guardEnd(key); return;
   }
-  if (!confirm('Weet je het zeker? Naam, contactgegevens en notities worden verwijderd.')) {
+  if (!confirm(t('msg.anonymiseConfirm2'))) {
     guardEnd(key); return;
   }
   if (btn) btn.disabled = true;
   try {
     const r = await apiFetchRaw(`${API}/customers/${id}/gdpr-erase`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({}),
     });
     const j = await readJson(r);
@@ -332,9 +332,9 @@ export async function gdprAnonimiseerKlant(id, btn) {
           phone: saved.phone || '', address: saved.address || '' };
       }
       renderKlanten();
-      alert('Klant geanonimiseerd.');
+      alert(t('msg.anonymised'));
     } else {
-      alert(beErrorMessage(r.status, j, 'Anonimiseren mislukt.'));
+      alert(beErrorMessage(r.status, j, t('msg.anonymiseFailed')));
       if (btn) btn.disabled = false;
     }
   } catch (e) {
