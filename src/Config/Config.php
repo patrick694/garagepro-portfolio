@@ -52,7 +52,8 @@ class Config
                 $env[(string) $key] = $value;
             }
         }
-        foreach ([
+        foreach (
+            [
             'APP_ENV', 'APP_DEBUG', 'APP_TIMEZONE', 'APP_URL', 'DEMO_MODE',
             'DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD',
             'JWT_SECRET', 'JWT_EXPIRATION', 'ENCRYPTION_KEY',
@@ -63,7 +64,8 @@ class Config
             'GOOGLE_PROJECT_ID', 'GOOGLE_PROJECT_NUMBER',
             'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI',
             'IMPORT_INCOMING_DIR', 'LEGACY_IMPORT_SCRIPT',
-        ] as $key) {
+            ] as $key
+        ) {
             $value = getenv($key);
             if ($value !== false) {
                 $env[$key] = $value;
