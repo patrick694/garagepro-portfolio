@@ -339,8 +339,10 @@ class InvoiceController extends ResourceController
             return $validationError;
         }
 
-        // Werkorder-koppeling: zelfde guards als createFromWorkOrder
-        // (uniciteit + alleen afgerond werkorder, klant moet matchen).
+        // Werkorder-koppeling: klant moet altijd matchen. Uniciteit +
+        // alleen-afgerond gelden alleen voor een factuur; een offerte
+        // op een werkorder (GP-038) mag de echte factuur niet
+        // blokkeren en zet de werkorder dus ook niet op INVOICED.
         if (!empty($data['workorder_id'])) {
             $wo = Database::fetchOne(
                 'SELECT id, status, customer_id FROM workorders WHERE id = ?',
@@ -357,7 +359,7 @@ class InvoiceController extends ResourceController
                     422
                 );
             }
-            if (($wo['status'] ?? '') !== 'COMPLETED') {
+            if ($data['type'] === 'factuur' && ($wo['status'] ?? '') !== 'COMPLETED') {
                 return $this->error(
                     'Alleen een afgerond werkorder (COMPLETED) kan gefactureerd worden',
                     'VALIDATION_ERROR',
@@ -366,12 +368,13 @@ class InvoiceController extends ResourceController
                 );
             }
             $existing = Database::fetchOne(
-                "SELECT COUNT(*) AS c FROM invoices WHERE workorder_id = ? AND type = 'factuur'
+                "SELECT COUNT(*) AS c FROM invoices WHERE workorder_id = ?
+                 AND COALESCE(type, 'factuur') = 'factuur'
                  AND COALESCE(payment_status, 'concept') <> 'geannuleerd'
-               AND deleted_at IS NULL",
+                 AND deleted_at IS NULL",
                 [(int) $data['workorder_id']]
             );
-            if ((int) ($existing['c'] ?? 0) > 0) {
+            if ($data['type'] === 'factuur' && (int) ($existing['c'] ?? 0) > 0) {
                 return $this->error('Dit werkorder is al gefactureerd', 'VALIDATION_ERROR', [], 422);
             }
         }
@@ -405,7 +408,8 @@ class InvoiceController extends ResourceController
                 }
                 // Handmatige factuur op een werkorder: WO meteen INVOICED
                 // (zelfde transactie), anders blijft hij factureerbaar.
-                if (!empty($data['workorder_id'])) {
+                // Een offerte markeert nooit (GP-038).
+                if (!empty($data['workorder_id']) && $data['type'] === 'factuur') {
                     InvoiceService::markWorkorderInvoiced((int) $data['workorder_id']);
                 }
                 Database::commit();
@@ -551,6 +555,25 @@ class InvoiceController extends ResourceController
             );
         }
         unset($data['original_invoice_id']);
+        // GP-038: type en klant liggen vast zodra er een
+        // werkorder-koppeling is. Factuur<->offerte wisselen liet de
+        // werkorder INVOICED zonder factuur (of factureerbaar mét
+        // factuur) achter; klant wisselen gaf een mismatch met de
+        // werkorder-klant.
+        if (!empty($existing['workorder_id'])) {
+            $typeWissel = isset($data['type'])
+                && (string) $data['type'] !== (string) ($existing['type'] ?? 'factuur');
+            $klantWissel = isset($data['customer_id'])
+                && (int) $data['customer_id'] !== (int) ($existing['customer_id'] ?? 0);
+            if ($typeWissel || $klantWissel) {
+                return $this->error(
+                    'Type en klant kunnen niet gewijzigd worden bij een werkorder-koppeling',
+                    'VALIDATION_ERROR',
+                    [],
+                    422
+                );
+            }
+        }
         if (($existing['payment_status'] ?? '') !== 'concept') {
             unset($data['customer_id'], $data['type']);
         }
@@ -741,11 +764,33 @@ class InvoiceController extends ResourceController
         try {
             Database::beginTransaction();
             try {
+                // GP-038 destroy-race: rij-lock + status-hercontrole
+                // binnen de transactie. Zonder lock kon een parallelle
+                // update de factuur op betaald zetten ná de check
+                // hierboven en deleteRecord() hem alsnog hard wissen.
+                $locked = Database::fetchOne(
+                    'SELECT payment_status, workorder_id, deleted_at
+                     FROM invoices WHERE id = ? FOR UPDATE',
+                    [$id]
+                );
+                if (
+                    !$locked
+                    || ($locked['payment_status'] ?? '') !== 'concept'
+                    || !empty($locked['deleted_at'])
+                ) {
+                    Database::rollback();
+                    return $this->error(
+                        'Alleen een conceptfactuur kan verwijderd worden; gebruik een creditnota',
+                        'VALIDATION_ERROR',
+                        [],
+                        422
+                    );
+                }
                 $this->getRepo()->deleteRecord($id);
                 // Verwijderen van de enige factuur: werkorder terug naar
                 // COMPLETED (zelfde transactie als de delete).
-                if (!empty($existing['workorder_id'])) {
-                    InvoiceService::releaseWorkorderIfNoActiveInvoice((int) $existing['workorder_id']);
+                if (!empty($locked['workorder_id'])) {
+                    InvoiceService::releaseWorkorderIfNoActiveInvoice((int) $locked['workorder_id']);
                 }
                 Database::commit();
             } catch (\Throwable $e) {

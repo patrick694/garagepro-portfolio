@@ -158,7 +158,7 @@ GP-007/GP-008 (externe accounts).
   NULL-status, due<issue, km_out<km_in, uren −5 en tweede actieve
   factuur op dezelfde werkorder allemaal geweigerd.
 
-### GP-038 — Offerte met workorder_id zet werkorder op INVOICED (P1, OPEN)
+### GP-038 — Offerte met workorder_id zet werkorder op INVOICED (P1, VERIFIED)
 - Datum: 2026-12-19. Module/bestanden: factuurmodule
   (`markWorkorderInvoiced`).
 - Bevinding: markering gebeurt ongeacht type, dus een offerte blokkeert de
@@ -169,6 +169,16 @@ GP-007/GP-008 (externe accounts).
 - Oplossing: alleen `type=factuur` markeert; type/klant vast zodra er een
   werkorder aan hangt; release telt alleen actieve facturen; destroy met
   `FOR UPDATE`.
+- Fix 2026-12-19: store markeert alleen bij `type=factuur` en past
+  COMPLETED-/uniciteit-guards alleen op facturen toe (offerte mag aan
+  een werkorder hangen); `markWorkorderInvoiced` heeft een
+  EXISTS-guard op een actieve factuur; update weigert type-/klant-
+  wissel bij een werkorder-koppeling (422); release telt alleen
+  actieve facturen (geen offertes/soft-deleted); destroy lockt de rij
+  (`FOR UPDATE`) en hercontroleert concept-status in de transactie.
+  Bewijs: `Gp037To041InvoiceTest` GP-038-tests (eerst rood: offerte
+  markeerde INVOICED en release bleef geblokkeerd), volledige suite
+  groen.
 
 ### GP-039 — Uitgifte via mail/CODA omzeilt issued_at/archive_hash/referentie (P1, OPEN)
 - Datum: 2026-12-19. Module/bestanden: `sendEmail`/`markAsSent`,

@@ -57,7 +57,11 @@ class AuditV2Batch3Test extends TestCase
         self::assertSame(1, substr_count($code, 'markWorkorderInvoiced'));
         $svc = (string) file_get_contents(dirname(__DIR__, 2) . '/src/Services/InvoiceService.php');
         self::assertStringContainsString("status = 'COMPLETED'", $svc);
-        self::assertStringContainsString("payment_status <> 'geannuleerd'", $svc);
+        // GP-037/038: NULL-status telt als actief, alleen facturen releasen
+        self::assertStringContainsString(
+            "COALESCE(payment_status, 'concept') <> 'geannuleerd'",
+            $svc
+        );
     }
 
     public function testInvoicedOnlyViaInvoiceService(): void

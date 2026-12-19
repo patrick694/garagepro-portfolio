@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace GaragePro\Tests\Unit;
 
 use GaragePro\Controllers\InvoiceController;
+use GaragePro\Services\InvoiceService;
 use GaragePro\Core\Database;
 use PHPUnit\Framework\TestCase;
 
@@ -169,5 +170,89 @@ final class Gp037To041InvoiceTest extends TestCase
             InvoiceController::creditCapStillOk($credit),
             'NULL-status creditnota moet meetellen in de credit-cap'
         );
+    }
+
+    // ── GP-038: offerte op WO blokkeert facturatie + destroy-race ──
+
+    private function insertWorkorder(string $status = 'COMPLETED'): int
+    {
+        Database::execute(
+            'INSERT INTO workorders (workorder_number, customer_id, status)
+             VALUES (?, 1, ?)',
+            ['WO-TEST-' . random_int(1000, 999999), $status]
+        );
+        return (int) Database::lastInsertId();
+    }
+
+    private function workorderStatus(int $id): string
+    {
+        $row = Database::fetchOne('SELECT status FROM workorders WHERE id = ?', [$id]);
+        return (string) ($row['status'] ?? '');
+    }
+
+    public function testGp038OfferteMarkeertWerkorderNietAlsGefactureerd(): void
+    {
+        $wo = $this->insertWorkorder();
+        $this->insertInvoice([
+            'invoice_number' => '2026-0200', 'type' => 'offerte',
+            'workorder_id' => $wo,
+        ]);
+        InvoiceService::markWorkorderInvoiced($wo);
+        self::assertSame(
+            'COMPLETED',
+            $this->workorderStatus($wo),
+            'offerte mag de werkorder niet op INVOICED zetten'
+        );
+        // Met een echte actieve factuur markeert hij wel.
+        $this->insertInvoice([
+            'invoice_number' => '2026-0201', 'type' => 'factuur',
+            'workorder_id' => $wo,
+        ]);
+        InvoiceService::markWorkorderInvoiced($wo);
+        self::assertSame('INVOICED', $this->workorderStatus($wo));
+    }
+
+    public function testGp038ReleaseTeltAlleenActieveFacturen(): void
+    {
+        $wo = $this->insertWorkorder('INVOICED');
+        $this->insertInvoice([
+            'invoice_number' => '2026-0210', 'type' => 'offerte',
+            'workorder_id' => $wo,
+        ]);
+        $this->insertInvoice([
+            'invoice_number' => '2026-0211', 'type' => 'factuur',
+            'workorder_id' => $wo, 'deleted_at' => '2026-12-02 10:00:00',
+        ]);
+        InvoiceService::releaseWorkorderIfNoActiveInvoice($wo);
+        self::assertSame(
+            'COMPLETED',
+            $this->workorderStatus($wo),
+            'offerte + soft-deleted factuur mogen release niet blokkeren'
+        );
+
+        $wo2 = $this->insertWorkorder('INVOICED');
+        $this->insertInvoice([
+            'invoice_number' => '2026-0212', 'type' => 'factuur',
+            'workorder_id' => $wo2, 'payment_status' => 'verstuurd',
+        ]);
+        InvoiceService::releaseWorkorderIfNoActiveInvoice($wo2);
+        self::assertSame('INVOICED', $this->workorderStatus($wo2));
+    }
+
+    public function testGp038StoreUpdateDestroyGuards(): void
+    {
+        $code = $this->repoFile('src/Controllers/InvoiceController.php');
+        // Store: alleen type=factuur markeert de werkorder.
+        self::assertStringContainsString(
+            "if (!empty(\$data['workorder_id']) && \$data['type'] === 'factuur')",
+            $code
+        );
+        // Update: type/klant vast zodra er een werkorder aan hangt.
+        self::assertStringContainsString('werkorder-koppeling', $code);
+        // Destroy: rij-lock + status-hercontrole binnen de transactie.
+        $destroy = substr($code, (int) strpos($code, 'function destroy'));
+        $destroy = substr($destroy, 0, (int) strpos($destroy, 'function recalculateTotals'));
+        self::assertStringContainsString('FOR UPDATE', $destroy);
+        self::assertStringContainsString("'concept'", $destroy);
     }
 }

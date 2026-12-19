@@ -300,9 +300,22 @@ class InvoiceService extends Service
      */
     public static function markWorkorderInvoiced(int $workorderId): void
     {
+        // GP-038: alleen een actieve factuur (type=factuur, niet
+        // geannuleerd/verwijderd) mag de werkorder op INVOICED
+        // zetten. Een offerte met workorder_id blokkeerde zo de
+        // echte factuur; de EXISTS-guard maakt dat onmogelijk,
+        // ook als een caller de markering per ongeluk aanroept.
         $stmt = Database::execute(
-            "UPDATE workorders SET status = 'INVOICED', updated_at = NOW() WHERE id = ? AND status = 'COMPLETED'",
-            [$workorderId]
+            "UPDATE workorders SET status = 'INVOICED', updated_at = ?
+             WHERE id = ? AND status = 'COMPLETED'
+               AND EXISTS (
+                   SELECT 1 FROM invoices
+                   WHERE workorder_id = workorders.id
+                     AND COALESCE(type, 'factuur') = 'factuur'
+                     AND COALESCE(payment_status, 'concept') <> 'geannuleerd'
+                     AND deleted_at IS NULL
+               )",
+            [date('Y-m-d H:i:s'), $workorderId]
         );
         if ($stmt->rowCount() > 0) {
             self::logWorkorderStatus($workorderId, 'COMPLETED', 'INVOICED', 'Factuur aangemaakt');
@@ -318,16 +331,22 @@ class InvoiceService extends Service
      */
     public static function releaseWorkorderIfNoActiveInvoice(int $workorderId): void
     {
+        // GP-038: alleen actieve facturen tellen; een offerte of
+        // soft-deleted factuur mag de release niet blokkeren.
         $active = Database::fetchOne(
-            "SELECT COUNT(*) AS c FROM invoices WHERE workorder_id = ? AND payment_status <> 'geannuleerd'",
+            "SELECT COUNT(*) AS c FROM invoices
+             WHERE workorder_id = ?
+               AND COALESCE(type, 'factuur') = 'factuur'
+               AND COALESCE(payment_status, 'concept') <> 'geannuleerd'
+               AND deleted_at IS NULL",
             [$workorderId]
         );
         if ((int) ($active['c'] ?? 0) > 0) {
             return;
         }
         $stmt = Database::execute(
-            "UPDATE workorders SET status = 'COMPLETED', updated_at = NOW() WHERE id = ? AND status = 'INVOICED'",
-            [$workorderId]
+            "UPDATE workorders SET status = 'COMPLETED', updated_at = ? WHERE id = ? AND status = 'INVOICED'",
+            [date('Y-m-d H:i:s'), $workorderId]
         );
         if ($stmt->rowCount() > 0) {
             self::logWorkorderStatus(
