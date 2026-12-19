@@ -25,6 +25,54 @@ use GaragePro\Jobs\JobInterface;
  */
 class JobQueue
 {
+    /** Alleen deze job-klassen mogen ooit uitgevoerd worden. */
+    public const ALLOWED_JOB_CLASSES = [
+        \GaragePro\Jobs\SendEmailJob::class,
+        \GaragePro\Jobs\SendPeppolJob::class,
+        \GaragePro\Jobs\SubmitCarPassJob::class,
+    ];
+
+    public static function isAllowedJobClass(string $class): bool
+    {
+        return in_array($class, self::ALLOWED_JOB_CLASSES, true);
+    }
+
+    /** Payload-redactie voor beheer-weergave (geen bodies/secrets). */
+    public static function redactPayload(mixed $payload): mixed
+    {
+        if (is_string($payload)) {
+            $decoded = json_decode($payload, true);
+            return is_array($decoded) ? self::redactPayload($decoded) : '***';
+        }
+        if (!is_array($payload)) {
+            return $payload;
+        }
+        $out = [];
+        foreach ($payload as $key => $value) {
+            if (preg_match('/pass|token|secret|html|body|attachment|credential/i', (string) $key)) {
+                $out[$key] = '***';
+            } elseif (is_array($value)) {
+                $out[$key] = self::redactPayload($value);
+            } elseif (is_string($value) && mb_strlen($value) > 200) {
+                $out[$key] = mb_substr($value, 0, 200) . '…';
+            } else {
+                $out[$key] = $value;
+            }
+        }
+        return $out;
+    }
+
+    /** Vastgelopen processing-jobs (>15 min) terug naar pending. */
+    public static function reclaimStuck(): int
+    {
+        $stmt = Database::execute(
+            "UPDATE jobs SET status = 'pending', available_at = NOW(),"
+            . " error = 'Herclaimd na vastgelopen worker'"
+            . " WHERE status = 'processing' AND started_at < DATE_SUB(NOW(), INTERVAL 15 MINUTE)"
+        );
+        return $stmt->rowCount();
+    }
+
     /**
      * available_at in UTC (DB-conventie, zie Database::connect).
      * Vroeger schreef PHP Brussels-tijd terwijl MariaDB NOW() in UTC
@@ -45,6 +93,9 @@ class JobQueue
      */
     public static function dispatch(JobInterface $job, ?int $delaySeconds = null): int
     {
+        if (!self::isAllowedJobClass(get_class($job))) {
+            throw new \RuntimeException('Job-klasse niet toegestaan: ' . get_class($job));
+        }
         $db = Database::getInstance();
 
         $availableAt = self::availableAt($delaySeconds);
@@ -75,6 +126,7 @@ class JobQueue
     public static function processAll(?string $queue = null, int $limit = 50): array
     {
         $limit = max(1, min($limit, 200));
+        self::reclaimStuck();
         $stats = ['processed' => 0, 'failed' => 0, 'skipped' => 0, 'results' => []];
 
         for ($i = 0; $i < $limit; $i++) {
@@ -142,8 +194,8 @@ class JobQueue
         $jobClass = $row['job_class'];
 
         try {
-            if (!class_exists($jobClass)) {
-                throw new \RuntimeException("Job-klasse '{$jobClass}' niet gevonden.");
+            if (!self::isAllowedJobClass((string) $jobClass) || !class_exists($jobClass)) {
+                throw new \RuntimeException("Job-klasse '{$jobClass}' niet toegestaan.");
             }
 
             $job = $jobClass::fromPayload(json_decode($row['payload'], true));
@@ -187,6 +239,9 @@ class JobQueue
         if (!$row) {
             throw new \RuntimeException("Mislukte job #{$failedJobId} niet gevonden.");
         }
+        if (!self::isAllowedJobClass((string) $row['job_class'])) {
+            throw new \RuntimeException('Job-klasse niet toegestaan: ' . $row['job_class']);
+        }
 
         $stmt = $db->prepare(
             'INSERT INTO jobs (queue, job_class, payload, max_attempts) VALUES (?, ?, ?, ?)'
@@ -229,9 +284,16 @@ class JobQueue
     public static function listFailed(int $limit = 50): array
     {
         $limit = max(1, min($limit, 200));
-        return Database::fetchAll(
+        $rows = Database::fetchAll(
             "SELECT * FROM failed_jobs ORDER BY failed_at DESC LIMIT {$limit}"
         );
+        foreach ($rows as &$row) {
+            $row['payload'] = self::redactPayload($row['payload'] ?? null);
+            if (isset($row['error']) && is_string($row['error'])) {
+                $row['error'] = mb_substr($row['error'], 0, 500);
+            }
+        }
+        return $rows;
     }
 
     /**

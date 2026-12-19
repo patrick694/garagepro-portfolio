@@ -66,8 +66,9 @@ class HardcoreTimeInvoiceTest extends TestCase
         }
         self::assertTrue(InvoiceController::vatAmountConsistent(100.0, 21.0));
         self::assertTrue(InvoiceController::vatAmountConsistent(100.0, 6.0));
-        self::assertFalse(InvoiceController::vatAmountConsistent(100.0, 37.0));
-        self::assertFalse(InvoiceController::vatAmountConsistent(100.0, 10.0));
+        self::assertTrue(InvoiceController::vatAmountConsistent(50.0, 21.0));
+        self::assertFalse(InvoiceController::vatAmountConsistent(100.0, 101.0));
+        self::assertFalse(InvoiceController::vatAmountConsistent(100.0, -1.0));
         self::assertTrue(
             InvoiceController::vatAmountConsistent(100.0, 0.0, 'margeregeling')
         );

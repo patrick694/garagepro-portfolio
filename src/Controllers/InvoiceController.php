@@ -170,12 +170,11 @@ class InvoiceController extends ResourceController
         if ($regime !== 'standaard') {
             return abs($vatAmount) < 0.005;
         }
-        foreach ([0.0, 6.0, 12.0, 21.0] as $rate) {
-            if (abs(round($subtotal * $rate / 100, 2) - $vatAmount) <= 0.02) {
-                return true;
-            }
-        }
-        return false;
+        // Handmatige kopfactuur: btw-bedrag is een vrij €-bedrag uit
+        // de UI (gemengde tarieven mogelijk), dus geen tarief-match
+        // afdwingen. Wel sanity: niet negatief en nooit meer dan het
+        // subtotaal zelf. Lijn-btw blijft strikt 0/6/12/21.
+        return $vatAmount >= -0.005 && $vatAmount <= $subtotal + 0.02;
     }
 
     /**
@@ -308,7 +307,7 @@ class InvoiceController extends ResourceController
             )
         ) {
             return $this->error(
-                'Btw-bedrag past niet bij een Belgisch btw-tarief (0/6/12/21%)',
+                'Btw-bedrag ongeldig voor dit subtotaal/regime',
                 'VALIDATION_ERROR',
                 [],
                 422

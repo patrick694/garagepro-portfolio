@@ -61,6 +61,21 @@ class OrderService extends Service
         Database::rollback();
     }
 
+    /** @return array<string, mixed>|null */
+    protected function lockOrderRow(int $orderId): ?array
+    {
+        return Database::fetchOne('SELECT * FROM orders WHERE id = ? FOR UPDATE', [$orderId]);
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    protected function lockOrderItems(int $orderId): array
+    {
+        return Database::fetchAll(
+            'SELECT * FROM order_items WHERE order_id = ? FOR UPDATE',
+            [$orderId]
+        );
+    }
+
     // ── CRUD ────────────────────────────────────────────────────────────
 
     /**
@@ -558,6 +573,22 @@ class OrderService extends Service
 
         $this->beginTx();
         try {
+            // Rij-locks + hercontrole: parallelle ontvangst kan niet
+            // twee keer dezelfde hoeveelheid in voorraad boeken.
+            $lockedOrder = $this->lockOrderRow($orderId);
+            if ($lockedOrder !== null) {
+                if (!in_array($lockedOrder['status'], $allowedStatuses, true)) {
+                    throw new ValidationException('Ontvangst niet (meer) mogelijk voor deze bestelling');
+                }
+                $order = $lockedOrder;
+            }
+            $lockedItems = $this->lockOrderItems($orderId);
+            if ($lockedItems !== []) {
+                $itemMap = [];
+                foreach ($lockedItems as $ei) {
+                    $itemMap[(int)$ei['id']] = $ei;
+                }
+            }
             foreach ($receivedItems as $entry) {
                 $itemId = (int)($entry['item_id'] ?? 0);
                 $qty    = (int)($entry['quantity'] ?? 0);

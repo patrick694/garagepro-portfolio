@@ -214,10 +214,10 @@ CiomXPrKbr6nkxHM1EMuP47kCBf/LsQP
     {
         $stringToVerify = implode(';', $fields);
         $pubKey = openssl_pkey_get_public(self::SEPAY_PUBLIC_CERT);
-        if (!$pubKey) {
-            // If we can't verify, log and continue
+        if (!$pubKey || $signature === '') {
+            // Fail-closed: niet kunnen verifiëren = ongeldig.
             $this->logRequest('VERIFY_SIGNATURE', 'local', null, 'Could not load SEPAY public cert', 0);
-            return true;
+            return false;
         }
 
         $result = openssl_verify($stringToVerify, base64_decode($signature), $pubKey, OPENSSL_ALGO_SHA256);
@@ -394,8 +394,19 @@ CiomXPrKbr6nkxHM1EMuP47kCBf/LsQP
 
         $this->logRequest('GetTransactionStatus', self::WECR_URL, $soapBody, json_encode($result), 200);
 
-        // If completed and auto_mark_paid, update factuur
-        if ($internalStatus === 'completed' && $settings['auto_mark_paid']) {
+        // Bedrag-binding: een completed-status met ander bedrag dan
+        // gestart markeert niets betaald (en wordt gelogd).
+        $storedTx = Database::fetchOne(
+            'SELECT amount FROM sepay_transactions WHERE transaction_ref = ?',
+            [$transactionRef]
+        );
+        $amountOk = $storedTx !== null
+            && (!isset($result['amount']) || $result['amount'] === ''
+                || self::amountMatches((float) $storedTx['amount'], $result['amount']));
+        if ($internalStatus === 'completed' && !$amountOk) {
+            $this->logRequest('AMOUNT_MISMATCH', 'local', $transactionRef, json_encode($result), 0);
+        }
+        if ($internalStatus === 'completed' && $amountOk && $settings['auto_mark_paid']) {
             $this->autoMarkPaid($transactionRef);
         }
 
@@ -760,6 +771,15 @@ CiomXPrKbr6nkxHM1EMuP47kCBf/LsQP
         return $errors[$errorCode] ?? "Foutcode: {$errorCode}";
     }
 
+    /** Bedrag-binding: gerapporteerd bedrag moet exact het gestarte zijn. */
+    public static function amountMatches(float $stored, mixed $reported): bool
+    {
+        if (!is_numeric($reported)) {
+            return false;
+        }
+        return abs($stored - (float) $reported) < 0.005;
+    }
+
     // ── Auto Mark Paid ────────────────────────────────────────────────
 
     private function autoMarkPaid(string $transactionRef): void
@@ -769,8 +789,14 @@ CiomXPrKbr6nkxHM1EMuP47kCBf/LsQP
         ", [$transactionRef]);
 
         if ($tx && $tx['factuur_id']) {
-            // No-op for now — factuur status is managed in frontend DataContext
-            // In the future, this could update a facturen table
+            // Alleen betaald markeren als het transactiebedrag het
+            // volledige factuurbedrag dekt; conditioneel tegen races.
+            Database::execute(
+                "UPDATE invoices SET payment_status = 'betaald', paid_date = CURDATE()"
+                . " WHERE id = ? AND payment_status IN ('open', 'verstuurd', 'vervallen', 'deels_betaald')"
+                . ' AND ABS(total - (SELECT amount FROM sepay_transactions WHERE transaction_ref = ?)) < 0.01',
+                [(int) $tx['factuur_id'], $transactionRef]
+            );
         }
     }
 

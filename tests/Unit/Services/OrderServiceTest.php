@@ -122,6 +122,14 @@ class OrderServiceTest extends TestCase
             protected function rollbackTx(): void
             {
             }
+            protected function lockOrderRow(int $orderId): ?array
+            {
+                return null;
+            }
+            protected function lockOrderItems(int $orderId): array
+            {
+                return [];
+            }
         };
     }
 
@@ -143,6 +151,14 @@ class OrderServiceTest extends TestCase
             }
             protected function rollbackTx(): void
             {
+            }
+            protected function lockOrderRow(int $orderId): ?array
+            {
+                return null;
+            }
+            protected function lockOrderItems(int $orderId): array
+            {
+                return [];
             }
         };
     }

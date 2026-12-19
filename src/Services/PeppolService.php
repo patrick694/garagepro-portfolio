@@ -127,7 +127,7 @@ class PeppolService extends Service
     {
         return match ($status) {
             null, '' => null,
-            'pending', 'queued' => 'queued',
+            'pending', 'queued', 'sending' => 'queued',
             'error', 'failed', 'rejected' => 'failed',
             default => $status,
         };
@@ -225,6 +225,20 @@ class PeppolService extends Service
             $ublData['supplier'],
             $ublData['customer']
         );
+
+        // Sending-claim: parallelle verzending (job + handmatig) kan
+        // niet twee keer naar het Access Point. Vastgelopen 'sending'
+        // (>15 min) mag opnieuw geclaimd worden.
+        $claim = Database::execute(
+            "UPDATE invoices SET peppol_status = 'sending' WHERE id = ? AND ("
+            . "peppol_status IS NULL OR peppol_status IN ('', 'queued', 'pending', 'failed', 'error', 'rejected')"
+            . " OR (peppol_status = 'sending' AND (peppol_last_attempt_at IS NULL"
+            . " OR peppol_last_attempt_at < DATE_SUB(NOW(), INTERVAL 15 MINUTE))))",
+            [$invoiceId]
+        );
+        if ($claim->rowCount() === 0) {
+            return ['success' => false, 'error' => 'Verzending loopt al of factuur is al verstuurd', 'code' => 'ALREADY_SENDING'];
+        }
 
         try {
             Database::execute(

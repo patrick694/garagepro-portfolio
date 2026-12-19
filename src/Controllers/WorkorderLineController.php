@@ -32,6 +32,24 @@ class WorkorderLineController extends ResourceController
         return $row ? (string) $row['status'] : null;
     }
 
+    /** Herlees lijn + werkorderstatus onder rij-lock (race-proof). */
+    private function lockLine(int $id): ?array
+    {
+        $line = \GaragePro\Core\Database::fetchOne(
+            'SELECT * FROM workorder_lines WHERE id = ? FOR UPDATE',
+            [$id]
+        );
+        if (!$line) {
+            return null;
+        }
+        $wo = \GaragePro\Core\Database::fetchOne(
+            'SELECT status FROM workorders WHERE id = ? FOR UPDATE',
+            [(int) $line['workorder_id']]
+        );
+        $line['_wo_status'] = $wo['status'] ?? null;
+        return $line;
+    }
+
     private function terminalGuard(int $workorderId): ?\GaragePro\Core\Response
     {
         $status = $this->workorderStatus($workorderId);
@@ -108,6 +126,17 @@ class WorkorderLineController extends ResourceController
 
             \GaragePro\Core\Database::beginTransaction();
             try {
+                $locked = $this->lockLine($id);
+                if (!$locked) {
+                    \GaragePro\Core\Database::rollback();
+                    return $this->notFound('Werkorderlijn niet gevonden');
+                }
+                if (in_array($locked['_wo_status'], self::TERMINAL_WO_STATUSES, true)) {
+                    \GaragePro\Core\Database::rollback();
+                    return $this->error('Werkorder is afgesloten', 'VALIDATION_ERROR', [], 422);
+                }
+                $line = $locked;
+                $fromStock = (int) ($line['from_stock'] ?? 0) === 1;
                 if ($fromStock && isset($data['quantity'])) {
                     $oldQty = max(1, (int) round((float) $line['quantity']));
                     $newQty = max(1, (int) round((float) $data['quantity']));
@@ -167,6 +196,17 @@ class WorkorderLineController extends ResourceController
             }
             \GaragePro\Core\Database::beginTransaction();
             try {
+                $locked = $this->lockLine($id);
+                if (!$locked) {
+                    // Parallel al verwijderd: geen tweede terugboeking.
+                    \GaragePro\Core\Database::rollback();
+                    return $this->notFound('Werkorderlijn niet gevonden');
+                }
+                if (in_array($locked['_wo_status'], self::TERMINAL_WO_STATUSES, true)) {
+                    \GaragePro\Core\Database::rollback();
+                    return $this->error('Werkorder is afgesloten', 'VALIDATION_ERROR', [], 422);
+                }
+                $line = $locked;
                 if ((int) ($line['from_stock'] ?? 0) === 1 && !empty($line['stock_item_id'])) {
                     $stock = \GaragePro\Core\Database::fetchOne(
                         'SELECT part_code FROM stock_items WHERE id = ?',

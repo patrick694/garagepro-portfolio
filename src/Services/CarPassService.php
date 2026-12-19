@@ -261,11 +261,42 @@ class CarPassService extends Service
             [$workorderId]
         );
         $queuedId = $queued ? (int) $queued['id'] : null;
-        if ($queuedId !== null) {
-            Database::execute(
-                'UPDATE carpass_observations SET attempts = attempts + 1, last_attempt_at = NOW() WHERE id = ?',
+        if ($queuedId > 0) {
+            // Sending-claim: alleen wie queued->sending wint, verstuurt.
+            $claim = Database::execute(
+                "UPDATE carpass_observations SET status = 'sending',"
+                . ' attempts = attempts + 1, last_attempt_at = NOW()'
+                . " WHERE id = ? AND status = 'queued'",
                 [$queuedId]
             );
+            if ($claim->rowCount() === 0) {
+                return ['success' => false, 'error' => 'Car-Pass verzending loopt al', 'code' => 'ALREADY_SENDING'];
+            }
+        } else {
+            $sending = Database::fetchOne(
+                "SELECT id FROM carpass_observations WHERE workorder_id = ? AND status = 'sending'"
+                . ' AND last_attempt_at > DATE_SUB(NOW(), INTERVAL 15 MINUTE) LIMIT 1',
+                [$workorderId]
+            );
+            if ($sending) {
+                return ['success' => false, 'error' => 'Car-Pass verzending loopt al', 'code' => 'ALREADY_SENDING'];
+            }
+            // Directe verzending: eerst sending-rij claimen, daarna
+            // werkt de bestaande update-flow op deze rij.
+            Database::execute(
+                "INSERT INTO carpass_observations (workorder_id, vehicle_id, vin, license_plate,"
+                . " odometer_reading, odometer_reading_date, observation_type, status, attempts, last_attempt_at)"
+                . " VALUES (?, ?, ?, ?, ?, ?, 'REPAIR_MAINTENANCE_SERVICE', 'sending', 1, NOW())",
+                [
+                    $workorderId,
+                    $workorder['vid'] ?? null,
+                    $identification['vin'],
+                    $workorder['license_plate'] ?? null,
+                    $mileage,
+                    date('Y-m-d'),
+                ]
+            );
+            $queuedId = (int) Database::lastInsertId();
         }
 
         // Submit to Car-Pass API (of mock zonder netwerk/credentials)
@@ -292,7 +323,7 @@ class CarPassService extends Service
             $observationData['status'] = 'error';
             $observationData['error_message'] = $response['error'] ?? 'Onbekende fout';
 
-            if ($queuedId !== null) {
+            if ($queuedId > 0) {
                 Database::execute(
                     "UPDATE carpass_observations
                      SET status = 'failed', error_message = ?, request_data = ?, response_data = ?
@@ -339,7 +370,7 @@ class CarPassService extends Service
         // Success — store requestGuid
         $requestGuid = $response['data']['requestGuid'] ?? $response['requestGuid'] ?? null;
 
-        if ($queuedId !== null) {
+        if ($queuedId > 0) {
             Database::execute(
                 "UPDATE carpass_observations
                  SET vehicle_id = ?, request_guid = ?, vin = ?, license_plate = ?,

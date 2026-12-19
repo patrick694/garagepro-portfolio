@@ -476,7 +476,7 @@ class CodaService
 
     public function unmatch(int $txId): void
     {
-        $tx = Database::fetchOne('SELECT is_reconciled FROM coda_transactions WHERE id = ?', [$txId]);
+        $tx = null; // onder lock herlezen in de transactie
         // Ontboeken (incl. factuurstatus herberekenen) + match wissen in
         // één transactie: nooit een gewiste match met betaalde factuur.
         $ownTx = !Database::inTransaction();
@@ -484,6 +484,10 @@ class CodaService
             Database::beginTransaction();
         }
         try {
+            $tx = Database::fetchOne(
+                'SELECT is_reconciled FROM coda_transactions WHERE id = ? FOR UPDATE',
+                [$txId]
+            );
             if ($tx && (int)$tx['is_reconciled'] === 1) {
                 $this->unreconcileTransaction($txId);
             }
@@ -589,13 +593,21 @@ class CodaService
             Database::beginTransaction();
         }
         try {
+            // Atomair claimen vóór tegenboeking: parallel ontboeken
+            // maakt geen tweede tegenboeking.
+            $claim = Database::execute(
+                'UPDATE coda_transactions SET is_reconciled = 0, reconciled_at = NULL, reconciled_by = NULL, cashbook_entry_id = NULL WHERE id = ? AND is_reconciled = 1',
+                [$txId]
+            );
+            if ($claim->rowCount() === 0) {
+                if ($ownTx) {
+                    Database::rollback();
+                }
+                return;
+            }
             if (!$manualLinked) {
                 $this->createCashbookEntry($reverse);
             }
-            Database::execute(
-                'UPDATE coda_transactions SET is_reconciled = 0, reconciled_at = NULL, reconciled_by = NULL, cashbook_entry_id = NULL WHERE id = ?',
-                [$txId]
-            );
             if (!empty($tx['matched_invoice_id'])) {
                 // Na het ontboeken telt deze transactie niet meer mee in
                 // de som: status + paid_date draaien mee terug.

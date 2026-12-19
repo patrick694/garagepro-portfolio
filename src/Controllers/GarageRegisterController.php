@@ -254,6 +254,7 @@ class GarageRegisterController extends Controller
             $data['code'] = (int) $data['code'];
 
             $data['entry_type'] = 'entry';
+            unset($data['is_locked']); // alleen via lock-endpoint
 
             Database::beginTransaction();
             try {
@@ -319,10 +320,22 @@ class GarageRegisterController extends Controller
             if (isset($data['code'])) {
                 $data['code'] = (int) $data['code'];
             }
-            unset($data['sequence_number'], $data['entry_type'], $data['correction_of_id']);
+            unset($data['sequence_number'], $data['entry_type'], $data['correction_of_id'], $data['is_locked']);
 
             Database::beginTransaction();
-
+            $lockedRow = Database::fetchOne(
+                'SELECT is_locked FROM garage_register WHERE id = ? FOR UPDATE',
+                [$id]
+            );
+            if (!$lockedRow || (int) $lockedRow['is_locked'] === 1) {
+                Database::rollback();
+                return $this->error(
+                    'Dit record is afgesloten en onwijzigbaar; corrigeer via een tegenboeking',
+                    'LOCKED',
+                    [],
+                    403
+                );
+            }
             $this->repo->updateRecord($id, $data);
 
             // Audit trail
@@ -355,10 +368,14 @@ class GarageRegisterController extends Controller
 
             Database::beginTransaction();
 
-            Database::execute(
-                'UPDATE garage_register SET is_locked = 1, locked_at = NOW() WHERE id = ?',
+            $claim = Database::execute(
+                'UPDATE garage_register SET is_locked = 1, locked_at = NOW() WHERE id = ? AND is_locked = 0',
                 [$id]
             );
+            if ($claim->rowCount() === 0) {
+                Database::rollback();
+                return $this->error('Record is al vergrendeld', 'LOCKED', [], 409);
+            }
             $this->audit($id, 'locked', $user['name'] ?? $user['email'] ?? 'system', $existing, ['is_locked' => 1]);
 
             Database::commit();
