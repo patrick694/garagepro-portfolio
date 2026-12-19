@@ -77,19 +77,23 @@ Alleen documentatie, geen code-fix. Gedraaide tests: BelgianLegislation
 ze dekken deze paden kennelijk niet (zie ook GP-026).
 
 Correctie op de claim hierboven: "Peppol BIS 3.0 UBL met validatie"
-is te sterk. Interne validatie is geen Schematron-validatie en de
-generatie is in huidige vorm **niet productiegeschikt** (GP-066,
-GP-067). Lees de Peppol-status gesplitst:
+was te sterk. Interne validatie is geen Schematron-validatie.
+**Update 2026-12-19 (GP-066/GP-067 VERIFIED):** de generatie-gaten
+hieronder zijn gefixt en de officiële CEN/Peppol-Schematron +
+UBL-XSD draaien als CI-gate op gegenereerde samples. Lees de
+Peppol-status gesplitst:
 
-1. **Generatie: niet productiegeschikt** — GP-066 (ontbrekende
-   referenties, geen Schematron) en GP-067 (btw-regime niet
-   afgedwongen) kunnen fatale afkeuring bij de ontvanger geven.
+1. **Generatie: gefixt + Schematron-gate** — GP-066 (referenties
+   verplicht, één Note, XSD-geldig) en GP-067 (regime × lijnen
+   afgedwongen) zijn VERIFIED; 9 samples (elk regime, 21/6/12,
+   creditnota) passeren XSD + CEN 1.3.16 + Peppol BIS 3.0.22 met
+   0 fatale fouten. Dat is geen Access-Point-acceptatie.
 2. **Transactie: BLOCKED + open gaten** — GP-007 (geen echt Access
    Point bewezen), plus GP-070 (geannuleerd/verwijderd verstuurbaar)
    en GP-071 (Storecove-beperkingen).
 3. **Productie: BLOCKED op voorwaarden** — zie GP-007 hieronder.
 
-### GP-066 — UBL mist BuyerReference/OrderReference; geen Schematron (P1, OPEN)
+### GP-066 — UBL mist BuyerReference/OrderReference; geen Schematron (P1, VERIFIED 2026-12-19)
 - Bevinding: gegenereerde UBL bevat geen `BuyerReference` en geen
   `OrderReference`; dat is een fatale overtreding van
   PEPPOL-EN16931-R003. De interne `validate` voert geen
@@ -99,8 +103,20 @@ GP-067). Lees de Peppol-status gesplitst:
 - Oplossing: referentie verplicht maken (of expliciete fallback die
   aan de regel voldoet), officiële Schematron als CI-gate opnemen en
   de claim "Peppol BIS 3.0 met validatie" afzwakken tot dat bewezen is.
+- Fix (`b5ca183`, `fd1793f`, `75f1fb1`): `buyer_reference` (BT-10) /
+  `purchase_order_reference` (BT-13) als factuurvelden (migratie
+  v49), verplicht in UBL-validate/build (geen verzonnen fallback),
+  creditnota erft ze, factuurdetail toont/bewerkt ze bij concept.
+  Meegefixt wat de officiële gate blootlegde: maximaal één
+  document-Note (R002) en de root-`cbc:PaymentReference` verwijderd
+  (bestaat niet in UBL 2.1, maakte elke UBL XSD-ongeldig; OGM blijft
+  `PaymentMeans/PaymentID`). Gate: `tools/peppol_schematron_gate.py`
+  (gepinde artefacten op SHA-256) + CI-job `peppol-schematron`;
+  rood gereproduceerd met de officiële regels (R003/R002/BR-AE-05/
+  BR-AE-09 + XSD-fout), na de fix 9/9 samples 0 fataal. Claim
+  afgezwakt: interne validatie ≠ Schematron/AP-acceptatie.
 
-### GP-067 — Btw-regime niet afgedwongen tegen factuurlijnen (P1, OPEN) ⚖
+### GP-067 — Btw-regime niet afgedwongen tegen factuurlijnen (P1, VERIFIED 2026-12-19) ⚖
 - Bevinding: het gekozen btw-regime wordt niet afgedwongen met de
   lijnen. Bij verlegging (AE) kan toch 21% in de UBL belanden
   (overtreding van de BR-AE-regels); bij margeregeling staat
@@ -110,6 +126,17 @@ GP-067). Lees de Peppol-status gesplitst:
   regime-keuze en vermelding verifiëren.
 - Oplossing: regime × lijnen als één validatie afdwingen bij aanmaak
   én update, met tests per regime (standaard, verlegging, marge).
+- Fix (`135d647`): `BelgianInvoice::regimeLineErrors()` afgedwongen
+  bij create, regime-wissel op concept, lijn-CRUD, uitgifte
+  (`InvoiceService`) en UBL-validate; niet-standaard regimes eisen
+  0%-lijnen, standaard alleen 0/6/12/21. Categorieën gecorrigeerd:
+  verlegging AE+VATEX-EU-AE, intracommunautair K+VATEX-EU-IC (was
+  AE) met `cac:Delivery` (BR-IC-11/12) en klant in andere
+  EU-lidstaat, vrijgesteld E, margeregeling E+VATEX-EU-F (was S).
+  Breakdown/totalen dwingen 0% af als tweede laag;
+  `validateUpdate` valideert nu `vat_regime`/`service_date`.
+  Endpoint-EAS per land (9932 was GB). ⚖ De regime-keuze en
+  vermelding per dossier blijven boekhouder-verificatie.
 
 ### GP-068 — Car-Pass-auto-flow stuurt alleen kilometerstand (P1, OPEN) ⚖
 - Bevinding: de automatische flow meldt alleen de km-stand aan;
@@ -188,7 +215,7 @@ GP-067). Lees de Peppol-status gesplitst:
   Point-account van een juridische entiteit (afzender), API-key van
   sandbox naar productie, een eigen Belgisch nummer als
   ontvanger/verzender, een test-ontvanger met bewijs van `delivered`,
-  een Schematron-CI-gate ná GP-066/GP-067, inkomende webhook/polling
+  een Schematron-CI-gate (gedaan bij GP-066), inkomende webhook/polling
   en een DPA met de boekhouder ⚖.
 - GP-008 (Car-Pass, P1 BLOCKED ⚖): productie vereist een
   overeenkomst per vestiging (beta/prod), ondernemingsnummer, een
@@ -202,8 +229,9 @@ GP-067). Lees de Peppol-status gesplitst:
 - Verder OPEN bevestigd: GP-037…GP-040, GP-049, GP-052, GP-055,
   GP-058, GP-059, GP-061.
 
-Eerlijke samenvatting fase 4: Peppol-generatie is niet
-productiegeschikt (GP-066/GP-067), Peppol-transactie en -productie
+Eerlijke samenvatting fase 4 (update 2026-12-19): Peppol-generatie
+is gefixt met Schematron/XSD-CI-gate (GP-066/GP-067 VERIFIED),
+Peppol-transactie en -productie
 zijn BLOCKED (GP-007) met open gaten GP-070/GP-071; Car-Pass is
 BLOCKED (GP-008) én de auto-flow is onvolledig (GP-068/GP-069);
 GDPR blijft onvolledig (GP-011/GP-017); het register heeft
