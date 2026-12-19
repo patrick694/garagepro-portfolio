@@ -6,12 +6,17 @@
 # Safety properties:
 # - APP_ENV=production with DEMO_MODE=false: BootGuard refuses weak/
 #   demo secrets, and login with the public demo password is blocked
-#   fail-closed (403 DEMO_CREDENTIALS_BLOCKED) until the operator
-#   sets an own admin password on the server. See docs/SECURITY.md
-#   "Production deployment" for the mandatory first-boot checklist:
-#   the database still initialises from docker_init.sql, which seeds
-#   fictional demo data and the demo admin — change the admin and
-#   remove/replace the demo data before real use.
+#   fail-closed (403 DEMO_CREDENTIALS_BLOCKED).
+# - Seed-free first boot (GP-001): the database initialises from
+#   database/prod_init.sql (schema + reference data only, no demo
+#   customers/vehicles/invoices and no demo admin). Create the
+#   first admin explicitly, then log in and change the temporary
+#   password (must-change is enforced):
+#     docker compose --env-file .env.prod -f docker-compose.prod.yml \
+#       -p garagepro-prod exec app \
+#       php bin/create-admin.php admin@voorbeeld.be "Naam"
+#   See docs/SECURITY.md "Production deployment" for the full
+#   first-boot checklist.
 # - No demo ports: the app binds 127.0.0.1:${APP_PORT:-8080} only;
 #   put a TLS reverse proxy in front of it.
 # - Required secrets have no defaults (${VAR:?}): compose fails
@@ -28,7 +33,7 @@ services:
       MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env.prod}
     volumes:
       - prod_db_data:/var/lib/mysql
-      - ./database/docker_init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./database/prod_init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
       - ./config/my-docker.cnf:/etc/mysql/conf.d/garagepro.cnf:ro
     cap_drop: [ALL]
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]

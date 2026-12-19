@@ -83,11 +83,12 @@ secrets, then
 It runs `APP_ENV=production` with `DEMO_MODE=false`, refuses to
 start without real secrets, binds only `127.0.0.1:8080` (put a TLS
 reverse proxy in front), and blocks login with the public demo
-password fail-closed. The database still seeds fictional demo data
-and the demo admin, so follow the mandatory first-boot checklist
-in `docs/SECURITY.md` (set an own admin password on the server,
-change it via the restricted must-change flow, remove demo data)
-before real use.
+password fail-closed. The database initialises seed-free
+(`database/prod_init.sql`: schema + reference data, no demo data
+and no demo admin); create the first admin with
+`php bin/create-admin.php` in the app container and follow the
+mandatory first-boot checklist in `docs/SECURITY.md` before real
+use.
 
 ## Screenshots
 

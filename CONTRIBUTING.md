@@ -77,7 +77,10 @@ vendor/bin/phpcs --warning-severity=0
   `OpenApiCoverageTest` bewaakt de dekking) en werk `API.md` bij.
 - Schemawijziging: nieuwe `database/migration_v<N>_*.sql` (nooit een
   bestaande migratie aanpassen), marker in `MigrationRunner::MARKERS`
-  en dezelfde wijziging in `database/docker_init.sql`.
+  en dezelfde wijziging in `database/docker_init.sql`. Daarna
+  `python3 tools/build_prod_init.py` draaien zodat de seed-vrije
+  `database/prod_init.sql` meeloopt (`ProdInitSeedFreeTest` bewaakt
+  dat; demo-seed hoort tussen de GP_DEMO_SEED-markers).
 - Alleen fictieve demo-data in de repo; echte gegevens horen nooit in
   code, seed, screenshots of issues.
 

@@ -1580,6 +1580,7 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
+-- GP_DEMO_SEED_BEGIN (alleen dev/demo; tools/build_prod_init.py verwijdert dit blok voor productie, GP-001)
 -- Demo seed voor de publieke portfolio-repo. Alleen voor lokale demo.
 -- Login: admin@garagepro.local / demo1234
 INSERT INTO users (email, password_hash, name, role, is_active) VALUES ('admin@garagepro.local', '$2y$10$F1OPZPLZQ250yZb9WuJ0i.bYWhcEAvZlezJ.XDAs31MB5P3TeGwDa', 'Demo Admin', 'admin', 1) ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash), role = 'admin', is_active = 1;
@@ -1729,6 +1730,7 @@ INSERT IGNORE INTO fleet_vehicles (id, make, model, license_plate, year, fuel_ty
 
 -- Demo keuringsdatums
 UPDATE vehicles SET keurings_datum = DATE_ADD(CURDATE(), INTERVAL (id-100)*37 DAY) WHERE id BETWEEN 101 AND 107;
+-- GP_DEMO_SEED_END
 
 -- migration_v28 (L3)
 -- L3: ontbrekende kolommen/tabellen (Peppol, offerteportaal, CarPass)
@@ -2181,6 +2183,7 @@ ALTER TABLE invoices
 ALTER TABLE invoices
   ADD INDEX IF NOT EXISTS idx_invoices_vin (vin);
 
+-- GP_DEMO_SEED_BEGIN (alleen dev/demo; tools/build_prod_init.py verwijdert dit blok voor productie, GP-001)
 -- Fictieve demo-VINs backfillen (alleen waar leeg).
 UPDATE vehicles SET vin = 'WVWZZZ1KZAW000101' WHERE id = 101 AND (vin IS NULL OR vin = '');
 UPDATE vehicles SET vin = 'VF1RFB00G00000102' WHERE id = 102 AND (vin IS NULL OR vin = '');
@@ -2192,6 +2195,7 @@ UPDATE vehicles SET vin = 'WDB90663310000107' WHERE id = 107 AND (vin IS NULL OR
 UPDATE fleet_vehicles SET vin = 'WF0XXXTTGX0000301' WHERE id = 101 AND (vin IS NULL OR vin = '');
 UPDATE fleet_vehicles SET vin = 'WV1ZZZ2KZ00000302' WHERE id = 102 AND (vin IS NULL OR vin = '');
 UPDATE fleet_vehicles SET vin = 'VF3YBBMFB00000303' WHERE id = 103 AND (vin IS NULL OR vin = '');
+-- GP_DEMO_SEED_END
 
 -- Registerboek-seed had placeholder-chassisnummers met een I erin,
 -- zet ze recht naar het VIN van het voertuig met dezelfde plaat.
@@ -2328,9 +2332,11 @@ UPDATE customer_portal_accounts
 ALTER TABLE users
   ADD COLUMN IF NOT EXISTS must_change_password TINYINT(1) NOT NULL DEFAULT 0;
 
+-- GP_DEMO_SEED_BEGIN (alleen dev/demo; tools/build_prod_init.py verwijdert dit blok voor productie, GP-001)
 UPDATE users
 SET must_change_password = 1
 WHERE email = 'admin@garagepro.local';
+-- GP_DEMO_SEED_END
 
 -- v47: restore-bypass in kasboek-delete-trigger
 -- (zie migration_v47_restore_cashbook_trigger.sql)
