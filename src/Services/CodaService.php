@@ -827,6 +827,13 @@ class CodaService
             ? (($paid['last_paid_date'] ?? null) ?: ($invoice['paid_date'] ?? null) ?: date('Y-m-d'))
             : null;
 
+        // GP-039: een conceptfactuur die via CODA betaald/deels
+        // betaald wordt, is daarmee uitgegeven — issued_at/hash/
+        // referentie via de gedeelde service, niet alleen status.
+        if (($invoice['payment_status'] ?? '') === 'concept' && $status !== 'concept') {
+            InvoiceService::issueInvoice($invoiceId, $status);
+        }
+
         Database::execute(
             'UPDATE invoices SET payment_status = ?, paid_date = ? WHERE id = ?',
             [$status, $paidDate, $invoiceId]

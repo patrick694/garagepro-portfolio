@@ -180,7 +180,7 @@ GP-007/GP-008 (externe accounts).
   markeerde INVOICED en release bleef geblokkeerd), volledige suite
   groen.
 
-### GP-039 — Uitgifte via mail/CODA omzeilt issued_at/archive_hash/referentie (P1, OPEN)
+### GP-039 — Uitgifte via mail/CODA omzeilt issued_at/archive_hash/referentie (P1, VERIFIED)
 - Datum: 2026-12-19. Module/bestanden: `sendEmail`/`markAsSent`,
   `CodaService::recalculateInvoicePaymentStatus`,
   `createFromWorkOrder`/contractpad.
@@ -190,6 +190,17 @@ GP-007/GP-008 (externe accounts).
   `structured_reference`.
 - Risico: "uitgegeven" facturen zonder archiefhash/OGM-referentie.
 - Oplossing: één `issueInvoice()`-service waar alle paden doorheen gaan.
+- Fix 2026-12-19: `InvoiceService::issueInvoice()` +
+  `prepareIssue()` als enige uitgiftepad: credit-cap-controle,
+  `issued_at`, `archive_hash` over snapshot incl. lijnen,
+  `structured_reference`, `sent_date`; geannuleerd/verwijderd wordt
+  geweigerd, al uitgegeven rijen worden idempotent aangevuld.
+  Status-update, `sendEmail`, Gmail-pad (`markAsSent` +
+  prepare vóór PDF) en CODA-herberekening (concept -> betaald/deels)
+  lopen erdoorheen; `createFromWorkOrder` en contract-auto-invoice
+  zetten nu ook `structured_reference` bij aanmaak. Bewijs:
+  `Gp037To041InvoiceTest` GP-039-tests (eerst rood), volledige suite
+  groen.
 
 ### GP-040 — Betaalpaden kasboek inconsistent (P1, OPEN)
 - Datum: 2026-12-19. Module/bestanden: Sepay `autoMarkPaid`, kasboek,

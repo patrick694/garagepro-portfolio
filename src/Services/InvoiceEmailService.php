@@ -63,6 +63,15 @@ class InvoiceEmailService extends Service
         ?string $customSubject = null,
         ?string $customMessage = null
     ): array {
+        // 0. GP-039: uitgifte voorbereiden (geannuleerd/cap weigeren,
+        // referentie zetten) vóór PDF-generatie en verzending.
+        try {
+            InvoiceService::prepareIssue($invoiceId);
+        } catch (\GaragePro\Exceptions\ValidationException $e) {
+            return ['success' => false, 'message' => $e->getMessage()];
+        } catch (\GaragePro\Exceptions\ResourceNotFoundException) {
+            return ['success' => false, 'message' => 'Factuur niet gevonden'];
+        }
         // 1. Laad volledige factuurdata
         $invoice = $this->data->loadInvoiceData($invoiceId);
         if (!$invoice) {

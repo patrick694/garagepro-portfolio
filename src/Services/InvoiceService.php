@@ -234,8 +234,13 @@ class InvoiceService extends Service
 
                 $realNumber = CompanySettings::invoiceNumber($invoiceId);
                 if ($realNumber !== $invoiceNumber) {
-                    $db->prepare('UPDATE invoices SET invoice_number = ? WHERE id = ?')
-                        ->execute([$realNumber, $invoiceId]);
+                    $db->prepare(
+                        'UPDATE invoices SET invoice_number = ?, structured_reference = ? WHERE id = ?'
+                    )->execute([
+                        $realNumber,
+                        BelgianInvoice::structuredReference($invoiceId),
+                        $invoiceId,
+                    ]);
                     $invoiceNumber = $realNumber;
                 }
 
@@ -290,6 +295,188 @@ class InvoiceService extends Service
             'invoice' => $invoice,
             'lines' => $lines,
         ];
+    }
+
+
+    /**
+     * GP-039: één uitgiftepad voor alle routes (status-update, mail,
+     * CODA, betaalpaden). Vóór deze service zetten mail/CODA alleen
+     * de status, zonder issued_at/archive_hash/structured_reference
+     * en zonder credit-cap-controle.
+     *
+     * prepareIssue(): controleer dat uitgifte mag (niet geannuleerd/
+     * verwijderd, credit-cap bij concept-creditnota) en zorg dat de
+     * gestructureerde mededeling bestaat, zodat ze al op de PDF/in de
+     * mail staat. Wijzigt de status nog niet.
+     *
+     * @return array<string, mixed> de factuurrij
+     */
+    public static function prepareIssue(int $invoiceId): array
+    {
+        $invoice = self::lockInvoiceRow($invoiceId);
+        self::assertIssuable($invoice);
+        if (($invoice['payment_status'] ?? 'concept') === 'concept') {
+            self::assertCreditCap($invoice);
+        }
+        if (empty($invoice['structured_reference'])) {
+            $reference = BelgianInvoice::structuredReference($invoiceId);
+            Database::execute(
+                'UPDATE invoices SET structured_reference = ? WHERE id = ?',
+                [$reference, $invoiceId]
+            );
+            $invoice['structured_reference'] = $reference;
+        }
+        return $invoice;
+    }
+
+    /**
+     * Geef een factuur uit: concept -> $targetStatus met issued_at,
+     * archive_hash (snapshot incl. lijnen) en structured_reference.
+     * Al uitgegeven facturen worden idempotent aangevuld (legacy
+     * rijen die via mail/CODA zonder hash zijn uitgegeven) zonder
+     * status/hash te overschrijven. Draait mee in de transactie van
+     * de caller als die er is.
+     *
+     * $wasConcept: caller heeft de status al omgezet (InvoiceController
+     * update) maar de factuur was concept; credit-cap dan alsnog
+     * controleren.
+     */
+    public static function issueInvoice(
+        int $invoiceId,
+        string $targetStatus = 'verstuurd',
+        bool $wasConcept = false
+    ): void {
+        if (!in_array($targetStatus, ['open', 'verstuurd', 'deels_betaald', 'betaald', 'vervallen'], true)) {
+            throw new ValidationException('Ongeldige uitgiftestatus: ' . $targetStatus);
+        }
+        $ownTx = !Database::inTransaction();
+        if ($ownTx) {
+            Database::beginTransaction();
+        }
+        try {
+            $invoice = self::lockInvoiceRow($invoiceId);
+            self::assertIssuable($invoice);
+            $current = (string) ($invoice['payment_status'] ?? 'concept');
+            if ($current === 'concept' || $wasConcept) {
+                self::assertCreditCap($invoice);
+            }
+            $reference = (string) ($invoice['structured_reference'] ?? '');
+            if ($reference === '') {
+                $reference = BelgianInvoice::structuredReference($invoiceId);
+            }
+            $hashLines = Database::fetchAll(
+                'SELECT description, quantity, unit_price, vat_percentage
+                 FROM invoice_lines WHERE invoice_id = ? ORDER BY id',
+                [$invoiceId]
+            );
+            $hash = hash('sha256', (string) json_encode([
+                $invoice['invoice_number'] ?? '',
+                $invoice['type'] ?? '',
+                $invoice['customer_id'] ?? '',
+                $invoice['original_invoice_id'] ?? '',
+                $invoice['issue_date'] ?? '',
+                $invoice['service_date'] ?? '',
+                $invoice['vat_regime'] ?? '',
+                $invoice['vin'] ?? '',
+                $invoice['subtotal'] ?? '',
+                $invoice['vat_amount'] ?? '',
+                $invoice['total'] ?? '',
+                $reference,
+                $hashLines,
+            ]));
+            $newStatus = $current === 'concept' ? $targetStatus : $current;
+            Database::execute(
+                'UPDATE invoices
+                 SET payment_status = ?,
+                     issued_at = COALESCE(issued_at, ?),
+                     archive_hash = COALESCE(archive_hash, ?),
+                     structured_reference = ?,
+                     sent_date = CASE WHEN ? = \'verstuurd\'
+                         THEN COALESCE(sent_date, ?) ELSE sent_date END,
+                     updated_at = ?
+                 WHERE id = ?',
+                [
+                    $newStatus,
+                    date('Y-m-d H:i:s'),
+                    $hash,
+                    $reference,
+                    $targetStatus,
+                    date('Y-m-d'),
+                    date('Y-m-d H:i:s'),
+                    $invoiceId,
+                ]
+            );
+            if ($ownTx) {
+                Database::commit();
+            }
+        } catch (\Throwable $e) {
+            if ($ownTx) {
+                Database::rollback();
+            }
+            throw $e;
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private static function lockInvoiceRow(int $invoiceId): array
+    {
+        $lock = Database::getInstance()->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'mysql'
+            ? ' FOR UPDATE' : '';
+        $invoice = Database::fetchOne(
+            'SELECT * FROM invoices WHERE id = ?' . $lock,
+            [$invoiceId]
+        );
+        if (!$invoice) {
+            throw new ResourceNotFoundException('Factuur niet gevonden');
+        }
+        return $invoice;
+    }
+
+    /** @param array<string, mixed> $invoice */
+    private static function assertIssuable(array $invoice): void
+    {
+        if (!empty($invoice['deleted_at'])) {
+            throw new ValidationException('Een verwijderde factuur kan niet uitgegeven worden');
+        }
+        if (($invoice['payment_status'] ?? '') === 'geannuleerd') {
+            throw new ValidationException('Een geannuleerde factuur kan niet uitgegeven worden');
+        }
+    }
+
+    /**
+     * Credit-cap bij uitgifte: totaal van alle niet-geannuleerde
+     * creditnota's op het origineel mag het origineel niet
+     * overschrijden (lijnen van een concept kunnen intussen
+     * opgeblazen zijn). NULL-status telt mee (GP-037).
+     *
+     * @param array<string, mixed> $invoice
+     */
+    private static function assertCreditCap(array $invoice): void
+    {
+        if (($invoice['type'] ?? '') !== 'creditnota' || empty($invoice['original_invoice_id'])) {
+            return;
+        }
+        $lock = Database::getInstance()->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'mysql'
+            ? ' FOR UPDATE' : '';
+        $original = Database::fetchOne(
+            'SELECT total FROM invoices WHERE id = ?' . $lock,
+            [(int) $invoice['original_invoice_id']]
+        );
+        if (!$original) {
+            throw new ValidationException('Originele factuur van creditnota niet gevonden');
+        }
+        $credited = Database::fetchOne(
+            "SELECT COALESCE(SUM(total), 0) AS credited FROM invoices
+             WHERE original_invoice_id = ? AND type = 'creditnota'
+               AND COALESCE(payment_status, 'concept') <> 'geannuleerd'
+               AND deleted_at IS NULL",
+            [(int) $invoice['original_invoice_id']]
+        );
+        if ((float) ($credited['credited'] ?? 0) > (float) $original['total'] + 0.01) {
+            throw new ValidationException(
+                'Creditnota overschrijdt het totaal van de originele factuur'
+            );
+        }
     }
 
     /**
@@ -392,6 +579,11 @@ class InvoiceService extends Service
             throw new ValidationException('Ongeldig factuur-ID');
         }
 
+        // GP-039: uitgifte voorbereiden (cap/referentie/geannuleerd)
+        // vóór verzending, zodat een geweigerde factuur niet gemaild
+        // wordt en de referentie al op het document staat.
+        self::prepareIssue($invoiceId);
+
         $db = Database::getInstance();
 
         $stmt = $db->prepare(
@@ -451,13 +643,9 @@ class InvoiceService extends Service
             throw new \RuntimeException('E-mail kon niet worden verstuurd (controleer de mailconfiguratie)');
         }
 
-        // sent_date altijd zetten bij verzenden (ook als status al
-        // open/verstuurd was); concept gaat mee naar verstuurd.
-        $db->prepare(
-            "UPDATE invoices SET sent_date = COALESCE(sent_date, CURDATE()),
-             payment_status = CASE WHEN payment_status = 'concept' THEN 'verstuurd' ELSE payment_status END
-             WHERE id = ?"
-        )->execute([$invoiceId]);
+        // Uitgifte via de gedeelde service: issued_at/archive_hash/
+        // referentie + concept -> verstuurd (GP-039).
+        self::issueInvoice($invoiceId, 'verstuurd');
 
         $this->logInfo('Invoice verstuurd per e-mail', [
             'invoice_id' => $invoiceId,

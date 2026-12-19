@@ -86,8 +86,12 @@ class HardcoreTimeInvoiceTest extends TestCase
         self::assertStringContainsString('Klant niet gevonden', $src);
         // Archief-CSV via centrale Csv (formule-injectie).
         self::assertStringContainsString('Csv::row($row)', $src);
-        // Hash dekt lijnen.
-        self::assertStringContainsString('$hashLines', $src);
+        // GP-039: uitgifte (cap + hash over lijnen) zit in de
+        // gedeelde InvoiceService::issueInvoice.
+        self::assertStringContainsString('InvoiceService::issueInvoice', $src);
+        $svc = $this->src('src/Services/InvoiceService.php');
+        self::assertStringContainsString('$hashLines', $svc);
+        self::assertStringContainsString('assertCreditCap', $svc);
 
         $lines = $this->src('src/Controllers/InvoiceLineController.php');
         self::assertStringContainsString('FOR UPDATE', $lines);

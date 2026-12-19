@@ -307,8 +307,12 @@ class AutomationService
                     );
                     $invId = (int) Database::getInstance()->lastInsertId();
                     Database::execute(
-                        'UPDATE invoices SET invoice_number = ? WHERE id = ?',
-                        [CompanySettings::invoiceNumber($invId), $invId]
+                        'UPDATE invoices SET invoice_number = ?, structured_reference = ? WHERE id = ?',
+                        [
+                            CompanySettings::invoiceNumber($invId),
+                            BelgianInvoice::structuredReference($invId),
+                            $invId,
+                        ]
                     );
                     Database::execute(
                         "INSERT INTO invoice_lines (invoice_id, description, quantity, unit_price, vat_percentage, created_at)

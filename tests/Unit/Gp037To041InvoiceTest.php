@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace GaragePro\Tests\Unit;
 
 use GaragePro\Controllers\InvoiceController;
+use GaragePro\Exceptions\ValidationException;
+use GaragePro\Services\Invoice\InvoiceDataProvider;
 use GaragePro\Services\InvoiceService;
 use GaragePro\Core\Database;
 use PHPUnit\Framework\TestCase;
@@ -254,5 +256,88 @@ final class Gp037To041InvoiceTest extends TestCase
         $destroy = substr($destroy, 0, (int) strpos($destroy, 'function recalculateTotals'));
         self::assertStringContainsString('FOR UPDATE', $destroy);
         self::assertStringContainsString("'concept'", $destroy);
+    }
+
+    // ── GP-039: uitgifte via mail/CODA omzeilt issued_at/hash/ref ──
+
+    /** @return array<string, mixed> */
+    private function invoiceRow(int $id): array
+    {
+        return Database::fetchOne('SELECT * FROM invoices WHERE id = ?', [$id]) ?? [];
+    }
+
+    public function testGp039IssueInvoiceZetIssuedAtHashEnReferentie(): void
+    {
+        $id = $this->insertInvoice(['invoice_number' => '2026-0300']);
+        Database::execute(
+            'INSERT INTO invoice_lines
+                (invoice_id, description, quantity, unit_price, vat_percentage)
+             VALUES (?, ?, 1, 100, 21)',
+            [$id, 'Arbeid']
+        );
+        InvoiceService::issueInvoice($id, 'verstuurd');
+        $row = $this->invoiceRow($id);
+        self::assertSame('verstuurd', $row['payment_status']);
+        self::assertNotEmpty($row['issued_at']);
+        self::assertNotEmpty($row['archive_hash']);
+        self::assertSame(64, strlen((string) $row['archive_hash']));
+        self::assertNotEmpty($row['structured_reference']);
+        self::assertNotEmpty($row['sent_date']);
+        // Idempotent: tweede uitgifte verandert hash/issued_at niet.
+        InvoiceService::issueInvoice($id, 'verstuurd');
+        $again = $this->invoiceRow($id);
+        self::assertSame($row['archive_hash'], $again['archive_hash']);
+        self::assertSame($row['issued_at'], $again['issued_at']);
+        self::assertSame($row['structured_reference'], $again['structured_reference']);
+    }
+
+    public function testGp039IssueInvoiceWeigertCreditnotaBovenCapEnGeannuleerd(): void
+    {
+        $original = $this->insertInvoice([
+            'invoice_number' => '2026-0310', 'payment_status' => 'verstuurd',
+        ]);
+        $credit = $this->insertInvoice([
+            'invoice_number' => '2026-0311', 'type' => 'creditnota',
+            'original_invoice_id' => $original,
+            'subtotal' => 200.0, 'vat_amount' => 42.0, 'total' => 242.0,
+        ]);
+        try {
+            InvoiceService::issueInvoice($credit, 'verstuurd');
+            self::fail('creditnota boven cap mag niet uitgegeven worden');
+        } catch (ValidationException) {
+            self::assertSame('concept', $this->invoiceRow($credit)['payment_status']);
+        }
+        $cancelled = $this->insertInvoice([
+            'invoice_number' => '2026-0312', 'payment_status' => 'geannuleerd',
+        ]);
+        $this->expectException(ValidationException::class);
+        InvoiceService::issueInvoice($cancelled, 'verstuurd');
+    }
+
+    public function testGp039MarkAsSentGeeftUitMetHash(): void
+    {
+        $id = $this->insertInvoice(['invoice_number' => '2026-0320']);
+        (new InvoiceDataProvider())->markAsSent($id);
+        $row = $this->invoiceRow($id);
+        self::assertSame('verstuurd', $row['payment_status']);
+        self::assertNotEmpty($row['issued_at'], 'mail-uitgifte moet issued_at zetten');
+        self::assertNotEmpty($row['archive_hash'], 'mail-uitgifte moet archive_hash zetten');
+        self::assertNotEmpty($row['structured_reference']);
+    }
+
+    public function testGp039AlleUitgiftepadenDoorIssueInvoice(): void
+    {
+        $svc = $this->repoFile('src/Services/InvoiceService.php');
+        self::assertStringContainsString('function issueInvoice', $svc);
+        // sendEmail in dezelfde service geeft uit via issueInvoice.
+        self::assertGreaterThanOrEqual(2, substr_count($svc, 'issueInvoice'));
+        // createFromWorkOrder zet structured_reference bij aanmaak.
+        self::assertStringContainsString('structured_reference', $svc);
+        $coda = $this->repoFile('src/Services/CodaService.php');
+        self::assertStringContainsString('issueInvoice', $coda);
+        $contract = $this->repoFile('src/Services/AutomationService.php');
+        self::assertStringContainsString('structured_reference', $contract);
+        $controller = $this->repoFile('src/Controllers/InvoiceController.php');
+        self::assertStringContainsString('InvoiceService::issueInvoice', $controller);
     }
 }

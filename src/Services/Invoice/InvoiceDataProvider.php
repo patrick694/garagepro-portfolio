@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace GaragePro\Services\Invoice;
 
 use GaragePro\Core\Database;
+use GaragePro\Services\InvoiceService;
 
 /**
  * InvoiceDataProvider — DB laag voor factuur-gerelateerde operaties.
@@ -100,18 +101,10 @@ class InvoiceDataProvider
 
     public function markAsSent(int $invoiceId): void
     {
-        $now = date('Y-m-d');
-        Database::execute(
-            "UPDATE invoices
-             SET sent_date = COALESCE(sent_date, ?),
-                 payment_status = CASE
-                     WHEN payment_status = 'concept' THEN 'verstuurd'
-                     ELSE payment_status
-                 END,
-                 updated_at = NOW()
-             WHERE id = ?",
-            [$now, $invoiceId]
-        );
+        // GP-039: mail-uitgifte loopt door de gedeelde
+        // issueInvoice() (issued_at/archive_hash/referentie/cap),
+        // niet meer alleen een statuswissel.
+        InvoiceService::issueInvoice($invoiceId, 'verstuurd');
     }
 
     /**

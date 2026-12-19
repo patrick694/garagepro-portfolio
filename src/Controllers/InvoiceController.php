@@ -630,51 +630,21 @@ class InvoiceController extends ResourceController
                 }
                 $this->recalculateTotals($id);
                 if ($from === 'concept' && in_array($to, ['open', 'verstuurd', 'betaald'], true)) {
-                    // Credit-cap opnieuw controleren bij uitgifte:
-                    // lijnen van een concept-creditnota kunnen intussen
-                    // opgeblazen zijn boven het origineel.
-                    if (!self::creditCapStillOk($id)) {
+                    // GP-039: uitgifte via de gedeelde service
+                    // (credit-cap, issued_at, archive_hash,
+                    // structured_reference) — zelfde pad als
+                    // mail/CODA/betaalpaden.
+                    try {
+                        InvoiceService::issueInvoice($id, $to, true);
+                    } catch (ValidationException $e) {
                         Database::rollback();
                         return $this->error(
-                            'Creditnota overschrijdt het totaal van de originele factuur',
+                            $e->getMessage(),
                             'CREDIT_LIMIT_EXCEEDED',
                             [],
                             422
                         );
                     }
-                    $issued = $this->getRepo()->findById($id) ?? $existing;
-                    $reference = (string) ($issued['structured_reference'] ?? '');
-                    if ($reference === '') {
-                        $reference = BelgianInvoice::structuredReference($id);
-                    }
-                    // Archief-hash dekt de volledige snapshot incl.
-                    // lijnen, type, regime en VIN — niet alleen kop.
-                    $hashLines = Database::fetchAll(
-                        'SELECT description, quantity, unit_price, vat_percentage
-                         FROM invoice_lines WHERE invoice_id = ? ORDER BY id',
-                        [$id]
-                    );
-                    $hash = hash('sha256', (string) json_encode([
-                        $issued['invoice_number'] ?? '',
-                        $issued['type'] ?? '',
-                        $issued['customer_id'] ?? '',
-                        $issued['original_invoice_id'] ?? '',
-                        $issued['issue_date'] ?? '',
-                        $issued['service_date'] ?? '',
-                        $issued['vat_regime'] ?? '',
-                        $issued['vin'] ?? '',
-                        $issued['subtotal'] ?? '',
-                        $issued['vat_amount'] ?? '',
-                        $issued['total'] ?? '',
-                        $reference,
-                        $hashLines,
-                    ]));
-                    Database::execute(
-                        'UPDATE invoices SET issued_at = COALESCE(issued_at, NOW()),'
-                        . ' structured_reference = ?, archive_hash = COALESCE(archive_hash, ?)'
-                        . ' WHERE id = ?',
-                        [$reference, $hash, $id]
-                    );
                 }
                 // Handmatig op betaald zetten boekt ook in het kasboek
                 // (CODA-boekingen doen dat al; zonder dit ontbreekt de
