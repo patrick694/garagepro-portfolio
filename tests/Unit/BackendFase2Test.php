@@ -97,7 +97,7 @@ class BackendFase2Test extends TestCase
         self::assertNull($b('GET', '/api/v1/users'));
         self::assertNotNull($b('POST', '/api/v1/auth/2fa/enable'));
         self::assertNull($b('POST', '/api/v1/auth/2fa/verify'), 'login-flow blijft werken');
-        self::assertNotNull($b('GET', '/api/v1/backup'));
+        self::assertNotNull($b('POST', '/api/v1/backup'));
         self::assertNotNull($b('POST', '/api/v1/restore'));
         self::assertNotNull($b('POST', '/api/v1/migrations/run'));
         self::assertNotNull($b('GET', '/api/v1/migrations/status'), 'deny-by-default: gevoelige GET dicht');

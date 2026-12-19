@@ -61,7 +61,7 @@ class HardcoreDemoModeTest extends TestCase
         'GET /api/v1/autocomplete/vehicles' => 'allowed',
         'GET /api/v1/autocomplete/workorders' => 'allowed',
         'GET /api/v1/automation/status' => 'blocked',
-        'GET /api/v1/backup' => 'blocked',
+        'POST /api/v1/backup' => 'blocked',
         'GET /api/v1/backup/history' => 'blocked',
         'GET /api/v1/bookings' => 'allowed',
         'GET /api/v1/car-hotel' => 'allowed',

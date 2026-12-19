@@ -59,12 +59,7 @@ class TwoFactorController extends Controller
             return $unknownError;
         }
         if (!$this->verifyCurrentPassword((int) $auth['user_id'], $data['password'] ?? null)) {
-            return $this->error(
-                'Huidig wachtwoord is verplicht en moet kloppen',
-                'REAUTH_REQUIRED',
-                [],
-                401
-            );
+            return $this->reauthRequired();
         }
         $user = Database::fetchOne(
             'SELECT email FROM users WHERE id = ? LIMIT 1',
@@ -105,12 +100,7 @@ class TwoFactorController extends Controller
             return $this->error('Verificatiecode is verplicht', 'VALIDATION_ERROR', [], 422);
         }
         if (!$this->verifyCurrentPassword($userId, $data['password'] ?? null)) {
-            return $this->error(
-                'Huidig wachtwoord is verplicht en moet kloppen',
-                'REAUTH_REQUIRED',
-                [],
-                401
-            );
+            return $this->reauthRequired();
         }
         $result = $this->service()->enable($userId, $code, SecurityHelper::getClientIp());
         return match ($result['status']) {
@@ -263,20 +253,6 @@ class TwoFactorController extends Controller
         return $this->success(['enabled' => false, 'user_id' => $targetId]);
     }
 
-    /** Re-auth: huidig wachtwoord verplicht voor 2FA-wijzigingen. */
-    private function verifyCurrentPassword(int $userId, mixed $password): bool
-    {
-        if (!is_string($password) || $password === '') {
-            return false;
-        }
-        $user = Database::fetchOne(
-            'SELECT password_hash FROM users WHERE id = ? LIMIT 1',
-            [$userId]
-        );
-        return $user !== null
-            && (new Auth())->verifyPassword($password, (string) $user['password_hash']);
-    }
-
     /**
      * Verse tokens na een 2FA-wijziging (token_version is verhoogd,
      * oude access/refresh zijn ingetrokken).
@@ -301,15 +277,5 @@ class TwoFactorController extends Controller
         $refresh = (new \GaragePro\Services\RefreshTokenService(Database::getInstance()))
             ->issue($userId, $_SERVER['HTTP_USER_AGENT'] ?? null, SecurityHelper::getClientIp());
         return ['token' => $token, 'refresh_token' => $refresh['token']];
-    }
-
-    private function rateLimited(int $retryAfter): Response
-    {
-        return $this->error(
-            'Te veel pogingen. Probeer later opnieuw.',
-            'RATE_LIMITED',
-            ['retry_after' => $retryAfter],
-            429
-        )->setHeader('Retry-After', (string) $retryAfter);
     }
 }

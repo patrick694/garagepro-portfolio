@@ -475,7 +475,10 @@ class AutomationService
                 mkdir($backupDir, 0750, true);
             }
 
-            $filename = "garagepro_" . date('Y-m-d_His') . ".sql";
+            // Random suffix: twee backups in dezelfde seconde
+            // (cron + handmatig) overschrijven elkaar niet.
+            $filename = "garagepro_" . date('Y-m-d_His')
+                . "_" . bin2hex(random_bytes(3)) . ".sql";
             $filepath = $backupDir . '/' . $filename;
 
             // Get DB credentials from config
@@ -549,9 +552,20 @@ class AutomationService
                 }
             }
 
+            // Dump bevat alle bedrijfsdata: alleen eigenaar mag
+            // lezen. Sidecar met SHA-256 zodat corruptie/geknoei
+            // vóór een restore opvalt (sha256sum -c). Versleuteling
+            // en offsite kopie blijven operator-taken.
+            chmod($filepath, 0600);
+            $sha256 = (string) hash_file('sha256', $filepath);
+            $sidecar = $filepath . '.sha256';
+            file_put_contents($sidecar, $sha256 . '  ' . $filename . "\n");
+            chmod($sidecar, 0600);
+
             $stats['success'] = true;
             $stats['filename'] = $filename;
             $stats['size'] = filesize($filepath);
+            $stats['sha256'] = $sha256;
 
             // Log to backup_log table
             try {

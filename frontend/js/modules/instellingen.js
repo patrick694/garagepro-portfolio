@@ -706,6 +706,8 @@ function renderInstBackup() {
       <div class="u93">
         <div class="u117">\ud83d\udce6 Database Export</div>
         <div class="u122">Volledige export van alle data (werkorders, klanten, facturen\u2026) als JSON.</div>
+        <label class="u57" for="backup-password" data-i18n="settings.backupPassword">Bevestig met je huidige wachtwoord</label>
+        <input type="password" id="backup-password" autocomplete="current-password" class="u261">
         <button data-action-click="downloadBackup" data-args-click='[{"$event":1}]' class="btn-p u261">\ud83d\udcbe Download backup</button>
       </div>
       <div class="u93">
@@ -1020,15 +1022,33 @@ export async function downloadBackup(ev) {
   const btn = ev?.target?.closest?.('button, a');
   if (btn?.disabled) return;
   if (btn) btn.disabled = true;
+  const pwField = document.getElementById('backup-password');
+  const currentPassword = pwField?.value || '';
+  if (!currentPassword) { alert(t('tfa.reauthFailed')); pwField?.focus(); return; }
   try {
-    const r = await apiFetchRaw(`${API}/backup`, {});
-    if (!r.ok) { alert(t('msg.backupFailed')); return; }
+    const r = await apiFetchRaw(`${API}/backup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ current_password: currentPassword }),
+    });
+    if (pwField) pwField.value = '';
+    if (!r.ok) {
+      alert(r.status === 401 ? t('tfa.reauthFailed') : t('msg.backupFailed'));
+      return;
+    }
     const backupType = (r.headers.get('content-type') || '').toLowerCase();
     if (backupType && !backupType.includes('json')
         && !backupType.includes('octet-stream')) {
       alert(t('msg.backupFailed')); return;
     }
-    const blob = await r.blob();
+    // Download de backup zelf (data), niet de API-envelop, zodat
+    // het bestand ongewijzigd naar /restore teruggestuurd kan
+    // worden (met current_password erbij).
+    const payload = await r.json();
+    const blob = new Blob(
+      [JSON.stringify(payload?.data ?? payload, null, 2)],
+      { type: 'application/json' }
+    );
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = 'garagepro-backup.json';

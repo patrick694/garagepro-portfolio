@@ -209,14 +209,4 @@ class BookingController extends Controller
         );
         return $this->success(['booking_id' => $id, 'status' => $status]);
     }
-
-    private function rateLimited(int $retryAfter): Response
-    {
-        return $this->error(
-            'Te veel verzoeken. Probeer later opnieuw.',
-            'RATE_LIMITED',
-            ['retry_after' => $retryAfter],
-            429
-        )->setHeader('Retry-After', (string) $retryAfter);
-    }
 }

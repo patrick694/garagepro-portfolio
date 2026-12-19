@@ -146,7 +146,6 @@ class DemoMode
     private const BLOCKED_GETS = [
         'GET /api/v1/audit-log',
         'GET /api/v1/automation/status',
-        'GET /api/v1/backup',
         'GET /api/v1/backup/history',
         'GET /api/v1/carpass/settings',
         'GET /api/v1/carpass/status/{guid}',

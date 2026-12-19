@@ -7,6 +7,7 @@ namespace GaragePro\Controllers;
 use GaragePro\Core\Controller;
 use GaragePro\Core\Database;
 use GaragePro\Core\Response;
+use GaragePro\Utils\RateLimiter;
 
 /**
  * BackupController — Full database backup/restore via API
@@ -19,6 +20,17 @@ use GaragePro\Core\Response;
  * meegeëxporteerde tabellen worden gemaskeerd (zie MASKED_FIELDS) en bij
  * restore nooit als letterlijke '[masked]' teruggezet: de bestaande
  * waarde in de database blijft dan behouden.
+ *
+ * Export en restore zijn step-up acties: naast een admin-token is
+ * het huidige wachtwoord verplicht (current_password), zodat een
+ * gestolen access-token alleen geen volledige data-export of
+ * destructieve restore geeft. De export draagt een SHA-256
+ * checksum over tabellen + uploads-manifest; restore verifieert
+ * die (als aanwezig) vóór er iets wijzigt. De checksum is
+ * integriteit tegen corruptie/geknoei onderweg, geen handtekening:
+ * wie het bestand kan wijzigen kan ook de checksum herberekenen.
+ * Bewaar backups daarom versleuteld en offsite (operator-taak,
+ * zie docs/SECURITY.md).
  */
 class BackupController extends Controller
 {
@@ -124,6 +136,42 @@ class BackupController extends Controller
     }
 
     /**
+     * SHA-256 over de canonieke JSON van tabellen + manifest.
+     * Associatieve arrays worden op sleutel gesorteerd zodat een
+     * client die sleutels herordent dezelfde checksum krijgt;
+     * rij-volgorde blijft betekenisvol.
+     *
+     * @param array<string, mixed> $tables
+     * @param array<int, mixed> $uploadsManifest
+     */
+    public static function checksum(array $tables, array $uploadsManifest): string
+    {
+        $payload = self::canonicalize([
+            'tables' => $tables,
+            'uploads_manifest' => $uploadsManifest,
+        ]);
+        $json = json_encode(
+            $payload,
+            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
+        );
+        return 'sha256:' . hash('sha256', (string) $json);
+    }
+
+    private static function canonicalize(mixed $value): mixed
+    {
+        if (!is_array($value)) {
+            return $value;
+        }
+        if (!array_is_list($value)) {
+            ksort($value);
+        }
+        return array_map(
+            fn (mixed $item): mixed => self::canonicalize($item),
+            $value
+        );
+    }
+
+    /**
      * Maskeer geheime velden in één exportrij. coda_settings is key/value:
      * waarden waarvan de sleutel naar een geheim verwijst worden gemaskeerd.
      *
@@ -176,12 +224,35 @@ class BackupController extends Controller
     }
 
     /**
-     * GET /api/v1/backup — Full JSON dump of all tables
+     * POST /api/v1/backup {current_password} — Full JSON dump.
+     * POST (geen GET) omdat step-up re-auth een body nodig heeft
+     * en een export geen cacheerbare GET mag zijn.
      */
     public function export(): Response
     {
         try {
             $user = $this->requireRole('admin');
+            [$allowed, , $retryAfter] = RateLimiter::check(
+                'backup-export:' . (int) $user['user_id'],
+                10,
+                300,
+                failClosed: true
+            );
+            if (!$allowed) {
+                return $this->rateLimited($retryAfter);
+            }
+            $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->unknownFieldsError($data, ['current_password'])) {
+                return $unknownError;
+            }
+            if (
+                !$this->verifyCurrentPassword(
+                    (int) $user['user_id'],
+                    $data['current_password'] ?? null
+                )
+            ) {
+                return $this->reauthRequired();
+            }
 
             $backup = [
                 'version' => '3.1',
@@ -208,6 +279,15 @@ class BackupController extends Controller
                     $backup['tables'][$table] = [];
                 }
             }
+
+            $backup['row_counts'] = array_map(
+                fn (array $rows): int => count($rows),
+                $backup['tables']
+            );
+            $backup['checksum'] = self::checksum(
+                $backup['tables'],
+                $backup['uploads_manifest']
+            );
 
             // Log the backup
             try {
@@ -238,7 +318,16 @@ class BackupController extends Controller
     public function restore(): Response
     {
         try {
-            $this->requireRole('admin');
+            $user = $this->requireRole('admin');
+            [$allowed, , $retryAfter] = RateLimiter::check(
+                'backup-restore:' . (int) $user['user_id'],
+                5,
+                300,
+                failClosed: true
+            );
+            if (!$allowed) {
+                return $this->rateLimited($retryAfter);
+            }
             $data = $this->getRequest()->getJson();
             // Strikte top-level velden. De export-metadata blijft toegestaan
             // zodat een gedownloade backup ongewijzigd teruggestuurd kan
@@ -247,9 +336,9 @@ class BackupController extends Controller
             // oudere/nieuwere schema-versie blijft werken.
             if (
                 $unknownError = $this->unknownFieldsError($data, [
-                    'tables', 'mode',
+                    'tables', 'mode', 'current_password',
                     'version', 'created_at', 'created_by', 'tables_included', 'note',
-                    'uploads_manifest',
+                    'uploads_manifest', 'row_counts', 'checksum',
                 ])
             ) {
                 return $unknownError;
@@ -257,6 +346,36 @@ class BackupController extends Controller
 
             if (empty($data['tables']) || !is_array($data['tables'])) {
                 return $this->error('Geen data om te herstellen', 'VALIDATION_ERROR', [], 422);
+            }
+
+            if (
+                !$this->verifyCurrentPassword(
+                    (int) $user['user_id'],
+                    $data['current_password'] ?? null
+                )
+            ) {
+                return $this->reauthRequired();
+            }
+
+            // Integriteit: nieuwe exports dragen een checksum;
+            // verifieer vóór de transactie. Oude backups zonder
+            // checksum blijven restoreerbaar (step-up blijft
+            // verplicht) maar bieden geen corruptie-detectie.
+            if (isset($data['checksum'])) {
+                $manifest = is_array($data['uploads_manifest'] ?? null)
+                    ? $data['uploads_manifest'] : [];
+                $expected = self::checksum($data['tables'], $manifest);
+                if (
+                    !is_string($data['checksum'])
+                    || !hash_equals($expected, $data['checksum'])
+                ) {
+                    return $this->error(
+                        'Checksum klopt niet — backup is corrupt of gewijzigd',
+                        'CHECKSUM_MISMATCH',
+                        [],
+                        422
+                    );
+                }
             }
 
             $mode = $data['mode'] ?? 'replace';

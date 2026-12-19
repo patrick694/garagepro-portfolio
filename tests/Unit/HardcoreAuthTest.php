@@ -118,7 +118,7 @@ class HardcoreAuthTest extends TestCase
     {
         $twoFactor = $this->src('src/Controllers/TwoFactorController.php');
         self::assertStringContainsString('verifyCurrentPassword', $twoFactor);
-        self::assertStringContainsString('REAUTH_REQUIRED', $twoFactor);
+        self::assertStringContainsString('reauthRequired()', $twoFactor);
         // Verse tokens na 2FA-wijziging in de response.
         self::assertStringContainsString('freshTokens', $twoFactor);
 

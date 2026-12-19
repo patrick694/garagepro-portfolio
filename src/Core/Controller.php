@@ -220,6 +220,47 @@ abstract class Controller
         );
     }
 
+    /**
+     * Step-up re-auth: het huidige wachtwoord van de ingelogde
+     * gebruiker moet kloppen. Voor acties waar een gestolen
+     * access-token alleen niet genoeg mag zijn (2FA-wijzigingen,
+     * backup-export/restore, wachtwoordwijziging).
+     */
+    protected function verifyCurrentPassword(int $userId, mixed $password): bool
+    {
+        if (!is_string($password) || $password === '') {
+            return false;
+        }
+        $user = Database::fetchOne(
+            'SELECT password_hash FROM users WHERE id = ? LIMIT 1',
+            [$userId]
+        );
+        return $user !== null
+            && (new Auth())->verifyPassword($password, (string) $user['password_hash']);
+    }
+
+    /** Standaard 401-response bij mislukte step-up re-auth. */
+    protected function reauthRequired(): Response
+    {
+        return $this->error(
+            'Huidig wachtwoord is verplicht en moet kloppen',
+            'REAUTH_REQUIRED',
+            [],
+            401
+        );
+    }
+
+    /** 429 met Retry-After, gedeeld door rate-limited acties. */
+    protected function rateLimited(int $retryAfter): Response
+    {
+        return $this->error(
+            'Te veel pogingen. Probeer later opnieuw.',
+            'RATE_LIMITED',
+            ['retry_after' => $retryAfter],
+            429
+        )->setHeader('Retry-After', (string) $retryAfter);
+    }
+
     protected function requireRole(string $role): array
     {
         $payload = $this->requireAuth();

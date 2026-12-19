@@ -1087,17 +1087,24 @@ paths:
         "422": {$ref: "#/components/responses/ValidationError"}
 
   /backup:
-    get:
+    post:
       tags: [Backup]
-      summary: Export (backup)
-      operationId: BackupController_export_get
-      parameters:
-        - {$ref: "#/components/parameters/PageQuery"}
-        - {$ref: "#/components/parameters/PerPageQuery"}
+      summary: Export (backup, step-up re-auth)
+      operationId: BackupController_export_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password]
+              properties:
+                current_password: {type: string}
       responses:
         "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationError"}
 
   /backup/history:
     get:
