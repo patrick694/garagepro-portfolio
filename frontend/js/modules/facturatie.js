@@ -811,8 +811,12 @@ export async function importPeppolUBL(btn) {
 //          (fallback: peppol/lookup?vat=..)
 // Antwoorden mogen in {success,data:{...}} verpakt zitten.
 
-const _paymentLinks = {};      // invoiceId -> {url, expires}
-const _peppolLookupCache = {}; // vat/peppol-id -> true|false|null
+const _paymentLinks = Object.create(null);      // invoiceId -> {url, expires}
+const _peppolLookupCache = Object.create(null); // vat/peppol-id -> true|false|null
+window.addEventListener('gp:logout', () => {
+  Object.keys(_paymentLinks).forEach(k => delete _paymentLinks[k]);
+  Object.keys(_peppolLookupCache).forEach(k => delete _peppolLookupCache[k]);
+});
 
 function betaallinkHTML(f) {
   return `

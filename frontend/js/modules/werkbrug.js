@@ -7,7 +7,7 @@
 
 import { API, allWO, DATA, getLaborRate } from '../state.js';
 import { apiErrorMessage, apiFetchRaw, readJson, isApiSuccess } from '../api.js';
-import { esc, WO_STATUSES, truncatedNote, fmtDuration, saveTimerState, loadTimerState, clearTimerState } from '../utils.js';
+import { esc, WO_STATUSES, truncatedNote, fmtDuration, saveTimerState, loadTimerState, clearTimerState, timerKey } from '../utils.js';
 import { t } from '../i18n.js';
 
 const LABOR_VAT = 21;
@@ -58,9 +58,10 @@ let brugInterval = null;
 function fmtTime(totalSecs) { return fmtDuration(totalSecs); }
 
 const BRUG_TIMER_KEY = 'gp_timer_brug';
+const brugKey = () => timerKey(BRUG_TIMER_KEY);
 function brugPersist() {
-  if (!brugRunning || !brugWO) { clearTimerState(BRUG_TIMER_KEY); return; }
-  saveTimerState(BRUG_TIMER_KEY, {
+  if (!brugRunning || !brugWO) { clearTimerState(brugKey()); return; }
+  saveTimerState(brugKey(), {
     nr: brugNr, empId: brugEmpId, empName: brugEmpName, woId: brugWO.id,
     paused: brugPaused, startTime: brugStartTime, elapsed: brugElapsed,
     pauseStart: brugPauseStart ? brugPauseStart.getTime() : null,
@@ -69,6 +70,13 @@ function brugPersist() {
 }
 window.addEventListener('beforeunload', (e) => {
   if (brugRunning) { brugPersist(); e.preventDefault(); e.returnValue = ''; }
+});
+window.addEventListener('gp:logout', () => {
+  clearInterval(brugInterval);
+  brugRunning = false; brugPaused = false; brugPauseLog = [];
+  brugElapsed = 0; brugPauseSecs = 0; brugDayStart = null;
+  brugWO = null; brugEmpId = null; brugEmpName = '';
+  clearTimerState(brugKey());
 });
 
 export function brugInit() {
@@ -84,7 +92,7 @@ export function brugInit() {
   }
   // Lopende timer herstellen na herladen i.p.v. stil te resetten.
   if (!brugRunning) {
-    const st = loadTimerState(BRUG_TIMER_KEY);
+    const st = loadTimerState(brugKey());
     const wo = st?.woId ? allWO.find(w => w.id == st.woId) : null;
     if (st && wo && st.dayStart) {
       brugNr = st.nr || 1; brugEmpId = st.empId; brugEmpName = st.empName || '';
@@ -106,7 +114,7 @@ export function brugInit() {
       if (!brugPaused) brugInterval = setInterval(brugTick, 500);
       return;
     }
-    if (st) clearTimerState(BRUG_TIMER_KEY);
+    if (st) clearTimerState(brugKey());
   }
   brugNr = 0;
   if (getNrBruggen() > 1) brugGoS0();
@@ -373,7 +381,9 @@ export async function brugStop() {
       document.getElementById('brug-btn-start').style.display = 'none';
       setTimeout(() => brugGoS1(), 2500);
     } else {
-      errEl.textContent = apiErrorMessage(j, 'Fout bij opslaan');
+      errEl.textContent = r.status === 403
+        ? t('time.ownershipForbidden')
+        : apiErrorMessage(j, 'Fout bij opslaan');
       errEl.style.display = 'block';
       btn.disabled = false; btn.textContent = '\u23f9 Opslaan';
       if (!brugPaused) { brugStartTime = Date.now() - (totalActiveSecs - brugElapsed) * 1000; brugInterval = setInterval(brugTick, 500); }
@@ -387,7 +397,7 @@ export async function brugStop() {
 }
 
 export function brugReset() {
-  clearTimerState(BRUG_TIMER_KEY);
+  clearTimerState(brugKey());
   clearInterval(brugInterval);
   brugRunning = brugPaused = false;
   brugStartTime = brugPauseStart = brugDayStart = null;

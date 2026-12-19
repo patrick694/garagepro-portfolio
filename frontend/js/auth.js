@@ -12,11 +12,39 @@ import {
 import { buildApiUrl, apiErrorMessage } from './api.js';
 import { t } from './i18n.js';
 
+// ── Idle-lock ────────────────────────────────────────────────────
+// Gedeelde werkplaats-pc: na 20 min zonder activiteit automatisch
+// uitloggen (tokens + DOM wissen via doLogout), zodat een vergeten
+// sessie geen klant-/factuurdata open laat staan.
+const IDLE_LOCK_MS = 20 * 60 * 1000;
+let _idleTimer = null;
+let _lastActivity = Date.now();
+function armIdleLock() {
+  clearTimeout(_idleTimer);
+  if (!token) return;
+  _lastActivity = Date.now();
+  _idleTimer = setTimeout(() => {
+    if (!token) return;
+    doLogout();
+    const err = document.getElementById('login-err');
+    if (err) { err.textContent = t('login.idleLocked'); err.style.display = 'block'; }
+  }, IDLE_LOCK_MS);
+}
+function noteActivity() {
+  if (!token) return;
+  // Throttle: hoogstens 1x per 30s de timer opnieuw zetten.
+  if (Date.now() - _lastActivity < 30_000) return;
+  armIdleLock();
+}
+['pointerdown', 'keydown', 'touchstart'].forEach(ev =>
+  document.addEventListener(ev, noteActivity, { passive: true }));
+
 export function checkAuth() {
   if (!token) {
     document.getElementById('login-overlay').classList.remove('hidden');
   } else {
     document.getElementById('login-overlay').classList.add('hidden');
+    armIdleLock();
     // initApp is called from app.js after all modules are loaded
     import('./app.js').then(m => m.initApp());
   }
@@ -32,6 +60,7 @@ function finishLogin(data) {
   document.getElementById('login-pass').value = '';
   cancelTwoFactor();
   document.getElementById('login-overlay').classList.add('hidden');
+  armIdleLock();
   import('./app.js').then(m => m.initApp());
 }
 
@@ -286,17 +315,41 @@ window.addEventListener('storage', e => {
 // zodat na uitloggen geen klant/factuurdata in geheugen of DOM achterblijft
 // op een gedeelde werkplaats-pc.
 function clearLocalSession() {
+  // Modules eerst hun eigen caches/timers laten wissen (betaallinks,
+  // Peppol-lookup, 2FA-secret, timers, chart) terwijl de token er
+  // nog is, zodat per-gebruiker sleutels kloppen.
+  try { window.dispatchEvent(new CustomEvent('gp:logout')); } catch (_) {}
+  clearTimeout(_idleTimer);
+  if (window._gpRefreshTimer) {
+    clearInterval(window._gpRefreshTimer);
+    window._gpRefreshTimer = null;
+  }
   localStorage.removeItem('auth_token');
   localStorage.removeItem('refresh_token');
+  // Timer-state van alle gebruikers op deze pc wissen.
+  try {
+    Object.keys(localStorage)
+      .filter(k => k.startsWith('gp_timer_'))
+      .forEach(k => localStorage.removeItem(k));
+    localStorage.removeItem('portal_token');
+    localStorage.removeItem('portal_customer');
+    sessionStorage.removeItem('portal_token');
+    sessionStorage.removeItem('portal_customer');
+  } catch (_) { /* storage geblokkeerd */ }
   setToken(null);
   setRefreshToken(null);
   Object.keys(DATA).forEach(k => { delete DATA[k]; });
   setAllWO([]); setAllKlanten([]); setAllFacturen([]);
   setAllLeveranciers([]); setAllBestellingen([]);
-  const pass = document.getElementById('login-pass');
-  if (pass) pass.value = '';
-  const gs = document.getElementById('gs-input');
-  if (gs) gs.value = '';
+  // Alle formulierwaarden wissen (incl. wachtwoorden en verborgen
+  // formulieren in modals); alleen de taalkeuze blijft staan.
+  document.querySelectorAll('input, textarea').forEach(el => {
+    if (el.type === 'checkbox' || el.type === 'radio') el.checked = false;
+    else el.value = '';
+  });
+  document.querySelectorAll('select').forEach(el => {
+    if (el.id !== 'login-lang' && el.id !== 'topbar-lang') el.selectedIndex = 0;
+  });
   const drop = document.getElementById('gs-drop');
   if (drop) { drop.innerHTML = ''; drop.style.display = 'none'; }
   document.querySelectorAll('.modal-bg, [id^="mo-"]').forEach(el => {
@@ -306,28 +359,40 @@ function clearLocalSession() {
   // Gerenderde bedrijfsdata ook uit de DOM halen, niet alleen uit
   // het geheugen: achter het login-overlay bleef anders alles
   // staan (zichtbaar via devtools/overlay weghalen op een gedeelde pc).
-  // Alleen dynamische containers; statische formulieren blijven heel
-  // zodat opnieuw inloggen zonder reload werkt.
   ['klanten-list', 'klant-detail', 'lev-list', 'lev-detail',
    'dash-wo-tbody', 'dash-facturen-list', 'fact-tbody', 'fd-content',
    'mo-wo-content', 'mbd-content', 'inst-content', 'kas-tbody',
    'kas-summary', 'vr-tbody', 'best-tbody', 'con-tbody', 'fleet-tbody',
    'gr-tbody', 'tijd-tbody', 'pers-grid', 'planning-cal',
-   'brug-wo-banner', 'brug-wo-list', 'brug-emp-grid', 'vc-grid',
-   'ch-grid', 'wo-kanban', 'wo-list', 'vt-tbody', 'planning-list',
-   'stat-wo', 'stat-fact', 'stat-klanten', 'stat-lev',
+   'brug-wo-banner', 'brug-wo-list', 'brug-emp-grid', 'brug-nr-grid',
+   'brug-status-grid', 'vc-grid', 'ch-grid', 'wo-kanban', 'wo-list',
+   'vt-tbody', 'planning-list', 'stat-wo', 'stat-fact', 'stat-klanten',
+   'stat-lev', 'stat-tables', 'sw-pause-log', 'brug-pause-info',
+   'betaallink-state', 'peppol-lookup-status', 'tfa-body', 'tfa-msg',
+   'keuring-alert', 'gp-toast',
   ].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = ''; });
-  document.querySelectorAll('[id^="kpi-"]').forEach(el => { el.textContent = ''; });
-  const userName = document.getElementById('user-name');
-  if (userName) userName.textContent = '';
-  const userAvatar = document.getElementById('user-avatar');
-  if (userAvatar) userAvatar.textContent = '';
+  // Subtitels, KPI's en statistieken: aantallen/bedragen zijn ook data.
+  document.querySelectorAll('[id$="-subtitle"], [id^="kpi-"], [id^="stat-"]')
+    .forEach(el => { el.textContent = ''; });
+  document.querySelectorAll('canvas').forEach(c => {
+    try { c.getContext('2d')?.clearRect(0, 0, c.width, c.height); } catch (_) {}
+  });
+  const badge = document.getElementById('nav-wo-badge');
+  if (badge) { badge.textContent = '0'; badge.style.display = 'none'; }
+  ['user-name', 'user-avatar', 'user-role', 'topbar-date', 'dash-subtitle']
+    .forEach(id => { const el = document.getElementById(id); if (el) el.textContent = ''; });
   const keuring = document.getElementById('keuring-alert');
   if (keuring) keuring.style.display = 'none';
   cancelTwoFactor();
   document.getElementById('login-overlay')?.classList.remove('hidden');
   document.getElementById('login-user')?.focus();
 }
+
+// bfcache: terug-knop na uitloggen mag geen gerenderde data uit de
+// cache terugbrengen; opnieuw opruimen en login tonen.
+window.addEventListener('pageshow', e => {
+  if (e.persisted && !token) clearLocalSession();
+});
 
 export function doLogout() {
   const rt = refreshToken;

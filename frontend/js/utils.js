@@ -6,6 +6,7 @@
  */
 
 import { t } from './i18n.js';
+import { currentUserId } from './state.js';
 
 // ── Validation ──
 
@@ -32,7 +33,10 @@ export function esc(s) {
  */
 export function csvCell(v) {
   let s = String(v ?? '');
-  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  // Ook na trimmen en met pipe-prefix: '  =2+5' en '|=2+5' worden
+  // door sommige spreadsheet-apps alsnog als formule gelezen.
+  const probe = s.replace(/^[\s|]+/, '');
+  if (/^[=+\-@\t\r]/.test(probe)) s = "'" + s;
   return '"' + s.replace(/"/g, '""') + '"';
 }
 
@@ -64,11 +68,87 @@ export function fmtDuration(totalSecs) {
     .map(v => String(v).padStart(2, '0')).join(':');
 }
 /** Timer-state bewaren zodat herladen/sluiten geen uren wist. */
+// Per gebruiker sleutelen: op een gedeelde werkplaats-pc mag de
+// timer (en pauzelog) van de vorige gebruiker niet bij de volgende
+// opduiken. Zonder user-id (oud token) valt de sleutel terug op anon.
+export function timerKey(base) {
+  const uid = currentUserId();
+  return uid ? `${base}:${uid}` : `${base}:anon`;
+}
+
+const PAUSE_TIME_RE = /^\d{1,2}:\d{2}(:\d{2})?$/;
+export function sanitizePauseLog(log) {
+  if (!Array.isArray(log)) return [];
+  return log.slice(0, 50).map(entry => {
+    if (!entry || typeof entry !== 'object') return null;
+    const from = String(entry.from ?? '');
+    const to = String(entry.to ?? '');
+    if (!PAUSE_TIME_RE.test(from) || !PAUSE_TIME_RE.test(to)) return null;
+    const mins = Number(entry.mins);
+    return {
+      from, to,
+      mins: Number.isFinite(mins) ? Math.min(1440, Math.max(0, Math.round(mins))) : 0,
+    };
+  }).filter(Boolean);
+}
+
+function saneSecs(v, max = 7 * 24 * 3600) {
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? Math.min(n, max) : 0;
+}
+function saneTimestamp(v) {
+  const n = Number(v);
+  const now = Date.now();
+  return Number.isFinite(n) && n > now - 7 * 24 * 3600 * 1000 && n < now + 5 * 60 * 1000
+    ? n : null;
+}
+/**
+ * Valideer timer-state uit localStorage vóór gebruik: gepoisonde
+ * state (HTML in pauseLog, NaN/negatieve duur, toekomstige start)
+ * mag nooit ongescaped in de DOM of als negatieve uren eindigen.
+ * Retourneert null als de kern ongeldig is.
+ */
+export function sanitizeTimerState(st) {
+  if (!st || typeof st !== 'object' || Array.isArray(st)) return null;
+  const dayStart = typeof st.dayStart === 'string' ? st.dayStart : '';
+  const dayMs = Date.parse(dayStart);
+  if (!dayStart || !Number.isFinite(dayMs)
+      || dayMs < Date.now() - 7 * 24 * 3600 * 1000
+      || dayMs > Date.now() + 5 * 60 * 1000) return null;
+  const startTime = saneTimestamp(st.startTime);
+  if (!st.paused && startTime === null) return null;
+  const numId = v => {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? String(Math.floor(n)) : '';
+  };
+  return {
+    paused: !!st.paused,
+    startTime: startTime ?? Date.now(),
+    elapsed: saneSecs(st.elapsed),
+    pauseStart: saneTimestamp(st.pauseStart),
+    pauseSecs: saneSecs(st.pauseSecs),
+    pauseLog: sanitizePauseLog(st.pauseLog),
+    dayStart,
+    empId: numId(st.empId),
+    woId: numId(st.woId),
+    desc: typeof st.desc === 'string' ? st.desc.slice(0, 500) : '',
+    empName: typeof st.empName === 'string' ? st.empName.slice(0, 120) : '',
+    nr: Math.min(20, Math.max(1, Math.floor(Number(st.nr)) || 1)),
+  };
+}
 export function saveTimerState(key, state) {
-  try { localStorage.setItem(key, JSON.stringify(state)); } catch (_) {}
+  try {
+    const clean = sanitizeTimerState(state);
+    if (clean) localStorage.setItem(key, JSON.stringify(clean));
+  } catch (_) {}
 }
 export function loadTimerState(key) {
-  try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) { return null; }
+  try {
+    const raw = JSON.parse(localStorage.getItem(key) || 'null');
+    const clean = sanitizeTimerState(raw);
+    if (raw && !clean) localStorage.removeItem(key);
+    return clean;
+  } catch (_) { return null; }
 }
 export function clearTimerState(key) {
   try { localStorage.removeItem(key); } catch (_) {}

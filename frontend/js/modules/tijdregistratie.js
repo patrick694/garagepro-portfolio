@@ -7,7 +7,7 @@
 
 import { API, allWO, DATA } from '../state.js';
 import { apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
-import { esc, fmtDate, csvCell, todayISO, truncatedRow, truncatedOption, fmtDuration, saveTimerState, loadTimerState, clearTimerState } from '../utils.js';
+import { esc, fmtDate, csvCell, todayISO, truncatedRow, truncatedOption, fmtDuration, saveTimerState, loadTimerState, clearTimerState, timerKey } from '../utils.js';
 import { addLaborLine } from './werkbrug.js';
 import { t } from '../i18n.js';
 
@@ -24,7 +24,7 @@ let swPauseLog  = [];
 
 export function renderTijdregistratie() {
   const tijd = DATA.tijd || [];
-  const totalHours = tijd.reduce((s,t) => s + parseFloat(t.total_hours||t.duration||t.hours||0), 0);
+  const totalHours = tijd.reduce((s,t) => s + (parseFloat(t.total_hours||t.duration||t.hours) || 0), 0);
   document.getElementById('tijd-subtitle').textContent = t('time.subtitle', { count: tijd.length, hours: totalHours.toFixed(1) });
 
   document.getElementById('tijd-tbody').innerHTML = tijd.length ? tijd.slice(0,50).map(t => `
@@ -35,7 +35,7 @@ export function renderTijdregistratie() {
       <td>${esc(t.description||t.activity||'\u2014')}</td>
       <td class="u4">${t.start_time ? esc(String(t.start_time).slice(0,5)) : '\u2014'}</td>
       <td class="u4">${t.end_time ? esc(String(t.end_time).slice(0,5)) : '\u2014'}</td>
-      <td class="u129">${parseFloat(t.total_hours||t.duration||t.hours||0).toFixed(1)}u</td>
+      <td class="u129">${(parseFloat(t.total_hours||t.duration||t.hours) || 0).toFixed(1)}u</td>
     </tr>`).join('') + truncatedRow(50, tijd.length, 7) : `<tr><td colspan="7" class="u7">${esc(t('time.none'))}</td></tr>`;
 
   if (!swRunning) swInitDropdowns();
@@ -65,10 +65,11 @@ export function swInitDropdowns() {
 export function swFmtTime(totalSecs) { return fmtDuration(totalSecs); }
 
 const SW_TIMER_KEY = 'gp_timer_sw';
+const swKey = () => timerKey(SW_TIMER_KEY);
 let _swRestored = false;
 function swPersist() {
-  if (!swRunning) { clearTimerState(SW_TIMER_KEY); return; }
-  saveTimerState(SW_TIMER_KEY, {
+  if (!swRunning) { clearTimerState(swKey()); return; }
+  saveTimerState(swKey(), {
     paused: swPaused, startTime: swStartTime, elapsed: swElapsed,
     pauseStart: swPauseStart ? swPauseStart.getTime() : null,
     pauseSecs: swPauseSecs, pauseLog: swPauseLog, dayStart: swDayStart,
@@ -80,7 +81,7 @@ function swPersist() {
 function swRestore() {
   if (_swRestored || swRunning) return;
   _swRestored = true;
-  const st = loadTimerState(SW_TIMER_KEY);
+  const st = loadTimerState(swKey());
   if (!st || !st.dayStart) return;
   swRunning = true; swPaused = !!st.paused;
   swStartTime = st.startTime; swElapsed = st.elapsed || 0;
@@ -104,6 +105,13 @@ function swRestore() {
 }
 window.addEventListener('beforeunload', (e) => {
   if (swRunning) { swPersist(); e.preventDefault(); e.returnValue = ''; }
+});
+window.addEventListener('gp:logout', () => {
+  clearInterval(swInterval);
+  swRunning = false; swPaused = false; swPauseLog = [];
+  swElapsed = 0; swPauseSecs = 0; swDayStart = null;
+  _swRestored = false;
+  clearTimerState(swKey());
 });
 
 function swTick() {
@@ -187,7 +195,7 @@ export function swUpdatePauseLog() {
   if (!swPauseLog.length) { logEl.style.display = 'none'; return; }
   logEl.style.display = 'block';
   logEl.innerHTML = '\u23f8 Pauzes: ' +
-    swPauseLog.map(p => `${p.from}\u2013${p.to} (${p.mins} min)`).join(', ');
+    swPauseLog.map(p => `${esc(p.from)}\u2013${esc(p.to)} (${esc(p.mins)} min)`).join(', ');
 }
 
 export async function swStop() {
@@ -252,7 +260,9 @@ export async function swStop() {
       }
       swReset();
     } else {
-      errEl.textContent = apiErrorMessage(j, 'Fout bij opslaan');
+      errEl.textContent = r.status === 403
+        ? t('time.ownershipForbidden')
+        : apiErrorMessage(j, 'Fout bij opslaan');
       errEl.style.display = 'block';
       stopBtn.disabled = false; stopBtn.textContent = origTxt;
       if (!swPaused) { swStartTime = Date.now() - (totalActiveSecs - swElapsed) * 1000; swInterval = setInterval(swTick, 500); }
@@ -266,7 +276,7 @@ export async function swStop() {
 }
 
 export function swReset() {
-  clearTimerState(SW_TIMER_KEY);
+  clearTimerState(swKey());
   clearInterval(swInterval);
   swRunning    = false;
   swPaused     = false;
@@ -366,7 +376,9 @@ export async function saveNewTijdregistratie() {
         alert('Tijd opgeslagen, maar de arbeidsregel op de werkorder aanmaken mislukte — voeg ze handmatig toe.');
       }
     } else {
-      errEl.textContent = apiErrorMessage(j, 'Fout bij opslaan');
+      errEl.textContent = r.status === 403
+        ? t('time.ownershipForbidden')
+        : apiErrorMessage(j, 'Fout bij opslaan');
       errEl.style.display = 'block';
       btn.disabled = false; btn.textContent = 'Registratie toevoegen';
     }
@@ -388,7 +400,7 @@ export function exportTijdCSV() {
     t.description||'',
     t.start_time||'',
     t.end_time||'',
-    parseFloat(t.total_hours||t.duration||t.hours||0).toFixed(2),
+    (parseFloat(t.total_hours||t.duration||t.hours) || 0).toFixed(2),
   ]);
   const csv = [headers.map(csvCell).join(';'), ...rows.map(r => r.map(csvCell).join(';'))].join('\n');
   const blob = new Blob(['\ufeff'+csv], {type:'text/csv;charset=utf-8'});

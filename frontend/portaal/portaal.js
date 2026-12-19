@@ -84,13 +84,20 @@ async function portalCopyVin(vin, event) {
 window.portalCopyVin = portalCopyVin;
 
 // ── State ──────────────────────────────────────────────────────
+// Niet persistent: klantgegevens en token alleen in sessionStorage
+// (weg bij sluiten van de tab/browser), nooit in localStorage.
+// Oude localStorage-waarden van eerdere versies worden gewist.
+try {
+    localStorage.removeItem('portal_customer');
+    localStorage.removeItem('portal_token');
+} catch (_) {}
 function storedCustomer() {
-    try { return JSON.parse(localStorage.getItem('portal_customer') || 'null'); }
-    catch (_) { localStorage.removeItem('portal_customer'); return null; }
+    try { return JSON.parse(sessionStorage.getItem('portal_customer') || 'null'); }
+    catch (_) { sessionStorage.removeItem('portal_customer'); return null; }
 }
 
 let state = {
-    token: localStorage.getItem('portal_token') || null,
+    token: sessionStorage.getItem('portal_token') || null,
     customer: storedCustomer(),
     currentPage: 'dashboard',
     authView: 'login',  // 'login' | 'forgot' | 'reset'
@@ -176,8 +183,8 @@ async function login(email, password) {
         state.customer = json.data.customer;
         state.currentPage = 'dashboard';
         state.error = null;
-        localStorage.setItem('portal_token', state.token);
-        localStorage.setItem('portal_customer', JSON.stringify(state.customer));
+        sessionStorage.setItem('portal_token', state.token);
+        sessionStorage.setItem('portal_customer', JSON.stringify(state.customer));
     } catch (e) {
         state.error = 'Kan geen verbinding maken met de server';
     }
@@ -202,6 +209,8 @@ function logout() {
     state.data = {};
     state.currentPage = 'dashboard';
     if (state.authView !== 'reset') state.authView = 'login';
+    sessionStorage.removeItem('portal_token');
+    sessionStorage.removeItem('portal_customer');
     localStorage.removeItem('portal_token');
     localStorage.removeItem('portal_customer');
     render();

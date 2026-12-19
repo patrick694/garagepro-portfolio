@@ -34,6 +34,27 @@ export let allBestellingen = [];
 // ── Setters (needed because ES module exports are live bindings) ──
 
 export function setToken(val) { token = val; }
+
+/** JWT-payload (alleen voor UI-rol/nav; server blijft leidend). */
+export function jwtPayload() {
+  if (!token) return {};
+  try {
+    const b64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const bytes = Uint8Array.from(
+      atob(b64.padEnd(Math.ceil(b64.length / 4) * 4, '=')),
+      c => c.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes)) || {};
+  } catch (_) { return {}; }
+}
+export function currentRole() {
+  const role = jwtPayload().role;
+  return typeof role === 'string' ? role : '';
+}
+export function currentUserId() {
+  const p = jwtPayload();
+  const id = Number(p.user_id ?? p.sub ?? p.id);
+  return Number.isFinite(id) && id > 0 ? id : null;
+}
 export function setRefreshToken(val) { refreshToken = val; }
 export function setAllWO(val) { allWO = val; }
 export function setAllKlanten(val) { allKlanten = val; }

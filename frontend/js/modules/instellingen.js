@@ -6,7 +6,7 @@
  * @module modules/instellingen
  */
 
-import { API, token, DATA, getLaborRate, setLaborRate } from '../state.js';
+import { API, token, DATA, getLaborRate, setLaborRate, currentRole } from '../state.js';
 import { apiFetch, apiFetchMeta, apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
 import { esc, fmtDate, isValidEmailAddress } from '../utils.js';
 import { t } from '../i18n.js';
@@ -14,14 +14,52 @@ import { t } from '../i18n.js';
 let instInitialized = false;
 let _editGebId = null;
 
+// Instellingen-tabs per rol: integratie-instellingen, gebruikers,
+// backup, systeem en audit zijn admin-only (backend 403); 2FA is
+// voor iedereen (eigen account).
+const INST_TAB_ROLES = {
+  profiel: ['admin', 'receptie', 'boekhouding'],
+  gebruikers: ['admin'],
+  facturatie: ['admin', 'boekhouding'],
+  boeken: ['admin'],
+  email: ['admin', 'receptie'],
+  automatie: ['admin'],
+  integraties: ['admin'],
+  backup: ['admin'],
+  systeem: ['admin'],
+  audit: ['admin'],
+  beveiliging: ['admin', 'monteur', 'receptie', 'boekhouding'],
+};
+function canSeeInstTab(tab) {
+  const role = currentRole();
+  if (!['admin', 'monteur', 'receptie', 'boekhouding'].includes(role)) return true;
+  return (INST_TAB_ROLES[tab] || []).includes(role);
+}
+function applyInstTabRoles() {
+  document.querySelectorAll('#inst-tabs .nav-item').forEach(n => {
+    let tab = null;
+    try { tab = JSON.parse(n.dataset.argsClick || '[]')[0]; } catch (_) {}
+    if (tab) n.style.display = canSeeInstTab(tab) ? '' : 'none';
+  });
+}
+
 export function initInstellingen() {
+  applyInstTabRoles();
   if (!instInitialized) {
     instInitialized = true;
-    showInstTab('profiel', document.querySelector('#inst-tabs .nav-item'));
+    const first = canSeeInstTab('profiel') ? 'profiel' : 'beveiliging';
+    showInstTab(first, document.querySelector(
+      `#inst-tabs .nav-item[data-args-click*='"${first}"']`));
   }
 }
 
 export function showInstTab(tab, el) {
+  applyInstTabRoles();
+  if (!canSeeInstTab(tab)) {
+    const c = document.getElementById('inst-content');
+    if (c) c.innerHTML = `<div class="gp-warn" role="alert">${esc(t('common.forbidden'))}</div>`;
+    return;
+  }
   document.querySelectorAll('#inst-tabs .nav-item').forEach(n => {
     n.style.background = '';
     n.style.color = '';
@@ -464,6 +502,11 @@ export async function triggerAutomation(endpoint, ev) {
 
 // ──── Integraties ────
 async function renderInstIntegraties() {
+  if (!canSeeInstTab('integraties')) {
+    document.getElementById('inst-content').innerHTML =
+      `<div class="gp-warn" role="alert">${esc(t('common.forbidden'))}</div>`;
+    return;
+  }
   const [gR, eR, pR, cR, sR, dR, coR] = await Promise.all([
     apiFetchMeta('google/status'), apiFetchMeta('email/status'), apiFetchMeta('peppol/settings'),
     apiFetchMeta('carpass/settings'), apiFetchMeta('sepay/settings'), apiFetchMeta('div/settings'), apiFetchMeta('coda/settings'),

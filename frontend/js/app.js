@@ -8,12 +8,12 @@
 import {
   token, DATA, allWO, allKlanten, allFacturen, allLeveranciers, allBestellingen,
   setAllWO, setAllKlanten, setAllFacturen,
-  setAllLeveranciers, setAllBestellingen, setLaborRate, setDemoMode,
+  setAllLeveranciers, setAllBestellingen, setLaborRate, setDemoMode, currentRole,
 } from './state.js';
 import { apiFetchMeta, fetchAll, fetchAllVehicles } from './api.js';
 import './actions.js'; // data-action-* event delegation (CSP zonder unsafe-inline)
 import { checkAuth, doLogin } from './auth.js';
-import { show } from './ui.js';
+import { show, applyRoleNav } from './ui.js';
 import './utils.js'; // window-helpers (esc/fmtDate/…)
 
 // ── Domain modules ──
@@ -61,6 +61,7 @@ export async function initApp() {
     document.getElementById('user-name').textContent = 'Ingelogd';
   }
 
+  applyRoleNav();
   await refreshData(true);
   if (!window._gpRefreshTimer) {
     window._gpRefreshTimer = setInterval(() => refreshData(), 5 * 60 * 1000);
@@ -79,32 +80,60 @@ export async function refreshData(force = false) {
   if (_refreshing || (!force && Date.now() - _lastRefresh < 60 * 1000)) return;
   _refreshing = true;
   try {
+  // Alleen collecties laden waar de rol toegang toe heeft: lage
+  // rollen deden 16 requests waarvan de helft 403 gaf (ruis +
+  // toast + onnodige data in geheugen). Admin/onbekend: alles.
+  const role = currentRole();
+  const COLLECTION_ROLES = {
+    workorders: ['monteur', 'receptie'],
+    customers: ['monteur', 'receptie', 'boekhouding'],
+    invoices: ['receptie', 'boekhouding'],
+    cashbook: ['receptie', 'boekhouding'],
+    suppliers: ['monteur', 'receptie'],
+    orders: ['monteur', 'receptie'],
+    stock: ['monteur', 'receptie'],
+    'garage-register': ['receptie'],
+    employees: ['monteur', 'receptie', 'boekhouding'],
+    planning: ['monteur', 'receptie'],
+    'replacement-vehicles': ['monteur', 'receptie'],
+    contracts: ['receptie'],
+    fleet: ['receptie'],
+    'time-entries': ['monteur', 'receptie', 'boekhouding'],
+    'car-hotel': ['receptie'],
+    vehicles: ['monteur', 'receptie'],
+  };
+  const knownRole = ['monteur', 'receptie', 'boekhouding'].includes(role);
+  const mayLoad = ep => !knownRole || (COLLECTION_ROLES[ep] || []).includes(role);
+  const emptyResp = { data: { items: [], total: 0 } };
+  const load = ep => mayLoad(ep) ? fetchAll(ep) : Promise.resolve(emptyResp);
   const [
     woResp, klantResp, factResp, kasResp, levResp, bestResp,
     voorraadResp, grResp, persResp, planResp, vcResp,
     conResp, fleetResp, tijdResp, chResp, voertuigenResp,
   ] = await Promise.all([
-    fetchAll('workorders'),
-    fetchAll('customers'),
-    fetchAll('invoices'),
-    fetchAll('cashbook'),
-    fetchAll('suppliers'),
-    fetchAll('orders'),
-    fetchAll('stock'),
-    fetchAll('garage-register'),
-    fetchAll('employees'),
-    fetchAll('planning'),
-    fetchAll('replacement-vehicles'),
-    fetchAll('contracts'),
-    fetchAll('fleet'),
-    fetchAll('time-entries'),
-    fetchAll('car-hotel'),
-    fetchAllVehicles(),
+    load('workorders'),
+    load('customers'),
+    load('invoices'),
+    load('cashbook'),
+    load('suppliers'),
+    load('orders'),
+    load('stock'),
+    load('garage-register'),
+    load('employees'),
+    load('planning'),
+    load('replacement-vehicles'),
+    load('contracts'),
+    load('fleet'),
+    load('time-entries'),
+    load('car-hotel'),
+    mayLoad('vehicles') ? fetchAllVehicles() : Promise.resolve([]),
   ]);
   // Uurtarief uit de server-instellingen (niet alleen localStorage).
   try {
+    const maySettings = !knownRole || role === 'admin'
+      || ['receptie', 'boekhouding'].includes(role);
     const [s, ping] = await Promise.all([
-      apiFetchMeta('settings'),
+      maySettings ? apiFetchMeta('settings') : Promise.resolve({ data: {} }),
       apiFetchMeta('health/ping'),
     ]);
     if (s?.data?.labor_rate !== undefined) setLaborRate(s.data.labor_rate);
@@ -152,7 +181,10 @@ export async function refreshData(force = false) {
 
   // Render all modules
   renderDashboard();
-  loadReportingKPIs();
+  // Financiële rapporten: niet voor receptie/monteur (backend 403).
+  if (!knownRole || role === 'admin' || role === 'boekhouding') {
+    loadReportingKPIs();
+  }
 
   renderWerkorders();
   renderKlanten();

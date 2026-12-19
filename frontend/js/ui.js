@@ -5,15 +5,68 @@
  * @module ui
  */
 
-import { API } from './state.js';
+import { API, currentRole } from './state.js';
 import { esc, vinOf, vinHTML } from './utils.js';
 import { apiFetchRaw } from './api.js';
 import { t } from './i18n.js';
 import { isDemoMode } from './state.js';
 
+// Rol -> modules (spiegelt backend Permissions; server blijft
+// leidend, dit voorkomt alleen dode nav + 403-ruis). Admin en
+// onbekende rollen zien alles (backend beslist dan alsnog).
+export const MODULE_ROLES = {
+  dashboard: ['admin', 'monteur', 'receptie', 'boekhouding'],
+  klanten: ['admin', 'monteur', 'receptie', 'boekhouding'],
+  voertuigen: ['admin', 'monteur', 'receptie'],
+  werkorders: ['admin', 'monteur', 'receptie'],
+  planning: ['admin', 'monteur', 'receptie'],
+  tijdregistratie: ['admin', 'monteur', 'receptie', 'boekhouding'],
+  werkbrug: ['admin', 'monteur', 'receptie'],
+  facturatie: ['admin', 'receptie', 'boekhouding'],
+  kasboek: ['admin', 'receptie', 'boekhouding'],
+  statistieken: ['admin', 'boekhouding'],
+  garageregister: ['admin', 'receptie'],
+  voorraad: ['admin', 'monteur', 'receptie'],
+  leveranciers: ['admin', 'monteur', 'receptie'],
+  bestellingen: ['admin', 'monteur', 'receptie'],
+  personeel: ['admin', 'monteur', 'receptie', 'boekhouding'],
+  vervangwagens: ['admin', 'monteur', 'receptie'],
+  contracten: ['admin', 'receptie'],
+  carhotel: ['admin', 'receptie'],
+  vlootbeheer: ['admin', 'receptie'],
+  instellingen: ['admin', 'monteur', 'receptie', 'boekhouding'],
+};
+const KNOWN_ROLES = ['admin', 'monteur', 'receptie', 'boekhouding'];
+export function canSeeModule(mod) {
+  const role = currentRole();
+  if (!KNOWN_ROLES.includes(role) || role === 'admin') return true;
+  return (MODULE_ROLES[mod] || []).includes(role);
+}
+export function applyRoleNav() {
+  document.querySelectorAll('#nav .nav-item').forEach(n => {
+    let mod = null;
+    try { mod = JSON.parse(n.dataset.argsClick || '[]')[0]; } catch (_) {}
+    if (mod) n.style.display = canSeeModule(mod) ? '' : 'none';
+  });
+  // Register-export: niet voor boekhouding/monteur (backend 403).
+  const role = currentRole();
+  const canExportRegister = !KNOWN_ROLES.includes(role)
+    || role === 'admin' || role === 'receptie';
+  document.querySelectorAll(
+    '[data-action-click="exportRegisterServer"], [data-action-click="exportRegisterCSV"]'
+  ).forEach(el => { el.style.display = canExportRegister ? '' : 'none'; });
+}
+window.applyRoleNav = applyRoleNav;
+
 // ── Navigation ──
 
 export function show(mod, el) {
+  if (!canSeeModule(mod)) {
+    // Rol heeft geen toegang: netjes naar dashboard i.p.v. een
+    // scherm dat alleen 403's laadt.
+    if (mod !== 'dashboard') show('dashboard', null);
+    return;
+  }
   const target = document.getElementById(mod);
   if (!target || !target.classList.contains('module')) {
     console.error(`[ui] Onbekende module: ${mod}`);

@@ -29,8 +29,10 @@ class HardcoreFrontendBatch1Test extends TestCase
         );
         foreach ($it as $file) {
             $path = $file->getPathname();
-            if ($file->isFile() && str_ends_with($path, '.js')
-                && !str_contains($path, '/vendor/')) {
+            if (
+                $file->isFile() && str_ends_with($path, '.js')
+                && !str_contains($path, '/vendor/')
+            ) {
                 $files[] = $path;
             }
         }
@@ -48,11 +50,13 @@ class HardcoreFrontendBatch1Test extends TestCase
                     continue;
                 }
                 // Alleen het attribuut-deel bekijken, niet de rest van de regel.
-                if (preg_match_all(
-                    '/(?:data-args-\w+|value)\s*=\s*(\'[^\']*\'|"[^"]*")/',
-                    $line,
-                    $attrs
-                )) {
+                if (
+                    preg_match_all(
+                        '/(?:data-args-\w+|value)\s*=\s*(\'[^\']*\'|"[^"]*")/',
+                        $line,
+                        $attrs
+                    )
+                ) {
                     foreach ($attrs[1] as $attr) {
                         if (preg_match_all('/\$\{([^}]*)\}/', $attr, $exprs)) {
                             foreach ($exprs[1] as $expr) {
@@ -72,9 +76,12 @@ class HardcoreFrontendBatch1Test extends TestCase
                 }
             }
         }
-        self::assertSame([], $violations,
+        self::assertSame(
+            [],
+            $violations,
             'Rauwe interpolatie in data-args en value (gebruik Number(id)||0 '
-            . 'of esc(JSON.stringify(...))): ' . implode('; ', $violations));
+            . 'of esc(JSON.stringify(...))): ' . implode('; ', $violations)
+        );
     }
 
     public function testDestructiveActionsOnlyOnClickSubmitChange(): void
@@ -86,8 +93,10 @@ class HardcoreFrontendBatch1Test extends TestCase
             $actions
         );
         // Hover/focus/input-lijsten bevatten geen destructieve acties.
-        foreach (['doLogout', 'deletePlanItem', 'gdprAnonimiseerKlant',
-                  'revokePaymentLink', 'saveKlant'] as $name) {
+        foreach (
+            ['doLogout', 'deletePlanItem', 'gdprAnonimiseerKlant',
+                  'revokePaymentLink', 'saveKlant'] as $name
+        ) {
             $pos = strpos($actions, 'SAFE_ACTIONS_BY_EVENT');
             $end = strpos($actions, 'DESTRUCTIVE_EVENTS');
             self::assertStringNotContainsString(

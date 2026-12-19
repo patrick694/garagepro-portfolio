@@ -12,6 +12,9 @@ import { t } from '../i18n.js';
 
 let _omzetChart = null;
 let _chartPromise = null;
+window.addEventListener('gp:logout', () => {
+  if (_omzetChart) { _omzetChart.destroy(); _omzetChart = null; }
+});
 
 // Chart.js (205 KB) alleen laden als het dashboard de omzetgrafiek
 // echt rendert; het loginscherm en de eerste paint wachten er niet op.
@@ -41,7 +44,7 @@ export function renderDashboard() {
   document.getElementById('kpi-klanten').textContent = allKlanten.length;
 
   const openFact = allFacturen.filter(f => ['concept','open','verstuurd','vervallen','deels_betaald'].includes(f.payment_status));
-  const openTotal = openFact.reduce((s,f) => s + parseFloat(f.total_amount||f.total||0), 0);
+  const openTotal = openFact.reduce((s,f) => s + (parseFloat(f.total_amount||f.total) || 0), 0);
   document.getElementById('kpi-facturen').textContent = openFact.length;
   document.getElementById('kpi-facturen-sub').textContent = t('dash.openAmount', { amount: fmtEur(openTotal) });
 
@@ -91,7 +94,7 @@ export async function loadReportingKPIs() {
 
     // 1. Omzet bar chart (Chart.js)
     const MN = ['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec']; const labels = (d.omzet_6m || []).map(m => { const p = String(m.maand_label||'').split('-'); return p.length === 2 ? MN[parseInt(p[1],10)-1] + ' ' + p[0].slice(2) : m.maand_label; });
-    const vals   = (d.omzet_6m || []).map(m => parseFloat(m.omzet_incl_btw || 0));
+    const vals   = (d.omzet_6m || []).map(m => parseFloat(m.omzet_incl_btw) || 0);
     const ctx    = document.getElementById('dash-omzet-chart');
     if (ctx && await loadChartJs()) {
       if (_omzetChart) { _omzetChart.destroy(); _omzetChart = null; }

@@ -25,6 +25,10 @@ import { t } from '../i18n.js';
 
 let _setupSecret = null;      // alleen tijdens de setup-stap
 let _recoveryCodes = null;    // alleen tot de gebruiker bevestigt
+window.addEventListener('gp:logout', () => {
+  _setupSecret = null;
+  _recoveryCodes = null;
+});
 
 function unwrap(j) { return j?.data ?? j ?? {}; }
 
