@@ -3,6 +3,17 @@
 Wijzigingen die tijdens deze audit zijn doorgevoerd, nieuwste eerst.
 Reguliere releases staan in [../CHANGELOG.md](../CHANGELOG.md).
 
+## Vervolgprompt A (fase 2 + 3) — verdieping database en security
+
+- Alleen documentatie, geen code-fixes: fase 2 (database, GP-036…GP-052)
+  in DATABASE_AUDIT.md en fase 3 (security, GP-053…GP-065, hernummerd na
+  nummerbotsing) in SECURITY_AUDIT.md; tracker uitgebreid tot GP-065.
+- Geen nieuwe P0. Nieuwe P1: GP-036…GP-041 (database) en GP-053/GP-054
+  (security). Bestaand bevestigd: GP-001 (P0), GP-006, GP-013, GP-014,
+  GP-015, GP-016, GP-017, GP-018 (P1); BLOCKED GP-007/GP-008 ongewijzigd.
+- Bewijs: wegwerp-MariaDB-init + probes (database), 40 security-tests /
+  750 assertions read-only gedraaid; zie TEST_RESULTS.md.
+
 ## Eindfase (fase 7, 10, 11) — backup-restore + auditdocumentatie
 
 - `3528266` fix(backup): JSON-restore herstellen voor GENERATED-kolommen

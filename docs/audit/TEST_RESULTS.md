@@ -57,3 +57,27 @@ bestaande niet-lege productie-DB, en point-in-time recovery (bestaat niet).
 - Peppol/Car-Pass-productie en SMTP-mail zijn ongetest met echte
   accounts (GP-007, GP-008, GP-009).
 - Update/rollback van een draaiende installatie is niet geoefend (GP-013).
+
+## Fase 2 + 3 verdieping (vervolgprompt A, 2026-12-19) — alleen docs
+
+Database (wegwerp-MariaDB 10.11, alleen `docker_init`, daarna verwijderd;
+werkboom schoon, head `353793e` bij aanvang):
+
+- Verse init: 67 tabellen, 6 views, 53 FK's, 19 CHECK's, 28 unique
+  indexen, 42 migraties applied, 4 triggers (`information_schema`).
+- Migraties v35…v47 herhaald op init: 13/13 idempotent; migratieketen op
+  lege DB faalt bij v4 (GP-050).
+- Probes bevestigden GP-037 (NULL-status dubbele factuur), GP-042
+  (mismatch), GP-043 (dangling 999999), GP-045 (kenteken 1062).
+- Greps: `payment_status`, kasboek-inserts (GP-040), `catch (PDOException)`
+  (GP-036), `archive_hash` (GP-049).
+- Niet gedaan: live race-tests tegen app-stack (bewust), oude klant-dump
+  upgrade (GP-013), Peppol/Car-Pass productie (GP-007/GP-008 BLOCKED).
+
+Security (read-only gedraaid in gp-php-test): HardcoreRbac 5/86,
+HardcoreAuth 5/43, HardcoreDemoMode 5/377, RefreshToken 7/22,
+SecurityHardening 6/29, ProductionAuthGuard 5/52, P2Security 7/141 —
+totaal 40 tests, 750 assertions, alles OK. Snippets voor
+Permissions/BootGuard/DemoMode/SMP bevestigden GP-054 en GP-061.
+Kanttekening GP-026 blijft: string-asserties zijn een blinde vlek
+(search-RBAC GP-055 zat niet in de dekking).

@@ -42,11 +42,45 @@ themadocument; VERIFIED = aangetoond met test of live bewijs.
 | GP-034 | 2026-12-19 | JSON-backup sluit users uit; mysqldump = volledige DR | BackupController | P1 | VERIFIED | Restore-test fase B/C; admin via seed |
 | GP-035 | 2026-12-19 | Uploads alleen als manifest in JSON-backup | uploads, backup | P2 | OPEN | Uploads-volume in operator-backup |
 
+| GP-036 | 2026-12-19 | DatabaseException slikt SQLSTATE in, retry-paden dood | `src/Core/Database.php`, controllers/services | P1 | OPEN | SQLSTATE/previous doorgeven; duplicate = retry/422, nooit 500 |
+| GP-037 | 2026-12-19 | NULL type/payment_status omzeilt v44-trigger + credit-cap | `invoices`, v44-trigger | P1 | OPEN | NOT NULL+defaults, COALESCE, CHECKs (probe bewezen) |
+| GP-038 | 2026-12-19 | Offerte met workorder_id zet WO op INVOICED | factuurmodule | P1 | OPEN | Alleen type=factuur markeert; destroy FOR UPDATE |
+| GP-039 | 2026-12-19 | Uitgifte via mail/CODA omzeilt issued_at/hash/referentie | mail, CodaService, factuur | P1 | OPEN | Eén issueInvoice()-service voor alle paden |
+| GP-040 | 2026-12-19 | Betaalpaden kasboek inconsistent (Sepay/handmatig/delete) | Sepay, kasboek, CODA | P1 | OPEN | Eén boekingsservice, atomair + idempotent |
+| GP-041 | 2026-12-19 | Inkoop uit WO: dubbele orders mogelijk | inkoop, `order_items` | P1 | OPEN | Atomair claimen in transactie |
+| GP-042 | 2026-12-19 | Geen composite FK klant↔voertuig↔WO↔factuur | schema kern | P2 | OPEN | Composite FK / klant verplicht op voertuig |
+| GP-043 | 2026-12-19 | Ontbrekende FK's (o.a. order_id, correction_of_id) | schema | P2 | OPEN | FK's toevoegen, types gelijktrekken (probe 999999) |
+| GP-044 | 2026-12-19 | Voorraad dubbele kolommen, update zonder movements | voorraad/parts | P2 | OPEN | Eén bron van waarheid, mutaties via movements |
+| GP-045 | 2026-12-19 | Kenteken globaal uniek ook inactief, niet genormaliseerd | `vehicles` | P2 | OPEN | plate_active-patroon + normalisatie |
+| GP-046 | 2026-12-19 | Order/WO-header-mutaties niet atomair, geen terminal-guard | orders, werkorders | P2 | OPEN | Patroon van receiveItems overal |
+| GP-047 | 2026-12-19 | Generieke update/destroy lost-update, klant-guard onvolledig | generieke CRUD | P2 | OPEN | Optimistic lock, guards in transactie |
+| GP-048 | 2026-12-19 | Factuurnummering gedeelde id-reeks, nummer bij concept ⚖ | factuurmodule | P2 | OPEN | Sequentie per type/jaar bij uitgifte, boekhouder (GP-006) |
+| GP-049 | 2026-12-19 | Archief geen snapshot klant/bedrijf, hash onvolledig | factuur-PDF/UBL, GDPR | P2 | OPEN | Snapshot bij uitgifte, hash + verificatie |
+| GP-050 | 2026-12-19 | Migraties lege DB onmogelijk, runner zonder lock/checksum | migraties, MigrationRunner | P2 | OPEN | Seed-vrij init (GP-001), advisory lock, checksums |
+| GP-051 | 2026-12-19 | Collatie-mix 44/23, redundante indexen, signed/unsigned | schema | P3 | OPEN | Collatie standaardiseren, indexen opschonen |
+| GP-052 | 2026-12-19 | Immutabiliteit register/facturen alleen app-niveau | register, facturen | P2 | OPEN | Triggers/FK's zoals kasboek |
+| GP-053 | 2026-12-19 | requireAuth-fallback mist token_version/must-change-check | `src/Core/Controller.php`, Router | P1 | OPEN | Gedeelde auth-service; oude tv 401, must-change 403 |
+| GP-054 | 2026-12-19 | APP_ENV fail-open (alleen exact production = productie) | BootGuard, auth | P1 | OPEN | Whitelist fail-closed |
+| GP-055 | 2026-12-19 | SearchController lekt klant-PII aan monteur | search, RBAC | P2 | OPEN | Veld-filters in search + test (GP-014) |
+| GP-056 | 2026-12-19 | Demo settings-PUT lekt volledige IBAN/BIC | settings, DemoMode | P2 | OPEN | Maskeren in elke response |
+| GP-057 | 2026-12-19 | Geen body-/beeldplafond (DoS, 105M ongeauth) | Request, uploads/GD | P2 | OPEN | Limieten per endpoint-klasse, dimensiecap |
+| GP-058 | 2026-12-19 | Security-auditlog alleen 2FA-events | auditlog | P2 | OPEN | User/rol/credential/settings/backup loggen |
+| GP-059 | 2026-12-19 | E-mails plaintext in logs + rate-limit-keys | Logger, rate-limit | P3 | OPEN | Hashen/maskeren |
+| GP-060 | 2026-12-19 | 2FA niet afdwingbaar admin/boekhouding, zwak wachtwoordbeleid | auth, portaal | P2 | OPEN | 2FA per rol verplicht, max-lengte/pre-hash |
+| GP-061 | 2026-12-19 | SMP-SSRF: integer/hex-IP + poort 8443 geaccepteerd | Peppol SMP | P3 | OPEN | IP normaliseren, poort-whitelist |
+| GP-062 | 2026-12-19 | ENCRYPTION_KEY optioneel, fallback JWT-secret | credentials | P3 | OPEN | Sleutel verplicht in prod, legacy migreren |
+| GP-063 | 2026-12-19 | Tenant-isolatie alleen deployment, gedeeld secret = tokens uitwisselbaar | deployment, JWT | P2 | OPEN | Checklist/runbook, parametriseren (GP-027), aud-suffix |
+| GP-064 | 2026-12-19 | Register geeft access-token nieuwe user aan admin | auth | P3 | OPEN | Geen token in response, dode code weg, expiratie-cap |
+| GP-065 | 2026-12-19 | Login IP-teller reset na succes (spraying), lockout-DoS | login rate-limit | P3 | OPEN | Teller niet volledig resetten, vertraging i.p.v. blokkade |
+
 ## Telling
 
 - VERIFIED: 12 (GP-002…GP-005, GP-019…GP-024, GP-034)
 - BLOCKED: 2 (GP-007, GP-008 — externe accounts)
-- OPEN P0/P1: GP-001, GP-006, GP-009…GP-013, GP-018
-- OPEN P2/P3: de rest
+- OPEN P0: GP-001 (bevestigd in fase 2 én 3)
+- OPEN P1: GP-006, GP-009…GP-013, GP-018 (bevestigd fase 3),
+  GP-036…GP-041 (database fase 2), GP-053, GP-054 (security fase 3)
+- OPEN P2/P3: de rest, incl. GP-042…GP-052 en GP-055…GP-065;
+  GP-014/GP-015 (fase 3), GP-016/GP-017 (fase 2) bevestigd OPEN
 
 Eindoordeel en pilot-voorwaarden: [COMMERCIAL_READINESS.md](COMMERCIAL_READINESS.md).

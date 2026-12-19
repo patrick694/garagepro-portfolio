@@ -89,3 +89,202 @@ eigen volumes; raakt dev/demo niet aan; ruimt alles op).
   moest container-namen en poorten overriden.
 - Oplossing: container-namen verwijderen (compose-project volstaat) en
   poorten volledig via env sturen.
+
+## Fase 2 — verdieping database (2026-12-19)
+
+Twee experts analyseerden parallel; nummering: database GP-036…GP-052,
+security GP-053…GP-065 (zie SECURITY_AUDIT.md). Geen nieuwe P0; nieuwe
+P1's zijn GP-036…GP-041 hieronder en GP-053/GP-054 (security). Bestaand
+bevestigd in deze fase: GP-001 (P0), GP-006, GP-013, GP-016, GP-017
+(o.a. `peppol_id` wordt bij GDPR-erase niet gewist). BLOCKED blijft
+GP-007/GP-008 (externe accounts).
+
+### GP-036 — DatabaseException slikt SQLSTATE in: alle retry-paden dood (P1, OPEN)
+- Datum: 2026-12-19. Module/bestanden: `src/Core/Database.php` (`execute`),
+  `Exceptions/DatabaseException` (leeg).
+- Bevinding: `execute()` vangt `PDOException` en gooit een kale
+  `DatabaseException` zonder SQLSTATE/`previous`. Alle `catch (PDOException)`
+  retries zijn daardoor dood: klantnummer (`CustomerController:92`),
+  werkordernummer (`WorkorderService:65`), factuur-422
+  (`InvoiceController:412`), leverancier (`SupplierService:100`).
+- Risico: nummer-race of trigger-weigering wordt een 500 in plaats van
+  retry/422.
+- Oplossing: SQLSTATE en `previous` doorgeven in `DatabaseException`.
+- Acceptatie: duplicate geeft retry/422, nooit 500; regressietest.
+
+### GP-037 — NULL type/payment_status omzeilt één-factuur-trigger en credit-cap (P1, OPEN)
+- Datum: 2026-12-19. Module/bestanden: `invoices` (nullable enums),
+  v44-trigger.
+- Bevinding: `status <> 'geannuleerd'` is NULL bij NULL-status, dus de
+  trigger vuurt niet. Wegwerp-DB-probe: twee facturen met NULL-status op
+  dezelfde werkorder geaccepteerd; ook NULL-totalen, `due < issue`,
+  werkorder-status NULL, `km_out < km_in` en uren −5 geaccepteerd.
+- Risico: dubbele facturatie en onzinnige bedragen/datums in de DB.
+- Oplossing: NOT NULL + defaults, `COALESCE` in trigger, CHECK-constraints
+  op totalen/datums/km/uren.
+
+### GP-038 — Offerte met workorder_id zet werkorder op INVOICED (P1, OPEN)
+- Datum: 2026-12-19. Module/bestanden: factuurmodule
+  (`markWorkorderInvoiced`).
+- Bevinding: markering gebeurt ongeacht type, dus een offerte blokkeert de
+  echte factuur. Verder: type-wissel factuur↔offerte zonder release,
+  `customer_id`-wissel geeft mismatch, release telt alle types én
+  soft-deleted, en destroy zonder lock kan in een race een betaalde
+  factuur hard deleten.
+- Oplossing: alleen `type=factuur` markeert; type/klant vast zodra er een
+  werkorder aan hangt; release telt alleen actieve facturen; destroy met
+  `FOR UPDATE`.
+
+### GP-039 — Uitgifte via mail/CODA omzeilt issued_at/archive_hash/referentie (P1, OPEN)
+- Datum: 2026-12-19. Module/bestanden: `sendEmail`/`markAsSent`,
+  `CodaService::recalculateInvoicePaymentStatus`,
+  `createFromWorkOrder`/contractpad.
+- Bevinding: deze paden zetten geen `issued_at`, `archive_hash`,
+  `structured_reference` en controleren de credit-cap niet;
+  `createFromWorkOrder` en het contractpad zetten geen
+  `structured_reference`.
+- Risico: "uitgegeven" facturen zonder archiefhash/OGM-referentie.
+- Oplossing: één `issueInvoice()`-service waar alle paden doorheen gaan.
+
+### GP-040 — Betaalpaden kasboek inconsistent (P1, OPEN)
+- Datum: 2026-12-19. Module/bestanden: Sepay `autoMarkPaid`, kasboek,
+  `InvoiceController`, `CodaService`.
+- Bevinding: Sepay markeert betaald zonder kasboekregel; een handmatige
+  kasboekregel `factuur_betaling` triggert geen statusupdate; soft-delete
+  herberekent de status niet. Grep op `INSERT cashbook`: alleen
+  `InvoiceController` en `CodaService`.
+- Risico: factuurstatus en kasboek lopen uiteen.
+- Oplossing: één boekingsservice, atomair en idempotent, voor alle
+  betaalpaden.
+
+### GP-041 — Inkoop vanuit werkorder: dubbele orders mogelijk (P1, OPEN)
+- Datum: 2026-12-19. Module/bestanden: inkoopmodule, `order_items`.
+- Bevinding: `is_ordered=0` wordt gelezen zonder lock/claim, order+items
+  zijn niet atomair, `is_ordered=1` volgt pas daarna;
+  `order_items.workorder_line_id` heeft geen unique index.
+- Risico: twee gelijktijdige acties bestellen dezelfde lijnen dubbel.
+- Oplossing: atomair claimen binnen één transactie (+ unique waar passend).
+
+### GP-042 — Geen composite FK klant↔voertuig↔werkorder↔factuur (P2, OPEN)
+- Datum: 2026-12-19. Module/bestanden: schema `customers`/`vehicles`/
+  `workorders`/`invoices`.
+- Bevinding: probe met mismatch (factuurklant ≠ voertuigklant) werd
+  geaccepteerd; `vehicles.customer_id` NULL omzeilt bovendien de
+  app-check.
+- Oplossing: composite FK's of verplichte klant op voertuig + consistentie-
+  checks in transactie.
+
+### GP-043 — Ontbrekende FK's (dangling verwijzingen geaccepteerd) (P2, OPEN)
+- Datum: 2026-12-19. Module/bestanden: schema.
+- Bevinding: geen FK op `invoices.order_id`, `invoices.original_invoice_id`,
+  `garage_register.correction_of_id`, `garage_register_audit.register_id`,
+  `stock_movements.reference_id`/`supplier_order_id`,
+  `workorders.current_revision_id`,
+  `workorder_revisions.approved_by_customer_id`,
+  `coda_transactions.cashbook_entry_id` (unsigned vs signed),
+  `customers.gdpr_erased_by`. Probes met dangling id 999999 geaccepteerd.
+- Oplossing: FK's toevoegen (types eerst gelijktrekken) via migratie.
+
+### GP-044 — Voorraad: dubbele kolommen, generieke update zonder movements (P2, OPEN)
+- Datum: 2026-12-19. Module/bestanden: `parts`/voorraad.
+- Bevinding: `quantity`/`quantity_in_stock`,
+  `minimum_quantity`/`minimum_stock` en `unit_cost`/`purchase_price`
+  bestaan naast elkaar; generieke update wijzigt ze onafhankelijk zonder
+  `stock_movements`-regel; lijn-decimal vs voorraad-int geeft afronding;
+  NULL `quantity_in_stock` is een no-op. Seed is consistent (0 divergentie
+  gemeten).
+- Oplossing: één bron van waarheid per begrip, mutaties alleen via
+  movements-service.
+
+### GP-045 — Kenteken globaal uniek (ook inactief) en niet genormaliseerd (P2, OPEN)
+- Datum: 2026-12-19. Module/bestanden: `vehicles.uk_license_plate`.
+- Bevinding: probe gaf 1062 op een inactief kenteken; normalisatie
+  (spaties/streepjes/case) ontbreekt. VIN heeft sinds v42 wél het
+  `vin_active`-patroon.
+- Oplossing: `plate_active`-patroon zoals VIN + normalisatie bij invoer.
+
+### GP-046 — Order- en werkorderheader-mutaties niet atomair / geen terminal-guard (P2, OPEN)
+- Datum: 2026-12-19. Module/bestanden: orders, werkorder-header.
+- Bevinding: order create/status/delete en werkorder-header-mutaties zijn
+  niet atomair en missen een terminal-status-guard. `receiveItems` doet
+  het wél goed (transactie + locks) en is het tegenbewijs/voorbeeld.
+- Oplossing: zelfde patroon als `receiveItems` overal toepassen.
+
+### GP-047 — Generieke update/destroy: lost-update, geen optimistic lock (P2, OPEN)
+- Datum: 2026-12-19. Module/bestanden: generieke CRUD, klant-delete.
+- Bevinding: geen optimistic locking op generieke update/destroy;
+  `beforeDestroy` count-then-delete heeft een race; klant-delete-guard mist
+  voertuigen/portaal/contracten.
+- Oplossing: version-kolom/optimistic lock, guards in transactie met locks,
+  klant-guard uitbreiden.
+
+### GP-048 — Factuurnummering: gedeelde id-reeks over types, nummer bij concept ⚖ (P2, OPEN)
+- Datum: 2026-12-19. Module/bestanden: `CompanySettings` (prefix+jaar+
+  `invoices.id`).
+- Bevinding: factuur/offerte/creditnota/contract delen één id-reeks; de
+  gaten zijn breder dan GP-006 en het nummer wordt bij concept toegekend,
+  niet bij uitgifte.
+- Oplossing: sequentie per type/jaar, toegekend bij uitgifte; eerst met
+  boekhouder bevestigen ⚖ (samen met GP-006).
+
+### GP-049 — Archief niet zelfstandig: geen snapshot klant/bedrijf (P2, OPEN)
+- Datum: 2026-12-19. Module/bestanden: factuur-PDF/legal/UBL,
+  `archive_hash`, GDPR-erase.
+- Bevinding: PDF/legal/UBL renderen live data; GDPR-erase wijzigt dus de
+  weergave van een gearchiveerde factuur. `archive_hash` dekt geen
+  `due_date`/klantidentiteit en wordt nooit geverifieerd.
+- Oplossing: snapshot van klant/bedrijfsgegevens bij uitgifte, hash over
+  alle wettelijke velden + verificatiepad.
+
+### GP-050 — Migraties op lege DB onmogelijk; runner zonder lock/checksum (P2, OPEN)
+- Datum: 2026-12-19. Module/bestanden: migraties, `MigrationRunner`,
+  `database/docker_init.sql`.
+- Bevinding: migratieketen op lege DB faalt bij v4 (FK naar `users`); de
+  enige verse route is `docker_init` (seedt demo, GP-001). v35…v47
+  herhaald op init: 13/13 idempotent OK, oudere migraties niet.
+  `MigrationRunner` heeft geen advisory lock, verifieert checksums nooit
+  en gebruikt één bootstrap-markerfeit per migratie.
+- Oplossing: seed-vrij init-pad (GP-001) als basis, advisory lock,
+  checksum-verificatie, idempotentie-eis voor nieuwe migraties.
+
+### GP-051 — Nullability/CHECK/collatie-mix, redundante indexen (P3, OPEN)
+- Datum: 2026-12-19. Module/bestanden: schema breed.
+- Bevinding: 44 tabellen `unicode_ci` vs 23 `general_ci` (incidenten in
+  v38/v43), redundante indexen, signed/unsigned-mix (zie ook GP-043).
+- Oplossing: collatie standaardiseren in een migratie, indexen opschonen.
+
+### GP-052 — Immutabiliteit register/facturen alleen op app-niveau (P2, OPEN)
+- Datum: 2026-12-19. Module/bestanden: `garage_register`, facturen,
+  kasboek (heeft wél triggers).
+- Bevinding: register/factuur-immutabiliteit is alleen applicatielogica;
+  `garage_register` heeft geen FK naar voertuig/factuur; audit-`old_values`
+  worden vóór de lock gelezen.
+- Oplossing: triggers/FK's zoals kasboek, audit-read binnen de lock.
+
+### VERIFIED in fase 2 (bewijs)
+- Verse init op wegwerp-MariaDB 10.11 via `docker_init`: 67 tabellen,
+  6 views, 53 FK's, 19 CHECK's, 28 unique indexen, 42 migraties applied,
+  4 triggers.
+- Migraties v35…v47 herhaald op init: 13/13 idempotent.
+- FK-keten van de kern (klant/voertuig/werkorder/factuur) correct; geld
+  overal `decimal`, 0 float-kolommen; generated lijn-totalen en
+  `vin_active` werken.
+- Race-bescherming correct bevonden: factuur-uit-werkorder (transactie +
+  `FOR UPDATE` + v44-trigger), lijnen lock+cap in transactie, creditnota
+  lock+cap, voorraad atomair guard, order-ontvangst transactie+locks,
+  register advisory lock+unique, werkorder-status optimistic lock +
+  historie in transactie, contract-claim, GDPR-erase in transactie.
+
+### Tests fase 2 (echt gedraaid)
+- `git status` schoon, head `353793e` bij aanvang.
+- Wegwerp-container met alleen `docker_init`; tellingen via
+  `information_schema` (zie VERIFIED hierboven).
+- Probes: NULL-status/type/totalen, mismatch klant/voertuig, dangling
+  id 999999, kenteken-duplicaat (1062), `km_out < km_in`, uren −5.
+- Migraties op lege DB: faalt v4; v35…v47 herhaald: 13/13 idempotent.
+- Greps: `payment_status`, kasboek-inserts, `catch (PDOException)`,
+  `archive_hash`.
+- Container verwijderd, werkboom daarna schoon. Geen code gewijzigd.
+- Bewust niet gedaan (BLOCKED/eerlijk): live race-tests tegen de
+  app-stack; upgrade met oude klant-dump (GP-013); Peppol/Car-Pass
+  productie (GP-007/GP-008, externe accounts).
