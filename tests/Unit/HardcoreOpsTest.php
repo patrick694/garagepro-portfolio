@@ -131,4 +131,31 @@ final class HardcoreOpsTest extends TestCase
             $this->source('public/index.php')
         );
     }
+
+    public function testSupplyChainGates(): void
+    {
+        $ci = $this->source('.github/workflows/ci.yml');
+        self::assertStringContainsString('npm audit --audit-level=high', $ci);
+        self::assertStringContainsString('aquasec/trivy:0.77.0@sha256:', $ci);
+        self::assertStringContainsString('--ignore-unfixed --exit-code 1', $ci);
+        self::assertStringContainsString('--format cyclonedx', $ci);
+        self::assertStringContainsString('composer audit', $ci);
+
+        $dependabot = $this->source('.github/dependabot.yml');
+        foreach (['github-actions', 'composer', 'npm', 'docker'] as $eco) {
+            self::assertStringContainsString(
+                "package-ecosystem: {$eco}",
+                $dependabot,
+                $eco
+            );
+        }
+
+        // Playwright >= 1.55.1 (GHSA-7mvr-c777-76hp fix).
+        $pkg = json_decode($this->source('e2e/package.json'), true);
+        $version = $pkg['devDependencies']['@playwright/test'] ?? '0';
+        self::assertTrue(
+            version_compare((string) $version, '1.55.1', '>='),
+            "Playwright {$version} is kwetsbaar"
+        );
+    }
 }

@@ -2,8 +2,11 @@
 # een bewegende tag mag de productie-image niet stil wijzigen.
 FROM php:8.4-apache@sha256:db8dc42d99cf6e968d1c0279d5d06f3aa505841e0b20eca41ef91965d90dc60c
 
-# Install extensions
-RUN apt-get update && apt-get install -y --no-install-recommends libzip-dev unzip default-mysql-client curl cron poppler-utils \
+# Install extensions. apt-get upgrade: Debian-securityfixes die
+# nog niet in de gepinde base-digest zitten (Trivy-gate in CI
+# faalt op fixable HIGH/CRITICAL); Dependabot bumpt de digest.
+RUN apt-get update && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends libzip-dev unzip default-mysql-client curl cron poppler-utils \
     && docker-php-ext-install pdo pdo_mysql zip \
     && a2enmod rewrite headers \
     && rm -rf /var/lib/apt/lists/*
@@ -26,7 +29,7 @@ RUN mkdir -p /var/www/html/logs /var/www/html/backups \
     && chmod 750 /var/www/html/backups
 
 # Composer dependencies
-COPY --from=composer:2@sha256:513292111b748cce9a7a781a50a2a8d8cdffbb7d846d8c9434fa6ef43068e818 /usr/bin/composer /usr/bin/composer
+COPY --from=composer:2@sha256:d301f89c4b4af25be5c735b80cac42e3caaa06c638006b10fa81ab39c4d92646 /usr/bin/composer /usr/bin/composer
 RUN composer install --no-dev --no-interaction --prefer-dist --no-progress --optimize-autoloader \
     && rm -f /usr/bin/composer \
     # google/apiclient-services bevat alle Google API's (~210MB); alleen

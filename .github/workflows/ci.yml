@@ -191,6 +191,13 @@ jobs:
           npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
 
+      # Supply-chain gate: bekende high/critical kwetsbaarheden
+      # in de e2e-dependencies laten CI falen (Playwright 1.49
+      # had er twee; daarom 1.66+).
+      - name: npm audit
+        working-directory: e2e
+        run: npm audit --audit-level=high
+
       - name: UI-tests draaien
         working-directory: e2e
         run: npx playwright test
@@ -212,6 +219,55 @@ jobs:
       - name: Opruimen
         if: always()
         run: docker compose down -v
+
+  image-scan:
+    name: Image-scan + SBOM (Trivy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Image bouwen
+        run: docker build -t garagepro:ci .
+
+      - name: Trivy-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/trivy
+          key: trivy-db-${{ github.run_id }}
+          restore-keys: trivy-db-
+
+      # SBOM (CycloneDX) als artifact: wat er precies in de
+      # image zit, ook als de scan hieronder faalt.
+      - name: SBOM genereren
+        run: |
+          mkdir -p sbom-out
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$HOME/.cache/trivy:/root/.cache/trivy" \
+            -v "$PWD/sbom-out:/out" \
+            aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+            image --format cyclonedx --output /out/sbom.cdx.json garagepro:ci
+
+      - name: SBOM uploaden
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: sbom-cyclonedx
+          path: sbom-out/sbom.cdx.json
+          retention-days: 30
+
+      # Gate: alleen fixable HIGH/CRITICAL telt; unfixable
+      # base-image-CVEs mogen CI niet permanent rood maken,
+      # maar zodra Debian/PHP een fix publiceert moet de
+      # build hem meenemen (apt-get upgrade / digest-bump).
+      - name: Trivy scan (fixable HIGH/CRITICAL)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$HOME/.cache/trivy:/root/.cache/trivy" \
+            aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+            image --scanners vuln --severity CRITICAL,HIGH \
+            --ignore-unfixed --exit-code 1 --no-progress garagepro:ci
 
   commit-messages:
     name: Commit-conventie
