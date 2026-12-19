@@ -99,7 +99,7 @@ bevestigd in deze fase: GP-001 (P0), GP-006, GP-013, GP-016, GP-017
 (o.a. `peppol_id` wordt bij GDPR-erase niet gewist). BLOCKED blijft
 GP-007/GP-008 (externe accounts).
 
-### GP-036 — DatabaseException slikt SQLSTATE in: alle retry-paden dood (P1, OPEN)
+### GP-036 — DatabaseException slikt SQLSTATE in: alle retry-paden dood (P1, VERIFIED)
 - Datum: 2026-12-19. Module/bestanden: `src/Core/Database.php` (`execute`),
   `Exceptions/DatabaseException` (leeg).
 - Bevinding: `execute()` vangt `PDOException` en gooit een kale
@@ -111,6 +111,13 @@ GP-007/GP-008 (externe accounts).
   retry/422.
 - Oplossing: SQLSTATE en `previous` doorgeven in `DatabaseException`.
 - Acceptatie: duplicate geeft retry/422, nooit 500; regressietest.
+- Fix 2026-12-19 (`fa58682`): `DatabaseException` draagt SQLSTATE,
+  driver-code en `previous` (`fromPdoException`, `isDuplicateEntry`
+  alleen bij MySQL 1062); alle catch-paden (klant/werkorder/
+  leverancier-retry, factuur-422, portaal-409, InvoiceService) vangen
+  nu `DatabaseException`. Bewijs: `Gp036053054Test` (duplicate-retry,
+  niet-duplicate geen retry, SQLSTATE/previous), 488 PHPUnit groen,
+  live dev supplier-create 201 + delete 200.
 
 ### GP-037 — NULL type/payment_status omzeilt één-factuur-trigger en credit-cap (P1, OPEN)
 - Datum: 2026-12-19. Module/bestanden: `invoices` (nullable enums),

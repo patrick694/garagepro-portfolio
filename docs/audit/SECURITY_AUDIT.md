@@ -90,7 +90,7 @@ P1's zijn GP-053 en GP-054 hieronder (plus GP-036…GP-041 database).
 Bestaand bevestigd in deze fase: GP-001 (P0), GP-014 (P2), GP-015 (P2),
 GP-018 (P1); BLOCKED blijft GP-007/GP-008.
 
-### GP-053 — requireAuth-fallback controleert geen token_version/must-change (P1, OPEN)
+### GP-053 — requireAuth-fallback controleert geen token_version/must-change (P1, VERIFIED)
 - Datum: 2026-12-19. Module/bestanden: `src/Core/Controller.php`
   (`requireAuth`, `verifyCronOrAdmin`), Router publieke prefixen
   `automation`/`jobs`/`notifications`; `AuthMiddleware` doet het wél.
@@ -103,8 +103,15 @@ GP-018 (P1); BLOCKED blijft GP-007/GP-008.
 - Oplossing: één gedeelde auth-service voor middleware én fallback.
 - Acceptatie: oude `token_version` geeft 401, must-change geeft 403 op
   `POST /automation/run` en `DELETE /jobs/purge`.
+- Fix 2026-12-19 (`fa58682`): gedeelde `StaffAuthenticator` voor
+  AuthMiddleware én Controller-fallback; `verifyCronOrAdmin` laat
+  401/403 propageren (foute cron-key houdt bestaand contract).
+  Bewijs: `Gp036053054Test` via Router-dispatch (oude tv 401,
+  must-change 403 `PASSWORD_CHANGE_REQUIRED`, geldig/dev blijft
+  werken), live dev automation/jobs zonder auth 401, demo 403
+  (DemoMode-guard).
 
-### GP-054 — APP_ENV fail-open: alleen exact "production" is productie (P1, OPEN)
+### GP-054 — APP_ENV fail-open: alleen exact "production" is productie (P1, VERIFIED)
 - Datum: 2026-12-19. Module/bestanden: BootGuard, demo-login-blok,
   must-change.
 - Bevinding: `isRealProduction` eist exact `production`; `prod`,
@@ -113,6 +120,14 @@ GP-018 (P1); BLOCKED blijft GP-007/GP-008.
   `docker-compose.prod.yml` zet de waarde wél correct.
 - Risico: één typfout in de env zet alle productie-guards uit.
 - Oplossing: whitelist en fail-closed (onbekende env = productie-gedrag).
+- Fix 2026-12-19 (`fa58682`): whitelist `development`/`testing`
+  (genormaliseerd) in BootGuard; onbekend/leeg/ontbrekend =
+  productie voor BootGuard, demo-login-blok, must-change,
+  `Config::isProduction` en `display_errors`. Dev-compose zet
+  `APP_ENV: development` vast (lokale `.env` had `APP_ENV=demo`,
+  wat fail-closed terecht weigerde te booten). Bewijs:
+  `Gp036053054Test` env-matrix + BootGuard-typefout, live login
+  dev/demo/publiek 200 met seed intact.
 
 ### GP-055 — SearchController lekt klant-PII aan monteur (P2, OPEN)
 - Datum: 2026-12-19. Module/bestanden: `SearchController`;

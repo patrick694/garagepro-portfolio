@@ -42,7 +42,7 @@ themadocument; VERIFIED = aangetoond met test of live bewijs.
 | GP-034 | 2026-12-19 | JSON-backup sluit users uit; mysqldump = volledige DR | BackupController | P1 | VERIFIED | Restore-test fase B/C; admin via seed |
 | GP-035 | 2026-12-19 | Uploads alleen als manifest in JSON-backup | uploads, backup | P2 | OPEN | Uploads-volume in operator-backup |
 
-| GP-036 | 2026-12-19 | DatabaseException slikt SQLSTATE in, retry-paden dood | `src/Core/Database.php`, controllers/services | P1 | OPEN | SQLSTATE/previous doorgeven; duplicate = retry/422, nooit 500 |
+| GP-036 | 2026-12-19 | DatabaseException slikt SQLSTATE in, retry-paden dood | `src/Core/Database.php`, controllers/services | P1 | VERIFIED | `fa58682`, SQLSTATE/driver-code/previous + catch-paden; Gp036053054Test, 488 PHPUnit |
 | GP-037 | 2026-12-19 | NULL type/payment_status omzeilt v44-trigger + credit-cap | `invoices`, v44-trigger | P1 | OPEN | NOT NULL+defaults, COALESCE, CHECKs (probe bewezen) |
 | GP-038 | 2026-12-19 | Offerte met workorder_id zet WO op INVOICED | factuurmodule | P1 | OPEN | Alleen type=factuur markeert; destroy FOR UPDATE |
 | GP-039 | 2026-12-19 | Uitgifte via mail/CODA omzeilt issued_at/hash/referentie | mail, CodaService, factuur | P1 | OPEN | Eén issueInvoice()-service voor alle paden |
@@ -59,8 +59,8 @@ themadocument; VERIFIED = aangetoond met test of live bewijs.
 | GP-050 | 2026-12-19 | Migraties lege DB onmogelijk, runner zonder lock/checksum | migraties, MigrationRunner | P2 | OPEN | Seed-vrij init (GP-001), advisory lock, checksums |
 | GP-051 | 2026-12-19 | Collatie-mix 44/23, redundante indexen, signed/unsigned | schema | P3 | OPEN | Collatie standaardiseren, indexen opschonen |
 | GP-052 | 2026-12-19 | Immutabiliteit register/facturen alleen app-niveau | register, facturen | P2 | OPEN | Triggers/FK's zoals kasboek |
-| GP-053 | 2026-12-19 | requireAuth-fallback mist token_version/must-change-check | `src/Core/Controller.php`, Router | P1 | OPEN | Gedeelde auth-service; oude tv 401, must-change 403 |
-| GP-054 | 2026-12-19 | APP_ENV fail-open (alleen exact production = productie) | BootGuard, auth | P1 | OPEN | Whitelist fail-closed |
+| GP-053 | 2026-12-19 | requireAuth-fallback mist token_version/must-change-check | `src/Core/Controller.php`, Router | P1 | VERIFIED | `fa58682`, gedeelde StaffAuthenticator; oude tv 401, must-change 403 op automation/jobs (test + live dev) |
+| GP-054 | 2026-12-19 | APP_ENV fail-open (alleen exact production = productie) | BootGuard, auth | P1 | VERIFIED | `fa58682`, whitelist development/testing fail-closed; env-matrix-test, login dev/demo/publiek 200 |
 | GP-055 | 2026-12-19 | SearchController lekt klant-PII aan monteur | search, RBAC | P2 | OPEN | Veld-filters in search + test (GP-014) |
 | GP-056 | 2026-12-19 | Demo settings-PUT lekt volledige IBAN/BIC | settings, DemoMode | P2 | OPEN | Maskeren in elke response |
 | GP-057 | 2026-12-19 | Geen body-/beeldplafond (DoS, 105M ongeauth) | Request, uploads/GD | P2 | OPEN | Limieten per endpoint-klasse, dimensiecap |
