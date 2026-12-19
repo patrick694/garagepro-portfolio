@@ -3,6 +3,35 @@
 Wijzigingen die tijdens deze audit zijn doorgevoerd, nieuwste eerst.
 Reguliere releases staan in [../CHANGELOG.md](../CHANGELOG.md).
 
+## GP-006 — factuurnummer pas bij uitgifte (2026-12-19)
+
+- Conceptfactuur/-creditnota (handmatig, vanuit werkorder,
+  contract-auto-factuur) krijgt bij aanmaak alleen
+  `CONCEPT-<id>` zonder OGM; definitief nummer + OGM worden
+  atomair toegekend in `InvoiceService::issueInvoice()` /
+  `prepareIssue()` (maildocument), volgnummer = hoogste in de
+  jaarreeks + 1 onder `company_settings`-lock, idempotent bij
+  dubbele uitgifte. Verwijderd ongenummerd concept laat geen
+  gat; genummerd concept (mail voorbereid/legacy) alleen
+  annuleren; offerte verbruikt geen factuurnummer. Legal/PDF/
+  betaallink/Peppol/e-reporting verzinnen geen OGM meer voor
+  concepten; archief-/nummeringscontrole per reeks en zonder
+  placeholders. Geen migratie (placeholder past in bestaande
+  NOT NULL UNIQUE-kolom), bestaande uitgegeven facturen/seed
+  ongemoeid.
+- Bewijs: `Gp006InvoiceNumberingTest` eerst 10/10 rood, daarna
+  groen (11 tests); relevante suites 118 tests/789 assertions
+  OK; volledige PHPUnit 543 tests (in app-container alleen de
+  bekende exec()/python3-omgevingsfout, CI is autoriteit);
+  PHPStan level 7 OK, PHPCS schoon; simulatie 66 PASS / 1 WARN
+  (Car-Pass inactief, eerlijk) / 0 FAIL incl. nieuwe GP-006
+  concept/uitgifte-stappen en seed-baseline intact; live dev
+  concept-verwijderen→uitgifte aansluitend (FACT-2026-0178),
+  creditnota/offerte-flow, login dev/demo/publiek OK.
+- Restrisico ⚖: gedeelde factuur/creditnota-reeks blijft
+  GP-048 (OPEN, P2); boekhouder bevestigt reeks-keuze en
+  verantwoording van geannuleerde genummerde facturen.
+
 ## Commerciële pilot-checklist (A–D) — 2026-12-19
 
 - Checklist van Patrick als basisstructuur opgenomen in

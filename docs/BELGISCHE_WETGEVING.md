@@ -18,6 +18,37 @@ envelop: `{success, data, timestamp}` of
   `auto_submit: 1` zet bij afronden van een werkbon (COMPLETED)
   automatisch een observatie klaar.
 
+## Factuurnummering: concept vs. definitief (GP-006) ⚖
+
+Een conceptfactuur/-creditnota (handmatig, vanuit werkorder,
+contract-auto-factuur) krijgt bij aanmaak alleen een
+concept-aanduiding `CONCEPT-<id>` in `invoice_number` en géén
+gestructureerde mededeling (OGM). Het definitieve nummer
+(`<prefix><jaar>-<volgnummer>`, prefix uit de instellingen) en de
+OGM worden pas toegekend bij definitief maken:
+`InvoiceService::issueInvoice()` (statusovergang, betaling, CODA)
+of `prepareIssue()` vlak vóór het maildocument wordt gebouwd,
+zodat nummer + OGM op PDF/mail staan. Toekenning is atomair in de
+uitgiftetransactie (rij-lock op `company_settings` serialiseert
+gelijktijdige uitgiftes; volgnummer = hoogste bestaande nummer in
+de jaarreeks + 1, alle rijen incl. geannuleerd/legacy tellen mee).
+Een verwijderd ongenummerd concept verbruikt dus geen nummer en
+laat geen gat. Een concept dat al een definitief nummer kreeg
+(mail voorbereid, of legacy van vóór deze fix) kan niet meer
+verwijderd worden — alleen annuleren, dan blijft het nummer
+verklaard in de reeks. Dubbele uitgifte is idempotent (zelfde
+nummer/OGM/hash). Een offerte krijgt geen factuurnummer of OGM,
+ook niet bij versturen, en verbruikt geen volgnummer. Bestaande
+uitgegeven facturen en de demo-seed (F-2026-0101…0103) blijven
+ongemoeid; de volgende uitgifte sluit daarop aan. Factuur en
+creditnota delen voorlopig één reeks (GP-048, OPEN).
+
+⚖ Te bevestigen door boekhouder/jurist: of opeenvolgende
+nummering per jaarreeks met gedeelde factuur/creditnota-reeks
+volstaat, of per documenttype een eigen reeks vereist is
+(GP-048), en hoe een geannuleerde genummerde factuur in de
+boekhouding verantwoord moet worden.
+
 ## Peppol
 
 Statuswaarden overal: `queued | sent | delivered | failed`

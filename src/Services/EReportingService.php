@@ -68,8 +68,11 @@ class EReportingService
                 'category' => $t['category'],
             ], $breakdown),
             'vat_regime' => $regime,
+            // GP-006: geen verzonnen OGM voor een concept.
             'structured_reference' => (string) ($invoice['structured_reference'] ?? '')
-                ?: BelgianInvoice::structuredReference((int) ($invoice['id'] ?? 0)),
+                ?: ((($invoice['payment_status'] ?? '') !== 'concept')
+                    ? BelgianInvoice::structuredReference((int) ($invoice['id'] ?? 0))
+                    : ''),
             'payment_status' => (string) ($invoice['payment_status'] ?? ''),
             'peppol_status' => PeppolService::normalizeStatus($invoice['peppol_status'] ?? null),
             'peppol_document_id' => $invoice['peppol_document_id'] ?? null,

@@ -193,8 +193,9 @@ class InvoiceService extends Service
             $subtotal = $totals['subtotal'];
             $vatTotal = $totals['vat_amount'];
 
-        // Tijdelijk uniek nummer; definitief nummer volgt uit het id
-        // (prefix uit instellingen), dus geen MAX(id)-race.
+        // GP-006: concept krijgt alleen een concept-aanduiding;
+        // definitief nummer + OGM volgen pas bij uitgifte, zodat
+        // verwijderen van dit concept geen gat laat.
             $invoiceNumber = 'TMP-' . bin2hex(random_bytes(8));
             $today = date('Y-m-d');
             $dueDate = date('Y-m-d', (int) strtotime('+' . CompanySettings::paymentDays() . ' days'));
@@ -232,17 +233,10 @@ class InvoiceService extends Service
 
                 $invoiceId = (int) $db->lastInsertId();
 
-                $realNumber = CompanySettings::invoiceNumber($invoiceId);
-                if ($realNumber !== $invoiceNumber) {
-                    $db->prepare(
-                        'UPDATE invoices SET invoice_number = ?, structured_reference = ? WHERE id = ?'
-                    )->execute([
-                        $realNumber,
-                        BelgianInvoice::structuredReference($invoiceId),
-                        $invoiceId,
-                    ]);
-                    $invoiceNumber = $realNumber;
-                }
+                $invoiceNumber = CompanySettings::conceptNumber($invoiceId);
+                $db->prepare(
+                    'UPDATE invoices SET invoice_number = ?, structured_reference = NULL WHERE id = ?'
+                )->execute([$invoiceNumber, $invoiceId]);
 
                 $insertLine = $db->prepare('
                 INSERT INTO invoice_lines
@@ -305,38 +299,65 @@ class InvoiceService extends Service
      * en zonder credit-cap-controle.
      *
      * prepareIssue(): controleer dat uitgifte mag (niet geannuleerd/
-     * verwijderd, credit-cap bij concept-creditnota) en zorg dat de
-     * gestructureerde mededeling bestaat, zodat ze al op de PDF/in de
-     * mail staat. Wijzigt de status nog niet.
+     * verwijderd, credit-cap bij concept-creditnota) en ken het
+     * definitieve factuurnummer + OGM toe (GP-006), zodat ze al op
+     * de PDF/in de mail staan. Wijzigt de status nog niet; een
+     * concept dat zo een nummer kreeg kan daarna niet meer
+     * verwijderd worden (alleen annuleren), anders ontstaat alsnog
+     * een gat.
      *
      * @return array<string, mixed> de factuurrij
      */
     public static function prepareIssue(int $invoiceId): array
     {
-        $invoice = self::lockInvoiceRow($invoiceId);
-        self::assertIssuable($invoice);
-        if (($invoice['payment_status'] ?? 'concept') === 'concept') {
-            self::assertCreditCap($invoice);
-            self::assertRegimeLines($invoice);
+        $ownTx = !Database::inTransaction();
+        if ($ownTx) {
+            Database::beginTransaction();
         }
-        if (empty($invoice['structured_reference'])) {
-            $reference = BelgianInvoice::structuredReference($invoiceId);
-            Database::execute(
-                'UPDATE invoices SET structured_reference = ? WHERE id = ?',
-                [$reference, $invoiceId]
-            );
-            $invoice['structured_reference'] = $reference;
+        try {
+            $invoice = self::lockInvoiceRow($invoiceId);
+            self::assertIssuable($invoice);
+            if (($invoice['payment_status'] ?? 'concept') === 'concept') {
+                self::assertCreditCap($invoice);
+                self::assertRegimeLines($invoice);
+            }
+            [$number, $reference] = self::allocateDefinitiveNumber($invoice);
+            if (
+                $number !== (string) ($invoice['invoice_number'] ?? '')
+                || $reference !== (string) ($invoice['structured_reference'] ?? '')
+            ) {
+                Database::execute(
+                    'UPDATE invoices SET invoice_number = ?, structured_reference = ?
+                     WHERE id = ?',
+                    [$number, $reference !== '' ? $reference : null, $invoiceId]
+                );
+                self::moveCashbookReference(
+                    (string) ($invoice['invoice_number'] ?? ''),
+                    $number
+                );
+                $invoice['invoice_number'] = $number;
+                $invoice['structured_reference'] = $reference !== '' ? $reference : null;
+            }
+            if ($ownTx) {
+                Database::commit();
+            }
+            return $invoice;
+        } catch (\Throwable $e) {
+            if ($ownTx) {
+                Database::rollback();
+            }
+            throw $e;
         }
-        return $invoice;
     }
 
     /**
-     * Geef een factuur uit: concept -> $targetStatus met issued_at,
-     * archive_hash (snapshot incl. lijnen) en structured_reference.
+     * Geef een factuur uit: concept -> $targetStatus met definitief
+     * factuurnummer + OGM (GP-006, atomair in deze transactie),
+     * issued_at en archive_hash (snapshot incl. lijnen en nummer).
      * Al uitgegeven facturen worden idempotent aangevuld (legacy
      * rijen die via mail/CODA zonder hash zijn uitgegeven) zonder
-     * status/hash te overschrijven. Draait mee in de transactie van
-     * de caller als die er is.
+     * nummer/status/hash te overschrijven. Draait mee in de
+     * transactie van de caller als die er is.
      *
      * $wasConcept: caller heeft de status al omgezet (InvoiceController
      * update) maar de factuur was concept; credit-cap dan alsnog
@@ -362,17 +383,14 @@ class InvoiceService extends Service
                 self::assertCreditCap($invoice);
                 self::assertRegimeLines($invoice);
             }
-            $reference = (string) ($invoice['structured_reference'] ?? '');
-            if ($reference === '') {
-                $reference = BelgianInvoice::structuredReference($invoiceId);
-            }
+            [$number, $reference] = self::allocateDefinitiveNumber($invoice);
             $hashLines = Database::fetchAll(
                 'SELECT description, quantity, unit_price, vat_percentage
                  FROM invoice_lines WHERE invoice_id = ? ORDER BY id',
                 [$invoiceId]
             );
             $hash = hash('sha256', (string) json_encode([
-                $invoice['invoice_number'] ?? '',
+                $number,
                 $invoice['type'] ?? '',
                 $invoice['customer_id'] ?? '',
                 $invoice['original_invoice_id'] ?? '',
@@ -389,7 +407,8 @@ class InvoiceService extends Service
             $newStatus = $current === 'concept' ? $targetStatus : $current;
             Database::execute(
                 'UPDATE invoices
-                 SET payment_status = ?,
+                 SET invoice_number = ?,
+                     payment_status = ?,
                      issued_at = COALESCE(issued_at, ?),
                      archive_hash = COALESCE(archive_hash, ?),
                      structured_reference = ?,
@@ -398,15 +417,20 @@ class InvoiceService extends Service
                      updated_at = ?
                  WHERE id = ?',
                 [
+                    $number,
                     $newStatus,
                     date('Y-m-d H:i:s'),
                     $hash,
-                    $reference,
+                    $reference !== '' ? $reference : null,
                     $targetStatus,
                     date('Y-m-d'),
                     date('Y-m-d H:i:s'),
                     $invoiceId,
                 ]
+            );
+            self::moveCashbookReference(
+                (string) ($invoice['invoice_number'] ?? ''),
+                $number
             );
             if ($ownTx) {
                 Database::commit();
@@ -416,6 +440,96 @@ class InvoiceService extends Service
                 Database::rollback();
             }
             throw $e;
+        }
+    }
+
+    /**
+     * GP-006: definitief nummer + OGM voor een factuur/creditnota.
+     *
+     * - Offerte: geen factuurnummer/OGM, ook niet bij versturen;
+     *   ze verbruikt geen volgnummer uit de factuurreeks.
+     * - Al definitief genummerd (uitgegeven, via prepareIssue, of
+     *   legacy-concept van vóór de fix): nummer blijft staan
+     *   (kan al gedeeld zijn), alleen een ontbrekende OGM wordt
+     *   aangevuld. Idempotent bij dubbele uitgifte.
+     * - Concept-aanduiding: volgnummer = hoogste bestaande nummer
+     *   in de lopende jaarreeks + 1. Alle rijen tellen mee (ook
+     *   concepten/geannuleerd/soft-deleted met een definitief
+     *   nummer), zodat nooit een bestaand nummer hergebruikt
+     *   wordt; een hard-verwijderd ongenummerd concept heeft geen
+     *   nummer verbruikt en laat dus geen gat.
+     *
+     * Race: op MySQL serialiseert een rij-lock op company_settings
+     * (id=1) gelijktijdige uitgiftes tot na de commit van de
+     * caller-transactie, zodat twee uitgiftes nooit hetzelfde
+     * volgnummer berekenen; de UNIQUE op invoice_number vangt de
+     * rest af. OGM blijft op het factuur-id gebaseerd (CODA-match
+     * decodeert dat), maar wordt pas hier toegekend.
+     *
+     * @param array<string, mixed> $invoice gelockte factuurrij
+     * @return array{0: string, 1: string} [nummer, OGM]
+     */
+    private static function allocateDefinitiveNumber(array $invoice): array
+    {
+        $current = (string) ($invoice['invoice_number'] ?? '');
+        $reference = (string) ($invoice['structured_reference'] ?? '');
+        if (($invoice['type'] ?? 'factuur') === 'offerte') {
+            return [$current, $reference];
+        }
+        if (
+            $current !== ''
+            && !CompanySettings::isConceptNumber($current)
+            && !str_starts_with($current, 'TMP-')
+        ) {
+            if ($reference === '') {
+                $reference = BelgianInvoice::structuredReference((int) $invoice['id']);
+            }
+            return [$current, $reference];
+        }
+        if (Database::getInstance()->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'mysql') {
+            Database::execute('INSERT IGNORE INTO company_settings (id) VALUES (1)');
+            Database::fetchOne(
+                'SELECT id FROM company_settings WHERE id = 1 FOR UPDATE'
+            );
+        }
+        $prefix = CompanySettings::invoiceNumberPrefix();
+        $like = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $prefix) . '%';
+        $rows = Database::fetchAll(
+            'SELECT invoice_number FROM invoices WHERE invoice_number LIKE ?',
+            [$like]
+        );
+        $max = 0;
+        foreach ($rows as $row) {
+            $suffix = substr((string) $row['invoice_number'], strlen($prefix));
+            if ($suffix !== '' && ctype_digit($suffix)) {
+                $max = max($max, (int) $suffix);
+            }
+        }
+        if ($reference === '') {
+            $reference = BelgianInvoice::structuredReference((int) $invoice['id']);
+        }
+        return [CompanySettings::invoiceNumber($max + 1), $reference];
+    }
+
+    /**
+     * Een handmatige kasboekboeking op de concept-aanduiding
+     * verhuist mee naar het definitieve nummer; anders vindt de
+     * betaalstatus-reconciliatie (referentie = factuurnummer)
+     * haar na uitgifte niet meer terug.
+     */
+    private static function moveCashbookReference(string $from, string $to): void
+    {
+        if ($from === $to || !CompanySettings::isConceptNumber($from)) {
+            return;
+        }
+        try {
+            Database::execute(
+                "UPDATE cashbook_entries SET reference = ?
+                 WHERE reference = ? AND category = 'factuur_betaling'",
+                [$to, $from]
+            );
+        } catch (\Throwable) {
+            // Geen kasboektabel (minimale test-DB): niets te verhuizen.
         }
     }
 

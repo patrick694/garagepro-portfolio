@@ -107,11 +107,41 @@ class CompanySettings
         return $prefix;
     }
 
-    /** Factuurnummer uit het (unieke) factuur-id: race-vrij per definitie. */
-    public static function invoiceNumber(int $invoiceId): string
+    /**
+     * Reeks-prefix van het lopende jaar, bv. F-2026- (GP-006).
+     * Het volgnummer wordt pas bij uitgifte toegekend
+     * (InvoiceService), niet meer bij aanmaak uit het factuur-id:
+     * een verwijderd concept verbruikte anders een nummer en liet
+     * een gat in de opeenvolgende nummering.
+     */
+    public static function invoiceNumberPrefix(): string
     {
-        return self::prefix('invoice_prefix', 'F-') . date('Y') . '-'
-            . str_pad((string) $invoiceId, 4, '0', STR_PAD_LEFT);
+        return self::prefix('invoice_prefix', 'F-') . date('Y') . '-';
+    }
+
+    /** Definitief factuurnummer voor volgnummer $sequence in de reeks. */
+    public static function invoiceNumber(int $sequence): string
+    {
+        return self::invoiceNumberPrefix()
+            . str_pad((string) $sequence, 4, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Aanduiding van een concept zonder definitief nummer
+     * (GP-006). Uniek per factuur (invoice_number is NOT NULL
+     * UNIQUE), maar bewust geen nummer uit de factuurreeks en
+     * zonder OGM; pas bij uitgifte vervangen door het definitieve
+     * nummer. Een offerte houdt deze aanduiding ook na versturen:
+     * ze verbruikt geen factuurnummer.
+     */
+    public static function conceptNumber(int $invoiceId): string
+    {
+        return 'CONCEPT-' . $invoiceId;
+    }
+
+    public static function isConceptNumber(?string $number): bool
+    {
+        return $number !== null && str_starts_with($number, 'CONCEPT-');
     }
 
     public static function workorderNumberPrefix(): string

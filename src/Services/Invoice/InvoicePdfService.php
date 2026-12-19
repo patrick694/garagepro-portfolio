@@ -60,7 +60,12 @@ class InvoicePdfService
             ? date('d/m/Y', (int) strtotime((string) $invoice['service_date'])) : '';
         $regime = (string) ($invoice['vat_regime'] ?? 'standaard');
         $reference = (string) ($invoice['structured_reference'] ?? '');
-        if ($reference === '' && !empty($invoice['id'])) {
+        // GP-006: concept-PDF toont CONCEPT-<id> zonder OGM/EPC;
+        // id-fallback alleen voor legacy uitgegeven facturen.
+        if (
+            $reference === '' && !empty($invoice['id'])
+            && ($invoice['payment_status'] ?? 'concept') !== 'concept'
+        ) {
             $reference = BelgianInvoice::structuredReference((int) $invoice['id']);
         }
         $paymentDays = (!empty($invoice['issue_date']) && !empty($invoice['due_date']))

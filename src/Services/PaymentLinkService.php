@@ -122,7 +122,9 @@ class PaymentLinkService
             ? 0.0
             : max(0.0, round($total - $paidAmount, 2));
         $reference = (string) ($invoice['structured_reference'] ?? '');
-        if ($reference === '' && !empty($invoice['id'])) {
+        // GP-006: een concept heeft nog geen OGM; id-fallback
+        // alleen voor legacy uitgegeven facturen.
+        if ($reference === '' && !empty($invoice['id']) && $status !== 'concept') {
             $reference = BelgianInvoice::structuredReference((int) $invoice['id']);
         }
         $epcPayload = null;

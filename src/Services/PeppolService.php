@@ -572,8 +572,11 @@ class PeppolService extends Service
                 'issue_date' => $invoice['issue_date'] ?? '',
                 'due_date' => $invoice['due_date'] ?? '',
                 'service_date' => $invoice['service_date'] ?? null,
+                // GP-006: geen verzonnen OGM voor een concept.
                 'structured_reference' => $invoice['structured_reference']
-                    ?? BelgianInvoice::structuredReference((int) ($invoice['id'] ?? 0)),
+                    ?? ((($invoice['payment_status'] ?? '') !== 'concept')
+                        ? BelgianInvoice::structuredReference((int) ($invoice['id'] ?? 0))
+                        : ''),
                 'vat_regime' => $invoice['vat_regime'] ?? 'standaard',
                 'buyer_reference' => $invoice['buyer_reference'] ?? null,
                 'purchase_order_reference' => $invoice['purchase_order_reference'] ?? null,
@@ -668,6 +671,9 @@ class PeppolService extends Service
         $data = $this->ublData($parts['invoice'], $parts['lines'], $parts['customer']);
         $builder = new UblInvoiceBuilder();
         $errors = $builder->validate($data['invoice'], $data['lines'], $data['supplier'], $data['customer']);
+        if (($parts['invoice']['payment_status'] ?? '') === 'concept') {
+            $errors[] = 'Factuur is nog een concept; geef ze eerst uit';
+        }
         if ($errors !== []) {
             return ['success' => false, 'errors' => $errors];
         }

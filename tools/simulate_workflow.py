@@ -502,6 +502,12 @@ def main() -> int:
                     f"status={invoice.get('payment_status')}")
         sim.ids["invoice_id"] = invoice_id
         sim.ids["invoice_number"] = invoice.get("invoice_number")
+        # GP-006: concept heeft nog geen definitief nummer/OGM.
+        sim.require("concept zonder definitief nummer (GP-006)",
+                    str(invoice.get("invoice_number") or "").startswith("CONCEPT-")
+                    and not invoice.get("structured_reference"),
+                    f"nummer={invoice.get('invoice_number')} "
+                    f"ogm={invoice.get('structured_reference')}")
 
         # SIM-markeer via notes zolang het een concept is. De
         # klantreferentie is verplicht voor Peppol (GP-066/R003);
@@ -537,6 +543,13 @@ def main() -> int:
         status, legal, payload, _ = api.data("GET", f"/invoices/{invoice_id}/legal")
         legal = legal or {}
         ogm = legal.get("structured_reference") or ""
+        # GP-006: pas bij uitgifte ontstaat het definitieve nummer;
+        # UBL/kasboek hieronder moeten dat nummer gebruiken.
+        sim.ids["invoice_number"] = legal.get("invoice_number")
+        sim.require("definitief nummer bij uitgifte (GP-006)",
+                    bool(sim.ids["invoice_number"])
+                    and not str(sim.ids["invoice_number"]).startswith("CONCEPT-"),
+                    f"nummer={sim.ids['invoice_number']}")
         breakdown = {money(b.get("rate") or 0): b for b in legal.get("tax_breakdown") or []}
         vat21 = breakdown.get(Decimal("21.00"), {})
         vat6 = breakdown.get(Decimal("6.00"), {})

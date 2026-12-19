@@ -306,13 +306,11 @@ class AutomationService
                          'Contract ' . $contract['contract_number'] . ' periode ' . $periodKey]
                     );
                     $invId = (int) Database::getInstance()->lastInsertId();
+                    // GP-006: concept-aanduiding; definitief nummer
+                    // + OGM pas bij uitgifte.
                     Database::execute(
-                        'UPDATE invoices SET invoice_number = ?, structured_reference = ? WHERE id = ?',
-                        [
-                            CompanySettings::invoiceNumber($invId),
-                            BelgianInvoice::structuredReference($invId),
-                            $invId,
-                        ]
+                        'UPDATE invoices SET invoice_number = ?, structured_reference = NULL WHERE id = ?',
+                        [CompanySettings::conceptNumber($invId), $invId]
                     );
                     Database::execute(
                         "INSERT INTO invoice_lines (invoice_id, description, quantity, unit_price, vat_percentage, created_at)

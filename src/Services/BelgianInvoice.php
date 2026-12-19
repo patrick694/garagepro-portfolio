@@ -339,9 +339,11 @@ class BelgianInvoice
     // ── Doorlopende nummering ─────────────────────────────────────────
 
     /**
-     * Controleer doorlopende nummering binnen één reeks (bv. F-2026-).
-     * Geeft ontbrekende volgnummers terug; concepten tellen niet mee
-     * (caller filtert uitgegeven facturen).
+     * Controleer doorlopende nummering per reeks (bv. F-2026- en,
+     * na een prefixwissel, FACT-2026-). Geeft ontbrekende
+     * volgnummers over alle reeksen terug; concept-aanduidingen
+     * (CONCEPT-<id>, GP-006) tellen nooit mee. Caller filtert
+     * uitgegeven facturen.
      *
      * @param string[] $invoiceNumbers
      * @return array{series: string, count: int, gaps: int[], duplicates: string[]}
@@ -349,23 +351,29 @@ class BelgianInvoice
     public static function numberingCheck(array $invoiceNumbers): array
     {
         $series = '';
-        $numbers = [];
+        /** @var array<string, int[]> $bySeries */
+        $bySeries = [];
         $seen = [];
         $duplicates = [];
         foreach ($invoiceNumbers as $number) {
+            $number = trim($number);
+            if (CompanySettings::isConceptNumber($number)) {
+                continue;
+            }
             if (isset($seen[$number])) {
                 $duplicates[] = $number;
             }
             $seen[$number] = true;
-            if (preg_match('/^(.*?)(\d+)$/', trim($number), $m) === 1) {
+            if (preg_match('/^(.*?)(\d+)$/', $number, $m) === 1) {
                 $series = $series === '' ? $m[1] : $series;
-                if ($m[1] === $series) {
-                    $numbers[] = (int) $m[2];
-                }
+                $bySeries[$m[1]][] = (int) $m[2];
             }
         }
         $gaps = [];
-        if ($numbers !== []) {
+        foreach ($bySeries as $numbers) {
+            if ($numbers === []) {
+                continue;
+            }
             $present = array_flip($numbers);
             for ($i = min($numbers); $i <= max($numbers); $i++) {
                 if (!isset($present[$i])) {
@@ -373,6 +381,7 @@ class BelgianInvoice
                 }
             }
         }
+        sort($gaps);
         return [
             'series' => $series,
             'count' => count($invoiceNumbers),

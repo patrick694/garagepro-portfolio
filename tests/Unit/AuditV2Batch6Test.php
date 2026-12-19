@@ -66,9 +66,16 @@ class AuditV2Batch6Test extends TestCase
             'CompanySettings::paymentDays()',
             $this->src('src/Services/InvoiceService.php')
         );
+        // GP-006: aanmaak geeft alleen een concept-aanduiding; het
+        // definitieve nummer (prefix uit instellingen) wordt bij
+        // uitgifte in InvoiceService toegekend.
         self::assertStringContainsString(
-            'CompanySettings::invoiceNumber($id)',
+            'CompanySettings::conceptNumber($id)',
             $this->src('src/Controllers/InvoiceController.php')
+        );
+        self::assertStringContainsString(
+            'CompanySettings::invoiceNumberPrefix()',
+            $this->src('src/Services/InvoiceService.php')
         );
         self::assertStringContainsString(
             'CompanySettings::workorderNumberPrefix()',

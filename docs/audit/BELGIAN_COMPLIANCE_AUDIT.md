@@ -10,6 +10,11 @@ vóór commercieel gebruik.
 
 - Facturen: onveranderbaar na uitgifte, creditnota's, wettelijke
   vermeldingen, OGM-betaling, EPC-QR, btw per tarief, 10-jaar archief-export.
+- Factuurnummering (GP-006): concept = `CONCEPT-<id>` zonder OGM;
+  definitief nummer + OGM pas atomair bij uitgifte
+  (`issueInvoice`/`prepareIssue`), verwijderd concept laat geen
+  gat, genummerd concept alleen annuleren, offerte verbruikt geen
+  volgnummer. Zie [../BELGISCHE_WETGEVING.md](../BELGISCHE_WETGEVING.md).
 - Peppol BIS 3.0 UBL voor factuur + creditnota met validatie, inkomende
   UBL-verwerking, echte SMP-lookup, Storecove-koppeling (code).
 - Car-Pass: standaardtermen + automatische queue, primair op VIN.
@@ -20,15 +25,28 @@ vóór commercieel gebruik.
 
 ## Bevindingen
 
-### GP-006 — Factuurnummering: gaten bij verwijderd concept (P1, OPEN) ⚖
-- Module/bestanden: factuurmodule (nummering bij aanmaak).
-- Oorzaak: een conceptfactuur krijgt al een nummer; verwijderen van het
-  concept laat een gat in de reeks.
-- Risico: ⚖ opeenvolgende nummering is een wettelijke vereiste; of een
-  gat door een verwijderd concept aanvaardbaar is, moet een boekhouder
-  bevestigen.
-- Oplossing: nummer pas toekennen bij definitief maken, of concepten
-  alleen annuleren (niet verwijderen) met behoud van nummer.
+### GP-006 — Factuurnummering: gaten bij verwijderd concept (P1, VERIFIED) ⚖
+- Module/bestanden: `InvoiceService::issueInvoice/prepareIssue`
+  (allocatie), `CompanySettings::conceptNumber`, aanmaakpaden in
+  `InvoiceController`/`InvoiceService`/`AutomationService`.
+- Oorzaak was: een conceptfactuur kreeg al bij aanmaak een nummer
+  uit het factuur-id; verwijderen van het concept liet een gat.
+  Alleen uitstellen volstond niet (id-reeks blijft verbruikt), dus
+  het volgnummer wordt nu bij uitgifte uit de bestaande jaarreeks
+  toegekend (hoogste + 1, onder lock, idempotent).
+- Fix: concept toont `CONCEPT-<id>` zonder OGM (ook legal/PDF/
+  betaallink/Peppol verzinnen geen OGM meer voor concepten);
+  definitief nummer + OGM bij uitgifte of mail-voorbereiding;
+  genummerd concept verwijderen wordt geweigerd (annuleren);
+  offerte krijgt geen factuurnummer. Geen migratie nodig
+  (placeholder past in bestaande NOT NULL UNIQUE-kolom).
+- Bewijs: `Gp006InvoiceNumberingTest` (10 tests, eerst 10/10 rood),
+  volledige suite + simulatie + live dev/demo (zie
+  CHANGELOG_AUDIT).
+- Restrisico: ⚖ gedeelde factuur/creditnota-reeks en
+  jaarreeks-start blijven GP-048 (OPEN); boekhouder moet
+  bevestigen dat dit volstaat en hoe geannuleerde genummerde
+  facturen verantwoord worden.
 
 ### GP-007 — Peppol-productie onbewezen (P1, BLOCKED) ⚖
 - Module/bestanden: Peppol-module, Storecove-koppeling.

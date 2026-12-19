@@ -404,16 +404,15 @@ class InvoiceController extends ResourceController
         try {
             Database::beginTransaction();
             try {
-                // Server-nummer: tijdelijk uniek, daarna yy-id (zoals InvoiceService)
+                // GP-006: concept-aanduiding, geen definitief nummer
+                // of OGM bij aanmaak; die volgen pas bij uitgifte
+                // (InvoiceService::issueInvoice/prepareIssue), zodat
+                // een verwijderd concept geen gat laat.
                 $data['invoice_number'] = 'TMP-' . bin2hex(random_bytes(8));
                 $id = (int) $this->getRepo()->create($data);
                 Database::execute(
-                    'UPDATE invoices SET invoice_number = ?, structured_reference = ? WHERE id = ?',
-                    [
-                        CompanySettings::invoiceNumber($id),
-                        BelgianInvoice::structuredReference($id),
-                        $id,
-                    ]
+                    'UPDATE invoices SET invoice_number = ?, structured_reference = NULL WHERE id = ?',
+                    [CompanySettings::conceptNumber($id), $id]
                 );
                 foreach ($lines ?? [] as $line) {
                     Database::execute(
@@ -732,7 +731,7 @@ class InvoiceController extends ResourceController
                 // update de factuur op betaald zetten ná de check
                 // hierboven en deleteRecord() hem alsnog hard wissen.
                 $locked = Database::fetchOne(
-                    'SELECT payment_status, workorder_id, deleted_at
+                    'SELECT payment_status, workorder_id, deleted_at, invoice_number
                      FROM invoices WHERE id = ? FOR UPDATE',
                     [$id]
                 );
@@ -744,6 +743,26 @@ class InvoiceController extends ResourceController
                     Database::rollback();
                     return $this->error(
                         'Alleen een conceptfactuur kan verwijderd worden; gebruik een creditnota',
+                        'VALIDATION_ERROR',
+                        [],
+                        422
+                    );
+                }
+                // GP-006: een concept mét definitief nummer (via
+                // prepareIssue/mail of van vóór de fix) verwijderen
+                // laat een gat in de nummering; annuleer het in
+                // plaats daarvan, dan blijft het nummer verklaard.
+                $lockedNumber = (string) ($locked['invoice_number'] ?? '');
+                if (
+                    $lockedNumber !== ''
+                    && !CompanySettings::isConceptNumber($lockedNumber)
+                    && !str_starts_with($lockedNumber, 'TMP-')
+                ) {
+                    Database::rollback();
+                    return $this->error(
+                        'Deze conceptfactuur heeft al een definitief nummer ('
+                        . $lockedNumber . '); annuleer ze in plaats van ze te '
+                        . 'verwijderen, anders ontstaat een gat in de nummering',
                         'VALIDATION_ERROR',
                         [],
                         422
@@ -879,7 +898,12 @@ class InvoiceController extends ResourceController
         $lines = $invoice['lines'] ?? [];
         $regime = (string) ($invoice['vat_regime'] ?? 'standaard');
         $reference = (string) ($invoice['structured_reference'] ?? '');
-        if ($reference === '' && !empty($invoice['id'])) {
+        // GP-006: geen verzonnen OGM voor een concept; de fallback
+        // op id geldt alleen voor legacy uitgegeven facturen.
+        if (
+            $reference === '' && !empty($invoice['id'])
+            && ($invoice['payment_status'] ?? 'concept') !== 'concept'
+        ) {
             $reference = BelgianInvoice::structuredReference((int) $invoice['id']);
         }
         $issueDate = (string) ($invoice['issue_date'] ?? '');
@@ -996,6 +1020,7 @@ class InvoiceController extends ResourceController
              FROM invoices i
              LEFT JOIN customers c ON c.id = i.customer_id
              WHERE YEAR(i.issue_date) = ? AND i.payment_status <> 'concept'
+               AND i.invoice_number NOT LIKE 'CONCEPT-%'
                AND i.deleted_at IS NULL
              ORDER BY i.invoice_number ASC",
             [$year]
@@ -1152,13 +1177,11 @@ class InvoiceController extends ResourceController
                     ]
                 );
                 $creditId = (int) Database::getInstance()->lastInsertId();
+                // GP-006: ook een concept-creditnota krijgt pas bij
+                // uitgifte een definitief nummer + OGM.
                 Database::execute(
-                    'UPDATE invoices SET invoice_number = ?, structured_reference = ? WHERE id = ?',
-                    [
-                        CompanySettings::invoiceNumber($creditId),
-                        BelgianInvoice::structuredReference($creditId),
-                        $creditId,
-                    ]
+                    'UPDATE invoices SET invoice_number = ?, structured_reference = NULL WHERE id = ?',
+                    [CompanySettings::conceptNumber($creditId), $creditId]
                 );
                 foreach ($lines as $line) {
                     Database::execute(

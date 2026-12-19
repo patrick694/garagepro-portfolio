@@ -87,6 +87,13 @@ class UblInvoiceBuilder
         if (trim((string) ($invoice['invoice_number'] ?? '')) === '') {
             $errors[] = 'Factuurnummer ontbreekt (verplicht, doorlopende nummering)';
         }
+        if (
+            \GaragePro\Services\CompanySettings::isConceptNumber(
+                (string) ($invoice['invoice_number'] ?? '')
+            )
+        ) {
+            $errors[] = 'Factuur heeft nog geen definitief nummer (concept); geef ze eerst uit';
+        }
         if (trim((string) ($invoice['issue_date'] ?? '')) === '') {
             $errors[] = 'Factuurdatum ontbreekt';
         }

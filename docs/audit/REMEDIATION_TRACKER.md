@@ -11,7 +11,7 @@ themadocument; VERIFIED = aangetoond met test of live bewijs.
 | GP-003 | 2026-12-19 | Kasboek-trigger blokkeerde restore-replace | migratie v47, MigrationRunner, restore() | P0 | VERIFIED | `3528266`, regressietest + restore-test 34/34 |
 | GP-004 | 2026-12-19 | Dagelijkse backup ontbrak in runAll | AutomationController | P1 | VERIFIED | `0a5a1a2`, live backup-bestand |
 | GP-005 | 2026-12-19 | Demo-login mogelijk in productie | auth, `docker-compose.prod.yml` | P0 | VERIFIED | `6f8a5cc`, live prod-stack |
-| GP-006 | 2026-12-19 | Factuurnummering: gaten bij verwijderd concept ⚖ | factuurmodule | P1 | OPEN | Nummer bij definitief maken of alleen annuleren |
+| GP-006 | 2026-12-19 | Factuurnummering: gaten bij verwijderd concept ⚖ | factuurmodule | P1 | VERIFIED | Concept `CONCEPT-<id>` zonder OGM; definitief nummer+OGM atomair bij uitgifte (`issueInvoice`/`prepareIssue`), genummerd concept alleen annuleren, offerte verbruikt geen volgnummer; `Gp006InvoiceNumberingTest` 10/10 (eerst rood), geen migratie; ⚖ reeks-vraag blijft GP-048 |
 | GP-007 | 2026-12-19 | Peppol-productie/Schematron/Storecove/inkomend AP onbewezen ⚖ | Peppol-module | P1 | BLOCKED | Echt Access-Point-account nodig |
 | GP-008 | 2026-12-19 | Car-Pass-productie onbewezen ⚖ | Car-Pass-module | P1 | BLOCKED | Car-Pass-account nodig |
 | GP-009 | 2026-12-19 | Mail alleen via Gmail, geen SMTP | mailmodule | P1 | OPEN | SMTP-transport toevoegen |
@@ -54,7 +54,7 @@ themadocument; VERIFIED = aangetoond met test of live bewijs.
 | GP-045 | 2026-12-19 | Kenteken globaal uniek ook inactief, niet genormaliseerd | `vehicles` | P2 | OPEN | plate_active-patroon + normalisatie |
 | GP-046 | 2026-12-19 | Order/WO-header-mutaties niet atomair, geen terminal-guard | orders, werkorders | P2 | OPEN | Patroon van receiveItems overal |
 | GP-047 | 2026-12-19 | Generieke update/destroy lost-update, klant-guard onvolledig | generieke CRUD | P2 | OPEN | Optimistic lock, guards in transactie |
-| GP-048 | 2026-12-19 | Factuurnummering gedeelde id-reeks, nummer bij concept ⚖ | factuurmodule | P2 | OPEN | Sequentie per type/jaar bij uitgifte, boekhouder (GP-006) |
+| GP-048 | 2026-12-19 | Factuurnummering gedeelde reeks factuur/creditnota ⚖ | factuurmodule | P2 | OPEN | Nummer-bij-concept opgelost via GP-006 (nummer pas bij uitgifte, jaarreeks); eigen sequentie per type blijft open, boekhouder ⚖ |
 | GP-049 | 2026-12-19 | Archief geen snapshot klant/bedrijf, hash onvolledig | factuur-PDF/UBL, GDPR | P2 | OPEN | Snapshot bij uitgifte, hash + verificatie |
 | GP-050 | 2026-12-19 | Migraties lege DB onmogelijk, runner zonder lock/checksum | migraties, MigrationRunner | P2 | OPEN | Seed-vrij init (GP-001), advisory lock, checksums |
 | GP-051 | 2026-12-19 | Collatie-mix 44/23, redundante indexen, signed/unsigned | schema | P3 | OPEN | Collatie standaardiseren, indexen opschonen |
@@ -113,11 +113,11 @@ themadocument; VERIFIED = aangetoond met test of live bewijs.
 
 ## Telling
 
-- VERIFIED: 22 (GP-001…GP-005, GP-019…GP-024, GP-034, GP-036…GP-041,
+- VERIFIED: 23 (GP-001…GP-006, GP-019…GP-024, GP-034, GP-036…GP-041,
   GP-053, GP-054, GP-066, GP-067)
 - BLOCKED: 2 (GP-007, GP-008 — externe accounts)
 - OPEN P0: geen (GP-001 VERIFIED op 2026-12-19, `d729af4`)
-- OPEN P1: GP-006, GP-009…GP-013, GP-018 (bevestigd fase 3),
+- OPEN P1: GP-009…GP-013, GP-018 (bevestigd fase 3),
   GP-068…GP-069 (België fase 4; GP-066/GP-067 VERIFIED 2026-12-19),
   GP-076 (backup fase 7), GP-080…GP-083 (UX fase 5)
 - OPEN P2/P3: de rest, incl. GP-042…GP-052, GP-055…GP-065,

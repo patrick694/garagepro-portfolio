@@ -333,7 +333,8 @@ final class Gp037To041InvoiceTest extends TestCase
         self::assertStringContainsString('function issueInvoice', $svc);
         // sendEmail in dezelfde service geeft uit via issueInvoice.
         self::assertGreaterThanOrEqual(2, substr_count($svc, 'issueInvoice'));
-        // createFromWorkOrder zet structured_reference bij aanmaak.
+        // GP-006: createFromWorkOrder zet structured_reference
+        // expliciet op NULL bij aanmaak (OGM pas bij uitgifte).
         self::assertStringContainsString('structured_reference', $svc);
         // CODA loopt via PaymentBookingService::recalculate (GP-040),
         // die conceptfacturen uitgeeft via issueInvoice.

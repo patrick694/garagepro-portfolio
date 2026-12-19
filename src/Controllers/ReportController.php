@@ -162,6 +162,7 @@ class ReportController extends Controller
              LEFT JOIN invoices o ON o.id = i.original_invoice_id
              WHERE i.issue_date BETWEEN ? AND ?
                AND i.payment_status <> 'concept'
+               AND i.invoice_number NOT LIKE 'CONCEPT-%'
                AND i.type IN ('factuur', 'creditnota')
                AND i.deleted_at IS NULL
              ORDER BY i.issue_date ASC, i.invoice_number ASC",
