@@ -124,9 +124,8 @@ class AuditV2Batch5Test extends TestCase
     {
         $conf = $this->src('docker/000-default.conf');
         foreach (
-            ['ENCRYPTION_KEY', 'TRUSTED_PROXIES', 'JWT_EXPIRATION', 'MAIL_DRIVER',
-             'MAIL_HOST', 'MAIL_PORT', 'MAIL_USERNAME', 'MAIL_PASSWORD',
-             'MAIL_FROM_ADDRESS', 'MAIL_FROM_NAME'] as $key
+            ['ENCRYPTION_KEY', 'TRUSTED_PROXIES', 'JWT_EXPIRATION',
+             'CORS_ALLOWED_ORIGINS', 'LOG_PATH', 'DEMO_MODE'] as $key
         ) {
             self::assertMatchesRegularExpression('/PassEnv[^\\n]*' . $key . '/', $conf, $key);
         }

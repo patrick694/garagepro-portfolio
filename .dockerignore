@@ -9,6 +9,14 @@ docs
 tools
 logs
 uploads
+backups
+e2e
+node_modules
+**/node_modules
+playwright-report
+test-results
+.phpunit.cache
+coverage
 .phpunit.result.cache
 phpunit.xml
 phpstan.neon

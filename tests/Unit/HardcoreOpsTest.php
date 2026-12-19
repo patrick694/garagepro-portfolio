@@ -75,4 +75,60 @@ final class HardcoreOpsTest extends TestCase
         self::assertStringNotContainsString('MAIL_HOST', $config);
         self::assertStringNotContainsString("config['suppliers']", $config);
     }
+
+    public function testDockerVolumesHardeningEnDigests(): void
+    {
+        foreach (['docker-compose.yml', 'docker-compose.demo.yml'] as $compose) {
+            $yaml = $this->source($compose);
+            foreach (
+                ['uploads:/var/www/html/uploads', 'backups:/var/www/html/backups',
+                      'logs:/var/www/html/logs', 'cap_drop: [ALL]',
+                      'no-new-privileges:true', 'pids_limit:', 'mem_limit:',
+                      'mariadb:10.11@sha256:'] as $needle
+            ) {
+                self::assertStringContainsString($needle, $yaml, "{$compose}: {$needle}");
+            }
+            self::assertStringNotContainsString('JWT_ALGORITHM', $yaml, $compose);
+        }
+        $demo = $this->source('docker-compose.demo.yml');
+        self::assertStringContainsString('tailscale/tailscale:v1.104.7@sha256:', $demo);
+        self::assertStringNotContainsString('tailscale:latest', $demo);
+
+        $dockerfile = $this->source('Dockerfile');
+        self::assertStringContainsString('php:8.4-apache@sha256:', $dockerfile);
+        self::assertStringContainsString('composer:2@sha256:', $dockerfile);
+        self::assertStringContainsString('a2enconf zz-garagepro-security', $dockerfile);
+        $apache = $this->source('docker/apache-security.conf');
+        self::assertStringContainsString('ServerTokens Prod', $apache);
+        self::assertStringContainsString('TraceEnable Off', $apache);
+
+        // Reset wist bezoekersvolumes mee, Tailscale-state blijft.
+        $reset = $this->source('garagepro-demo-reset.sh');
+        self::assertStringContainsString('garagepro-demo_demo_uploads', $reset);
+        self::assertStringNotContainsString('volume rm garagepro-demo_demo_tailscale_state', $reset);
+
+        $ignore = $this->source('.dockerignore');
+        foreach (['e2e', 'node_modules', 'backups'] as $needle) {
+            self::assertStringContainsString($needle, $ignore, $needle);
+        }
+    }
+
+    public function testConfigDieNietsDoetIsWegOfWerkt(): void
+    {
+        $config = $this->source('src/Config/Config.php');
+        // Deze env-keys worden nu echt gelezen...
+        self::assertStringContainsString("'CORS_ALLOWED_ORIGINS'", $config);
+        self::assertStringContainsString("'LOG_PATH'", $config);
+        // ...en dode keys staan nergens meer als schijn-config.
+        foreach (['.env.example', 'docker/000-default.conf'] as $rel) {
+            $text = $this->source($rel);
+            foreach (['JWT_ALGORITHM', 'GOOGLE_PROJECT_ID', 'MAIL_DRIVER'] as $dead) {
+                self::assertStringNotContainsString($dead, $text, "{$rel}: {$dead}");
+            }
+        }
+        self::assertStringContainsString(
+            'timezone_identifiers_list()',
+            $this->source('public/index.php')
+        );
+    }
 }

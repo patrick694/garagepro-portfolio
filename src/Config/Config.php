@@ -58,7 +58,8 @@ class Config
             'DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD',
             'JWT_SECRET', 'JWT_EXPIRATION', 'ENCRYPTION_KEY',
             'CRON_SECRET', 'WEBHOOK_SECRET', 'TRUSTED_PROXIES', 'TRUST_CLOUDFLARE',
-            'FRONTEND_URL', 'API_BASE_URL', 'LOG_LEVEL',
+            'FRONTEND_URL', 'API_BASE_URL', 'LOG_LEVEL', 'LOG_PATH',
+            'CORS_ALLOWED_ORIGINS',
             'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI',
             'IMPORT_INCOMING_DIR', 'LEGACY_IMPORT_SCRIPT',
             ] as $key
@@ -113,16 +114,27 @@ class Config
             'expiration' => (int)($env['JWT_EXPIRATION'] ?? 3600), // 1 uur access token (refresh roteert)
         ];
 
-        // CORS
+        // CORS: FRONTEND_URL + expliciete CORS_ALLOWED_ORIGINS
+        // (komma-gescheiden, alleen http(s)-origins zonder pad).
+        // Eerder werd CORS_ALLOWED_ORIGINS wel overal gezet maar
+        // nergens gelezen: config die niets doet is een valkuil.
         $frontendUrl = $env['FRONTEND_URL'] ?? 'https://garagepro.local';
         $devOrigins = ($env['APP_ENV'] ?? 'production') === 'development'
             ? ['http://localhost:3000', 'http://localhost:5173']
             : [];
+        $extraOrigins = [];
+        foreach (explode(',', $env['CORS_ALLOWED_ORIGINS'] ?? '') as $origin) {
+            $origin = rtrim(trim($origin), '/');
+            if (preg_match('#^https?://[^/\s]+$#', $origin) === 1) {
+                $extraOrigins[] = $origin;
+            }
+        }
         $this->config['cors'] = [
-            'allowed_origins' => array_unique(array_filter(array_merge(
+            'allowed_origins' => array_values(array_unique(array_filter(array_merge(
                 [$frontendUrl],
-                $devOrigins
-            ))),
+                $devOrigins,
+                $extraOrigins
+            )))),
         ];
 
         // E-mail loopt via Gmail (GmailService); geen SMTP-config.
@@ -130,7 +142,9 @@ class Config
         // Logging
         $this->config['logging'] = [
             'level' => $env['LOG_LEVEL'] ?? 'INFO',
-            'path' => dirname(__DIR__, 2) . '/logs',
+            'path' => ($env['LOG_PATH'] ?? '') !== ''
+                ? $env['LOG_PATH']
+                : dirname(__DIR__, 2) . '/logs',
         ];
 
         // Security

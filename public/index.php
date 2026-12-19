@@ -20,8 +20,14 @@ $bootstrapDebug = ($_ENV['APP_DEBUG'] ?? 'false') === 'true';
 $bootstrapProduction = ($_ENV['APP_ENV'] ?? 'development') === 'production';
 ini_set('display_errors', ($bootstrapDebug && !$bootstrapProduction) ? '1' : '0');
 
-// Timezone
-date_default_timezone_set('Europe/Brussels');
+// Timezone: APP_TIMEZONE uit de omgeving, gevalideerd tegen de
+// bekende zones (een typefout mag de app niet breken).
+$bootstrapTz = getenv('APP_TIMEZONE') ?: ($_ENV['APP_TIMEZONE'] ?? 'Europe/Brussels');
+date_default_timezone_set(
+    in_array($bootstrapTz, timezone_identifiers_list(), true)
+        ? $bootstrapTz
+        : 'Europe/Brussels'
+);
 
 // Autoload
 require_once dirname(__DIR__) . '/vendor/autoload.php';

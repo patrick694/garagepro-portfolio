@@ -24,6 +24,16 @@ chmod 640 /etc/garagepro-cron.env
 # API_BASE wijst naar de eigen container: API_BASE_URL uit de compose
 # (https://garagepro.local/...) is van binnenuit niet bereikbaar en
 # is bedoeld als publieke URL in links/e-mails.
+# Named volumes (uploads/backups/logs) kunnen vers of van een
+# oudere image zijn: dirs + eigenaar altijd klaarzetten, ook in
+# de demo (die hieronder vroeg uitstapt).
+mkdir -p /var/www/html/logs /var/www/html/backups \
+    /var/www/html/uploads/invoices /var/www/html/uploads/inspections
+chown www-data:www-data /var/www/html/logs /var/www/html/backups \
+    /var/www/html/uploads /var/www/html/uploads/invoices \
+    /var/www/html/uploads/inspections
+chmod 750 /var/www/html/backups
+
 # Demo: geen cron (automation/jobs/reminders zijn in DEMO_MODE toch
 # geblokkeerd; de daemon zou alleen maar 403s produceren).
 if [ "${DEMO_MODE:-}" = "true" ] || [ "${DEMO_MODE:-}" = "1" ]; then
