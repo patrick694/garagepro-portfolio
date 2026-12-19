@@ -38,15 +38,41 @@ export function beErrorMessage(status, payload, fallback) {
   return apiErrorMessage(payload, fallback || 'Actie mislukt — probeer opnieuw.');
 }
 
-/** Download een blob-response; false als de response geen bestand is. */
+const DOWNLOAD_TYPES = {
+  pdf: ['application/pdf'],
+  xml: ['application/xml', 'text/xml'],
+  csv: ['text/csv', 'text/plain', 'application/csv'],
+  json: ['application/json'],
+  zip: ['application/zip', 'application/x-zip-compressed'],
+  txt: ['text/plain'],
+};
+/**
+ * Download een blob-response; false als de response geen bestand is.
+ * Content-Type wordt tegen de extensie gevalideerd: een JSON/HTML-
+ * foutbody met 200 mag niet als .pdf/.xml/.csv op schijf belanden.
+ * application/octet-stream blijft toegestaan (generieke download).
+ */
 export async function downloadResponseBlob(response, filename) {
+  const ext = String(filename).split('.').pop().toLowerCase();
+  const type = (response.headers.get('content-type') || '')
+    .split(';')[0].trim().toLowerCase();
+  const allowed = DOWNLOAD_TYPES[ext];
+  if (allowed && type && type !== 'application/octet-stream'
+      && !allowed.includes(type)) {
+    return false;
+  }
   const blob = await response.blob();
+  if (allowed && blob.type && blob.type !== 'application/octet-stream'
+      && !allowed.includes(blob.type.split(';')[0].trim().toLowerCase())) {
+    return false;
+  }
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = filename;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
+  return true;
 }
 
 /** Kopieer tekst; nette melding als clipboard niet beschikbaar is. */

@@ -90,7 +90,7 @@ export function renderDashboard() {
 export async function loadReportingKPIs() {
   try {
     const d = await apiFetch('reports/dashboard');
-    if (!d) return;
+    if (!d || d.success === false) return;
 
     // 1. Omzet bar chart (Chart.js)
     const MN = ['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec']; const labels = (d.omzet_6m || []).map(m => { const p = String(m.maand_label||'').split('-'); return p.length === 2 ? MN[parseInt(p[1],10)-1] + ' ' + p[0].slice(2) : m.maand_label; });

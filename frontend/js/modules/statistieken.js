@@ -19,7 +19,7 @@ function statusLabel(k) {
 }
 
 function countBy(rows, key) {
-  const out = {};
+  const out = Object.create(null);
   rows.forEach(r => { const k = r[key] || 'onbekend'; out[k] = (out[k] || 0) + 1; });
   return Object.entries(out).sort((a, b) => b[1] - a[1]);
 }
@@ -39,14 +39,14 @@ export async function updateStats() {
   set('stat-lev', allLeveranciers.length);
 
   const open = allFacturen.filter(f => ['concept', 'open', 'verstuurd', 'deels_betaald', 'vervallen'].includes(f.payment_status));
-  const openTotal = open.reduce((s, f) => s + parseFloat(f.total || f.total_amount || 0), 0);
+  const openTotal = open.reduce((s, f) => s + (parseFloat(f.total || f.total_amount) || 0), 0);
   const paid = allFacturen.filter(f => f.payment_status === 'betaald');
-  const paidTotal = paid.reduce((s, f) => s + parseFloat(f.total || f.total_amount || 0), 0);
+  const paidTotal = paid.reduce((s, f) => s + (parseFloat(f.total || f.total_amount) || 0), 0);
 
   let extra = [];
   try {
     const d = await apiFetch('reports/dashboard');
-    if (d) {
+    if (d && d.success !== false) {
       if (d.huidige_maand) extra.push([t('stats.monthRevenue'), fmtEur(d.huidige_maand.omzet_incl_btw)]);
       if (d.marge_gemiddeld !== null && d.marge_gemiddeld !== undefined) extra.push([t('stats.avgMargin'), d.marge_gemiddeld + '%']);
       if (d.bezetting) extra.push([t('stats.occupancy'), `${d.bezetting.werken} / ${d.bezetting.wacht}`]);

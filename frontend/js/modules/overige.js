@@ -8,7 +8,7 @@
  * @module modules/overige
  */
 
-import { API, DATA, allWO, allKlanten, allLeveranciers, allBestellingen } from '../state.js';
+import { API, DATA, allWO, allKlanten, allLeveranciers, allBestellingen, currentRole } from '../state.js';
 import { apiErrorMessage, apiFetchRaw, readJson, isApiSuccess, networkErrorMessage } from '../api.js';
 import { esc, fmtDate, fmtEur, plateHTML, initials, avatarColor, isValidEmailAddress, csvCell, normalizeVin, isValidVin, vinOf, vinHTML, compatibleVinsOf, todayISO, truncatedRow, truncatedOption } from '../utils.js';
 import { beErrorMessage, downloadResponseBlob, guardStart, guardEnd, pick, vinServerError } from './wetgeving.js';
@@ -294,7 +294,96 @@ export function showLeverancier(id) {
         <div><div class="lbl">Stad</div><div class="u3">${esc([l.city, l.country].filter(Boolean).join(', ')||'\u2014')}</div></div>
         <div><div class="lbl">Betaaltermijn</div><div class="u3">${l.payment_terms ? esc(l.payment_terms)+' dagen' : '\u2014'}</div></div>
       </div>
+      ${currentRole() === 'admin' ? '<div id="lev-credentials"></div>' : ''}
     </div>`;
+  if (currentRole() === 'admin') loadSupplierCredentials(l.id);
+}
+
+// Supplier-credentials (admin-only): server geeft alleen maskers +
+// has_*-vlaggen terug, nooit plaintext. Leeg laten = ongewijzigd;
+// een gemaskeerde waarde wordt nooit teruggestuurd.
+async function loadSupplierCredentials(id) {
+  const el = document.getElementById('lev-credentials');
+  if (!el) return;
+  el.innerHTML = `<div class="gp-plate-hint">${esc(t('common.loading'))}</div>`;
+  try {
+    const r = await apiFetchRaw(`${API}/suppliers/${Number(id)||0}/credentials`, {});
+    const j = await readJson(r);
+    if (!isApiSuccess(r, j)) {
+      el.innerHTML = `<div class="gp-warn" role="alert">${esc(
+        r.status === 403 ? t('common.forbidden')
+          : beErrorMessage(r.status, j, t('supplierCred.loadFailed')))}</div>`;
+      return;
+    }
+    const c = j.data ?? j ?? {};
+    const field = (key, label, type = 'password') => `
+      <div>
+        <label class="lbl" for="lev-cred-${key}">${esc(label)}</label>
+        <input class="inp" id="lev-cred-${key}" type="${type}" autocomplete="off"
+          placeholder="${esc(c[key + '_masked'] || (c['has_' + key]
+            ? t('supplierCred.setUnchanged') : t('supplierCred.notSet')))}">
+        <div class="gp-plate-hint">${esc(c['has_' + key]
+          ? t('supplierCred.isSet') : t('supplierCred.notSet'))}</div>
+      </div>`;
+    el.innerHTML = `
+      <div class="gp-section">
+        <div class="gp-section-title">${esc(t('supplierCred.title'))}</div>
+        <div class="gp-plate-hint">${esc(t('supplierCred.hint'))}</div>
+        <div class="gp-form-grid">
+          ${field('username', t('supplierCred.username'), 'text')}
+          ${field('password', t('tfa.password'))}
+          ${field('api_key', 'API key')}
+          ${field('auth_token', 'Auth token')}
+        </div>
+        <div id="lev-cred-msg" aria-live="polite"></div>
+        <div class="gp-actions">
+          <button class="btn-p gp-touch" data-action-click="saveSupplierCredentials"
+            data-args-click='[${Number(id)||0},{"$this":1}]'>${esc(t('common.save'))}</button>
+        </div>
+      </div>`;
+  } catch (e) {
+    el.innerHTML = `<div class="gp-err" role="alert">${esc(networkErrorMessage(e))}</div>`;
+  }
+}
+
+export async function saveSupplierCredentials(id, btn) {
+  const msg = document.getElementById('lev-cred-msg');
+  const payload = {};
+  for (const key of ['username', 'password', 'api_key', 'auth_token']) {
+    const v = document.getElementById(`lev-cred-${key}`)?.value.trim() || '';
+    // Leeg of gemaskeerd (begint met *) = ongewijzigd, niet sturen.
+    if (v && !v.startsWith('*')) payload[key] = v;
+  }
+  if (!Object.keys(payload).length) {
+    if (msg) msg.innerHTML = `<div class="gp-warn" role="alert">${esc(t('supplierCred.nothingToSave'))}</div>`;
+    return;
+  }
+  if (btn) btn.disabled = true;
+  try {
+    const r = await apiFetchRaw(`${API}/suppliers/${Number(id)||0}/credentials`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
+      ['username', 'password', 'api_key', 'auth_token'].forEach(key => {
+        const input = document.getElementById(`lev-cred-${key}`);
+        if (input) input.value = '';
+      });
+      await loadSupplierCredentials(id);
+      const m2 = document.getElementById('lev-cred-msg');
+      if (m2) m2.innerHTML = `<div class="gp-ok" role="status">${esc(t('supplierCred.saved'))}</div>`;
+    } else if (msg) {
+      msg.innerHTML = `<div class="gp-err" role="alert">${esc(
+        r.status === 403 ? t('common.forbidden')
+          : beErrorMessage(r.status, j, t('supplierCred.saveFailed')))}</div>`;
+    }
+  } catch (e) {
+    if (msg) msg.innerHTML = `<div class="gp-err" role="alert">${esc(networkErrorMessage(e))}</div>`;
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 
 export function filterLeveranciers(q) {
@@ -1420,6 +1509,7 @@ window.openNewArtikel       = openNewArtikel;
 window.saveNewArtikel       = saveNewArtikel;
 window.renderLeveranciers   = renderLeveranciers;
 window.showLeverancier      = showLeverancier;
+window.saveSupplierCredentials = saveSupplierCredentials;
 window.filterLeveranciers   = filterLeveranciers;
 window.openNewLeverancier   = openNewLeverancier;
 window.saveNewLeverancier   = saveNewLeverancier;

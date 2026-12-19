@@ -50,6 +50,23 @@ export function checkAuth() {
   }
 }
 
+/**
+ * Neem verse tokens over uit een response die de oude sessie dood
+ * maakt (2FA enable/disable: token_version bump). Zonder dit blijft
+ * de UI met dode tokens werken tot de eerste 401-refresh faalt.
+ */
+export function adoptFreshTokens(data) {
+  if (!data?.token) return false;
+  setToken(data.token);
+  try { localStorage.setItem('auth_token', data.token); } catch (_) {}
+  if (data.refresh_token) {
+    setRefreshToken(data.refresh_token);
+    try { localStorage.setItem('refresh_token', data.refresh_token); } catch (_) {}
+  }
+  armIdleLock();
+  return true;
+}
+
 function finishLogin(data) {
   setToken(data.token);
   localStorage.setItem('auth_token', data.token);

@@ -8,8 +8,14 @@ that remain true after those audits.
 ## Token storage: localStorage (accepted trade-off)
 
 The SPA keeps the access token (1 hour) and the rotating refresh
-token in `localStorage` (`auth_token` / `refresh_token`), and the
-customer portal does the same (`portal_token`). This is a conscious
+token in `localStorage` (`auth_token` / `refresh_token`). The
+customer portal keeps its token and customer profile only in
+`sessionStorage` (gone when the tab/browser closes; older
+`localStorage` copies are wiped on load). Keeping the staff access
+token only in memory was evaluated and rejected for now: a reload
+would lose the session unless the refresh token stays readable
+from JS anyway, so it would not remove the XSS-exfiltration risk
+while breaking reload/multi-tab behaviour. This is a conscious
 choice, not an oversight:
 
 - The frontend is a static vanilla-JS SPA served from the same
@@ -80,13 +86,13 @@ intact.
 ## Headers
 
 Apache (`docker/000-default.conf`) and PHP both set framing
-protection (`X-Frame-Options: DENY`); the SPA CSP additionally sets
-`frame-ancestors 'self'`. Known inconsistency to align in the
-Docker layer (not in docs): `frame-ancestors 'self'` vs
-`X-Frame-Options: DENY` — modern browsers follow the CSP directive,
-so the effective policy is same-origin framing. Pick one policy
-(`'none'`/`DENY` if nothing should ever frame the app) and set both
-headers to match.
+protection (`X-Frame-Options: DENY` and CSP
+`frame-ancestors 'none'` — nothing should ever frame the app).
+The SPA CSP also sets `object-src 'none'`, `worker-src 'none'`,
+`base-uri 'none'` and `media-src 'none'`; `Permissions-Policy`
+disables geolocation, microphone, camera, payment, USB, Bluetooth,
+MIDI and motion sensors in both layers (kept identical, guarded by
+`SecurityHardeningTest`).
 
 ## Secrets
 

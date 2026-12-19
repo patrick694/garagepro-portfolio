@@ -81,7 +81,7 @@ const ALLOWED_ACTIONS = new Set([
   'saveCarpassSettings', 'saveCodaSettings', 'saveDivSettings', 'saveGebruiker',
   'saveInstBooking', 'saveInstFacturatie', 'saveInstProfiel', 'saveKasboekEntry', 'saveKlant', 'saveNewAfspraak',
   'saveNewArtikel', 'saveNewBestelling', 'saveNewCarHotel', 'saveNewContract', 'saveNewFactuur',
-  'saveNewLeverancier', 'saveNewMedewerker', 'saveNewReservering', 'saveNewTijdregistratie',
+  'saveNewLeverancier', 'saveSupplierCredentials', 'saveNewMedewerker', 'saveNewReservering', 'saveNewTijdregistratie',
   'saveNewVlootvoertuig', 'saveNewVoertuig', 'saveNewWO', 'saveOntvangst', 'savePeppolSettings',
   'savePlanEdit', 'saveSepaySettings', 'saveWoLijn', 'sendFactuurEmail', 'sendInstTestEmail',
   'carpassRetry', 'carpassSave', 'copyText', 'createCreditnota', 'downloadPeppolUBL',

@@ -282,8 +282,8 @@ test('portaal: voertuig met kopieerbare VIN op dashboard', async ({ page }) => {
     return json(route, {});
   });
   await page.addInitScript(() => {
-    localStorage.setItem('portal_token', 'test-token');
-    localStorage.setItem('portal_customer',
+    sessionStorage.setItem('portal_token', 'test-token');
+    sessionStorage.setItem('portal_customer',
       JSON.stringify({ name: 'Test Klant' }));
   });
   page.on('dialog', d => d.accept());

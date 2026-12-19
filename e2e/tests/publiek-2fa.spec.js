@@ -82,7 +82,7 @@ test('boekingspagina: slot net genomen (409) ververst slots', async ({ page }) =
 });
 
 test('betaalpagina: geldig token toont bedrag, OGM en QR', async ({ page }) => {
-  await page.route('**/api/v1/public/payment/**', route =>
+  await page.route('**/api/v1/public/payment*', route =>
     route.fulfill({
       contentType: 'application/json',
       body: JSON.stringify({
@@ -117,7 +117,7 @@ test('betaalpagina: geldig token toont bedrag, OGM en QR', async ({ page }) => {
 });
 
 test('betaalpagina: ongeldig en ontbrekend token geven nette fout', async ({ page }) => {
-  await page.route('**/api/v1/public/payment/**', route =>
+  await page.route('**/api/v1/public/payment*', route =>
     route.fulfill({
       status: 404,
       contentType: 'application/json',
@@ -203,7 +203,7 @@ test('i18n: taalkeuze FR/EN op boeking en login, NL blijft default', async ({ pa
 
 test('publieke pagina\'s mobiel 390px: geen horizontale overflow', async ({ page }) => {
   await mockSlots(page);
-  await page.route('**/api/v1/public/payment/**', route =>
+  await page.route('**/api/v1/public/payment*', route =>
     route.fulfill({
       contentType: 'application/json',
       body: JSON.stringify({

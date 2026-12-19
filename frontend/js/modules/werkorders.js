@@ -188,9 +188,9 @@ export async function openWO(id) {
         <td><span class="badge ${l.type==='arbeid' ? 'u444' : 'u447'}">${esc(l.type||'—')}</span></td>
         <td class="u411">${l.type==='onderdeel' ? `<label title="Uit eigen voorraad" class="${l.from_stock ? 'u510' : 'u511'}"><input type="checkbox" ${l.from_stock?'checked disabled':''} data-action-change="markUitEigenVoorraad" data-args-change='[${Number(l.id)||0},{"$this":1}]' class="${l.from_stock ? 'u438' : 'u439'}"> <span class="${l.from_stock ? 'u523' : 'u522'}">${l.from_stock?'✓ Eigen':'Eigen'}</span></label>` : '<span class="u185">—</span>'}</td>
         <td class="u4">${esc(l.description||'—')}${l.stock_item_id ? `<div class="gp-stock-code">${esc(stockCodeOf(l.stock_item_id))}</div>` : ''}</td>
-        <td class="u142">${parseFloat(l.quantity||1).toFixed(2)}</td>
+        <td class="u142">${(parseFloat(l.quantity) || 1).toFixed(2)}</td>
         <td class="u31">${fmtEur(l.unit_price)}</td>
-        <td class="u408">${parseFloat(l.vat_percentage ?? 21).toFixed(0)}%</td>
+        <td class="u408">${l.vat_percentage == null ? '—' : (parseFloat(l.vat_percentage) || 0).toFixed(0) + '%'}</td>
         <td class="${l.from_stock ? 'u537' : 'u538'}">${fmtEur(l.total)}</td>
       </tr>`).join('')}
     </tbody><tfoot>
@@ -914,7 +914,7 @@ function woInspectieHTML(wo) {
     </div>
     <div>
       <label class="lbl" for="insp-photos">${esc(t('inspection.photos'))}</label>
-      <input id="insp-photos" class="inp" type="file" accept="image/*" multiple>
+      <input id="insp-photos" class="inp" type="file" accept=".jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif" multiple>
     </div>
     <div id="insp-existing-photos" class="gp-insp-photos" aria-live="polite"></div>
     <div id="insp-msg" aria-live="polite"></div>
@@ -949,6 +949,24 @@ export async function inspectieGoedkeuring(id, btn) {
   try {
     // 1) Voorkeur: echt inspectie-endpoint (met foto-upload).
     const photos = document.getElementById('insp-photos')?.files;
+    // Client-limieten spiegelen de server: max 10 foto's, max
+    // 10 MB per foto, alleen jpg/jpeg/png/webp/gif.
+    if (photos && photos.length > 10) {
+      showMsg(t('inspection.tooManyPhotos'), 'gp-warn');
+      return;
+    }
+    const PHOTO_TYPES = {
+      jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png',
+      webp: 'image/webp', gif: 'image/gif',
+    };
+    for (const f of photos ? [...photos] : []) {
+      const ext = f.name.split('.').pop().toLowerCase();
+      if (!PHOTO_TYPES[ext] || (f.type && f.type !== PHOTO_TYPES[ext])
+          || f.size <= 0 || f.size > 10 * 1024 * 1024) {
+        showMsg(t('inspection.photoInvalid'), 'gp-warn');
+        return;
+      }
+    }
     const form = new FormData();
     form.append('items', JSON.stringify(items));
     form.append('notes', note);

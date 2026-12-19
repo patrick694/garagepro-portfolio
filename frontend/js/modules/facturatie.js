@@ -191,9 +191,9 @@ export async function openFactuurDetail(id) {
         <tbody>${lines.length ? lines.map(l => `
           <tr>
             <td>${esc(l.description||'\u2014')}</td>
-            <td class="u31">${parseFloat(l.quantity||1).toFixed(2)}</td>
+            <td class="u31">${(parseFloat(l.quantity) || 1).toFixed(2)}</td>
             <td class="u31">${fmtEur(l.unit_price)}</td>
-            <td class="u413">${parseFloat(l.vat_percentage ?? 21).toFixed(0)}%</td>
+            <td class="u413">${l.vat_percentage == null ? '—' : (parseFloat(l.vat_percentage) || 0).toFixed(0) + '%'}</td>
             <td class="u416">${fmtEur(l.total)}</td>
           </tr>`).join('') : `<tr><td colspan="5" class="u405">${esc(t('inv.noLines'))}</td></tr>`}
         </tbody>
@@ -264,15 +264,11 @@ export async function updateFactuurStatus(id, status) {
 export async function downloadFactuurPdf(id, e) {
   if (e) e.stopPropagation();
   try {
-    const r = await apiFetchRaw(`${API}/invoices/${id}/pdf`, {});
+    const r = await apiFetchRaw(`${API}/invoices/${Number(id)||0}/pdf`, {});
     if (!r.ok) { alert(t('msg.pdfUnavailable')); return; }
-    const blob = await r.blob();
-    const url  = URL.createObjectURL(blob);
-    const a    = document.createElement('a');
-    a.href     = url;
-    a.download = `factuur-${id}.pdf`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    if (!await downloadResponseBlob(r, `factuur-${Number(id)||0}.pdf`)) {
+      alert(t('msg.pdfUnavailable'));
+    }
   } catch(err) {
     console.warn('PDF download error:', err);
     alert(t('msg.pdfFailed'));
@@ -664,8 +660,9 @@ export async function downloadPeppolUBL(id, btn) {
       peppolMsg(beErrorMessage(r.status, j, 'UBL-download mislukt.'), 'gp-err');
       return;
     }
-    await downloadResponseBlob(r, `factuur-${id}-peppol.xml`);
-    peppolMsg('UBL-bestand gedownload.');
+    const downloaded = await downloadResponseBlob(r, `factuur-${Number(id)||0}-peppol.xml`);
+    peppolMsg(downloaded ? 'UBL-bestand gedownload.' : 'UBL-download mislukt.',
+      downloaded ? 'gp-ok' : 'gp-err');
   } catch (e) {
     peppolMsg(networkErrorMessage(e), 'gp-err');
   } finally {
@@ -778,6 +775,17 @@ export async function importPeppolUBL(btn) {
     if (msg) msg.innerHTML = '<div class="gp-warn" role="alert">Kies eerst een UBL-bestand (.xml).</div>';
     guardEnd(key); return;
   }
+  // Client-limieten spiegelen de server (UBL-parse max 2 MB).
+  const ublExt = file.name.split('.').pop().toLowerCase();
+  if (ublExt !== 'xml'
+      || (file.type && !['application/xml', 'text/xml'].includes(file.type))) {
+    if (msg) msg.innerHTML = '<div class="gp-warn" role="alert">Alleen een UBL-bestand (.xml) is toegestaan.</div>';
+    guardEnd(key); return;
+  }
+  if (file.size <= 0 || file.size > 2_000_000) {
+    if (msg) msg.innerHTML = '<div class="gp-warn" role="alert">UBL-bestand is leeg of te groot (max 2 MB).</div>';
+    guardEnd(key); return;
+  }
   if (btn) btn.disabled = true;
   try {
     // Backend verwacht de ruwe UBL-XML als body (of JSON {xml}).
@@ -835,22 +843,29 @@ function betaallinkHTML(f) {
 }
 
 function normalizePaymentUrl(data) {
-  let url = pick(data, ['url', 'payment_url', 'link']);
+  // Alleen same-origin paden accepteren en het token altijd in het
+  // fragment (#token=) zetten: nooit in query/pad (logs/Referer) en
+  // nooit een externe URL uit een API-response overnemen.
   const tokenValue = pick(data, ['token', 'payment_token']);
-  if (!url && tokenValue) url = `/app/payment.html?token=${encodeURIComponent(tokenValue)}`;
-  if (!url) return '';
-  url = String(url);
-  // Backend geeft /betaal/{token}; die route serveert (nog) geen
-  // pagina, dus herschrijf naar de publieke betaalpagina die wel
-  // bestaat. Zo werkt de gekopieerde link altijd.
-  const betaal = url.match(/^\/betaal\/([^/?#]+)$/);
-  if (betaal) {
-    return `${window.location.origin}/app/payment.html?token=${encodeURIComponent(decodeURIComponent(betaal[1]))}`;
+  let url = pick(data, ['url', 'payment_url', 'link']);
+  let token = tokenValue ? String(tokenValue) : '';
+  if (url) {
+    url = String(url).trim();
+    try {
+      const u = new URL(url, window.location.origin);
+      if (u.origin !== window.location.origin
+          || (u.protocol !== 'http:' && u.protocol !== 'https:')) return '';
+      if (!token) {
+        const hashParams = new URLSearchParams(u.hash.replace(/^#/, ''));
+        token = hashParams.get('token') || hashParams.get('t')
+          || u.searchParams.get('token') || u.searchParams.get('t') || '';
+        const betaal = u.pathname.match(/^\/(?:betaal|app\/payment(?:\.html)?)\/([^/?#]+)$/);
+        if (!token && betaal) token = decodeURIComponent(betaal[1]);
+      }
+    } catch (_) { return ''; }
   }
-  if (url.startsWith('//')) return ''; // protocol-relatief: niet vertrouwen
-  if (url.startsWith('/')) return window.location.origin + url;
-  if (/^https?:\/\//i.test(url)) return url;
-  return window.location.origin + '/' + url.replace(/^\/+/, '');
+  if (!token) return '';
+  return `${window.location.origin}/app/payment.html#token=${encodeURIComponent(token)}`;
 }
 
 function renderPaymentLinkState(id) {

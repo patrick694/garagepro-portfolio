@@ -1023,6 +1023,11 @@ export async function downloadBackup(ev) {
   try {
     const r = await apiFetchRaw(`${API}/backup`, {});
     if (!r.ok) { alert(t('msg.backupFailed')); return; }
+    const backupType = (r.headers.get('content-type') || '').toLowerCase();
+    if (backupType && !backupType.includes('json')
+        && !backupType.includes('octet-stream')) {
+      alert(t('msg.backupFailed')); return;
+    }
     const blob = await r.blob();
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);

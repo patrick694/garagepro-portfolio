@@ -194,7 +194,9 @@ async function submit(e) {
         renderSlots();
         msg(t('booking.disabled'), 'gp-warn');
       } else if (code === 'BOOKING_DUPLICATE') {
-        msg(t('booking.duplicate'), 'gp-warn');
+        // Generiek als een bezet slot: een specifieke duplicate-
+        // melding verklapt dat dit e-mailadres/plaat al boekte.
+        msg(t('booking.conflict'), 'gp-warn');
       } else {
         msg(t('booking.conflict'), 'gp-warn');
         await loadSlots();

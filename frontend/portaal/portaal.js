@@ -20,6 +20,9 @@ const ERROR_CODE_MESSAGES = {
     RATE_LIMITED: 'Te veel verzoeken — wacht even en probeer opnieuw.',
     TOO_MANY_REQUESTS: 'Te veel verzoeken — wacht even en probeer opnieuw.',
     PAYLOAD_TOO_LARGE: 'De handtekening is te groot.',
+    VALIDATION_ERROR: 'Controleer de ingevulde gegevens en probeer opnieuw.',
+    INVALID_JSON: 'Het verzoek kon niet worden verwerkt — probeer opnieuw.',
+    REAUTH_REQUIRED: 'Bevestig opnieuw met uw wachtwoord.',
     DEMO_MODE: 'Deze actie is uitgeschakeld in de demo-omgeving.',
     INTERNAL_ERROR: 'Er ging iets mis op de server — probeer het zo opnieuw.',
     SERVER_ERROR: 'Er ging iets mis op de server — probeer het zo opnieuw.',
@@ -27,6 +30,8 @@ const ERROR_CODE_MESSAGES = {
 function apiErrorMessage(json, fallback) {
     const code = json?.error?.code || json?.code;
     if (code && ERROR_CODE_MESSAGES[code]) return ERROR_CODE_MESSAGES[code];
+    // Onbekende code: generiek, geen ruwe backendtekst naar de klant.
+    if (code) return fallback;
     return json?.error?.message || json?.message || fallback;
 }
 
@@ -985,10 +990,18 @@ function escHtml(str) {
 function fmt(n) { const v = parseFloat(n); return (Number.isNaN(v) ? 0 : v).toFixed(2).replace('.', ','); }
 function fmtDate(d) {
     if (!d) return '-';
-    const p = String(d).slice(0, 10).split('-');
-    return p.length === 3 && p[2] ? `${p[2]}/${p[1]}/${p[0]}` : escHtml(String(d).slice(0, 10));
+    const m = String(d).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    // Alleen numerieke datumdelen ongescaped; al het andere escapen
+    // (fmtDate-output gaat via innerHTML).
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : escHtml(String(d).slice(0, 10));
 }
-function fmtDateTime(d) { if (!d) return '-'; return new Date(d).toLocaleString('nl-BE'); }
+function fmtDateTime(d) {
+    if (!d) return '-';
+    const dt = new Date(d);
+    return Number.isNaN(dt.getTime())
+        ? escHtml(String(d).slice(0, 19))
+        : escHtml(dt.toLocaleString('nl-BE'));
+}
 
 function statusBadge(status) {
     const map = {

@@ -1,7 +1,7 @@
 /**
  * GaragePro — Publieke betaalpagina (anoniem, token in de URL)
  *
- * Contract: GET /api/v1/public/payment/{token} ->
+ * Contract: POST /api/v1/public/payment {token} ->
  *   {invoice_number, amount_due, currency, structured_communication,
  *    epc_payload, status, due_date, company_name}
  * (eventueel verpakt in {success,data:{...}}).
@@ -49,7 +49,8 @@ function tokenFromUrl() {
   // Pad-vorm /app/payment/<token> als de server dat ooit serveert.
   const parts = location.pathname.split('/').filter(Boolean);
   const last = parts[parts.length - 1];
-  if (last && last !== 'payment.html' && last !== 'payment') {
+  if (last && last !== 'payment.html' && last !== 'payment' && last !== 'betaal') {
+    try { history.replaceState(null, '', '/app/payment.html'); } catch (_) {}
     return decodeURIComponent(last);
   }
   return '';
@@ -167,8 +168,11 @@ async function load() {
   _state = 'loading';
   render();
   try {
-    const r = await fetch(`${API}/public/payment/${encodeURIComponent(token)}`, {
-      headers: { Accept: 'application/json' },
+    // Token in de POST-body, nooit in het URL-pad (logs/Referer).
+    const r = await fetch(`${API}/public/payment`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ token }),
       signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout
         ? AbortSignal.timeout(20_000) : undefined,
     });

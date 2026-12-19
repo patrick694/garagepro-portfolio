@@ -3,9 +3,13 @@
  *
  * Backend-contract:
  *   GET  auth/2fa/status  -> {enabled, recovery_codes_remaining}
- *   POST auth/2fa/setup   -> {secret, otpauth_url}
- *   POST auth/2fa/enable  {code} -> {enabled:true, recovery_codes:[...]}
+ *   POST auth/2fa/setup   {password} -> {secret, otpauth_url}
+ *   POST auth/2fa/enable  {password, code}
+ *        -> {enabled:true, recovery_codes:[...], token, refresh_token}
  *   POST auth/2fa/disable {password, code}
+ *        -> {enabled:false, token, refresh_token}
+ * Enable/disable maken de oude tokens dood: verse tokens uit de
+ * response altijd overnemen (adoptFreshTokens).
  * Antwoorden mogen in {success,data:{...}} verpakt zitten of kaal zijn.
  * Defensief: endpoint nog niet live (404) of fout -> nette NL-melding,
  * nooit een vals "ingeschakeld".
@@ -22,6 +26,7 @@ import { esc } from '../utils.js';
 import { renderQr } from '../qr.js';
 import { beErrorMessage, guardStart, guardEnd } from './wetgeving.js';
 import { t } from '../i18n.js';
+import { adoptFreshTokens } from '../auth.js';
 
 let _setupSecret = null;      // alleen tijdens de setup-stap
 let _recoveryCodes = null;    // alleen tot de gebruiker bevestigt
@@ -83,6 +88,12 @@ function renderDisabled() {
     <div class="gp-section">
       <div class="gp-section-title">${esc(t('tfa.status'))} <span class="badge u34">${esc(t('tfa.off'))}</span></div>
       <div class="gp-plate-hint">${esc(t('tfa.offHint'))}</div>
+      <div class="gp-form-grid">
+        <div>
+          <label class="lbl" for="tfa-setup-pass">${esc(t('tfa.password'))}</label>
+          <input class="inp" id="tfa-setup-pass" type="password" autocomplete="current-password">
+        </div>
+      </div>
       <div class="gp-actions">
         <button class="btn-p gp-touch" id="tfa-setup-btn" data-action-click="twoFactorSetup" data-args-click='[{"$this":1}]'>${esc(t('tfa.enable'))}</button>
       </div>
@@ -123,12 +134,22 @@ function renderEnabled(data) {
 
 export async function twoFactorSetup(btn) {
   if (!guardStart('tfa-setup')) return;
+  const passEl = document.getElementById('tfa-setup-pass');
+  const password = passEl?.value || '';
   msg('');
+  if (!password) {
+    msg(t('tfa.enterPassword'), 'gp-warn');
+    passEl?.focus();
+    guardEnd('tfa-setup');
+    return;
+  }
   if (btn) { btn.disabled = true; btn.textContent = t('tfa.preparing'); }
   try {
-    const { r, j, data, ok } = await twoFactorCall('auth/2fa/setup', 'POST', {});
+    const { r, j, data, ok } = await twoFactorCall('auth/2fa/setup', 'POST', { password });
+    if (passEl) passEl.value = '';
     if (!ok || !data.secret) {
-      msg(beErrorMessage(r.status, j, t('tfa.setupFailed')));
+      msg(r.status === 401 ? t('tfa.reauthFailed')
+        : beErrorMessage(r.status, j, t('tfa.setupFailed')));
       if (btn) { btn.disabled = false; btn.textContent = t('tfa.enable'); }
       return;
     }
@@ -174,6 +195,10 @@ export async function twoFactorSetup(btn) {
             <input class="inp gp-code-input" id="tfa-enable-code" type="text" inputmode="numeric"
               autocomplete="one-time-code" spellcheck="false" maxlength="6" placeholder="123456">
           </div>
+          <div>
+            <label class="lbl" for="tfa-enable-pass">${esc(t('tfa.password'))}</label>
+            <input class="inp" id="tfa-enable-pass" type="password" autocomplete="current-password">
+          </div>
         </div>
         <div class="gp-actions">
           <button class="btn-p gp-touch" id="tfa-enable-btn" data-action-click="twoFactorEnable" data-args-click='[{"$this":1}]'>${esc(t('tfa.confirmEnable'))}</button>
@@ -206,8 +231,16 @@ export async function twoFactorCopySecret() {
 export async function twoFactorEnable(btn) {
   if (!guardStart('tfa-enable')) return;
   const codeEl = document.getElementById('tfa-enable-code');
+  const passEl = document.getElementById('tfa-enable-pass');
   const code = (codeEl?.value || '').trim();
+  const password = passEl?.value || '';
   msg('');
+  if (!password) {
+    msg(t('tfa.enterPassword'), 'gp-warn');
+    passEl?.focus();
+    guardEnd('tfa-enable');
+    return;
+  }
   if (!/^\d{6}$/.test(code)) {
     msg(t('tfa.enterCode'), 'gp-warn');
     codeEl?.focus();
@@ -216,15 +249,19 @@ export async function twoFactorEnable(btn) {
   }
   if (btn) { btn.disabled = true; btn.textContent = t('tfa.checking'); }
   try {
-    const { r, j, data, ok } = await twoFactorCall('auth/2fa/enable', 'POST', { code });
+    const { r, j, data, ok } = await twoFactorCall('auth/2fa/enable', 'POST', { password, code });
+    if (passEl) passEl.value = '';
     if (!ok) {
-      msg(r.status === 422 || r.status === 401
-        ? t('tfa.invalidCode')
-        : beErrorMessage(r.status, j, t('tfa.enableFailed')));
+      msg((j?.error?.code || j?.code) === 'REAUTH_REQUIRED'
+        ? t('tfa.reauthFailed')
+        : r.status === 422 || r.status === 401
+          ? t('tfa.invalidCode')
+          : beErrorMessage(r.status, j, t('tfa.enableFailed')));
       if (btn) { btn.disabled = false; btn.textContent = t('tfa.confirmEnable'); }
       codeEl?.focus();
       return;
     }
+    adoptFreshTokens(data);
     _setupSecret = null;
     _recoveryCodes = Array.isArray(data.recovery_codes)
       ? data.recovery_codes.map(String) : [];
@@ -329,7 +366,7 @@ export async function twoFactorDisable(btn) {
   }
   if (btn) { btn.disabled = true; btn.textContent = t('tfa.disabling'); }
   try {
-    const { r, j, ok } = await twoFactorCall('auth/2fa/disable', 'POST', { password, code });
+    const { r, j, data, ok } = await twoFactorCall('auth/2fa/disable', 'POST', { password, code });
     if (passEl) passEl.value = '';
     if (codeEl) codeEl.value = '';
     if (!ok) {
@@ -339,6 +376,7 @@ export async function twoFactorDisable(btn) {
       if (btn) { btn.disabled = false; btn.textContent = t('tfa.disableTitle'); }
       return;
     }
+    adoptFreshTokens(data);
     await renderInstBeveiliging();
     msg(t('tfa.disabledMsg'), 'gp-warn');
   } catch (e) {

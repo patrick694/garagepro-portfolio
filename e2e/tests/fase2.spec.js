@@ -34,8 +34,12 @@ test('uurtarief: label gekoppeld en factuurdatum is lokale vandaag', async ({ pa
 
 test('betaalpagina: token via fragment (#token= en kaal) werkt', async ({ page }) => {
   const gezien = [];
-  await page.route('**/api/v1/public/payment/**', route => {
-    gezien.push(new URL(route.request().url()).pathname);
+  await page.route('**/api/v1/public/payment*', route => {
+    gezien.push({
+      method: route.request().method(),
+      pathname: new URL(route.request().url()).pathname,
+      body: route.request().postData() || '',
+    });
     return route.fulfill({
       contentType: 'application/json',
       body: JSON.stringify({
@@ -53,12 +57,15 @@ test('betaalpagina: token via fragment (#token= en kaal) werkt', async ({ page }
   await page.goto('/app/payment.html#token=frag-token-1');
   await expect(page.locator('#pay-content')).toContainText('2026-777');
   await expect(page.locator('#pay-content')).toContainText('60,50');
-  expect(gezien.some(p => p.endsWith('/frag-token-1'))).toBeTruthy();
+  expect(gezien.some(p => p.method === 'POST'
+    && p.pathname === '/api/v1/public/payment'
+    && p.body.includes('frag-token-1'))).toBeTruthy();
 
   await page.goto('about:blank');
   await page.goto('/app/payment.html#frag-token-2');
   await expect(page.locator('#pay-content')).toContainText('2026-777');
-  expect(gezien.some(p => p.endsWith('/frag-token-2'))).toBeTruthy();
+  expect(gezien.some(p => p.method === 'POST'
+    && p.body.includes('frag-token-2'))).toBeTruthy();
 });
 
 test('demo-mode guard: banner zichtbaar en 403 bij settings-save', async ({ page }) => {
