@@ -66,6 +66,39 @@ jobs:
       - name: PHP_CodeSniffer
         run: vendor/bin/phpcs --warning-severity=0
 
+  peppol-schematron:
+    name: Peppol Schematron + UBL-XSD gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: PHP instellen (8.4)
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: "8.4"
+          extensions: mbstring, intl, dom
+          coverage: none
+
+      - name: Composer installeren (autoload voor sample-generator)
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader
+
+      # Officiële CEN/Peppol-Schematron + UBL-XSD, gepind op SHA-256
+      # in het gate-script; cache voorkomt 57 MB UBL-zip per run.
+      - name: Peppol-artefacten cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .peppol-gate-cache
+          key: peppol-gate-${{ hashFiles('tools/peppol_schematron_gate.py') }}
+
+      - name: Schematron/XSD-gate draaien
+        env:
+          PEPPOL_GATE_CACHE: .peppol-gate-cache
+        run: |
+          python3 -m pip install --user saxonche==13.1.1 lxml==6.2.1
+          python3 tools/peppol_schematron_gate.py
+
   docker-boot:
     name: Docker boot (verse DB)
     runs-on: ubuntu-latest

@@ -69,6 +69,9 @@ composer install                    # of in een php:8.4-container
 vendor/bin/phpunit --no-coverage    # unit-tests
 vendor/bin/phpstan analyse          # level 7, moet schoon zijn
 vendor/bin/phpcs --warning-severity=0
+python3 tools/peppol_schematron_gate.py  # officiële CEN/Peppol-
+# Schematron + UBL-XSD op gegenereerde samples (GP-066/GP-067);
+# vereist: pip install saxonche==13.1.1 lxml==6.2.1
 ```
 
 - Nieuwe backend-logica krijgt een unit-test in `tests/Unit/`; een

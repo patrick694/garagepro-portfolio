@@ -403,6 +403,38 @@ class Gp066067PeppolTest extends TestCase
         self::assertStringContainsString('migration_v49_peppol_buyer_reference.sql', $runner);
     }
 
+    public function testUblSampleGeneratorProducesReferencedSamples(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $dir = sys_get_temp_dir() . '/gp-ubl-samples-' . bin2hex(random_bytes(4));
+        $cmd = escapeshellarg(PHP_BINARY) . ' '
+            . escapeshellarg($root . '/tools/generate_ubl_samples.php') . ' '
+            . escapeshellarg($dir) . ' 2>&1';
+        $output = [];
+        $exit = 0;
+        exec($cmd, $output, $exit);
+        self::assertSame(0, $exit, implode("\n", $output));
+        $files = glob($dir . '/*.xml') ?: [];
+        self::assertCount(9, $files);
+        foreach ($files as $file) {
+            $xml = (string) file_get_contents($file);
+            self::assertMatchesRegularExpression(
+                '/<cbc:BuyerReference>|<cac:OrderReference>/',
+                $xml,
+                basename($file)
+            );
+            unlink($file);
+        }
+        rmdir($dir);
+        // Gate-script pint de officiële artefacten op SHA-256.
+        $gate = (string) file_get_contents($root . '/tools/peppol_schematron_gate.py');
+        self::assertStringContainsString('docs.peppol.eu/poacc/billing/3.0/files', $gate);
+        self::assertStringContainsString('CEN-EN16931-UBL.sch', $gate);
+        self::assertStringContainsString('PEPPOL-EN16931-UBL.sch', $gate);
+        $ci = (string) file_get_contents($root . '/.github/workflows/ci.yml');
+        self::assertStringContainsString('peppol_schematron_gate.py', $ci);
+    }
+
     public function testUblCreditNoteKeepsRegimeCategory(): void
     {
         $xml = (new UblInvoiceBuilder())->build(
