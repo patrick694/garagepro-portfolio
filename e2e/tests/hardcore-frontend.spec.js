@@ -79,19 +79,30 @@ test('gepoisonde timer-state: geen HTML-injectie, geen NaN', async ({ page }) =>
 
 test('externe URL krijgt geen Authorization-header', async ({ page }) => {
   await login(page);
-  let seenAuth = 'niet-gezien';
-  await page.route('https://example.invalid/**', route => {
-    seenAuth = route.request().headers()['authorization'] || '';
-    return route.fulfill({ status: 200, contentType: 'text/plain', body: 'ok' });
+  // CSP connect-src 'self' blokkeert echte externe fetches al;
+  // met een fetch-stub bewijzen we dat apiFetchRaw zelf ook de
+  // Authorization-header stript voor externe origins.
+  const seen = await page.evaluate(async () => {
+    const orig = window.fetch;
+    let captured = null;
+    window.fetch = (url, opts) => {
+      captured = { url: String(url), headers: opts?.headers || {},
+        credentials: opts?.credentials };
+      return Promise.resolve(new Response('ok', { status: 200 }));
+    };
+    try {
+      await window.apiFetchRaw('https://example.invalid/x', {
+        headers: { Authorization: 'Bearer moet-weg' },
+      });
+    } finally {
+      window.fetch = orig;
+    }
+    return captured;
   });
-  const status = await page.evaluate(async () => {
-    const r = await window.apiFetchRaw('https://example.invalid/x', {
-      headers: { Authorization: 'Bearer moet-weg' },
-    });
-    return r.status;
-  });
-  expect(status).toBe(200);
-  expect(seenAuth).toBe('');
+  expect(seen.url).toContain('example.invalid');
+  expect(seen.headers.Authorization).toBeUndefined();
+  expect(seen.headers.authorization).toBeUndefined();
+  expect(seen.credentials).toBe('omit');
 });
 
 test('demo-blokkade centraal: geen request bij verboden actie', async ({ page }) => {
@@ -203,10 +214,10 @@ test('rol-nav: monteur ziet geen facturatie/statistieken, wel werkorders', async
 test('betaallink-normalisatie: alleen same-origin fragment', async ({ page }) => {
   await login(page);
   const out = await page.evaluate(() => [
-    window.normalizePaymentUrl('/betaal#token=abc123'),
-    window.normalizePaymentUrl('/betaal/abc123'),
-    window.normalizePaymentUrl('https://evil.example/betaal#token=abc123'),
-    window.normalizePaymentUrl('javascript:alert(1)'),
+    window.normalizePaymentUrl({ url: '/betaal#token=abc123' }),
+    window.normalizePaymentUrl({ url: '/betaal/abc123' }),
+    window.normalizePaymentUrl({ url: 'https://evil.example/betaal#token=abc123' }),
+    window.normalizePaymentUrl({ url: 'javascript:alert(1)' }),
   ]);
   expect(out[0]).toContain('/app/payment.html#token=abc123');
   expect(out[1]).toContain('/app/payment.html#token=abc123');
