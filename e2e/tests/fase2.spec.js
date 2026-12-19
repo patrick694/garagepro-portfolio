@@ -65,6 +65,12 @@ test('demo-mode guard: banner zichtbaar en 403 bij settings-save', async ({ page
   // Echt contract: settings/auth-me geven demo_mode, de server
   // blokkeert gevoelige mutaties met 403 DEMO_MODE (normale
   // garageflow blijft speelbaar). Hier gemockt op de settings-save.
+  await page.route('**/api/v1/health/ping', async route => {
+    const res = await route.fetch();
+    const json = await res.json().catch(() => ({}));
+    json.data = { ...(json.data || {}), demo_mode: true };
+    return route.fulfill({ response: res, json });
+  });
   await page.route('**/api/v1/settings', async route => {
     const method = route.request().method();
     if (method === 'GET') {
