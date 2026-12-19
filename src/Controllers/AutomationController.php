@@ -38,7 +38,9 @@ class AutomationController extends Controller
     /**
      * POST /api/v1/automation/run-all
      *
-     * Run all daily automation tasks in one call (used by cron).
+     * Run all daily automation tasks in one call (used by cron),
+     * inclusief de dagelijkse database-backup (in DEMO_MODE:
+     * eerlijk geskipt met reden, geen fout).
      */
     public function runAll(): Response
     {
@@ -88,7 +90,39 @@ class AutomationController extends Controller
             $totalErrors++;
         }
 
-        // 5. Log cleanup
+        // 5. Database backup (dagelijks, zie docs/SECURITY.md).
+        // In DEMO_MODE eerlijk skippen: backup is daar geblokkeerd
+        // (DemoMode-guard) en de demo-reset maakt hem zinloos; een
+        // skip is geen fout en telt niet mee in total_errors.
+        if (\GaragePro\Config\DemoMode::enabled()) {
+            $results['backup'] = [
+                'success' => false,
+                'skipped' => true,
+                'reason' => 'DEMO_MODE: backup uitgeschakeld in de demo',
+                'errors' => 0,
+            ];
+        } else {
+            try {
+                $backup = $this->automation->processBackup();
+                $results['backup'] = [
+                    'success' => (bool) ($backup['success'] ?? false),
+                    'skipped' => false,
+                    'filename' => $backup['filename'] ?? '',
+                    'size' => (int) ($backup['size'] ?? 0),
+                    'cleaned' => (int) ($backup['cleaned'] ?? 0),
+                    'errors' => (int) ($backup['errors'] ?? 0),
+                ];
+                if (!$results['backup']['success'] || $results['backup']['errors'] > 0) {
+                    $totalErrors += max(1, $results['backup']['errors']);
+                }
+            } catch (\Exception $e) {
+                $this->logger->error('runAll: backup failed', ['error' => $e->getMessage()]);
+                $results['backup'] = ['success' => false, 'skipped' => false, 'error' => 'Interne fout', 'errors' => 1];
+                $totalErrors++;
+            }
+        }
+
+        // 6. Log cleanup
         try {
             $results['cleanup'] = $this->automation->processCleanup();
         } catch (\Exception $e) {

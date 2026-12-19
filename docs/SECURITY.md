@@ -98,7 +98,28 @@ still restore, without corruption detection). The checksum is
 integrity, not a signature — whoever can edit the file can
 recompute it. The scheduled mysqldump backup writes a
 `.sql.gz` (mode `0600`) plus a `.sha256` sidecar in the
-`backups` volume, rotated after 30 days.
+`backups` volume, rotated after 30 days. It really runs daily:
+the 07:00 cron calls `POST /automation/run`, whose `runAll`
+includes `processBackup()` as a task and reports it under
+`tasks.backup` (failures count in `total_errors`). In
+`DEMO_MODE` that task is honestly skipped with a reason
+(`skipped: true`, not an error) — backups are blocked there and
+the daily demo reset would wipe them anyway. Cron does not run
+in the demo container at all, so this only matters if `runAll`
+is called there manually with the cron key.
+
+## Health ping semantics
+
+`GET /health/ping` (no auth) returns `status`, `demo_mode`,
+`db_ok` and `migrations_pending` (a count or `null` when
+unknown — never filenames or database details, and it never
+creates the migration-tracking table). Database reachable with
+no pending migrations is `200`/`ok`; pending or unknown
+migrations is `200`/`degraded` (the app runs, monitoring should
+alert on `degraded`, the Docker healthcheck stays green);
+database unreachable is `503`/`degraded` with `db_ok: false`
+so healthchecks fail. The authenticated `GET /health` remains
+the detailed check (disk, PHP, job queue).
 
 What the app deliberately does **not** do: backups are not
 encrypted and not copied offsite by GaragePro itself. That is an

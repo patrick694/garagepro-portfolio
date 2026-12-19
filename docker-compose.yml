@@ -78,7 +78,9 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
       GOOGLE_REDIRECT_URI: "https://garagepro.local/garagepro/api/v1/google/callback"
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf -H 'X-Cron-Key: ${CRON_SECRET}' http://localhost/api/v1/automation/status || exit 1"]
+      # Ping i.p.v. automation/status: geen cron-secret in de
+      # healthcheck (die was zichtbaar via docker inspect).
+      test: ["CMD-SHELL", "curl -sf http://localhost/api/v1/health/ping || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 3

@@ -27,16 +27,68 @@ class HealthController extends Controller
 
     /**
      * GET /api/v1/health/ping
-     * Liveness check — geen authenticatie vereist.
-     * Geeft 200 terug als de applicatie bereikbaar is.
+     * Liveness/readiness-lite — geen authenticatie vereist.
+     *
+     * Semantiek (bewust, zie docs/SECURITY.md):
+     * - DB bereikbaar en geen pending migrations: 200, status ok.
+     * - DB bereikbaar maar migrations pending/onbekend: 200,
+     *   status degraded (app draait; monitoring moet alarmeren
+     *   op degraded, Docker-healthcheck blijft groen).
+     * - DB onbereikbaar: 503, status degraded, db_ok=false
+     *   (healthcheck faalt: de app kan niets zinvols doen).
+     * Alleen aantallen, nooit migratiebestandsnamen of DB-details.
      */
     public function ping(): Response
     {
+        $dbOk = false;
+        $pending = null;
+        try {
+            Database::fetchOne('SELECT 1 AS ok');
+            $dbOk = true;
+            $pending = $this->pendingMigrations();
+        } catch (\Throwable $e) {
+            $dbOk = false;
+            $pending = null;
+        }
+        $status = ($dbOk && $pending === 0) ? 'ok' : 'degraded';
         return $this->success([
-            'status'    => 'ok',
-            'timestamp' => date('c'),
-            'demo_mode' => \GaragePro\Config\DemoMode::enabled(),
-        ]);
+            'status'             => $status,
+            'timestamp'          => date('c'),
+            'demo_mode'          => \GaragePro\Config\DemoMode::enabled(),
+            'db_ok'              => $dbOk,
+            'migrations_pending' => $pending,
+        ], $dbOk ? 200 : 503);
+    }
+
+    /**
+     * Aantal pending migrations, alleen-lezen: maakt nooit de
+     * tracking-tabel aan (dat is MigrationRunner::status/run).
+     * null = onbekend (geen tracking-tabel of query mislukt).
+     */
+    private function pendingMigrations(): ?int
+    {
+        try {
+            $table = Database::fetchOne(
+                "SELECT COUNT(*) AS c FROM INFORMATION_SCHEMA.TABLES
+                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schema_migrations'"
+            );
+            if ((int) ($table['c'] ?? 0) === 0) {
+                return null;
+            }
+            $applied = array_column(
+                Database::fetchAll('SELECT filename FROM schema_migrations'),
+                'filename'
+            );
+            $pending = 0;
+            foreach (glob(dirname(__DIR__, 2) . '/database/migration_*.sql') ?: [] as $file) {
+                if (!in_array(basename($file), $applied, true)) {
+                    $pending++;
+                }
+            }
+            return $pending;
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 
     /**

@@ -7,7 +7,8 @@
 #   2. Send invoice payment reminders (7 days overdue)
 #   3. Process contract expiry + warnings
 #   4. Low stock email alerts
-#   5. Clean up old logs (>1 year)
+#   5. Database backup (mysqldump, 30 dagen rotatie)
+#   6. Clean up old logs (>1 year)
 
 LOCK_FILE="/tmp/garagepro-automation.lock"
 
@@ -50,7 +51,7 @@ RESPONSE=$(curl -s -w "\n%{http_code}" -X POST "${API_BASE}/automation/run" \
   -H "Content-Type: application/json" \
   -H "X-Cron-Key: $CRON_KEY" \
   --connect-timeout 10 \
-  --max-time 120)
+  --max-time 360)
 
 HTTP_CODE=$(echo "$RESPONSE" | tail -1)
 BODY=$(echo "$RESPONSE" | head -n -1)

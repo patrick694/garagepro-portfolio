@@ -739,7 +739,7 @@ paths:
   /automation/run:
     post:
       tags: [Automatisering]
-      summary: Alle taken handmatig starten
+      summary: Alle dagelijkse taken starten (incl. database-backup; in DEMO_MODE geskipt met reden)
       responses:
         "200": {description: Taken gestart, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
 
@@ -784,11 +784,11 @@ paths:
   /health/ping:
     get:
       tags: [Health]
-      summary: Liveness check (geen auth)
+      summary: Liveness/readiness-lite (geen auth; degraded bij pending migrations, 503 als DB weg is)
       security: []
       responses:
         "200":
-          description: OK
+          description: OK of degraded (migrations pending/onbekend)
           content:
             application/json:
               schema:
@@ -798,8 +798,16 @@ paths:
                   data:
                     type: object
                     properties:
-                      status: {type: string, example: ok}
+                      status: {type: string, enum: [ok, degraded]}
                       timestamp: {type: string, format: date-time}
+                      demo_mode: {type: boolean}
+                      db_ok: {type: boolean}
+                      migrations_pending: {type: [integer, "null"]}
+        "503":
+          description: Database onbereikbaar (status degraded, db_ok false)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ApiSuccess"}
 
   /app-notifications:
     get:
