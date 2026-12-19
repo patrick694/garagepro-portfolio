@@ -146,8 +146,10 @@ class InvoiceService extends Service
                 throw new ValidationException('Alleen een afgerond werkorder (COMPLETED) kan gefactureerd worden');
             }
             $stmt = $db->prepare(
-                "SELECT COUNT(*) FROM invoices WHERE workorder_id = ? AND type = 'factuur'
-             AND payment_status <> 'geannuleerd' AND deleted_at IS NULL"
+                "SELECT COUNT(*) FROM invoices WHERE workorder_id = ?
+             AND COALESCE(type, 'factuur') = 'factuur'
+             AND COALESCE(payment_status, 'concept') <> 'geannuleerd'
+             AND deleted_at IS NULL"
             );
             $stmt->execute([$workorderId]);
             if ((int) $stmt->fetchColumn() > 0) {

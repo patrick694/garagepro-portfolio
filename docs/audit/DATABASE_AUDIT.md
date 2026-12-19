@@ -137,7 +137,7 @@ GP-007/GP-008 (externe accounts).
   niet-duplicate geen retry, SQLSTATE/previous), 488 PHPUnit groen,
   live dev supplier-create 201 + delete 200.
 
-### GP-037 — NULL type/payment_status omzeilt één-factuur-trigger en credit-cap (P1, OPEN)
+### GP-037 — NULL type/payment_status omzeilt één-factuur-trigger en credit-cap (P1, VERIFIED)
 - Datum: 2026-12-19. Module/bestanden: `invoices` (nullable enums),
   v44-trigger.
 - Bevinding: `status <> 'geannuleerd'` is NULL bij NULL-status, dus de
@@ -147,6 +147,16 @@ GP-007/GP-008 (externe accounts).
 - Risico: dubbele facturatie en onzinnige bedragen/datums in de DB.
 - Oplossing: NOT NULL + defaults, `COALESCE` in trigger, CHECK-constraints
   op totalen/datums/km/uren.
+- Fix 2026-12-19: migratie v48 (`migration_v48_invoice_null_hardening.sql`,
+  ook in docker_init/prod_init + MigrationRunner-marker): backfill van
+  NULL-rijen, `type`/`payment_status`/totalen en werkorder-`status`
+  NOT NULL met defaults, CHECKs `chk_invoices_due_date`,
+  `chk_workorders_km`, `chk_workorders_hours`, v44-triggers met
+  `COALESCE`; app-tellingen (credit-cap, bestaande factuur) tellen
+  NULL eveneens als actief. Bewijs: `Gp037To041InvoiceTest` (eerst
+  rood, daarna groen) + verse wegwerp-MariaDB uit docker_init:
+  NULL-status, due<issue, km_out<km_in, uren −5 en tweede actieve
+  factuur op dezelfde werkorder allemaal geweigerd.
 
 ### GP-038 — Offerte met workorder_id zet werkorder op INVOICED (P1, OPEN)
 - Datum: 2026-12-19. Module/bestanden: factuurmodule

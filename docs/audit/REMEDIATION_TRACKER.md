@@ -43,7 +43,7 @@ themadocument; VERIFIED = aangetoond met test of live bewijs.
 | GP-035 | 2026-12-19 | Uploads alleen als manifest in JSON-backup | uploads, backup | P2 | OPEN | Uploads-volume in operator-backup |
 
 | GP-036 | 2026-12-19 | DatabaseException slikt SQLSTATE in, retry-paden dood | `src/Core/Database.php`, controllers/services | P1 | VERIFIED | `fa58682`, SQLSTATE/driver-code/previous + catch-paden; Gp036053054Test, 488 PHPUnit |
-| GP-037 | 2026-12-19 | NULL type/payment_status omzeilt v44-trigger + credit-cap | `invoices`, v44-trigger | P1 | OPEN | NOT NULL+defaults, COALESCE, CHECKs (probe bewezen) |
+| GP-037 | 2026-12-19 | NULL type/payment_status omzeilt v44-trigger + credit-cap | `invoices`, v44-trigger | P1 | VERIFIED | migratie v48: backfill + NOT NULL/defaults + CHECKs (due/km/uren), COALESCE-trigger/-queries; Gp037To041InvoiceTest + verse-DB-probe (NULL/due/km/uren/dup geweigerd) |
 | GP-038 | 2026-12-19 | Offerte met workorder_id zet WO op INVOICED | factuurmodule | P1 | OPEN | Alleen type=factuur markeert; destroy FOR UPDATE |
 | GP-039 | 2026-12-19 | Uitgifte via mail/CODA omzeilt issued_at/hash/referentie | mail, CodaService, factuur | P1 | OPEN | Eén issueInvoice()-service voor alle paden |
 | GP-040 | 2026-12-19 | Betaalpaden kasboek inconsistent (Sepay/handmatig/delete) | Sepay, kasboek, CODA | P1 | OPEN | Eén boekingsservice, atomair + idempotent |
@@ -113,12 +113,12 @@ themadocument; VERIFIED = aangetoond met test of live bewijs.
 
 ## Telling
 
-- VERIFIED: 15 (GP-001…GP-005, GP-019…GP-024, GP-034, GP-036,
-  GP-053, GP-054)
+- VERIFIED: 16 (GP-001…GP-005, GP-019…GP-024, GP-034, GP-036,
+  GP-037, GP-053, GP-054)
 - BLOCKED: 2 (GP-007, GP-008 — externe accounts)
 - OPEN P0: geen (GP-001 VERIFIED op 2026-12-19, `d729af4`)
 - OPEN P1: GP-006, GP-009…GP-013, GP-018 (bevestigd fase 3),
-  GP-037…GP-041 (database fase 2), GP-066…GP-069 (België fase 4),
+  GP-038…GP-041 (database fase 2), GP-066…GP-069 (België fase 4),
   GP-076 (backup fase 7), GP-080…GP-083 (UX fase 5)
 - OPEN P2/P3: de rest, incl. GP-042…GP-052, GP-055…GP-065,
   GP-070…GP-075 (België fase 4), GP-077…GP-079 (backup fase 7),

@@ -195,8 +195,12 @@ class InvoiceController extends ResourceController
         ) {
             return true;
         }
+        // Rij-lock op het origineel serialiseert cap-controles op
+        // MySQL; SQLite (tests) kent geen FOR UPDATE.
+        $lock = Database::getInstance()->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'mysql'
+            ? ' FOR UPDATE' : '';
         $original = Database::fetchOne(
-            'SELECT total FROM invoices WHERE id = ? FOR UPDATE',
+            'SELECT total FROM invoices WHERE id = ?' . $lock,
             [(int) $credit['original_invoice_id']]
         );
         if (!$original) {
@@ -205,7 +209,8 @@ class InvoiceController extends ResourceController
         $credited = Database::fetchOne(
             "SELECT COALESCE(SUM(total), 0) AS credited FROM invoices
              WHERE original_invoice_id = ? AND type = 'creditnota'
-               AND payment_status <> 'geannuleerd' AND deleted_at IS NULL",
+               AND COALESCE(payment_status, 'concept') <> 'geannuleerd'
+               AND deleted_at IS NULL",
             [(int) $credit['original_invoice_id']]
         );
         return !self::creditCapExceeded(
@@ -362,7 +367,8 @@ class InvoiceController extends ResourceController
             }
             $existing = Database::fetchOne(
                 "SELECT COUNT(*) AS c FROM invoices WHERE workorder_id = ? AND type = 'factuur'
-                 AND payment_status <> 'geannuleerd' AND deleted_at IS NULL",
+                 AND COALESCE(payment_status, 'concept') <> 'geannuleerd'
+               AND deleted_at IS NULL",
                 [(int) $data['workorder_id']]
             );
             if ((int) ($existing['c'] ?? 0) > 0) {
@@ -1078,7 +1084,8 @@ class InvoiceController extends ResourceController
                 $credited = Database::fetchOne(
                     "SELECT COALESCE(SUM(total), 0) AS credited FROM invoices
                      WHERE original_invoice_id = ? AND type = 'creditnota'
-                       AND payment_status <> 'geannuleerd' AND deleted_at IS NULL",
+                       AND COALESCE(payment_status, 'concept') <> 'geannuleerd'
+               AND deleted_at IS NULL",
                     [$id]
                 );
                 if (
