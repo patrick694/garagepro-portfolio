@@ -113,6 +113,14 @@ class OrderServiceTest extends TestCase
             {
                 // Geen DB-aanroep in tests
             }
+            protected function lockWorkorderRow(int $workorderId): ?array
+            {
+                return $workorderId > 0 ? ['id' => $workorderId] : null;
+            }
+            protected function claimWorkorderLines(array $lineIds): array
+            {
+                return array_map('intval', $lineIds);
+            }
             protected function beginTx(): void
             {
             }

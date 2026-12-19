@@ -114,7 +114,8 @@ class AuditV2Batch6Test extends TestCase
         self::assertStringContainsString('Onbekende part_code', $code);
         self::assertStringContainsString('Onbekend orderitem', $code);
         self::assertStringContainsString('releaseOrderedLines', $code);
-        self::assertStringContainsString('SET wl.is_ordered = 0', $code);
+        // GP-041: portable release (geen MySQL JOIN-UPDATE).
+        self::assertStringContainsString('SET is_ordered = 0', $code);
     }
 
     public function testCodaMatcherGuards(): void

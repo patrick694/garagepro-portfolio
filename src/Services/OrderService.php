@@ -67,6 +67,48 @@ class OrderService extends Service
         return Database::fetchOne('SELECT * FROM orders WHERE id = ? FOR UPDATE', [$orderId]);
     }
 
+    /**
+     * Lock de werkorder-rij (GP-041): serialiseert gelijktijdige
+     * inkoop-acties op dezelfde werkorder. SQLite (tests) kent geen
+     * FOR UPDATE; daar dekt de conditionele claim de race.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function lockWorkorderRow(int $workorderId): ?array
+    {
+        $lock = Database::getInstance()->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'mysql'
+            ? ' FOR UPDATE' : '';
+        return Database::fetchOne(
+            'SELECT id FROM workorders WHERE id = ?' . $lock,
+            [$workorderId]
+        );
+    }
+
+    /**
+     * Claim werkorder-regels atomair (GP-041): alleen regels die nog
+     * is_ordered=0 zijn worden geclaimd; een gelijktijdige actie die
+     * dezelfde regel al claimde krijgt hem niet nogmaals. Draait in
+     * de transactie van de caller, zodat een mislukte order-aanmaak
+     * de claim terugrolt.
+     *
+     * @param int[] $lineIds
+     * @return int[] geclaimde regel-ids
+     */
+    protected function claimWorkorderLines(array $lineIds): array
+    {
+        $claimed = [];
+        foreach ($lineIds as $lineId) {
+            $stmt = Database::execute(
+                'UPDATE workorder_lines SET is_ordered = 1 WHERE id = ? AND is_ordered = 0',
+                [(int) $lineId]
+            );
+            if ($stmt->rowCount() > 0) {
+                $claimed[] = (int) $lineId;
+            }
+        }
+        return $claimed;
+    }
+
     /** @return array<int, array<string, mixed>> */
     protected function lockOrderItems(int $orderId): array
     {
@@ -389,8 +431,12 @@ class OrderService extends Service
         }
         // Werkorder-regel vrijgeven vóór het item weg is.
         Database::execute(
-            'UPDATE workorder_lines wl JOIN order_items oi ON oi.workorder_line_id = wl.id
-             SET wl.is_ordered = 0 WHERE oi.id = ? AND oi.received_quantity = 0',
+            'UPDATE workorder_lines SET is_ordered = 0
+             WHERE id IN (
+                 SELECT workorder_line_id FROM order_items
+                 WHERE id = ? AND received_quantity = 0
+                   AND workorder_line_id IS NOT NULL
+             )',
             [$itemId]
         );
         return $this->repository->removeItem($itemId);
@@ -433,56 +479,83 @@ class OrderService extends Service
      */
     public function createFromWorkOrder(int $workorderId): array
     {
-        $lines = $this->fetchWorkorderLines($workorderId);
+        // GP-041: alles in één transactie. De werkorder-lock
+        // serialiseert gelijktijdige acties en de conditionele claim
+        // (is_ordered 0 -> 1) vóór order-aanmaak voorkomt dat twee
+        // acties dezelfde regels dubbel bestellen; faalt een order,
+        // dan rolt de claim mee terug.
+        $this->beginTx();
+        try {
+            $this->lockWorkorderRow($workorderId);
+            $lines = $this->fetchWorkorderLines($workorderId);
 
-        if (empty($lines)) {
-            return [];
-        }
+            if (empty($lines)) {
+                $this->commitTx();
+                return [];
+            }
 
-        // Groepeer per leverancier (null = onbekend)
-        $bySupplier = [];
-        foreach ($lines as $line) {
-            $key = isset($line['supplier_id']) ? (string)(int)$line['supplier_id'] : '__none__';
-            $bySupplier[$key][] = $line;
-        }
+            // Groepeer per leverancier (null = onbekend)
+            $bySupplier = [];
+            foreach ($lines as $line) {
+                $key = isset($line['supplier_id']) ? (string)(int)$line['supplier_id'] : '__none__';
+                $bySupplier[$key][] = $line;
+            }
 
-        $created = [];
+            $created = [];
 
-        foreach ($bySupplier as $supplierKey => $items) {
-            $supplierId = ($supplierKey === '__none__') ? null : (int)$supplierKey;
-            if ($supplierId === null) {
-                $this->logWarning('createFromWorkOrder: regels zonder leverancier overgeslagen', [
-                    'workorder_id' => $workorderId, 'lines' => count($items),
+            foreach ($bySupplier as $supplierKey => $items) {
+                $supplierId = ($supplierKey === '__none__') ? null : (int)$supplierKey;
+                if ($supplierId === null) {
+                    $this->logWarning('createFromWorkOrder: regels zonder leverancier overgeslagen', [
+                        'workorder_id' => $workorderId, 'lines' => count($items),
+                    ]);
+                    continue;
+                }
+
+                // Claim eerst; alleen geclaimde regels gaan in de order.
+                $claimedIds = $this->claimWorkorderLines(
+                    array_map(static fn(array $l): int => (int) $l['id'], $items)
+                );
+                $items = array_values(array_filter(
+                    $items,
+                    static fn(array $l): bool => in_array((int) $l['id'], $claimedIds, true)
+                ));
+                if ($items === []) {
+                    continue;
+                }
+
+                $orderItems = array_map(fn(array $l) => [
+                    'part_code'         => !empty($l['part_code']) ? $l['part_code'] : 'WO-LINE-' . $l['id'],
+                    'part_name'         => $l['description'] ?? 'Onderdeel',
+                    'quantity'          => max(1, (int)ceil((float)($l['quantity'] ?? 1))),
+                    'unit_price'        => (float)($l['purchase_price'] ?? $l['unit_price'] ?? 0.00),
+                    'stock_item_id'     => !empty($l['stock_item_id']) ? (int)$l['stock_item_id'] : null,
+                    'workorder_line_id' => (int)$l['id'],
+                    'is_on_workorder'   => 1,
+                ], $items);
+
+                $orderId = $this->createOrder([
+                    'supplier_id'  => $supplierId,
+                    'workorder_id' => $workorderId,
+                    'status'       => 'CONCEPT',
+                    'notes'        => "Automatisch aangemaakt vanuit werkorder #{$workorderId}",
+                    'items'        => $orderItems,
                 ]);
-                continue;
+
+                if ($orderId) {
+                    $created[] = [
+                        'supplier_id' => $supplierId,
+                        'order_id'    => $orderId,
+                        'items_count' => count($items),
+                    ];
+                    $this->markWorkorderLinesOrdered($workorderId, $supplierId, $orderId);
+                }
             }
 
-            $orderItems = array_map(fn(array $l) => [
-                'part_code'         => !empty($l['part_code']) ? $l['part_code'] : 'WO-LINE-' . $l['id'],
-                'part_name'         => $l['description'] ?? 'Onderdeel',
-                'quantity'          => max(1, (int)ceil((float)($l['quantity'] ?? 1))),
-                'unit_price'        => (float)($l['purchase_price'] ?? $l['unit_price'] ?? 0.00),
-                'stock_item_id'     => !empty($l['stock_item_id']) ? (int)$l['stock_item_id'] : null,
-                'workorder_line_id' => (int)$l['id'],
-                'is_on_workorder'   => 1,
-            ], $items);
-
-            $orderId = $this->createOrder([
-                'supplier_id'  => $supplierId,
-                'workorder_id' => $workorderId,
-                'status'       => 'CONCEPT',
-                'notes'        => "Automatisch aangemaakt vanuit werkorder #{$workorderId}",
-                'items'        => $orderItems,
-            ]);
-
-            if ($orderId) {
-                $created[] = [
-                    'supplier_id' => $supplierId,
-                    'order_id'    => $orderId,
-                    'items_count' => count($items),
-                ];
-                $this->markWorkorderLinesOrdered($workorderId, $supplierId, $orderId);
-            }
+            $this->commitTx();
+        } catch (\Throwable $e) {
+            $this->rollbackTx();
+            throw $e;
         }
 
         $this->logInfo('createFromWorkOrder voltooid', [
@@ -519,8 +592,12 @@ class OrderService extends Service
     protected function releaseOrderedLines(int $orderId): void
     {
         Database::execute(
-            'UPDATE workorder_lines wl JOIN order_items oi ON oi.workorder_line_id = wl.id
-             SET wl.is_ordered = 0 WHERE oi.order_id = ? AND oi.received_quantity = 0',
+            'UPDATE workorder_lines SET is_ordered = 0
+             WHERE id IN (
+                 SELECT workorder_line_id FROM order_items
+                 WHERE order_id = ? AND received_quantity = 0
+                   AND workorder_line_id IS NOT NULL
+             )',
             [$orderId]
         );
     }
@@ -528,9 +605,12 @@ class OrderService extends Service
     protected function markWorkorderLinesOrdered(int $workorderId, ?int $supplierId, int $orderId): void
     {
         Database::execute(
-            'UPDATE workorder_lines wl JOIN order_items oi ON oi.workorder_line_id = wl.id
-             SET wl.is_ordered = 1 WHERE oi.order_id = ? AND wl.workorder_id = ?',
-            [$orderId, $workorderId]
+            'UPDATE workorder_lines SET is_ordered = 1
+             WHERE workorder_id = ? AND id IN (
+                 SELECT workorder_line_id FROM order_items
+                 WHERE order_id = ? AND workorder_line_id IS NOT NULL
+             )',
+            [$workorderId, $orderId]
         );
     }
 

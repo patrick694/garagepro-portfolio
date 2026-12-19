@@ -236,8 +236,8 @@ class MySQLOrderRepository extends Repository implements OrderRepositoryInterfac
         $total = round($subtotal + $vatAmount, 2);
 
         Database::execute(
-            "UPDATE {$this->table} SET subtotal = ?, vat_amount = ?, total_price = ?, updated_at = NOW() WHERE id = ?",
-            [$subtotal, $vatAmount, $total, $orderId]
+            "UPDATE {$this->table} SET subtotal = ?, vat_amount = ?, total_price = ?, updated_at = ? WHERE id = ?",
+            [$subtotal, $vatAmount, $total, date('Y-m-d H:i:s'), $orderId]
         );
     }
 

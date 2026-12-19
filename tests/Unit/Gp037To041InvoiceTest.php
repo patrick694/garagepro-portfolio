@@ -8,6 +8,7 @@ use GaragePro\Controllers\InvoiceController;
 use GaragePro\Exceptions\ValidationException;
 use GaragePro\Services\Invoice\InvoiceDataProvider;
 use GaragePro\Services\InvoiceService;
+use GaragePro\Services\OrderService;
 use GaragePro\Services\PaymentBookingService;
 use GaragePro\Core\Database;
 use PHPUnit\Framework\TestCase;
@@ -428,5 +429,84 @@ final class Gp037To041InvoiceTest extends TestCase
         self::assertStringContainsString('PaymentBookingService::bookPaidRemaining', $controller);
         $coda = $this->repoFile('src/Services/CodaService.php');
         self::assertStringContainsString('PaymentBookingService::recalculate', $coda);
+    }
+
+    // ── GP-041: dubbele inkooporders bij gelijktijdigheid ──────────
+
+    public function testGp041CreateFromWorkOrderClaimtAtomairEnHerhaaltNiet(): void
+    {
+        $this->db->exec(
+            'CREATE TABLE workorder_lines (
+                id INTEGER PRIMARY KEY, workorder_id INTEGER, type TEXT,
+                description TEXT, quantity REAL, unit_price REAL,
+                stock_item_id INTEGER, is_ordered INTEGER DEFAULT 0)'
+        );
+        $this->db->exec(
+            'CREATE TABLE stock_items (
+                id INTEGER PRIMARY KEY, part_code TEXT,
+                supplier_id INTEGER, purchase_price REAL)'
+        );
+        $this->db->exec(
+            'CREATE TABLE orders (
+                id INTEGER PRIMARY KEY, order_number TEXT,
+                supplier_id INTEGER, workorder_id INTEGER, status TEXT,
+                subtotal REAL, vat_amount REAL, total_price REAL,
+                vat_percentage REAL, notes TEXT,
+                created_at TEXT, updated_at TEXT)'
+        );
+        $this->db->exec(
+            'CREATE TABLE order_items (
+                id INTEGER PRIMARY KEY, order_id INTEGER,
+                stock_item_id INTEGER, part_code TEXT, part_name TEXT,
+                quantity INTEGER, unit_price REAL, currency TEXT,
+                supplier_part_code TEXT, notes TEXT,
+                received_quantity INTEGER DEFAULT 0,
+                is_on_workorder INTEGER, workorder_line_id INTEGER)'
+        );
+        $wo = $this->insertWorkorder('IN_PROGRESS');
+        Database::execute(
+            "INSERT INTO stock_items (id, part_code, supplier_id, purchase_price)
+             VALUES (1, 'OIL-1', 7, 10), (2, 'FILT-1', 7, 5)"
+        );
+        Database::execute(
+            "INSERT INTO workorder_lines
+                (workorder_id, type, description, quantity, unit_price, stock_item_id, is_ordered)
+             VALUES (?, 'onderdeel', 'Olie', 2, 20, 1, 0),
+                    (?, 'onderdeel', 'Filter', 1, 12, 2, 0)",
+            [$wo, $wo]
+        );
+        $service = new OrderService();
+        $first = $service->createFromWorkOrder($wo);
+        self::assertCount(1, $first);
+        self::assertSame(2, $first[0]['items_count']);
+        // Tweede (gelijktijdige/herhaalde) actie bestelt niets opnieuw.
+        self::assertSame([], $service->createFromWorkOrder($wo));
+        $orders = Database::fetchOne('SELECT COUNT(*) AS c FROM orders');
+        $items = Database::fetchOne('SELECT COUNT(*) AS c FROM order_items');
+        self::assertSame(1, (int) $orders['c']);
+        self::assertSame(2, (int) $items['c']);
+        $claimed = Database::fetchOne(
+            'SELECT COUNT(*) AS c FROM workorder_lines WHERE is_ordered = 1'
+        );
+        self::assertSame(2, (int) $claimed['c']);
+    }
+
+    public function testGp041ClaimEnLockInBroncode(): void
+    {
+        $code = $this->repoFile('src/Services/OrderService.php');
+        $method = substr($code, (int) strpos($code, 'function createFromWorkOrder'));
+        $method = substr($method, 0, (int) strpos($method, 'function fetchWorkorderLines'));
+        // Eén transactie + claim vóór order-aanmaak.
+        self::assertStringContainsString('beginTx', $method);
+        self::assertStringContainsString('claimWorkorderLines', $method);
+        self::assertStringContainsString('commitTx', $method);
+        // Claim is conditioneel (alleen is_ordered=0 -> 1).
+        self::assertStringContainsString('is_ordered = 0', $code);
+        self::assertMatchesRegularExpression(
+            '/UPDATE workorder_lines SET is_ordered = 1 WHERE id = \? AND is_ordered = 0/',
+            $code
+        );
+        // Werkorder-rij wordt gelockt om gelijktijdige acties te serialiseren.
+        self::assertStringContainsString('lockWorkorderRow', $code);
     }
 }

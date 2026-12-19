@@ -222,13 +222,23 @@ GP-007/GP-008 (externe accounts).
   `Gp037To041InvoiceTest` GP-040-tests (eerst rood: service
   ontbrak), volledige suite groen.
 
-### GP-041 — Inkoop vanuit werkorder: dubbele orders mogelijk (P1, OPEN)
+### GP-041 — Inkoop vanuit werkorder: dubbele orders mogelijk (P1, VERIFIED)
 - Datum: 2026-12-19. Module/bestanden: inkoopmodule, `order_items`.
 - Bevinding: `is_ordered=0` wordt gelezen zonder lock/claim, order+items
   zijn niet atomair, `is_ordered=1` volgt pas daarna;
   `order_items.workorder_line_id` heeft geen unique index.
 - Risico: twee gelijktijdige acties bestellen dezelfde lijnen dubbel.
 - Oplossing: atomair claimen binnen één transactie (+ unique waar passend).
+- Fix 2026-12-19: `OrderService::createFromWorkOrder` draait in één
+  transactie met werkorder-rijlock (`FOR UPDATE` op MySQL) en claimt
+  regels conditioneel (`is_ordered` 0 -> 1) vóór order-aanmaak;
+  alleen geclaimde regels gaan in een order en een mislukte
+  aanmaak rolt de claim terug. Een unique index op
+  `order_items.workorder_line_id` is bewust niet toegevoegd: na
+  annulering van een inkooporder blijven de items bestaan en moeten
+  de regels opnieuw besteld kunnen worden. Bewijs:
+  `Gp037To041InvoiceTest` GP-041-tests (eerst rood), volledige suite
+  groen.
 
 ### GP-042 — Geen composite FK klant↔voertuig↔werkorder↔factuur (P2, OPEN)
 - Datum: 2026-12-19. Module/bestanden: schema `customers`/`vehicles`/
