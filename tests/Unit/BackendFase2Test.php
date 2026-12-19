@@ -226,6 +226,7 @@ class BackendFase2Test extends TestCase
             'JWT_SECRET' => str_repeat('a', 40),
             'CRON_SECRET' => str_repeat('b', 20),
             'DB_PASSWORD' => 'sterk-wachtwoord',
+            'ENCRYPTION_KEY' => base64_encode(str_repeat('k', 32)),
         ];
         \GaragePro\Config\BootGuard::assertProductionSecrets($strong);
         $this->expectNotToPerformAssertions();
@@ -238,6 +239,7 @@ class BackendFase2Test extends TestCase
             'JWT_SECRET' => 'kort',
             'CRON_SECRET' => str_repeat('b', 20),
             'DB_PASSWORD' => 'x',
+            'ENCRYPTION_KEY' => base64_encode(str_repeat('k', 32)),
         ];
         try {
             \GaragePro\Config\BootGuard::assertProductionSecrets($short);
@@ -245,9 +247,14 @@ class BackendFase2Test extends TestCase
         } catch (\RuntimeException $e) {
             self::assertStringContainsString('JWT_SECRET', $e->getMessage());
         }
-        // Demo-uitzondering expliciet.
+        // Demo-uitzondering expliciet (zwakke JWT/CRON toegestaan),
+        // maar ENCRYPTION_KEY blijft verplicht, ook in de demo
+        // (GP-062).
         \GaragePro\Config\BootGuard::assertProductionSecrets(
-            $short + ['DEMO_MODE' => 'true']
+            $short + [
+                'DEMO_MODE' => 'true',
+                'ENCRYPTION_KEY' => base64_encode(str_repeat('k', 32)),
+            ]
         );
         $root = dirname(__DIR__, 2);
         self::assertFileDoesNotExist($root . '/src/Adapters/AdapterFactory.php');

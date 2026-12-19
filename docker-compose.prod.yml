@@ -79,7 +79,7 @@ services:
       DB_USER: garagepro_user
       DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env.prod}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env.prod (min 32 chars)}
-      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?set ENCRYPTION_KEY in .env.prod (required, GP-062)}
       JWT_EXPIRATION: ${JWT_EXPIRATION:-3600}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       TRUST_CLOUDFLARE: ${TRUST_CLOUDFLARE:-false}

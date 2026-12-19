@@ -119,11 +119,29 @@ class BootGuard
                 'JWT_SECRET ontbreekt in productie (zet een sterke, unieke secret)'
             );
         }
+        // GP-062: ENCRYPTION_KEY is verplicht in elke
+        // productie-omgeving, óók de demo-stack (APP_ENV=production
+        // + DEMO_MODE). Zonder eigen sleutel werden credentials
+        // versleuteld met een van JWT_SECRET afgeleide sleutel:
+        // JWT-rotatie maakte ze dan onleesbaar en één gelekte
+        // JWT-secret ontgrendelde alle credentials. Fail-closed.
+        $encryptionKey = (string) ($env['ENCRYPTION_KEY'] ?? '');
+        if (
+            strlen($encryptionKey) < 32
+            || preg_match(self::WEAK_PATTERN, $encryptionKey) === 1
+        ) {
+            throw new \RuntimeException(
+                'ENCRYPTION_KEY ontbreekt of is te zwak in productie '
+                . '(verplicht, minimaal 32 tekens; base64 van 32 '
+                . 'random bytes aanbevolen)'
+            );
+        }
         // Expliciete demo-uitzondering: de publieke demo draait
         // APP_ENV=production met DEMO_MODE=true en fictieve data;
         // zwakke/korte demo-secrets zijn daar bewust toegestaan
         // (de DemoMode-guard beschermt de gevaarlijke acties).
-        // Lege JWT blijft ook in demo een harde fout.
+        // Lege JWT en ontbrekende ENCRYPTION_KEY blijven ook in
+        // demo een harde fout (hierboven).
         $demo = self::isDemoMode($env);
         if ($demo) {
             return;
@@ -145,10 +163,10 @@ class BootGuard
         ];
         foreach ($minimums as $key => $min) {
             $value = (string) ($env[$key] ?? '');
-            // WEBHOOK/ENCRYPTION zijn optioneel (Crypto valt dan
-            // terug op JWT-afleiding), maar áls ze gezet zijn
-            // moeten ze sterk genoeg zijn.
-            $optional = in_array($key, ['WEBHOOK_SECRET', 'ENCRYPTION_KEY'], true);
+            // Alleen WEBHOOK_SECRET is optioneel (webhooks worden
+            // dan fail-closed geweigerd); ENCRYPTION_KEY is
+            // verplicht (GP-062, hierboven al gecontroleerd).
+            $optional = $key === 'WEBHOOK_SECRET';
             if ($value === '' && $optional) {
                 continue;
             }
@@ -161,5 +179,42 @@ class BootGuard
         if ((string) ($env['DB_PASSWORD'] ?? '') === '') {
             throw new \RuntimeException('DB_PASSWORD ontbreekt in productie');
         }
+    }
+
+    /**
+     * Effectieve JWT-secret. De .jwt_secret-bestandsfallback (een
+     * persistent gegenereerde secret in de repo-root) bestaat
+     * alleen in expliciete development, zodat een lokale checkout
+     * zonder .env toch draait. Daarbuiten — testing, productie en
+     * elke onbekende APP_ENV (fail-closed whitelist) — is een
+     * ontbrekende of placeholder JWT_SECRET een harde fout: een
+     * stil gegenereerd bestand in een productie-image zou tokens
+     * onvoorspelbaar maken en bij een rebuild alle sessies breken
+     * zonder dat de operator het merkt.
+     *
+     * @param array<string, mixed> $env
+     */
+    public static function jwtSecret(array $env, string $secretFile): string
+    {
+        $secret = (string) ($env['JWT_SECRET'] ?? '');
+        if ($secret !== '' && $secret !== 'your-secret-key-change-in-production') {
+            return $secret;
+        }
+        if (!self::isDevelopmentEnv($env)) {
+            throw new \RuntimeException(
+                'JWT_SECRET ontbreekt (alleen in development wordt een '
+                . 'lokale .jwt_secret gegenereerd; zet JWT_SECRET in de omgeving)'
+            );
+        }
+        if (file_exists($secretFile)) {
+            $stored = trim((string) file_get_contents($secretFile));
+            if ($stored !== '') {
+                return $stored;
+            }
+        }
+        $generated = bin2hex(random_bytes(32));
+        @file_put_contents($secretFile, $generated);
+        @chmod($secretFile, 0600);
+        return $generated;
     }
 }

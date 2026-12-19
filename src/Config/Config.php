@@ -95,19 +95,13 @@ class Config
             'timezone' => $env['APP_TIMEZONE'] ?? 'Europe/Brussels',
         ];
 
-        // JWT — require a strong secret, never use default in production
-        $jwtSecret = $env['JWT_SECRET'] ?? null;
-        if (empty($jwtSecret) || $jwtSecret === 'your-secret-key-change-in-production') {
-            // Generate a persistent random secret if none configured
-            $secretFile = dirname(__DIR__, 2) . '/.jwt_secret';
-            if (file_exists($secretFile)) {
-                $jwtSecret = trim((string) file_get_contents($secretFile));
-            } else {
-                $jwtSecret = bin2hex(random_bytes(32));
-                @file_put_contents($secretFile, $jwtSecret);
-                @chmod($secretFile, 0600);
-            }
-        }
+        // JWT — sterke secret verplicht; de .jwt_secret-bestands-
+        // fallback bestaat alleen in expliciete development en
+        // faalt hard daarbuiten (zie BootGuard::jwtSecret).
+        $jwtSecret = BootGuard::jwtSecret(
+            $env,
+            dirname(__DIR__, 2) . '/.jwt_secret'
+        );
         $this->config['jwt'] = [
             'secret' => $jwtSecret,
             'algorithm' => 'HS256',

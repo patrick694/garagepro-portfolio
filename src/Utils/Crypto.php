@@ -4,44 +4,90 @@ declare(strict_types=1);
 
 namespace GaragePro\Utils;
 
+use GaragePro\Config\BootGuard;
+
 /**
  * Encryptie-at-rest voor credentials (sodium secretbox).
+ *
  * Sleutel: ENCRYPTION_KEY env (base64 32 bytes; container-env wint
- * van .env). Zonder ENCRYPTION_KEY wordt afgeleid van JWT_SECRET
- * (backcompat voor bestaande data; zet ENCRYPTION_KEY zodat
- * JWT-rotatie credentials niet onleesbaar maakt). Een gezette maar
- * niet-base64-32-byte ENCRYPTION_KEY wordt via SHA-256 genormaliseerd
- * (BootGuard eist in productie minimaal 32 tekens).
- * Geen van beide gezet = harde fout, nooit een hardcoded fallback.
- * Formaat: "enc:v1:" . base64(nonce . ciphertext). Plaintext blijft leesbaar.
+ * van .env). In productie is ENCRYPTION_KEY verplicht (GP-062,
+ * BootGuard weigert anders te starten) en versleutelt encrypt()
+ * nooit meer met een afgeleide sleutel.
+ *
+ * Migratiepad voor legacy credentials die nog met de van
+ * JWT_SECRET afgeleide sleutel versleuteld zijn: zet
+ * ENCRYPTION_KEY (en laat JWT_SECRET voorlopig staan). decrypt()
+ * probeert eerst ENCRYPTION_KEY en valt alleen bij het lézen
+ * terug op de legacy-afleiding, zodat bestaande credentials
+ * leesbaar blijven; elke nieuwe schrijf-actie versleutelt met
+ * ENCRYPTION_KEY. Zodra alle credentials één keer herschreven
+ * zijn (of de integraties opnieuw gekoppeld), kan JWT_SECRET
+ * vrij roteren. In development/testing zonder ENCRYPTION_KEY
+ * blijft de JWT-afleiding werken voor lokale data.
+ *
+ * Een gezette maar niet-base64-32-byte ENCRYPTION_KEY wordt via
+ * SHA-256 genormaliseerd (BootGuard eist in productie minimaal
+ * 32 tekens). Geen sleutel beschikbaar = harde fout, nooit een
+ * hardcoded fallback.
+ * Formaat: "enc:v1:" . base64(nonce . ciphertext). Plaintext
+ * blijft leesbaar.
  */
 class Crypto
 {
     private const PREFIX = 'enc:v1:';
 
-    private static function key(): string
+    private static function envValue(string $key): string
     {
-        $env = getenv('ENCRYPTION_KEY');
-        if ($env === false || $env === '') {
-            $env = (string) ($_ENV['ENCRYPTION_KEY'] ?? '');
+        $value = getenv($key);
+        if ($value === false || $value === '') {
+            $value = (string) ($_ENV[$key] ?? '');
         }
-        if ($env !== '') {
-            $raw = base64_decode($env, true);
-            if ($raw !== false && strlen($raw) === SODIUM_CRYPTO_SECRETBOX_KEYBYTES) {
-                return $raw;
-            }
-            return hash('sha256', $env, true);
+        return $value;
+    }
+
+    private static function normalize(string $encryptionKey): string
+    {
+        $raw = base64_decode($encryptionKey, true);
+        if ($raw !== false && strlen($raw) === SODIUM_CRYPTO_SECRETBOX_KEYBYTES) {
+            return $raw;
         }
-        $secret = getenv('JWT_SECRET');
-        if ($secret === false || $secret === '') {
-            $secret = (string) ($_ENV['JWT_SECRET'] ?? '');
-        }
+        return hash('sha256', $encryptionKey, true);
+    }
+
+    private static function legacyKey(): ?string
+    {
+        $secret = self::envValue('JWT_SECRET');
         if ($secret === '') {
+            return null;
+        }
+        return hash('sha256', 'garagepro-encryption:' . $secret, true);
+    }
+
+    /**
+     * Sleutel voor nieuwe encryptie. Productie zonder
+     * ENCRYPTION_KEY is een harde fout (geen JWT-afleiding meer);
+     * development/testing mag lokaal nog afleiden.
+     */
+    private static function encryptionKey(): string
+    {
+        $env = self::envValue('ENCRYPTION_KEY');
+        if ($env !== '') {
+            return self::normalize($env);
+        }
+        if (BootGuard::isProductionEnv(['APP_ENV' => self::envValue('APP_ENV')])) {
+            throw new \RuntimeException(
+                'ENCRYPTION_KEY niet gezet in productie: credentials '
+                . 'worden niet meer met een van JWT_SECRET afgeleide '
+                . 'sleutel versleuteld (GP-062)'
+            );
+        }
+        $legacy = self::legacyKey();
+        if ($legacy === null) {
             throw new \RuntimeException(
                 'ENCRYPTION_KEY (of JWT_SECRET) niet gezet: credentials kunnen niet versleuteld worden'
             );
         }
-        return hash('sha256', 'garagepro-encryption:' . $secret, true);
+        return $legacy;
     }
 
     public static function encrypt(?string $plain): ?string
@@ -50,7 +96,7 @@ class Crypto
             return $plain;
         }
         $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
-        $cipher = sodium_crypto_secretbox($plain, $nonce, self::key());
+        $cipher = sodium_crypto_secretbox($plain, $nonce, self::encryptionKey());
         return self::PREFIX . base64_encode($nonce . $cipher);
     }
 
@@ -65,7 +111,24 @@ class Crypto
         }
         $nonce = substr($raw, 0, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
         $cipher = substr($raw, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
-        $plain = sodium_crypto_secretbox_open($cipher, $nonce, self::key());
-        return $plain === false ? null : $plain;
+
+        $candidates = [];
+        $env = self::envValue('ENCRYPTION_KEY');
+        if ($env !== '') {
+            $candidates[] = self::normalize($env);
+        }
+        // Read-only legacy-fallback (migratiepad, zie class-doc):
+        // alleen lezen met de JWT-afgeleide sleutel, nooit schrijven.
+        $legacy = self::legacyKey();
+        if ($legacy !== null && !in_array($legacy, $candidates, true)) {
+            $candidates[] = $legacy;
+        }
+        foreach ($candidates as $key) {
+            $plain = sodium_crypto_secretbox_open($cipher, $nonce, $key);
+            if ($plain !== false) {
+                return $plain;
+            }
+        }
+        return null;
     }
 }

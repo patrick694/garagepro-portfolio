@@ -141,6 +141,7 @@ class AuditV2Batch5Test extends TestCase
             'JWT_SECRET' => str_repeat('a1', 32),
             'DB_PASSWORD' => str_repeat('b2', 16),
             'CRON_SECRET' => str_repeat('c3', 16),
+            'ENCRYPTION_KEY' => base64_encode(str_repeat('k', 32)),
         ]);
         $this->expectException(\RuntimeException::class);
         BootGuard::assertProductionSecrets([

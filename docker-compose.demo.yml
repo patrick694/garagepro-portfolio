@@ -72,7 +72,7 @@ services:
       DB_USER: garagepro_user
       DB_PASSWORD: ${DB_PASSWORD:?set in .env.demo}
       JWT_SECRET: ${JWT_SECRET:?set in .env.demo}
-      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?set ENCRYPTION_KEY in .env.demo (required, GP-062)}
       JWT_EXPIRATION: ${JWT_EXPIRATION:-3600}
       # App is alleen via de Tailscale-sidecar (docker-netwerk,
       # private ranges) en 127.0.0.1 bereikbaar: vertrouw die hops
