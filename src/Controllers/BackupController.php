@@ -410,6 +410,10 @@ class BackupController extends Controller
             try {
                 // Disable FK checks during restore
                 Database::execute("SET FOREIGN_KEY_CHECKS = 0");
+                // Kasboek-delete-trigger (v47) staat DELETE alleen
+                // toe met deze sessievlag; alleen hier gezet, na
+                // step-up, en hieronder altijd gereset.
+                Database::execute("SET @gp_restore = 1");
 
                 foreach ($data['tables'] as $table => $rows) {
                     if (!in_array($table, self::TABLES, true)) {
@@ -476,6 +480,7 @@ class BackupController extends Controller
                     }
                 }
 
+                Database::execute("SET @gp_restore = 0");
                 Database::execute("SET FOREIGN_KEY_CHECKS = 1");
 
                 if ($hasError) {
@@ -491,6 +496,7 @@ class BackupController extends Controller
                 Database::commit();
             } catch (\Throwable $e) {
                 try {
+                    Database::execute("SET @gp_restore = 0");
                     Database::execute("SET FOREIGN_KEY_CHECKS = 1");
                 } catch (\Throwable) {
                     // FK-checks herstellen mag de oorspronkelijke fout niet maskeren
@@ -518,12 +524,21 @@ class BackupController extends Controller
         }
     }
 
-    /** @return string[] Kolomnamen van een tabel (leeg als ze niet bestaat). */
+    /**
+     * @return string[] Invoegbare kolomnamen van een tabel (leeg als
+     * ze niet bestaat). GENERATED-kolommen (bv. vehicles.vin_normalized,
+     * invoice_lines.total) staan wel in de export (SELECT *) maar
+     * MariaDB weigert er een waarde voor bij INSERT; de database
+     * herberekent ze zelf. Zonder deze filter faalde elke
+     * JSON-restore zodra er een voertuig in de backup zat
+     * (gevonden in de wegwerp-restore-test, audit 2026-12-19).
+     */
     private function tableColumns(string $table): array
     {
         $rows = Database::fetchAll(
             'SELECT COLUMN_NAME AS name FROM information_schema.COLUMNS '
-            . 'WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?',
+            . 'WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? '
+            . "AND EXTRA NOT LIKE '%GENERATED%'",
             [$table]
         );
         return array_map(fn (array $row): string => (string) $row['name'], $rows);

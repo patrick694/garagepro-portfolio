@@ -946,7 +946,8 @@ INSERT IGNORE INTO `schema_migrations` (`filename`) VALUES
   ('migration_v43_vin_register_fix.sql'),
   ('migration_v44_invoice_workorder_unique.sql'),
   ('migration_v45_auth_hardening.sql'),
-  ('migration_v46_must_change_password.sql');
+  ('migration_v46_must_change_password.sql'),
+  ('migration_v47_restore_cashbook_trigger.sql');
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `sepay_transactions`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -2330,3 +2331,18 @@ ALTER TABLE users
 UPDATE users
 SET must_change_password = 1
 WHERE email = 'admin@garagepro.local';
+
+-- v47: restore-bypass in kasboek-delete-trigger
+-- (zie migration_v47_restore_cashbook_trigger.sql)
+DROP TRIGGER IF EXISTS `trg_cashbook_no_delete`;
+DELIMITER $$
+CREATE TRIGGER `trg_cashbook_no_delete`
+BEFORE DELETE ON `cashbook_entries`
+FOR EACH ROW
+BEGIN
+    IF COALESCE(@gp_restore, 0) <> 1 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Kasboekregels mogen niet verwijderd worden. Gebruik soft-delete (deleted_at).';
+    END IF;
+END$$
+DELIMITER ;

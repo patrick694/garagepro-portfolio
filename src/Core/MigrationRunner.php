@@ -29,6 +29,7 @@ class MigrationRunner
      * Schema-markers per migratiebestand voor bootstrap van bestaande DB's
      * zonder tracking. Formaat: [type, tabel, naam] met type table|column|
      * index|constraint, [column_contains, tabel, kolom, substring]
+     * [trigger_contains, tabel, trigger, substring]
      * of [table_collation, tabel, collation].
      *
      * @var array<string, array<int, string>>
@@ -75,6 +76,7 @@ class MigrationRunner
         'migration_v44_invoice_workorder_unique.sql' => ['trigger', 'invoices', 'trg_invoices_one_active_bi'],
         'migration_v45_auth_hardening.sql' => ['table', 'google_oauth_states', ''],
         'migration_v46_must_change_password.sql' => ['column', 'users', 'must_change_password'],
+        'migration_v47_restore_cashbook_trigger.sql' => ['trigger_contains', 'cashbook_entries', 'trg_cashbook_no_delete', '@gp_restore'],
     ];
 
     public function __construct(?Logger $logger = null, ?string $migrationsDir = null)
@@ -255,6 +257,15 @@ class MigrationRunner
                 [$table]
             );
             return $row !== null && (string) $row['c'] === $name;
+        }
+        if ($type === 'trigger_contains') {
+            $row = Database::fetchOne(
+                'SELECT ACTION_STATEMENT AS t FROM INFORMATION_SCHEMA.TRIGGERS
+                 WHERE TRIGGER_SCHEMA = DATABASE() AND EVENT_OBJECT_TABLE = ?
+                   AND TRIGGER_NAME = ?',
+                [$table, $name]
+            );
+            return $row !== null && str_contains((string) $row['t'], (string) ($marker[3] ?? ''));
         }
         if ($type === 'column_contains') {
             $row = Database::fetchOne(

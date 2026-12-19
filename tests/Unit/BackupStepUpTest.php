@@ -36,6 +36,29 @@ class BackupStepUpTest extends TestCase
         self::assertNotSame($sum, BackupController::checksum($tampered, $manifest));
     }
 
+    public function testRestoreExcludesGeneratedColumns(): void
+    {
+        // Export is SELECT * en bevat dus GENERATED-kolommen
+        // (vin_normalized, invoice_lines.total, ...); restore mag
+        // die niet invoegen, MariaDB herberekent ze.
+        $init = $this->src('database/docker_init.sql');
+        self::assertStringContainsString('GENERATED ALWAYS', $init);
+        $backup = $this->src('src/Controllers/BackupController.php');
+        self::assertStringContainsString("EXTRA NOT LIKE '%GENERATED%'", $backup);
+    }
+
+    public function testRestoreSetsCashbookTriggerBypassOnlyInRestore(): void
+    {
+        $migration = $this->src('database/migration_v47_restore_cashbook_trigger.sql');
+        self::assertStringContainsString('@gp_restore', $migration);
+        self::assertStringContainsString('trg_cashbook_no_delete', $migration);
+        $backup = $this->src('src/Controllers/BackupController.php');
+        self::assertStringContainsString('SET @gp_restore = 1', $backup);
+        self::assertGreaterThanOrEqual(2, substr_count($backup, 'SET @gp_restore = 0'));
+        $runner = $this->src('src/Core/MigrationRunner.php');
+        self::assertStringContainsString('migration_v47_restore_cashbook_trigger.sql', $runner);
+    }
+
     public function testExportAndRestoreRequireStepUp(): void
     {
         $backup = $this->src('src/Controllers/BackupController.php');
