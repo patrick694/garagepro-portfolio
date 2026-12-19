@@ -12,6 +12,35 @@
 Deze eindfase voegt 2 PHPUnit-regressietests toe (GP-002, GP-003);
 de CI-run van de audit-push is leidend voor het nieuwe totaal.
 
+## GP-001 seed-vrije productie — wegwerp-prod-test 18/18 PASS (2026-12-19)
+
+Fix `d729af4`. Wegwerp-stack uit `docker-compose.prod.yml` (eigen
+compose-project `gp001prod`, container-namen via override, poort
+18080, gegenereerde sterke secrets in een temp-env-bestand; daarna
+`down -v` en tempbestanden verwijderd; dev 8099/demo 8100 bleven
+draaien).
+
+- Health: `status ok`, `demo_mode false`, `db_ok true`,
+  `migrations_pending 0`.
+- Verse DB: users/customers/vehicles/workorders/invoices/
+  company_settings/employees/suppliers/stock_items/garage_register/
+  cashbook_entries/orders allemaal 0 rijen; referentiedata aanwezig
+  (`status_definitions` 7, `schema_migrations` 42).
+- Demo-login (`admin@garagepro.local`) geweigerd: 401 (account
+  bestaat niet in productie).
+- `bin/create-admin.php`: eerste admin aangemaakt; tweede poging
+  geweigerd (users bestaan); demo-wachtwoord geweigerd.
+- Login met tijdelijk wachtwoord: restricted sessie
+  (`must_change_password` + `password_change_required`, geen
+  refresh-token); `/auth/me` 200, `/customers` 403
+  `PASSWORD_CHANGE_REQUIRED`; wachtwoord gewijzigd; nieuwe login
+  volledig; `/settings` 200 met lege defaults; `/customers` leeg;
+  oud tijdelijk wachtwoord 401.
+- Dev/demo herbouwd + publieke demo: demo-login 200 op alle drie,
+  seed intact (klanten aanwezig).
+- Suites: 494 PHPUnit groen (incl. 6 nieuwe
+  `ProdInitSeedFreeTest`-tests), PHPStan level 7 en PHPCS schoon.
+
 ## Backup-restore wegwerp-test (fase 7) — 34/34 PASS
 
 Herhaalbaar: `python3 tools/backup_restore_test.py` (poort 8110, eigen

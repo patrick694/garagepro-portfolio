@@ -3,6 +3,20 @@
 Wijzigingen die tijdens deze audit zijn doorgevoerd, nieuwste eerst.
 Reguliere releases staan in [../CHANGELOG.md](../CHANGELOG.md).
 
+## GP-001 — seed-vrije productie-installatie (2026-12-19)
+
+- `d729af4` fix(prod): demo-seedblokken in `docker_init.sql`
+  gemarkeerd (`GP_DEMO_SEED_BEGIN/END`), `tools/build_prod_init.py`
+  genereert `database/prod_init.sql` (schema + referentiedata, geen
+  demo-data/demo-admin), `docker-compose.prod.yml` mount die.
+  Eerste admin via `bin/create-admin.php`/`FirstAdminCreator`
+  (alleen zonder bestaande users, must-change, geen demo-wachtwoord).
+  6 regressietests (`ProdInitSeedFreeTest`, totaal 494 PHPUnit).
+- Bewijs: wegwerp-prod-stack 18/18 PASS (lege bedrijfstabellen,
+  health/migraties ok, demo-login geweigerd, admin-flow volledig);
+  dev/demo/publiek herbouwd met login 200 en seed intact.
+  GP-001 daarmee VERIFIED; geen open P0 meer.
+
 ## Vervolgprompt A (fase 2 + 3) — verdieping database en security
 
 - Alleen documentatie, geen code-fixes: fase 2 (database, GP-036…GP-052)

@@ -221,7 +221,8 @@ GP-018 (P1); BLOCKED blijft GP-007/GP-008.
   GP-055 toont de veld-niveau blinde vlek.
 - GP-015 (P2, OPEN): tokens in localStorage, ongewijzigd.
 - GP-018 (P1, OPEN): backup-encryptie/offsite nog operator-taak.
-- GP-001 (P0, OPEN) en GP-007/GP-008 (BLOCKED) ongewijzigd.
+- GP-001 (P0) en GP-007/GP-008 (BLOCKED) toen ongewijzigd; GP-001 is
+  daarna VERIFIED (2026-12-19, d729af4, seed-vrije prod-init).
 
 ### VERIFIED in fase 3 (bewijs)
 - RBAC deny-by-default: snippet-matrix monteur/receptie/boekhouding.

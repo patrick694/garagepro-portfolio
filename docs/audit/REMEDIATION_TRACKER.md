@@ -6,7 +6,7 @@ themadocument; VERIFIED = aangetoond met test of live bewijs.
 
 | ID | Datum | Bevinding | Module/bestanden | Prio | Status | Wijziging / bewijs |
 |---|---|---|---|---|---|---|
-| GP-001 | 2026-12-19 | Productie-init bevat demo-seed, geen seed-vrij schema | `database/docker_init.sql`, prod-compose | P0 | OPEN | Blokkerend vóór pilot; zie DATABASE_AUDIT |
+| GP-001 | 2026-12-19 | Productie-init bevat demo-seed, geen seed-vrij schema | `database/prod_init.sql`, `tools/build_prod_init.py`, `bin/create-admin.php`, prod-compose | P0 | VERIFIED | `d729af4` (2026-12-19): seed-vrije prod-init + create-admin (must-change); wegwerp-prod-stack 18/18 PASS, 494 PHPUnit; zie DATABASE_AUDIT/TEST_RESULTS |
 | GP-002 | 2026-12-19 | JSON-restore faalde op GENERATED-kolommen | `BackupController::tableColumns()` | P0 | VERIFIED | `3528266`, regressietest + restore-test 34/34 |
 | GP-003 | 2026-12-19 | Kasboek-trigger blokkeerde restore-replace | migratie v47, MigrationRunner, restore() | P0 | VERIFIED | `3528266`, regressietest + restore-test 34/34 |
 | GP-004 | 2026-12-19 | Dagelijkse backup ontbrak in runAll | AutomationController | P1 | VERIFIED | `0a5a1a2`, live backup-bestand |
@@ -75,11 +75,12 @@ themadocument; VERIFIED = aangetoond met test of live bewijs.
 
 ## Telling
 
-- VERIFIED: 12 (GP-002…GP-005, GP-019…GP-024, GP-034)
+- VERIFIED: 15 (GP-001…GP-005, GP-019…GP-024, GP-034, GP-036,
+  GP-053, GP-054)
 - BLOCKED: 2 (GP-007, GP-008 — externe accounts)
-- OPEN P0: GP-001 (bevestigd in fase 2 én 3)
+- OPEN P0: geen (GP-001 VERIFIED op 2026-12-19, `d729af4`)
 - OPEN P1: GP-006, GP-009…GP-013, GP-018 (bevestigd fase 3),
-  GP-036…GP-041 (database fase 2), GP-053, GP-054 (security fase 3)
+  GP-037…GP-041 (database fase 2)
 - OPEN P2/P3: de rest, incl. GP-042…GP-052 en GP-055…GP-065;
   GP-014/GP-015 (fase 3), GP-016/GP-017 (fase 2) bevestigd OPEN
 

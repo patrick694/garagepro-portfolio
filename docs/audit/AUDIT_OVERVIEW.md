@@ -51,8 +51,10 @@ zie [TEST_RESULTS.md](TEST_RESULTS.md)). Die test vond en herstelde twee
 echte P0-defecten waardoor JSON-restore voordien altijd faalde
 (GP-002, GP-003).
 
-Open P0/P1 (zie tracker): productie-init bevat nog demo-seed (GP-001),
-factuurnummering kan gaten krijgen bij verwijderd concept (GP-006 ⚖),
+Open P0: geen meer — de productie-init is seed-vrij (GP-001
+VERIFIED 2026-12-19, `d729af4`, wegwerp-prod-test 18/18).
+Open P1 (zie tracker): factuurnummering kan gaten krijgen bij
+verwijderd concept (GP-006 ⚖),
 Peppol- en Car-Pass-productie zijn onbewezen zonder echte accounts
 (GP-007, GP-008), mail kan alleen via Gmail (GP-009), er is geen
 klanten/voertuigen-import (GP-010), geen DPA/privacy/voorwaarden

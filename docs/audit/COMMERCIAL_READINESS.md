@@ -12,13 +12,18 @@ backup-restore is in deze eindfase echt geoefend en hersteld
 (34/34 PASS, [TEST_RESULTS.md](TEST_RESULTS.md)). Daarmee is een
 begeleide pilot met één garage verantwoord. Voor onbegeleide verkoop
 ontbreken nog productiezaken die een klant zelf niet kan oplossen:
-seed-vrije installatie, Peppol/Car-Pass-productie, SMTP-mail, import,
-juridische documenten, monitoring en een geoefend update-pad.
+Peppol/Car-Pass-productie, SMTP-mail, import, juridische documenten,
+monitoring en een geoefend update-pad. De seed-vrije
+productie-installatie is er sinds GP-001 (VERIFIED 2026-12-19,
+`d729af4`, wegwerp-prod-test 18/18).
 
 ## Voorwaarden vóór pilot met echte data (allemaal verplicht)
 
-1. **Seed-vrije productie** (GP-001): geen demo-data/demo-admin in de
-   pilotinstallatie, of operator-checklist uitgevoerd én geverifieerd.
+1. **Seed-vrije productie** (GP-001, VERIFIED 2026-12-19): de
+   pilotinstallatie start seed-vrij (`database/prod_init.sql`, geen
+   demo-data/demo-admin). Operatorstappen blijven: eerste admin via
+   `bin/create-admin.php` + must-change, bedrijfsinstellingen
+   invullen (checklist in `docs/SECURITY.md`).
 2. **Backup-procedure ingericht** (GP-018, GP-035): dagelijkse mysqldump
    + uploads versleuteld en offsite, sleutel apart; restore geoefend met
    `tools/backup_restore_test.py` op de pilotomgeving.
@@ -39,7 +44,7 @@ juridische documenten, monitoring en een geoefend update-pad.
 
 ## Waarom nog geen commerciële lancering
 
-- GP-001, GP-006 t/m GP-013 en GP-018 zijn P0/P1 en vragen werk dat
+- GP-006 t/m GP-013 en GP-018 zijn P1 en vragen werk dat
   verder gaat dan één begeleide installatie (multi-klant provisioning
   GP-027, import GP-010, juridische laag GP-011/GP-017).
 - Productie-integraties (Peppol, Car-Pass, SMTP) zijn onbewezen met

@@ -63,17 +63,35 @@ eigen volumes; raakt dev/demo niet aan; ruimt alles op).
 - Oplossing/wijziging: backup toegevoegd aan runAll (in DEMO_MODE eerlijk
   geskipt met reden). Commit `0a5a1a2`, live backup-bestand als bewijs.
 
-### GP-001 — Productie-init bevat nog demo-seed (P0, OPEN)
+### GP-001 — Productie-init bevat demo-seed (P0, VERIFIED 2026-12-19)
 - Module/bestanden: `database/docker_init.sql`, `docker-compose.prod.yml`.
 - Oorzaak: verse installatie seedt demo-klanten/voertuigen/facturen en de
-  demo-admin; er is geen seed-vrij productieschema.
+  demo-admin; er was geen seed-vrij productieschema.
 - Risico: demo-data in een echte garageadministratie; verkeerde
   factuurnummering-start; demo-admin aanwezig (login geblokkeerd in
-  productie, GP-005, maar het account bestaat).
-- Oplossing: seed-vrij init-pad (schema + alleen noodzakelijke
-  referentiedata + eerste admin via must-change), of een geverifieerde
-  operator-checklist die seed-data verwijdert vóór ingebruikname.
-  Blokkerend vóór pilot met echte data.
+  productie, GP-005, maar het account bestond).
+- Fix (`d729af4`): demo-blokken in `docker_init.sql` staan tussen
+  `GP_DEMO_SEED_BEGIN/END`-markers; `tools/build_prod_init.py`
+  genereert daaruit `database/prod_init.sql` (schema + alleen
+  referentiedata/settings-singletons), die `docker-compose.prod.yml`
+  mount. Eerste admin via `bin/create-admin.php` (alleen als er nog
+  geen user bestaat, min. 12 tekens, nooit demo-wachtwoord,
+  `must_change_password=1`, geweigerd in DEMO_MODE). Dev/demo houden
+  de fictieve seed via `docker_init.sql`. `ProdInitSeedFreeTest`
+  bewaakt seed-vrij + drift tussen beide init-bestanden.
+- Bewijs (2026-12-19): wegwerp-prod-stack (eigen project/poort,
+  daarna verwijderd) 18/18 PASS — verse installatie met alle
+  bedrijfstabellen leeg (users/customers/vehicles/workorders/
+  invoices/company_settings/… = 0), `status_definitions`=7,
+  `schema_migrations`=42, health `db_ok`/`migrations_pending`=0,
+  demo-login geweigerd (401, account bestaat niet), create-admin +
+  restricted must-change-login + wachtwoordwijziging + volledige
+  login, tweede create-admin geweigerd. Dev/demo/publieke demo
+  herbouwd: login 200, seed intact. 494 PHPUnit, PHPStan/PHPCS
+  schoon. Zie TEST_RESULTS.md.
+- Resterende operatorstappen (geen defect): eerste admin aanmaken,
+  bedrijfsinstellingen invullen, backup/monitoring inrichten
+  (GP-012/GP-018) — zie first-boot-checklist in `docs/SECURITY.md`.
 
 ### GP-013 — Update/rollback niet geoefend (P1, OPEN)
 - Module/bestanden: migraties, compose-stacks.
@@ -247,11 +265,14 @@ GP-007/GP-008 (externe accounts).
 - Datum: 2026-12-19. Module/bestanden: migraties, `MigrationRunner`,
   `database/docker_init.sql`.
 - Bevinding: migratieketen op lege DB faalt bij v4 (FK naar `users`); de
-  enige verse route is `docker_init` (seedt demo, GP-001). v35…v47
+  enige verse route is een init-bestand (`docker_init` met demo-seed
+  voor dev/demo, sinds GP-001 `prod_init` seed-vrij voor productie).
+  v35…v47
   herhaald op init: 13/13 idempotent OK, oudere migraties niet.
   `MigrationRunner` heeft geen advisory lock, verifieert checksums nooit
   en gebruikt één bootstrap-markerfeit per migratie.
-- Oplossing: seed-vrij init-pad (GP-001) als basis, advisory lock,
+- Oplossing: seed-vrij init-pad bestaat nu (GP-001 VERIFIED);
+  resterend: advisory lock,
   checksum-verificatie, idempotentie-eis voor nieuwe migraties.
 
 ### GP-051 — Nullability/CHECK/collatie-mix, redundante indexen (P3, OPEN)
