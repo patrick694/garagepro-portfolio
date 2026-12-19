@@ -13,15 +13,15 @@ namespace GaragePro\Core;
  * - alleen als er nog géén enkele user bestaat (daarna loopt
  *   gebruikersbeheer via de UI; dit is geen achterdeur om later
  *   extra admins te minten);
- * - sterk tijdelijk wachtwoord (min. 12 tekens, nooit het publieke
- *   demo-wachtwoord);
+ * - sterk tijdelijk wachtwoord (PasswordPolicy: min. 12 tekens,
+ *   hoofdletter en cijfer, nooit het publieke demo-wachtwoord);
  * - must_change_password=1, zodat de eerste login in echte
  *   productie alleen het wachtwoord kan wijzigen (restricted
  *   sessie, zie BootGuard/StaffAuthenticator).
  */
 final class FirstAdminCreator
 {
-    public const MIN_PASSWORD_LENGTH = 12;
+    public const MIN_PASSWORD_LENGTH = \GaragePro\Utils\PasswordPolicy::MIN_LENGTH;
 
     /**
      * @return list<string> validatiefouten (leeg = ok)
@@ -36,9 +36,8 @@ final class FirstAdminCreator
         if (trim($name) === '') {
             $errors[] = 'naam is verplicht';
         }
-        if (strlen($password) < self::MIN_PASSWORD_LENGTH) {
-            $errors[] = 'wachtwoord moet minstens '
-                . self::MIN_PASSWORD_LENGTH . ' tekens lang zijn';
+        foreach (\GaragePro\Utils\PasswordPolicy::errors($password) as $error) {
+            $errors[] = lcfirst($error);
         }
         if (strtolower($password) === 'demo1234') {
             $errors[] = 'het publieke demo-wachtwoord is niet toegestaan';

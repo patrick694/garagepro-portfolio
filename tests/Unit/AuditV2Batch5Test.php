@@ -95,7 +95,7 @@ class AuditV2Batch5Test extends TestCase
         self::assertStringContainsString('customer_portal_accounts', $mw);
         self::assertStringContainsString('cpa.is_active = 1', $mw);
         $auth = $this->src('src/Controllers/CustomerPortalAuthController.php');
-        self::assertStringContainsString('portal_login-email:', $auth);
+        self::assertStringContainsString('LoginThrottle::keys(', $auth);
         self::assertStringContainsString('portal_activate:', $auth);
         self::assertStringContainsString('portal_reset:', $auth);
     }

@@ -98,18 +98,31 @@ demo admin account. Dev and the public demo keep using
 
 Mandatory first-boot checklist:
 
-1. Login with the public demo password is blocked fail-closed
+1. **Set `TRUSTED_PROXIES` correctly before exposing the app.**
+   Leave it empty when the app is reached directly; only list the
+   exact IP/CIDR of your reverse proxy when one really sits in
+   front of it. A too-wide value lets clients spoof
+   `X-Forwarded-For` and defeats the login rate limits and audit
+   IPs; a missing value behind a proxy makes every client share
+   the proxy IP, so logins throttle each other (shared lockout).
+   `TRUST_CLOUDFLARE=true` only when Cloudflare is the sole
+   ingress. After deploying, verify the logs/rate limiting see
+   the real client IP. New passwords everywhere (staff, first
+   admin, customer portal) must satisfy the password policy:
+   at least 12 characters with an uppercase letter and a digit.
+2. Login with the public demo password is blocked fail-closed
    in real production (`403 DEMO_CREDENTIALS_BLOCKED`), even
    before the admin is changed. Dev and the public demo
    (`DEMO_MODE=true`) keep working with the demo login.
-2. Create the first admin on the server (only possible while no
+3. Create the first admin on the server (only possible while no
    user exists yet; refused in `DEMO_MODE`):
    `docker compose --env-file .env.prod -f docker-compose.prod.yml -p garagepro-prod exec app php bin/create-admin.php admin@voorbeeld.be "Naam"`.
-   It asks for a temporary password (min. 12 characters, never the
+   It asks for a temporary password (password policy: min. 12
+   characters with an uppercase letter and a digit, never the
    demo password) and stores the account with
    `must_change_password=1`. Further accounts are created via the
    UI, not via this command.
-3. Log in with the temporary password: the session is
+4. Log in with the temporary password: the session is
    restricted (short token, no refresh token; only
    `GET /auth/me` and `POST /auth/change-password` are allowed,
    everything else returns `403 PASSWORD_CHANGE_REQUIRED`)
@@ -117,7 +130,7 @@ Mandatory first-boot checklist:
    The same restricted flow applies to any account an admin
    creates or resets (temporary password = must-change), and
    refresh tokens are refused while the flag is set.
-4. Fill in the company settings (Settings screen; the seed-free
+5. Fill in the company settings (Settings screen; the seed-free
    install starts with empty defaults), run any pending
    migrations (`bin/migrate.php`, watch `migrations_pending` on
    `/health/ping`), and arrange the encrypted offsite backup copy

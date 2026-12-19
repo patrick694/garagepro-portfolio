@@ -292,8 +292,9 @@ class CustomerPortalController extends Controller
             if (!$currentPassword || !$newPassword) {
                 return $this->error('Huidig en nieuw wachtwoord zijn verplicht', 'VALIDATION_ERROR', [], 422);
             }
-            if (strlen($newPassword) < 8) {
-                return $this->error('Nieuw wachtwoord moet minimaal 8 tekens bevatten', 'VALIDATION_ERROR', [], 422);
+            $policyErrors = \GaragePro\Utils\PasswordPolicy::errors($newPassword);
+            if ($policyErrors !== []) {
+                return $this->error($policyErrors[0], 'VALIDATION_ERROR', [], 422);
             }
             if ($newPassword === $currentPassword) {
                 return $this->error('Nieuw wachtwoord moet verschillen van het huidige', 'VALIDATION_ERROR', [], 422);

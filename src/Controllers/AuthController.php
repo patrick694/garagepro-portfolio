@@ -48,10 +48,33 @@ class AuthController extends Controller
                 return $this->error('Email en wachtwoord zijn verplicht', 'VALIDATION_ERROR', [], 422);
             }
 
-            // Rate limiting — max 5 pogingen per IP per 5 minuten (atomisch, DB-backed)
+            // Rate limiting vóór de user-lookup (geen DB-werk of
+            // timing-signaal voor geblokkeerde pogingen): paar-
+            // (IP+e-mail), IP- en e-mailteller, zie LoginThrottle
+            // (GP-065 lockout-DoS/spraying).
             $ip = \GaragePro\Utils\SecurityHelper::getClientIp();
-            [$allowed, , $retryAfter] = \GaragePro\Utils\RateLimiter::check("login:{$ip}", 5, 300, failClosed: true);
-            if (!$allowed) {
+            $keys = \GaragePro\Utils\LoginThrottle::keys('login', $ip, $email);
+            $window = \GaragePro\Utils\LoginThrottle::WINDOW_SECONDS;
+            [$pairOk, $pairRemaining, $pairRetry] = \GaragePro\Utils\RateLimiter::check(
+                $keys['pair'],
+                \GaragePro\Utils\LoginThrottle::PAIR_MAX,
+                $window,
+                failClosed: true
+            );
+            [$ipOk, , $ipRetry] = \GaragePro\Utils\RateLimiter::check(
+                $keys['ip'],
+                \GaragePro\Utils\LoginThrottle::IP_MAX,
+                $window,
+                failClosed: true
+            );
+            [$emailOk, $emailRemaining, $emailRetry] = \GaragePro\Utils\RateLimiter::check(
+                $keys['email'],
+                \GaragePro\Utils\LoginThrottle::EMAIL_MAX,
+                $window,
+                failClosed: true
+            );
+            if (!$pairOk || !$ipOk || !$emailOk) {
+                $retryAfter = max($pairRetry, $ipRetry, $emailRetry);
                 $this->getLogger()->warning('Rate limit bereikt voor login', ['ip' => $ip]);
                 return $this->error(
                     'Te veel inlogpogingen. Probeer over ' . ceil($retryAfter / 60) . ' minuten opnieuw.',
@@ -60,27 +83,25 @@ class AuthController extends Controller
                     429
                 )->setHeader('Retry-After', (string) $retryAfter);
             }
+            // Progressieve vertraging bij herhaalde pogingen.
+            \GaragePro\Utils\LoginThrottle::sleep(
+                \GaragePro\Utils\LoginThrottle::delaySeconds(
+                    \GaragePro\Utils\LoginThrottle::attempts(
+                        \GaragePro\Utils\LoginThrottle::PAIR_MAX,
+                        $pairRemaining
+                    ),
+                    \GaragePro\Utils\LoginThrottle::attempts(
+                        \GaragePro\Utils\LoginThrottle::EMAIL_MAX,
+                        $emailRemaining
+                    )
+                )
+            );
 
             // Zoek gebruiker in database
             $db = Database::getInstance();
             $stmt = $db->prepare('SELECT id, email, password_hash, name, role, is_active, token_version, must_change_password FROM users WHERE email = :email LIMIT 1');
             $stmt->execute([':email' => $email]);
             $user = $stmt->fetch(\PDO::FETCH_ASSOC);
-
-            [$allowedEmail, , $retryAfterEmail] = \GaragePro\Utils\RateLimiter::check(
-                'login-email:' . strtolower($email),
-                10,
-                300,
-                failClosed: true
-            );
-            if (!$allowedEmail) {
-                return $this->error(
-                    'Te veel inlogpogingen. Probeer later opnieuw.',
-                    'RATE_LIMITED',
-                    ['retry_after' => $retryAfterEmail],
-                    429
-                )->setHeader('Retry-After', (string) $retryAfterEmail);
-            }
             // Dummy-hash verify bij onbekend/inactief: uniforme fout + timing
             $hash = $user['password_hash'] ?? '$2y$12$usesomesillystringfore7hnbRJHxXVLeakoG8K30oukPsA.ztMG';
             $passwordOk = $this->auth->verifyPassword($password, $hash);
@@ -111,11 +132,13 @@ class AuthController extends Controller
                 );
             }
 
-            // Wachtwoord klopt: rate-limit tellers resetten (ook de
-            // per-email teller, anders sluit een legitieme gebruiker
-            // zichzelf buiten na 10 geslaagde logins in 5 min).
-            \GaragePro\Utils\RateLimiter::reset("login:{$ip}");
-            \GaragePro\Utils\RateLimiter::reset('login-email:' . strtolower($email));
+            // Wachtwoord klopt: alleen de paar-teller (dit IP +
+            // dit account) resetten. IP- en e-mailteller bewust
+            // niet volledig resetten (GP-065): anders reset een
+            // geslaagde login de spraying-teller en kan een
+            // aanvaller met één geldig account onbeperkt blijven
+            // proberen tegen andere accounts.
+            \GaragePro\Utils\RateLimiter::reset($keys['pair']);
 
             // 2FA actief? Dan nog géén tokens: eerst een kortlevende
             // challenge die via /auth/2fa/verify met TOTP- of
@@ -237,16 +260,7 @@ class AuthController extends Controller
             if (!$this->auth->verifyPassword($current, (string) $user['password_hash'])) {
                 return $this->reauthRequired();
             }
-            $errors = [];
-            if (strlen($new) < 8) {
-                $errors[] = 'Wachtwoord moet minstens 8 tekens bevatten';
-            }
-            if (!preg_match('/[A-Z]/', $new)) {
-                $errors[] = 'Wachtwoord moet minstens 1 hoofdletter bevatten';
-            }
-            if (!preg_match('/[0-9]/', $new)) {
-                $errors[] = 'Wachtwoord moet minstens 1 cijfer bevatten';
-            }
+            $errors = \GaragePro\Utils\PasswordPolicy::errors($new);
             if ($new === $current) {
                 $errors[] = 'Nieuw wachtwoord moet verschillen van het huidige';
             }
@@ -309,14 +323,11 @@ class AuthController extends Controller
             if (!$name) {
                 $errors[] = 'Naam is verplicht';
             }
-            if ($password && strlen($password) < 8) {
-                $errors[] = 'Wachtwoord moet minstens 8 tekens bevatten';
-            }
-            if ($password && !preg_match('/[A-Z]/', $password)) {
-                $errors[] = 'Wachtwoord moet minstens 1 hoofdletter bevatten';
-            }
-            if ($password && !preg_match('/[0-9]/', $password)) {
-                $errors[] = 'Wachtwoord moet minstens 1 cijfer bevatten';
+            if ($password) {
+                $errors = array_merge(
+                    $errors,
+                    \GaragePro\Utils\PasswordPolicy::errors($password)
+                );
             }
             if ($email && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 $errors[] = 'Ongeldig email adres';

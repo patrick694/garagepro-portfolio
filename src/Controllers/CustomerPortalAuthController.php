@@ -39,21 +39,51 @@ class CustomerPortalAuthController extends Controller
                 return $this->error('Email en wachtwoord zijn verplicht', 'VALIDATION_ERROR', [], 422);
             }
 
+            // Zelfde throttle als staff-login (GP-065): paar-
+            // (IP+e-mail), IP- en e-mailteller vóór de lookup,
+            // progressieve vertraging, alleen paar-reset na succes.
             $ip = \GaragePro\Utils\SecurityHelper::getClientIp();
-            if (!\GaragePro\Utils\SecurityHelper::checkRateLimit("portal_login:{$ip}", 5, 300)) {
-                return $this->error('Te veel inlogpogingen. Probeer over 5 minuten opnieuw.', 'RATE_LIMITED', [], 429);
-            }
-
-            // Per-email limiet naast per-IP (zoals staff-login)
-            [$allowedEmail] = \GaragePro\Utils\RateLimiter::check(
-                'portal_login-email:' . strtolower($email),
-                10,
-                300,
+            $keys = \GaragePro\Utils\LoginThrottle::keys('portal_login', $ip, $email);
+            $window = \GaragePro\Utils\LoginThrottle::WINDOW_SECONDS;
+            [$pairOk, $pairRemaining, $pairRetry] = \GaragePro\Utils\RateLimiter::check(
+                $keys['pair'],
+                \GaragePro\Utils\LoginThrottle::PAIR_MAX,
+                $window,
                 failClosed: true
             );
-            if (!$allowedEmail) {
-                return $this->error('Te veel inlogpogingen. Probeer later opnieuw.', 'RATE_LIMITED', [], 429);
+            [$ipOk, , $ipRetry] = \GaragePro\Utils\RateLimiter::check(
+                $keys['ip'],
+                \GaragePro\Utils\LoginThrottle::IP_MAX,
+                $window,
+                failClosed: true
+            );
+            [$emailOk, $emailRemaining, $emailRetry] = \GaragePro\Utils\RateLimiter::check(
+                $keys['email'],
+                \GaragePro\Utils\LoginThrottle::EMAIL_MAX,
+                $window,
+                failClosed: true
+            );
+            if (!$pairOk || !$ipOk || !$emailOk) {
+                $retryAfter = max($pairRetry, $ipRetry, $emailRetry);
+                return $this->error(
+                    'Te veel inlogpogingen. Probeer later opnieuw.',
+                    'RATE_LIMITED',
+                    ['retry_after' => $retryAfter],
+                    429
+                )->setHeader('Retry-After', (string) $retryAfter);
             }
+            \GaragePro\Utils\LoginThrottle::sleep(
+                \GaragePro\Utils\LoginThrottle::delaySeconds(
+                    \GaragePro\Utils\LoginThrottle::attempts(
+                        \GaragePro\Utils\LoginThrottle::PAIR_MAX,
+                        $pairRemaining
+                    ),
+                    \GaragePro\Utils\LoginThrottle::attempts(
+                        \GaragePro\Utils\LoginThrottle::EMAIL_MAX,
+                        $emailRemaining
+                    )
+                )
+            );
 
             $account = Database::fetchOne(
                 'SELECT cpa.*, c.name as customer_name, c.first_name, c.company_name
@@ -71,10 +101,9 @@ class CustomerPortalAuthController extends Controller
             if (!$account || !$passwordOk) {
                 return $this->error('Ongeldige inloggegevens', 'AUTH_ERROR', [], 401);
             }
-            \GaragePro\Utils\RateLimiter::reset("portal_login:{$ip}");
-            // Ook per-email resetten, anders sluit een legitieme klant
-            // zichzelf buiten na 10 geslaagde logins in 5 minuten.
-            \GaragePro\Utils\RateLimiter::reset('portal_login-email:' . strtolower($email));
+            // Alleen de paar-teller resetten (GP-065, zie
+            // LoginThrottle): IP/e-mail niet volledig resetten.
+            \GaragePro\Utils\RateLimiter::reset($keys['pair']);
 
             Database::execute(
                 'UPDATE customer_portal_accounts SET last_login = NOW(), login_count = login_count + 1 WHERE id = ?',
@@ -127,8 +156,9 @@ class CustomerPortalAuthController extends Controller
                 return $this->error('Token en wachtwoord zijn verplicht', 'VALIDATION_ERROR', [], 422);
             }
 
-            if (strlen($password) < 8) {
-                return $this->error('Wachtwoord moet minimaal 8 tekens bevatten', 'VALIDATION_ERROR', [], 422);
+            $policyErrors = \GaragePro\Utils\PasswordPolicy::errors($password);
+            if ($policyErrors !== []) {
+                return $this->error($policyErrors[0], 'VALIDATION_ERROR', [], 422);
             }
 
             $ip = \GaragePro\Utils\SecurityHelper::getClientIp();
@@ -286,8 +316,9 @@ class CustomerPortalAuthController extends Controller
                 return $this->error('Token en nieuw wachtwoord zijn verplicht', 'VALIDATION_ERROR', [], 422);
             }
 
-            if (strlen($password) < 8) {
-                return $this->error('Wachtwoord moet minimaal 8 tekens bevatten', 'VALIDATION_ERROR', [], 422);
+            $policyErrors = \GaragePro\Utils\PasswordPolicy::errors($password);
+            if ($policyErrors !== []) {
+                return $this->error($policyErrors[0], 'VALIDATION_ERROR', [], 422);
             }
 
             if (!\GaragePro\Utils\SecurityHelper::checkRateLimit("portal_reset:{$ip}", 10, 600)) {

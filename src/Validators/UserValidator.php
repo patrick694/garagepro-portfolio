@@ -31,12 +31,9 @@ class UserValidator extends BaseValidator
         }
 
         if (!empty($data['password'])) {
-            $this->minLength($data, 'password', 8, 'Wachtwoord moet minstens 8 tekens bevatten');
-            if (!is_string($data['password']) || !preg_match('/[A-Z]/', $data['password'])) {
-                $this->addError('password', 'Wachtwoord moet minstens 1 hoofdletter bevatten');
-            }
-            if (!is_string($data['password']) || !preg_match('/[0-9]/', $data['password'])) {
-                $this->addError('password', 'Wachtwoord moet minstens 1 cijfer bevatten');
+            $password = is_string($data['password']) ? $data['password'] : '';
+            foreach (\GaragePro\Utils\PasswordPolicy::errors($password) as $error) {
+                $this->addError('password', $error);
             }
         }
 

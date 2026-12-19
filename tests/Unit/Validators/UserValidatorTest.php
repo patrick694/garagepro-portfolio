@@ -20,7 +20,7 @@ class UserValidatorTest extends TestCase
         $result = $v->validate([
             'name'      => 'Jan Janssen',
             'email'     => 'jan@garage.be',
-            'password'  => 'Geheim1!',
+            'password'  => 'GeheimWachtwoord1',
             'role'      => 'monteur',
             'is_active' => true,
         ]);
@@ -112,7 +112,7 @@ class UserValidatorTest extends TestCase
     public function testPasswordValid(): void
     {
         $v = new UserValidator(false);
-        $result = $v->validate(['password' => 'Geheim1!']);
+        $result = $v->validate(['password' => 'GeheimWachtwoord1']);
         $this->assertTrue($result);
     }
 

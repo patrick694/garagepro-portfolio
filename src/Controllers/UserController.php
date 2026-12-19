@@ -335,14 +335,11 @@ class UserController extends Controller
             }
             if (isset($data['password']) && !empty($data['password'])) {
                 $pw = $data['password'];
-                if (strlen($pw) < 8) {
-                    return $this->error('Wachtwoord moet minstens 8 tekens bevatten', 'VALIDATION_ERROR', [], 422);
-                }
-                if (!preg_match('/[A-Z]/', $pw)) {
-                    return $this->error('Wachtwoord moet minstens 1 hoofdletter bevatten', 'VALIDATION_ERROR', [], 422);
-                }
-                if (!preg_match('/[0-9]/', $pw)) {
-                    return $this->error('Wachtwoord moet minstens 1 cijfer bevatten', 'VALIDATION_ERROR', [], 422);
+                $policyErrors = \GaragePro\Utils\PasswordPolicy::errors(
+                    is_string($pw) ? $pw : ''
+                );
+                if ($policyErrors !== []) {
+                    return $this->error($policyErrors[0], 'VALIDATION_ERROR', [], 422);
                 }
                 $fields[] = 'password_hash = :password_hash';
                 $params[':password_hash'] = $this->auth->hashPassword($pw);
