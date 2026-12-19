@@ -557,11 +557,11 @@ class GarageRegisterController extends Controller
             // vin-alias ook in CSV, ook als de caller alleen
             // chassis_number aanlevert.
             $item['vin'] = $item['vin'] ?? ($item['chassis_number'] ?? '');
-            $cells = [];
+            $values = [];
             foreach ($columns as $column) {
-                $cells[] = '"' . str_replace('"', '""', (string) ($item[$column] ?? '')) . '"';
+                $values[] = $item[$column] ?? '';
             }
-            $csv .= implode(';', $cells) . "\r\n";
+            $csv .= \GaragePro\Utils\Csv::row($values) . "\r\n";
         }
         return $csv;
     }

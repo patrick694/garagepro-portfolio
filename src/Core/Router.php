@@ -345,7 +345,9 @@ class Router
     {
         $pattern = preg_replace_callback(
             '/\{([a-zA-Z_][a-zA-Z0-9_]*)\}/',
-            fn($matches) => '([a-zA-Z0-9_-]+)',
+            // Punt toegestaan voor bestandsnamen (inspectiefoto's);
+            // controllers valideren de naam zelf strikt.
+            fn($matches) => '([a-zA-Z0-9_.-]+)',
             $path
         );
 

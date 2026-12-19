@@ -148,4 +148,71 @@ class BackendFase2Test extends TestCase
         );
         self::assertStringContainsString('uk_invoices_active_workorder', $mig);
     }
+
+    public function testCsvFormulaInjectionAndHtmlEscape(): void
+    {
+        self::assertSame("'=2+2", \GaragePro\Utils\Csv::neutralize('=2+2'));
+        self::assertSame("'+SUM(A1)", \GaragePro\Utils\Csv::neutralize('+SUM(A1)'));
+        self::assertSame("'@cmd", \GaragePro\Utils\Csv::neutralize('@cmd'));
+        self::assertSame('-12.50', \GaragePro\Utils\Csv::neutralize('-12.50'), 'getal blijft getal');
+        self::assertSame('Factuur 2026', \GaragePro\Utils\Csv::neutralize('Factuur 2026'));
+        self::assertSame('"a;""b"""', \GaragePro\Utils\Csv::cell('a;"b"'));
+        $register = \GaragePro\Controllers\GarageRegisterController::toCsv([
+            ['sequence_number' => 1, 'description' => '=HYPERLINK("x")'],
+        ]);
+        self::assertStringContainsString("'=HYPERLINK", $register);
+        $ereport = \GaragePro\Services\EReportingService::toCsv([
+            ['invoice_number' => '=cmd', 'type' => 'factuur'],
+        ]);
+        self::assertStringContainsString("'=cmd", $ereport);
+        self::assertSame(
+            '&lt;script&gt;&quot;x&quot;',
+            \GaragePro\Utils\Html::e('<script>"x"')
+        );
+        self::assertSame('', \GaragePro\Utils\Html::e(null));
+    }
+
+    public function testBackupInventoryCoversAllTables(): void
+    {
+        $init = (string) file_get_contents(dirname(__DIR__, 2) . '/database/docker_init.sql');
+        preg_match_all(
+            '/CREATE TABLE(?: IF NOT EXISTS)? `?([a-z_0-9]+)`?/i',
+            $init,
+            $m
+        );
+        $all = array_unique($m[1]);
+        $known = array_merge(
+            \GaragePro\Controllers\BackupController::tables(),
+            \GaragePro\Controllers\BackupController::excludedTables()
+        );
+        foreach ($all as $table) {
+            self::assertContains(
+                $table,
+                $known,
+                "tabel {$table} ontbreekt in backup-inventaris"
+            );
+        }
+        self::assertContains(
+            'workorder_inspections',
+            \GaragePro\Controllers\BackupController::tables()
+        );
+        self::assertContains(
+            'security_audit_log',
+            \GaragePro\Controllers\BackupController::tables()
+        );
+    }
+
+    public function testPhotoEndpointAndGdprHardening(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $routes = (string) file_get_contents($root . '/routes/workorders.php');
+        self::assertStringContainsString('inspection/photos/{filename}', $routes);
+        $ini = (string) file_get_contents($root . '/docker/garagepro.ini');
+        self::assertStringContainsString('max_file_uploads = 20', $ini);
+        $gdpr = (string) file_get_contents($root . '/src/Services/CustomerService.php');
+        self::assertStringContainsString('customer_portal_accounts', $gdpr);
+        self::assertStringContainsString('invite_token = NULL', $gdpr);
+        self::assertStringNotContainsString("'original_name' =>", $gdpr);
+        self::assertStringContainsString('10 jaar', $gdpr);
+    }
 }

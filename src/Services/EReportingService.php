@@ -85,15 +85,13 @@ class EReportingService
      */
     public static function toCsv(array $rows): string
     {
-        $escape = static fn(mixed $v): string =>
-            '"' . str_replace('"', '""', is_array($v) ? (string) json_encode($v) : (string) ($v ?? '')) . '"';
         $csv = "\xEF\xBB\xBF" . implode(';', self::COLUMNS) . "\r\n";
         foreach ($rows as $row) {
-            $cells = [];
+            $values = [];
             foreach (self::COLUMNS as $column) {
-                $cells[] = $escape($row[$column] ?? null);
+                $values[] = $row[$column] ?? null;
             }
-            $csv .= implode(';', $cells) . "\r\n";
+            $csv .= \GaragePro\Utils\Csv::row($values) . "\r\n";
         }
         return $csv;
     }

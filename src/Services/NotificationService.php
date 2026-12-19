@@ -190,7 +190,16 @@ Privacybeleid: Wij verwerken uw gegevens conform de AVG/GDPR. U heeft recht op i
         $statusMsg = $this->statusMessage($status);
         $statusColor = $this->statusColor($status);
         $statusIcon = $this->statusIcon($status);
-        $b = $this->getBedrijf();
+        $b = array_map(
+            static fn(mixed $v): string => \GaragePro\Utils\Html::e($v),
+            $this->getBedrijf()
+        );
+        $klantNaam = \GaragePro\Utils\Html::e($klantNaam);
+        $werkorderNr = \GaragePro\Utils\Html::e($werkorderNr);
+        $voertuigInfo = \GaragePro\Utils\Html::e($voertuigInfo);
+        $statusLabel = \GaragePro\Utils\Html::e($statusLabel);
+        $verwachteOplevering = $verwachteOplevering !== null
+            ? \GaragePro\Utils\Html::e($verwachteOplevering) : null;
         $opleveringRow = $verwachteOplevering
             ? "<tr><td><strong style=\"color:#64748B;font-size:12px;\">VERWACHTE OPLEVERING</strong><br><span style=\"color:#1E293B;font-size:15px;\">{$verwachteOplevering}</span></td></tr>"
             : '';
@@ -523,6 +532,19 @@ Klant e-mail: {$wo['cust_email']}
     private function buildRevisionApprovalHtml(string $klantNaam, array $wo, array $revision, array $b): string
     {
         $amount = number_format($revision['additional_cost_estimate'], 2, ',', '.');
+        $klantNaam = \GaragePro\Utils\Html::e($klantNaam);
+        $wo = array_map(
+            static fn(mixed $v): string => \GaragePro\Utils\Html::e($v),
+            $wo
+        );
+        $revision = array_map(
+            static fn(mixed $v): string => \GaragePro\Utils\Html::e($v),
+            $revision
+        );
+        $b = array_map(
+            static fn(mixed $v): string => \GaragePro\Utils\Html::e($v),
+            $b
+        );
 
         return "<!DOCTYPE html>
 <html>

@@ -37,11 +37,10 @@ class CodaController extends Controller
         );
         $out = "datum;type;bedrag;omschrijving;categorie;referentie;betaalmethode\n";
         foreach ($rows as $r) {
-            $cells = array_map(
-                static fn ($v) => '"' . str_replace('"', '""', (string)($v ?? '')) . '"',
-                [$r['date'], $r['type'], $r['amount'], $r['description'], $r['category'], $r['reference'], $r['payment_method']]
-            );
-            $out .= implode(';', $cells) . "\n";
+            $out .= \GaragePro\Utils\Csv::row([
+                $r['date'], $r['type'], $r['amount'], $r['description'],
+                $r['category'], $r['reference'], $r['payment_method'],
+            ]) . "\n";
         }
         $response = new Response($out);
         $response->setHeader('Content-Type', 'text/csv; charset=utf-8');

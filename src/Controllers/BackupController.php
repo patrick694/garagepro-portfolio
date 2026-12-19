@@ -42,6 +42,24 @@ class BackupController extends Controller
         'sepay_settings', 'sepay_transactions',
         'div_settings',
         'quote_portal_emails', 'quote_signatures',
+        'workorder_inspections', 'security_audit_log',
+        'invoice_payment_links', 'online_bookings',
+    ];
+
+    /**
+     * Bewust uitgesloten tabellen (credentials/sessies/techniek).
+     * Samen met TABLES dekt dit elke tabel in docker_init.sql;
+     * de inventaris-test faalt zodra er een tabel bijkomt die
+     * nergens is ingedeeld.
+     *
+     * @var string[]
+     */
+    private const EXCLUDED_TABLES = [
+        'users', 'customer_portal_accounts', 'customer_portal_log',
+        'google_calendar_tokens', 'refresh_tokens', 'token_blacklist',
+        'rate_limits', 'jobs', 'failed_jobs', 'schema_migrations',
+        'backup_log', 'user_two_factor', 'two_factor_recovery_codes',
+        'two_factor_challenges', 'peppol_smp_cache',
     ];
 
     /** @var array<string, string[]> Geheime velden per tabel: maskeren bij export. */
@@ -59,6 +77,44 @@ class BackupController extends Controller
     public static function tables(): array
     {
         return self::TABLES;
+    }
+
+    /** @return string[] */
+    public static function excludedTables(): array
+    {
+        return self::EXCLUDED_TABLES;
+    }
+
+    /**
+     * Manifest van upload-bestanden (inspectiefoto's, factuur-
+     * uploads): pad + grootte + sha256. De bestanden zelf zitten
+     * bewust niet base64 in de JSON-backup (te groot); back-up de
+     * uploads-map apart en verifieer met dit manifest.
+     *
+     * @return array<int, array{path: string, size: int, sha256: string}>
+     */
+    public static function uploadsManifest(?string $baseDir = null): array
+    {
+        $base = $baseDir ?? dirname(__DIR__, 2) . '/uploads';
+        $manifest = [];
+        foreach (['inspections', 'invoices'] as $sub) {
+            $dir = $base . '/' . $sub;
+            if (!is_dir($dir)) {
+                continue;
+            }
+            foreach (scandir($dir) ?: [] as $file) {
+                $path = $dir . '/' . $file;
+                if (!is_file($path)) {
+                    continue;
+                }
+                $manifest[] = [
+                    'path' => 'uploads/' . $sub . '/' . $file,
+                    'size' => (int) filesize($path),
+                    'sha256' => (string) hash_file('sha256', $path),
+                ];
+            }
+        }
+        return $manifest;
     }
 
     /** @return array<string, string[]> */
@@ -133,7 +189,10 @@ class BackupController extends Controller
                 'created_by' => $user['name'] ?? $user['email'] ?? 'system',
                 'tables_included' => self::TABLES,
                 'note' => 'Gebruikers, sessies/tokens en portal-accounts zijn bewust '
-                    . 'uitgesloten; geheime velden zijn gemaskeerd.',
+                    . 'uitgesloten; geheime velden zijn gemaskeerd. '
+                    . 'Upload-bestanden staan niet in deze JSON: zie '
+                    . 'uploads_manifest en back-up de uploads-map apart.',
+                'uploads_manifest' => self::uploadsManifest(),
                 'tables' => [],
             ];
 
@@ -190,6 +249,7 @@ class BackupController extends Controller
                 $unknownError = $this->unknownFieldsError($data, [
                     'tables', 'mode',
                     'version', 'created_at', 'created_by', 'tables_included', 'note',
+                    'uploads_manifest',
                 ])
             ) {
                 return $unknownError;

@@ -30,6 +30,13 @@ class CustomerService extends Service
 
     public function eraseForGdpr(int $customerId, int $userId, ?string $originalName = null): void
     {
+        // Origineel e-mailadres alleen intern nodig om log-PII te
+        // vinden; het wordt nergens gelogd.
+        $before = Database::fetchOne(
+            'SELECT email FROM customers WHERE id = ?',
+            [$customerId]
+        );
+        $originalEmail = is_string($before['email'] ?? null) ? $before['email'] : null;
         Database::beginTransaction();
 
         try {
@@ -45,6 +52,8 @@ class CustomerService extends Service
                     postal_code = '',
                     country = '',
                     notes = '',
+                    vat_number = NULL,
+                    last_visit = NULL,
                     gdpr_consent = 0,
                     gdpr_consent_date = NULL,
                     is_active = 0,
@@ -64,10 +73,60 @@ class CustomerService extends Service
                 [$customerId]
             );
 
+            // Portaal: deactiveer, wis tokens en anonimiseer e-mail
+            // (uniek per klant zodat de unique index niet botst).
+            Database::execute(
+                "UPDATE customer_portal_accounts SET
+                    is_active = 0,
+                    email = ?,
+                    password_hash = ?,
+                    invite_token = NULL,
+                    invite_expires = NULL,
+                    reset_token = NULL,
+                    reset_expires = NULL
+                 WHERE customer_id = ?",
+                [
+                    'gdpr-erased-' . $customerId . '@removed',
+                    password_hash(bin2hex(random_bytes(16)), PASSWORD_BCRYPT),
+                    $customerId,
+                ]
+            );
+            Database::execute(
+                "UPDATE customer_portal_log SET
+                    ip_address = '0.0.0.0', user_agent = 'GDPR erasure', metadata = NULL
+                 WHERE customer_id = ?",
+                [$customerId]
+            );
+            // Online boekingen op dit e-mailadres anonimiseren.
+            if ($originalEmail !== null && $originalEmail !== '') {
+                Database::execute(
+                    "UPDATE online_bookings SET
+                        name = 'GDPR Verwijderd', email = 'gdpr-erased@removed',
+                        phone = '', notes = NULL, ip_address = NULL
+                     WHERE email = ?",
+                    [$originalEmail]
+                );
+                Database::execute(
+                    "UPDATE notifications_log SET
+                        recipient_email = 'gdpr-erased@removed',
+                        body = '[GDPR erasure — geanonimiseerd]'
+                     WHERE recipient_email = ?",
+                    [$originalEmail]
+                );
+                // Factuurmail-audit: ontvanger anonimiseren, maar de
+                // factuur zelf blijft 10 jaar bewaard (boekhoudplicht).
+                Database::execute(
+                    "UPDATE invoice_emails SET
+                        sent_to = 'gdpr-erased@removed', body_preview = NULL
+                     WHERE sent_to = ?",
+                    [$originalEmail]
+                );
+            }
+
+            // Geen PII (naam/e-mail) in het log.
             $this->logInfo('GDPR erasure completed', [
                 'customer_id' => $customerId,
                 'erased_by' => $userId,
-                'original_name' => $originalName ?? 'unknown',
             ]);
 
             Database::commit();
@@ -97,6 +156,19 @@ class CustomerService extends Service
             [$customerId]
         );
 
+        $portalAccounts = Database::fetchAll(
+            "SELECT email, is_active, last_login, login_count, created_at
+             FROM customer_portal_accounts WHERE customer_id = ?",
+            [$customerId]
+        );
+        $bookings = [];
+        if (!empty($customer['email'])) {
+            $bookings = Database::fetchAll(
+                "SELECT booking_date, start_time, license_plate, service, status, created_at
+                 FROM online_bookings WHERE email = ?",
+                [(string) $customer['email']]
+            );
+        }
         $contracts = Database::fetchAll(
             "SELECT id, contract_number, type, start_date, end_date, amount, status
              FROM contracts WHERE customer_id = ?",
@@ -133,6 +205,8 @@ class CustomerService extends Service
             'workorders' => $workorders,
             'invoices' => $invoices,
             'contracts' => $contracts,
+            'portal_accounts' => $portalAccounts,
+            'online_bookings' => $bookings,
         ];
     }
 }

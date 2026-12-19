@@ -143,6 +143,21 @@ class Response
         return $this;
     }
 
+    /**
+     * Binaire download/inline-bestand (bv. inspectiefoto).
+     * send() geeft de ruwe bytes uit voor image/* content-types.
+     */
+    public function binary(string $content, string $mime, string $filename): self
+    {
+        $this->headers['Content-Type'] = $mime;
+        $safeFilename = preg_replace('/[^A-Za-z0-9._-]/', '_', basename($filename)) ?: 'file';
+        $this->headers['Content-Disposition'] = 'inline; filename="' . $safeFilename . '"';
+        $this->headers['Cache-Control'] = 'private, no-store';
+        $this->data = $content;
+        $this->statusCode = 200;
+        return $this;
+    }
+
     public function send(): void
     {
         if ($this->sent) {
@@ -156,7 +171,7 @@ class Response
 
         if ($this->data !== null) {
             // CSV-responses sturen ruwe string, JSON-responses encoderen array/object
-            if (str_starts_with($this->headers['Content-Type'] ?? '', 'text/csv') || str_starts_with($this->headers['Content-Type'] ?? '', 'application/pdf') || str_starts_with($this->headers['Content-Type'] ?? '', 'text/plain') || str_starts_with($this->headers['Content-Type'] ?? '', 'application/xml')) {
+            if (str_starts_with($this->headers['Content-Type'] ?? '', 'text/csv') || str_starts_with($this->headers['Content-Type'] ?? '', 'application/pdf') || str_starts_with($this->headers['Content-Type'] ?? '', 'text/plain') || str_starts_with($this->headers['Content-Type'] ?? '', 'application/xml') || str_starts_with($this->headers['Content-Type'] ?? '', 'image/')) {
                 echo $this->data;
             } else {
                 echo json_encode($this->data);

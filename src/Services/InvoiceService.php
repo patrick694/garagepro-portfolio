@@ -399,13 +399,16 @@ class InvoiceService extends Service
 
         $subject = "Factuur {$invoiceNumber} — {$bedrijfNaam}";
 
+        $bedrijfNaamHtml = \GaragePro\Utils\Html::e($bedrijfNaam);
+        $klantNaamHtml = \GaragePro\Utils\Html::e($klantNaam);
+        $invoiceNumberHtml = \GaragePro\Utils\Html::e($invoiceNumber);
         $htmlBody = "<!DOCTYPE html><html><body style='font-family:Arial,sans-serif;color:#333'>
-            <h2 style='color:#c18e1f'>{$bedrijfNaam}</h2>
-            <p>Beste {$klantNaam},</p>
-            <p>Gelieve bijgaand factuur <strong>{$invoiceNumber}</strong> te vinden voor een totaal bedrag van
+            <h2 style='color:#c18e1f'>{$bedrijfNaamHtml}</h2>
+            <p>Beste {$klantNaamHtml},</p>
+            <p>Gelieve bijgaand factuur <strong>{$invoiceNumberHtml}</strong> te vinden voor een totaal bedrag van
             <strong style='color:#16a34a'>&euro; {$totaal}</strong>.</p>
             <p>Betaal uiterlijk op de vervaldatum vermeld op de factuur.</p>
-            <hr><p style='font-size:12px;color:#666'>{$bedrijfNaam} &mdash; verstuurd via GaragePro</p>
+            <hr><p style='font-size:12px;color:#666'>{$bedrijfNaamHtml} &mdash; verstuurd via GaragePro</p>
             </body></html>";
 
         $headers  = "MIME-Version: 1.0\r\n";

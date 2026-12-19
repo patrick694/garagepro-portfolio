@@ -788,7 +788,7 @@ class AutomationService
             . '<p style="margin:8px 0 0;color:#93C5FD;font-size:14px;">Factuur ' . $inv['invoice_number'] . '</p>'
             . '</div>'
             . '<div style="padding:24px;">'
-            . '<p>Beste ' . htmlspecialchars($inv['customer_name']) . ',</p>'
+            . '<p>Beste ' . \GaragePro\Utils\Html::e($inv['customer_name']) . ',</p>'
             . '<p>Wij stellen vast dat onderstaande factuur reeds <strong style="color:#F97316;">' . $days . ' dagen</strong> vervallen is:</p>'
             . '<table style="width:100%;border-collapse:collapse;margin:16px 0;">'
             . '<tr><td style="padding:8px;color:#94A3B8;">Factuurnummer</td><td style="padding:8px;font-weight:bold;">' . $inv['invoice_number'] . '</td></tr>'
@@ -800,7 +800,7 @@ class AutomationService
             . '<p style="color:#94A3B8;font-size:13px;">Heeft u reeds betaald? Dan mag u dit bericht negeren.</p>'
             . '</div>'
             . '<div style="background:#1E293B;padding:16px;text-align:center;font-size:12px;color:#64748B;">'
-            . htmlspecialchars($b['name']) . ' &mdash; ' . htmlspecialchars($b['address']) . '<br>'
+            . \GaragePro\Utils\Html::e($b['name']) . ' &mdash; ' . \GaragePro\Utils\Html::e($b['address']) . '<br>'
             . '<a href="mailto:' . $b['email'] . '" style="color:#94A3B8;">' . $b['email'] . '</a> | ' . $b['tel']
             . '</div></div>';
     }
@@ -830,7 +830,7 @@ class AutomationService
             . '<p style="margin:8px 0 0;color:#93C5FD;font-size:14px;">' . $c['contract_number'] . '</p>'
             . '</div>'
             . '<div style="padding:24px;">'
-            . '<p>Beste ' . htmlspecialchars($c['customer_name']) . ',</p>'
+            . '<p>Beste ' . \GaragePro\Utils\Html::e($c['customer_name']) . ',</p>'
             . '<p>Uw contract verloopt over <strong style="color:#F59E0B;">' . $days . ' dagen</strong>.</p>'
             . '<table style="width:100%;border-collapse:collapse;margin:16px 0;">'
             . '<tr><td style="padding:8px;color:#94A3B8;">Contract</td><td style="padding:8px;font-weight:bold;">' . $c['contract_number'] . '</td></tr>'
@@ -842,7 +842,7 @@ class AutomationService
             . '<p>Wilt u uw contract verlengen of wijzigen? Neem gerust contact op.</p>'
             . '</div>'
             . '<div style="background:#1E293B;padding:16px;text-align:center;font-size:12px;color:#64748B;">'
-            . htmlspecialchars($b['name']) . ' &mdash; ' . htmlspecialchars($b['address']) . '<br>'
+            . \GaragePro\Utils\Html::e($b['name']) . ' &mdash; ' . \GaragePro\Utils\Html::e($b['address']) . '<br>'
             . '<a href="mailto:' . $b['email'] . '" style="color:#94A3B8;">' . $b['email'] . '</a> | ' . $b['tel']
             . '</div></div>';
     }
@@ -863,8 +863,8 @@ class AutomationService
         foreach ($items as $item) {
             $color = (int)$item['quantity'] === 0 ? '#EF4444' : '#F59E0B';
             $rows .= '<tr>'
-                . '<td style="padding:8px;border-bottom:1px solid #334155;">' . htmlspecialchars($item['part_code']) . '</td>'
-                . '<td style="padding:8px;border-bottom:1px solid #334155;">' . htmlspecialchars($item['part_name']) . '</td>'
+                . '<td style="padding:8px;border-bottom:1px solid #334155;">' . \GaragePro\Utils\Html::e($item['part_code']) . '</td>'
+                . '<td style="padding:8px;border-bottom:1px solid #334155;">' . \GaragePro\Utils\Html::e($item['part_name']) . '</td>'
                 . '<td style="padding:8px;border-bottom:1px solid #334155;text-align:center;color:' . $color . ';font-weight:bold;">' . $item['quantity'] . '</td>'
                 . '<td style="padding:8px;border-bottom:1px solid #334155;text-align:center;">' . $item['minimum_quantity'] . '</td>'
                 . '<td style="padding:8px;border-bottom:1px solid #334155;text-align:center;color:#F97316;font-weight:bold;">' . $item['needed'] . '</td>'

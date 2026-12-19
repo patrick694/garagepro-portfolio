@@ -81,7 +81,9 @@ class ReportingService
         ], separator: ';', escape: '');
 
         foreach ($data as $row) {
-            fputcsv($output, [
+            fputcsv($output, array_map(
+                static fn(mixed $v): string => \GaragePro\Utils\Csv::neutralize($v),
+                [
                 $row['maand']                ?? '',
                 $row['maand_label']          ?? '',
                 $row['aantal_facturen']      ?? 0,
@@ -90,7 +92,8 @@ class ReportingService
                 $row['omzet_incl_btw']       ?? '0.00',
                 $row['avg_doorlooptijd_uren'] ?? '',
                 $row['totaal_gewerkte_uren'] ?? '0.00',
-            ], separator: ';', escape: '');
+                ]
+            ), separator: ';', escape: '');
         }
 
         rewind($output);

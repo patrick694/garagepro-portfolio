@@ -58,19 +58,19 @@ class InvoiceEmailRenderer
 
     public function buildEmailHtml(array $invoice, array $bedrijf, string $typeLabel, ?string $customMessage): string
     {
-        $docNumber   = htmlspecialchars($invoice['invoice_number'] ?? '');
-        $klantNaam   = htmlspecialchars($this->getCustomerDisplayName($invoice['customer'] ?? []));
+        $docNumber   = \GaragePro\Utils\Html::e($invoice['invoice_number'] ?? '');
+        $klantNaam   = \GaragePro\Utils\Html::e($this->getCustomerDisplayName($invoice['customer'] ?? []));
         $total       = number_format((float)($invoice['total'] ?? 0), 2, ',', '.');
         $dueDate     = !empty($invoice['due_date']) ? date('d/m/Y', strtotime($invoice['due_date'])) : '';
-        $bedrijfNaam = htmlspecialchars($bedrijf['naam']);
+        $bedrijfNaam = \GaragePro\Utils\Html::e($bedrijf['naam']);
 
         $customHtml = $customMessage
-            ? '<p style="margin-bottom:16px;">' . nl2br(htmlspecialchars($customMessage)) . '</p>'
+            ? '<p style="margin-bottom:16px;">' . nl2br(\GaragePro\Utils\Html::e($customMessage)) . '</p>'
             : '';
 
         $paymentInfo = '';
         if ($typeLabel === 'Factuur' && !empty($bedrijf['iban'])) {
-            $iban        = htmlspecialchars($bedrijf['iban']);
+            $iban        = \GaragePro\Utils\Html::e($bedrijf['iban']);
             $paymentInfo = '<div style="background:#f0f7ff;border-left:4px solid #2563eb;padding:12px 16px;margin:16px 0;border-radius:4px;">'
                 . "<strong>Betalingsgegevens</strong><br>"
                 . "Rekeningnummer: <strong>{$iban}</strong><br>"
@@ -81,11 +81,11 @@ class InvoiceEmailRenderer
             $paymentInfo .= '</div>';
         }
 
-        $telHtml     = !empty($bedrijf['tel'])     ? htmlspecialchars($bedrijf['tel'])     . '<br>' : '';
-        $emailHtml   = !empty($bedrijf['email'])   ? htmlspecialchars($bedrijf['email'])   . '<br>' : '';
-        $websiteHtml = !empty($bedrijf['website']) ? htmlspecialchars($bedrijf['website'])          : '';
-        $btwFooter   = !empty($bedrijf['btw'])     ? htmlspecialchars($bedrijf['btw'])     . ' | '  : '';
-        $adresFooter = htmlspecialchars($bedrijf['adres'] . ', ' . $bedrijf['postcode'] . ' ' . $bedrijf['stad']);
+        $telHtml     = !empty($bedrijf['tel'])     ? \GaragePro\Utils\Html::e($bedrijf['tel'])     . '<br>' : '';
+        $emailHtml   = !empty($bedrijf['email'])   ? \GaragePro\Utils\Html::e($bedrijf['email'])   . '<br>' : '';
+        $websiteHtml = !empty($bedrijf['website']) ? \GaragePro\Utils\Html::e($bedrijf['website'])          : '';
+        $btwFooter   = !empty($bedrijf['btw'])     ? \GaragePro\Utils\Html::e($bedrijf['btw'])     . ' | '  : '';
+        $adresFooter = \GaragePro\Utils\Html::e($bedrijf['adres'] . ', ' . $bedrijf['postcode'] . ' ' . $bedrijf['stad']);
 
         return '<!DOCTYPE html><html lang="nl"><head><meta charset="UTF-8"></head>'
             . '<body style="margin:0;padding:0;background:#f5f5f5;font-family:Arial,Helvetica,sans-serif;">'

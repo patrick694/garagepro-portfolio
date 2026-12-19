@@ -580,6 +580,11 @@ class WorkorderController extends ResourceController
                 'items' => $items,
                 'notes' => $notes,
                 'photos' => $stored['photos'],
+                'photo_urls' => array_map(
+                    static fn(string $f): string =>
+                        '/api/v1/workorders/' . $id . '/inspection/photos/' . $f,
+                    $stored['photos']
+                ),
                 'approval_status' => 'pending',
                 'workorder_status' => $statusChanged ? 'WAITING_APPROVAL' : $wo['status'],
                 'status_changed' => $statusChanged,
@@ -590,6 +595,61 @@ class WorkorderController extends ResourceController
             return $this->error($e->getMessage(), 'AUTH_ERROR', [], 401);
         } catch (\Exception $e) {
             return $this->handleInternalError('Inspection error', $e);
+        }
+    }
+
+    /**
+     * GET /api/v1/workorders/{id}/inspection/photos/{filename}
+     * Geauthenticeerd foto-endpoint: alleen staff met workorder-show
+     * en alleen foto's die echt bij een inspectie van dit werkorder
+     * horen (ownership-check via photos_json, geen directory-listing
+     * of pad-traversal).
+     */
+    public function inspectionPhoto(): Response
+    {
+        try {
+            $this->requirePermission('workorder', 'show');
+            $id = (int) $this->getRequest()->getParam('id');
+            $filename = (string) $this->getRequest()->getParam('filename');
+            $mimeByExt = [
+                'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg',
+                'png' => 'image/png', 'webp' => 'image/webp',
+                'gif' => 'image/gif',
+            ];
+            if (
+                preg_match('/^[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp|gif)$/', $filename) !== 1
+                || basename($filename) !== $filename
+            ) {
+                return $this->notFound('Foto niet gevonden');
+            }
+            $rows = \GaragePro\Core\Database::fetchAll(
+                'SELECT photos_json FROM workorder_inspections WHERE workorder_id = ?',
+                [$id]
+            );
+            $known = [];
+            foreach ($rows as $row) {
+                $decoded = json_decode((string) ($row['photos_json'] ?? '[]'), true);
+                if (is_array($decoded)) {
+                    $known = array_merge($known, array_map('strval', $decoded));
+                }
+            }
+            if (!in_array($filename, $known, true)) {
+                return $this->notFound('Foto niet gevonden');
+            }
+            $path = dirname(__DIR__, 2) . '/uploads/inspections/' . $filename;
+            if (!is_file($path)) {
+                return $this->notFound('Foto niet gevonden');
+            }
+            $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+            return (new Response())->binary(
+                (string) file_get_contents($path),
+                $mimeByExt[$ext],
+                $filename
+            );
+        } catch (\GaragePro\Exceptions\AuthenticationException $e) {
+            return $this->error($e->getMessage(), 'AUTH_ERROR', [], 401);
+        } catch (\Exception $e) {
+            return $this->handleInternalError('Inspection photo error', $e);
         }
     }
 }
