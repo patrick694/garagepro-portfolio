@@ -53,7 +53,10 @@ services:
       - app_backups:/var/www/html/backups
       - app_logs:/var/www/html/logs
     environment:
-      APP_ENV: ${APP_ENV:-development}
+      # Dev-stack is altijd development (GP-054 fail-closed: een
+      # APP_ENV=demo/prod uit een lokale .env zou BootGuard terecht
+      # laten weigeren; productie/demo hebben eigen compose-bestanden).
+      APP_ENV: development
       DEMO_MODE: ${DEMO_MODE:-false}
       APP_DEBUG: "false"
       APP_TIMEZONE: Europe/Brussels

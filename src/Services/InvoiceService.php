@@ -256,9 +256,12 @@ class InvoiceService extends Service
                 self::markWorkorderInvoiced($workorderId);
 
                 $db->commit();
-            } catch (\PDOException $e) {
+            } catch (\GaragePro\Exceptions\DatabaseException | \PDOException $e) {
                 $db->rollBack();
-                if (in_array((string) $e->getCode(), ['23000', '45000'], true)) {
+                $sqlState = $e instanceof \GaragePro\Exceptions\DatabaseException
+                    ? $e->sqlState()
+                    : (string) $e->getCode();
+                if (in_array($sqlState, ['23000', '45000'], true)) {
                     throw new ValidationException('Dit werkorder is al gefactureerd');
                 }
                 throw $e;

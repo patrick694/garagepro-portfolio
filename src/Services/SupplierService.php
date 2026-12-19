@@ -97,8 +97,8 @@ class SupplierService extends Service
             $data['supplier_number'] = $this->repository->generateSupplierNumber();
             try {
                 $supplierId = $this->repository->create($data);
-            } catch (\PDOException $e) {
-                if ($attempt === 2 || !str_contains($e->getMessage(), 'Duplicate')) {
+            } catch (\GaragePro\Exceptions\DatabaseException $e) {
+                if ($attempt === 2 || !$e->isDuplicateEntry()) {
                     throw $e;
                 }
             }

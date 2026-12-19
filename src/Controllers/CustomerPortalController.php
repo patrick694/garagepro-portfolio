@@ -223,11 +223,14 @@ class CustomerPortalController extends Controller
                     [$id, $ctx['customer_id'], $ctx['portal_account_id'], $signatureData, $signerName, $ip, $userAgent, $now]
                 );
                 Database::commit();
-            } catch (\PDOException $e) {
+            } catch (\GaragePro\Exceptions\DatabaseException | \PDOException $e) {
                 if (Database::inTransaction()) {
                     Database::rollback();
                 }
-                if ((string) $e->getCode() === '23000') {
+                $sqlState = $e instanceof \GaragePro\Exceptions\DatabaseException
+                    ? $e->sqlState()
+                    : (string) $e->getCode();
+                if ($sqlState === '23000') {
                     return $this->error('Deze offerte is al ondertekend', 'ALREADY_SIGNED', [], 409);
                 }
                 throw $e;

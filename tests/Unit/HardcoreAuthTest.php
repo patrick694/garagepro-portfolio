@@ -82,7 +82,8 @@ class HardcoreAuthTest extends TestCase
 
     public function testTokenVersionEnforcedEverywhere(): void
     {
-        $staff = $this->src('src/Middleware/AuthMiddleware.php');
+        // GP-053: gedeelde StaffAuthenticator voor middleware + fallback.
+        $staff = $this->src('src/Core/StaffAuthenticator.php');
         self::assertStringContainsString("payload['tv']", $staff);
         self::assertStringContainsString('token_version', $staff);
         $portal = $this->src('src/Middleware/CustomerPortalMiddleware.php');

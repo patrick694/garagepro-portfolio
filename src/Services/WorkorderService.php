@@ -62,8 +62,10 @@ class WorkorderService extends Service
         for ($attempt = 0; $attempt < 3 && !$id; $attempt++) {
             try {
                 $id = $this->repository->create($data);
-            } catch (\PDOException $e) {
-                if ($attempt === 2) {
+            } catch (\GaragePro\Exceptions\DatabaseException $e) {
+                // Alleen een nummer-race (duplicate) is retry-baar;
+                // andere DB-fouten meteen doorgeven i.p.v. 3x herhalen.
+                if ($attempt === 2 || !$e->isDuplicateEntry()) {
                     throw $e;
                 }
                 $data['workorder_number'] = $this->generateWorkorderNumber();

@@ -70,7 +70,7 @@ class Database
             self::$logger->error('Database connection failed', [
                 'error' => $e->getMessage(),
             ]);
-            throw new DatabaseException('Database verbinding mislukt');
+            throw DatabaseException::fromPdoException($e, 'Database verbinding mislukt');
         }
     }
 
@@ -89,7 +89,7 @@ class Database
                 'sql' => $sql,
                 'error' => $e->getMessage(),
             ]);
-            throw new DatabaseException('Database query mislukt');
+            throw DatabaseException::fromPdoException($e, 'Database query mislukt');
         }
     }
 

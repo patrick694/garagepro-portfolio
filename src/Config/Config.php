@@ -90,7 +90,7 @@ class Config
         $this->config['app'] = [
             'name' => 'GaragePro',
             'version' => self::VERSION,
-            'environment' => $env['APP_ENV'] ?? 'development',
+            'environment' => $env['APP_ENV'] ?? 'production', // fail-closed (GP-054)
             'debug' => ($env['APP_DEBUG'] ?? 'false') === 'true',
             'timezone' => $env['APP_TIMEZONE'] ?? 'Europe/Brussels',
         ];
@@ -119,7 +119,7 @@ class Config
         // Eerder werd CORS_ALLOWED_ORIGINS wel overal gezet maar
         // nergens gelezen: config die niets doet is een valkuil.
         $frontendUrl = $env['FRONTEND_URL'] ?? 'https://garagepro.local';
-        $devOrigins = ($env['APP_ENV'] ?? 'production') === 'development'
+        $devOrigins = BootGuard::isDevelopmentEnv($env)
             ? ['http://localhost:3000', 'http://localhost:5173']
             : [];
         $extraOrigins = [];
@@ -211,12 +211,18 @@ class Config
 
     public function isProduction(): bool
     {
-        return $this->get('app.environment') === 'production';
+        // Fail-closed whitelist (GP-054): onbekende/ontbrekende
+        // APP_ENV is productie, alleen development/testing niet.
+        return BootGuard::isProductionEnv(
+            ['APP_ENV' => (string) $this->get('app.environment', '')]
+        );
     }
 
     public function isDevelopment(): bool
     {
-        return $this->get('app.environment') === 'development';
+        return BootGuard::isDevelopmentEnv(
+            ['APP_ENV' => (string) $this->get('app.environment', '')]
+        );
     }
 
     public function isDebug(): bool

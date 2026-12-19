@@ -98,8 +98,16 @@ class AuditV2Batch2Test extends TestCase
     public function testRequireAuthFallbackDoesDbCheck(): void
     {
         $code = (string) file_get_contents(dirname(__DIR__, 2) . '/src/Core/Controller.php');
-        self::assertStringContainsString("SELECT id, email, role, is_active FROM users", $code);
-        self::assertStringContainsString("!empty(\$payload['portal'])", $code);
+        // GP-053: DB-check zit in de gedeelde StaffAuthenticator.
+        $auth = (string) file_get_contents(
+            dirname(__DIR__, 2) . '/src/Core/StaffAuthenticator.php'
+        );
+        self::assertStringContainsString('StaffAuthenticator', $code);
+        self::assertStringContainsString(
+            'SELECT id, email, role, is_active, token_version, must_change_password',
+            $auth
+        );
+        self::assertStringContainsString("!empty(\$payload['portal'])", $auth);
         $notif = (string) file_get_contents(
             dirname(__DIR__, 2) . '/src/Controllers/NotificationController.php'
         );

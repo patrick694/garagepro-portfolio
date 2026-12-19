@@ -143,36 +143,15 @@ abstract class Controller
             return $ctx;
         }
 
-        // Fall-back: middleware niet doorlopen (CLI/tests)
-        $auth = new Auth();
-        $token = $this->request->getAuthToken();
-
-        if (!$token) {
-            throw new \GaragePro\Exceptions\AuthenticationException('Niet ingelogd of sessie verlopen');
-        }
-
-        $payload = $auth->verifyToken($token);
-        if (!$payload || !empty($payload['portal'])) {
-            throw new \GaragePro\Exceptions\AuthenticationException('Niet ingelogd of sessie verlopen');
-        }
-
-        // Zelfde DB-check als AuthMiddleware: publieke prefixen
-        // (automation/jobs/reminders) mogen gedeactiveerde users of een
-        // verouderde rol uit het token niet blijven accepteren.
-        $user = Database::fetchOne(
-            'SELECT id, email, role, is_active FROM users WHERE id = ? LIMIT 1',
-            [(int) ($payload['user_id'] ?? 0)]
+        // Fall-back: middleware niet doorlopen (publieke cron-prefixen
+        // automation/jobs/notifications, CLI/tests). Zelfde gedeelde
+        // controles als AuthMiddleware — incl. token_version-revocatie
+        // (401) en must-change (403) — via StaffAuthenticator (GP-053).
+        return (new StaffAuthenticator())->authenticate(
+            $this->request->getAuthToken(),
+            $this->request->getMethod(),
+            $this->request->getPath()
         );
-        if (!$user || !$user['is_active']) {
-            throw new \GaragePro\Exceptions\AuthenticationException('Niet ingelogd of sessie verlopen');
-        }
-
-        return [
-            'user_id' => (int) $user['id'],
-            'role' => $user['role'],
-            'email' => $user['email'],
-            'name' => $payload['name'] ?? null,
-        ];
     }
 
     /**
@@ -378,12 +357,12 @@ abstract class Controller
             // gecompromitteerde staff-token de cron-rate-limit.
             return false;
         }
-        try {
-            $payload = $this->requireRole('admin');
-            return !empty($payload['user_id']);
-        } catch (\Exception) {
-            return false;
-        }
+        // Admin-JWT: 401 (geen/ingetrokken token) en 403
+        // (must-change, geen admin) bewust laten propageren naar de
+        // Router i.p.v. alles tot één boolean te plat te slaan
+        // (GP-053-acceptatie op automation/jobs).
+        $payload = $this->requireRole('admin');
+        return !empty($payload['user_id']);
     }
 
     protected function handleInternalError(string $context, \Throwable $e): Response

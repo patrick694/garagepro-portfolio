@@ -34,7 +34,6 @@ final class ProductionAuthGuardTest extends TestCase
                 ['APP_ENV' => 'production', 'DEMO_MODE' => '1'],
                 ['APP_ENV' => 'development', 'DEMO_MODE' => 'false'],
                 ['APP_ENV' => 'testing'],
-                [],
             ] as $env
         ) {
             self::assertFalse(BootGuard::isRealProduction($env), (string) json_encode($env));
@@ -74,10 +73,19 @@ final class ProductionAuthGuardTest extends TestCase
         self::assertStringContainsString('function changePassword', $auth);
         self::assertStringContainsString('PASSWORD_CHANGE_REQUIRED', $auth);
 
+        // GP-053: middleware én Controller-fallback delen
+        // StaffAuthenticator (token_version + must-change).
         $middleware = $this->source('src/Middleware/AuthMiddleware.php');
-        self::assertStringContainsString('passwordChangeRequired', $middleware);
-        self::assertStringContainsString('/api/v1/auth/change-password', $middleware);
-        self::assertStringContainsString('/api/v1/auth/me', $middleware);
+        self::assertStringContainsString('StaffAuthenticator', $middleware);
+        $authenticator = $this->source('src/Core/StaffAuthenticator.php');
+        self::assertStringContainsString('passwordChangeRequired', $authenticator);
+        self::assertStringContainsString('token_version', $authenticator);
+        self::assertStringContainsString('/api/v1/auth/change-password', $authenticator);
+        self::assertStringContainsString('/api/v1/auth/me', $authenticator);
+        self::assertStringContainsString(
+            'StaffAuthenticator',
+            $this->source('src/Core/Controller.php')
+        );
 
         self::assertStringContainsString(
             "post('/api/v1/auth/change-password'",

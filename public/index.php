@@ -17,7 +17,19 @@ if (file_exists($envFile)) {
 // Error reporting — NOOIT errors tonen in productie
 error_reporting(E_ALL);
 $bootstrapDebug = ($_ENV['APP_DEBUG'] ?? 'false') === 'true';
-$bootstrapProduction = ($_ENV['APP_ENV'] ?? 'development') === 'production';
+// Fail-closed (GP-054), zelfde whitelist als BootGuard: alleen
+// development/testing is geen productie; een typefout of ontbrekende
+// APP_ENV mag display_errors nooit aanzetten. Container-env wint van
+// het .env-bestand, net als in Config::env().
+$bootstrapEnv = getenv('APP_ENV');
+if ($bootstrapEnv === false) {
+    $bootstrapEnv = $_ENV['APP_ENV'] ?? '';
+}
+$bootstrapProduction = !in_array(
+    strtolower(trim((string) $bootstrapEnv)),
+    ['development', 'testing'],
+    true
+);
 ini_set('display_errors', ($bootstrapDebug && !$bootstrapProduction) ? '1' : '0');
 
 // Timezone: APP_TIMEZONE uit de omgeving, gevalideerd tegen de

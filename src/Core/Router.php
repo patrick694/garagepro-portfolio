@@ -268,7 +268,7 @@ class Router
             return $response->unauthorized($e->getMessage());
         } catch (\GaragePro\Exceptions\AuthorizationException $e) {
             $response = new Response();
-            return $response->forbidden($e->getMessage());
+            return $response->error($e->getMessage(), $e->errorCode(), [], 403);
         } catch (\GaragePro\Exceptions\ValidationException $e) {
             $response = new Response();
             return $response->error($e->getMessage(), 'VALIDATION_ERROR', [], 422);

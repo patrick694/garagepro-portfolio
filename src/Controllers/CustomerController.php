@@ -89,8 +89,8 @@ class CustomerController extends ResourceController
                 $data['customer_number'] = $this->getCustomerService()->generateCustomerNumber();
                 try {
                     $id = $this->getRepo()->create($data);
-                } catch (\PDOException $e) {
-                    if ($attempt === 2 || !str_contains($e->getMessage(), 'Duplicate')) {
+                } catch (\GaragePro\Exceptions\DatabaseException $e) {
+                    if ($attempt === 2 || !$e->isDuplicateEntry()) {
                         throw $e;
                     }
                 }

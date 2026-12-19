@@ -409,8 +409,11 @@ class InvoiceController extends ResourceController
             }
             $item = $this->getInvoiceService()->findByIdWithRelations($id);
             return $this->success($item ?? ['id' => $id], 201);
-        } catch (\PDOException $e) {
-            if (in_array((string) $e->getCode(), ['23000', '45000'], true)) {
+        } catch (\GaragePro\Exceptions\DatabaseException | \PDOException $e) {
+            $sqlState = $e instanceof \GaragePro\Exceptions\DatabaseException
+                ? $e->sqlState()
+                : (string) $e->getCode();
+            if (in_array($sqlState, ['23000', '45000'], true)) {
                 return $this->error('Dit werkorder is al gefactureerd', 'VALIDATION_ERROR', [], 422);
             }
             return $this->handleInternalError('Factuur store error', $e);

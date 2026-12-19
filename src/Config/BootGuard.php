@@ -37,16 +37,46 @@ class BootGuard
     }
 
     /**
-     * Echte productie: APP_ENV=production zónder DEMO_MODE.
-     * De publieke demo draait ook production, maar met DEMO_MODE
-     * en fictieve data — daar blijft de demo-login werken.
+     * Whitelist van niet-productie-omgevingen (GP-054, fail-closed):
+     * alleen exact deze APP_ENV-waarden (case/whitespace-genormaliseerd)
+     * schakelen de productie-guards uit. Alles anders — 'prod',
+     * 'Production' mét typefout-varianten, 'staging', leeg of
+     * ontbrekend — geldt als productie, zodat één typefout in de env
+     * nooit stil BootGuard/demo-login-blok/must-change uitzet.
+     *
+     * @var string[]
+     */
+    private const NON_PRODUCTION_ENVS = ['development', 'testing'];
+
+    /** @param array<string, mixed> $env */
+    public static function normalizedEnv(array $env): string
+    {
+        return strtolower(trim((string) ($env['APP_ENV'] ?? '')));
+    }
+
+    /** @param array<string, mixed> $env */
+    public static function isProductionEnv(array $env): bool
+    {
+        return !in_array(self::normalizedEnv($env), self::NON_PRODUCTION_ENVS, true);
+    }
+
+    /** @param array<string, mixed> $env */
+    public static function isDevelopmentEnv(array $env): bool
+    {
+        return self::normalizedEnv($env) === 'development';
+    }
+
+    /**
+     * Echte productie: productie-omgeving (fail-closed whitelist
+     * hierboven) zónder DEMO_MODE. De publieke demo draait ook
+     * production, maar met DEMO_MODE en fictieve data — daar blijft
+     * de demo-login werken.
      *
      * @param array<string, mixed> $env
      */
     public static function isRealProduction(array $env): bool
     {
-        return ($env['APP_ENV'] ?? 'development') === 'production'
-            && !self::isDemoMode($env);
+        return self::isProductionEnv($env) && !self::isDemoMode($env);
     }
 
     /**
@@ -80,7 +110,7 @@ class BootGuard
      */
     public static function assertProductionSecrets(array $env): void
     {
-        if (($env['APP_ENV'] ?? 'development') !== 'production') {
+        if (!self::isProductionEnv($env)) {
             return;
         }
         $jwt = (string) ($env['JWT_SECRET'] ?? '');
