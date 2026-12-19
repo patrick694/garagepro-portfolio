@@ -160,7 +160,12 @@ class WorkorderController extends ResourceController
             $user = $this->requirePermission('workorder', 'update');
             $id   = (int) $this->getRequest()->getParam('id');
             $data = $this->getRequest()->getJson();
-            if ($unknownError = $this->rejectUnknownFields($data, ['status_change_reason'])) {
+            if (
+                $unknownError = $this->rejectUnknownFields(
+                    $data,
+                    ['status_change_reason', 'acknowledge_open_items']
+                )
+            ) {
                 return $unknownError;
             }
 
@@ -310,6 +315,93 @@ class WorkorderController extends ResourceController
             return $this->error($e->getMessage(), 'AUTH_ERROR', [], 401);
         } catch (\Exception $e) {
             return $this->handleInternalError('Get status history error', $e);
+        }
+    }
+
+
+    /**
+     * GET /api/v1/workorders/{id}/closure-checklist
+     * GP-082: afsluitchecklist vóór aflevering.
+     */
+    public function closureChecklist(): Response
+    {
+        try {
+            $this->requirePermission('workorder', 'show');
+            $id = (int) $this->getRequest()->getParam('id');
+            return $this->success($this->getWorkorderService()->closureChecklist($id));
+        } catch (ResourceNotFoundException $e) {
+            return $this->notFound($e->getMessage());
+        } catch (\GaragePro\Exceptions\AuthorizationException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            return $this->handleInternalError('Closure checklist error', $e);
+        }
+    }
+
+    /**
+     * POST /api/v1/workorders/{id}/deliver
+     * {km_out?: int, acknowledge_open_items?: bool}
+     * GP-082: afleveren/dossier afsluiten. Openstaande
+     * checklist-punten geven 422 met de checklist in details,
+     * tenzij acknowledge_open_items=true.
+     */
+    public function deliver(): Response
+    {
+        $id = 0;
+        try {
+            $user = $this->requirePermission('workorder', 'update');
+            $id = (int) $this->getRequest()->getParam('id');
+            $data = $this->getRequest()->getJson();
+            if (
+                $unknownError = $this->unknownFieldsError(
+                    $data,
+                    ['km_out', 'acknowledge_open_items']
+                )
+            ) {
+                return $unknownError;
+            }
+            $kmOut = null;
+            if (isset($data['km_out'])) {
+                if (!is_numeric($data['km_out']) || (float) $data['km_out'] !== floor((float) $data['km_out'])) {
+                    return $this->error('km_out moet een geheel getal zijn', 'VALIDATION_ERROR', [], 422);
+                }
+                $kmOut = (int) $data['km_out'];
+            }
+            if (
+                isset($data['acknowledge_open_items'])
+                && !is_bool($data['acknowledge_open_items'])
+            ) {
+                return $this->error(
+                    'acknowledge_open_items moet true of false zijn',
+                    'VALIDATION_ERROR',
+                    [],
+                    422
+                );
+            }
+            $result = $this->getWorkorderService()->deliver(
+                $id,
+                $kmOut,
+                (bool) ($data['acknowledge_open_items'] ?? false),
+                $user
+            );
+            return $this->success($result + [
+                'message' => $result['already_delivered']
+                    ? 'Werkorder was al afgeleverd'
+                    : 'Voertuig afgeleverd, dossier afgesloten',
+            ]);
+        } catch (ResourceNotFoundException $e) {
+            return $this->notFound($e->getMessage());
+        } catch (ValidationException $e) {
+            $details = [];
+            try {
+                $details = ['checklist' => $this->getWorkorderService()->closureChecklist($id)];
+            } catch (\Throwable) {
+            }
+            return $this->error($e->getMessage(), 'VALIDATION_ERROR', $details, 422);
+        } catch (\GaragePro\Exceptions\AuthorizationException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            return $this->handleInternalError('Deliver error', $e);
         }
     }
 
@@ -482,7 +574,7 @@ class WorkorderController extends ResourceController
             if (!$wo) {
                 return $this->notFound('Werkorder niet gevonden');
             }
-            if (in_array((string) $wo['status'], ['COMPLETED', 'INVOICED', 'CANCELLED'], true)) {
+            if (in_array((string) $wo['status'], ['COMPLETED', 'INVOICED', 'CANCELLED', 'DELIVERED'], true)) {
                 return $this->error(
                     'Inspectie kan niet meer bij een werkbon met status ' . $wo['status'],
                     'VALIDATION_ERROR',

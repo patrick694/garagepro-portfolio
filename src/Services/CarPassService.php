@@ -1704,7 +1704,7 @@ class CarPassService extends Service
         array $settings
     ): ?string {
         $woStatus = strtoupper((string) ($workorder['status'] ?? ''));
-        if (!in_array($woStatus, ['COMPLETED', 'INVOICED'], true)) {
+        if (!in_array($woStatus, ['COMPLETED', 'INVOICED', 'DELIVERED'], true)) {
             return 'Werkbon moet eerst afgerond zijn voor de Car-Pass-melding'
                 . " (huidige status: {$woStatus})";
         }

@@ -21,7 +21,7 @@ class WorkorderLineController extends ResourceController
         'unit_price', 'vat_percentage', 'stock_item_id',
     ];
 
-    private const TERMINAL_WO_STATUSES = ['INVOICED', 'CANCELLED'];
+    private const TERMINAL_WO_STATUSES = ['INVOICED', 'CANCELLED', 'DELIVERED'];
 
     private function workorderStatus(int $workorderId): ?string
     {

@@ -48,6 +48,16 @@ class WorkorderStatusService
         // INVOICED mag alleen via de factuurservice (InvoiceService::
         // markWorkorderInvoiced), zodat de status altijd een actieve
         // factuur impliceert en annuleren/verwijderen hem terugdraait.
+        // GP-082: DELIVERED alleen via het aflever-endpoint
+        // (checklist + km-uit + bevestiging openstaande punten).
+        if ($toStatus === 'DELIVERED') {
+            return [
+                'valid' => false,
+                'message' => 'Afleveren kan alleen via de afsluitchecklist (deliver)',
+                'allowed' => [],
+            ];
+        }
+
         if ($toStatus === 'INVOICED') {
             return [
                 'valid' => false,
@@ -223,7 +233,9 @@ class WorkorderStatusService
         $available         = array_values(array_filter(
             $allStatuses,
             // INVOICED niet aanbieden: alleen via factuur aanmaken.
-            fn($s) => in_array($s['status_code'], $targetCodes) && $s['status_code'] !== 'INVOICED'
+            fn($s) => in_array($s['status_code'], $targetCodes)
+                && $s['status_code'] !== 'INVOICED'
+                && $s['status_code'] !== 'DELIVERED'
         ));
         usort($available, fn($a, $b) => ($a['sort_order'] ?? 0) <=> ($b['sort_order'] ?? 0));
 

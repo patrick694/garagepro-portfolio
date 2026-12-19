@@ -297,6 +297,7 @@ class PaymentBookingService
                         'invoice_id' => $invoiceId,
                         'reversed_amount' => 0.0,
                         'payment_status' => $status,
+                        'paid_date' => null,
                         'already_reversed' => true,
                     ];
                 }
@@ -368,6 +369,7 @@ class PaymentBookingService
                 'invoice_id' => $invoiceId,
                 'reversed_amount' => $amount,
                 'payment_status' => (string) ($fresh['payment_status'] ?? $status),
+                'paid_date' => null,
                 'already_reversed' => false,
             ];
         } catch (\Throwable $e) {

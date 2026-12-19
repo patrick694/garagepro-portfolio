@@ -56,7 +56,7 @@ final class Gp080To083UxTest extends TestCase
                 estimated_cost REAL, actual_cost REAL,
                 start_date TEXT, planned_date TEXT,
                 estimated_completion_date TEXT, actual_completion_date TEXT,
-                completed_date TEXT, notes TEXT, km_in INTEGER, km_out INTEGER,
+                completed_date TEXT, delivered_at TEXT, notes TEXT, km_in INTEGER, km_out INTEGER,
                 pending_approval INTEGER DEFAULT 0,
                 created_at TEXT, updated_at TEXT)'
         );
@@ -114,6 +114,19 @@ final class Gp080To083UxTest extends TestCase
                 id INTEGER PRIMARY KEY, actor_user_id INTEGER,
                 target_user_id INTEGER, action TEXT, details_json TEXT,
                 ip_address TEXT, created_at TEXT)'
+        );
+        $this->db->exec(
+            'CREATE TABLE carpass_observations (
+                id INTEGER PRIMARY KEY, workorder_id INTEGER, status TEXT)'
+        );
+        $this->db->exec(
+            'CREATE TABLE garage_register (
+                id INTEGER PRIMARY KEY, license_plate TEXT,
+                chassis_number TEXT, date_in TEXT, date_out TEXT)'
+        );
+        $this->db->exec(
+            'CREATE TABLE workorder_revisions (
+                id INTEGER PRIMARY KEY, workorder_id INTEGER, status TEXT)'
         );
         $this->db->exec("INSERT INTO customers (id, name) VALUES (1, 'Klant Een'), (2, 'Klant Twee')");
         $this->db->exec(
@@ -391,5 +404,133 @@ final class Gp080To083UxTest extends TestCase
         self::assertSame(121.0, (float) $result['invoice']['total']);
         $row = Database::fetchOne('SELECT status FROM workorders WHERE id = ?', [$wo]);
         self::assertSame('INVOICED', $row['status']);
+    }
+
+    // ── GP-082: dossier-afsluiting / aflevering ───────────────────
+
+    public function testClosureChecklistShowsOpenItems(): void
+    {
+        $wo = $this->insertWorkorder('COMPLETED');
+        $checklist = (new WorkorderService())->closureChecklist($wo);
+        self::assertSame($wo, $checklist['workorder_id']);
+        self::assertSame('COMPLETED', $checklist['status']);
+        $byKey = [];
+        foreach ($checklist['items'] as $item) {
+            $byKey[$item['key']] = $item['ok'];
+        }
+        self::assertTrue($byKey['work_completed']);
+        self::assertFalse($byKey['invoice_created']);
+        self::assertFalse($byKey['invoice_paid']);
+        self::assertFalse($byKey['km_out_recorded']);
+        self::assertFalse($byKey['carpass_processed']);
+        self::assertFalse($byKey['register_entry']);
+        self::assertTrue($byKey['no_pending_revisions']);
+        self::assertFalse($checklist['all_ok']);
+        self::assertContains('invoice_paid', $checklist['open_items']);
+    }
+
+    public function testDeliverRequiresAcknowledgeForOpenItems(): void
+    {
+        $wo = $this->insertWorkorder('INVOICED');
+        $this->insertInvoice(['workorder_id' => $wo]);
+        $svc = new WorkorderService();
+        $user = ['user_id' => 1, 'name' => 'Test', 'role' => 'admin'];
+        try {
+            $svc->deliver($wo, 100120, false, $user);
+            self::fail('afleveren met openstaande punten zonder bevestiging moet geweigerd worden');
+        } catch (ValidationException $e) {
+            self::assertStringContainsString('carpass_processed', $e->getMessage());
+        }
+        $result = $svc->deliver($wo, 100120, true, $user);
+        self::assertSame('DELIVERED', $result['status']);
+        self::assertFalse($result['already_delivered']);
+        $row = Database::fetchOne('SELECT * FROM workorders WHERE id = ?', [$wo]);
+        self::assertSame('DELIVERED', $row['status']);
+        self::assertSame(100120, (int) $row['km_out']);
+        self::assertNotEmpty($row['delivered_at']);
+        $history = Database::fetchOne(
+            "SELECT * FROM workorder_status_history WHERE workorder_id = ? AND to_status = 'DELIVERED'",
+            [$wo]
+        );
+        self::assertNotNull($history);
+        // Idempotent: opnieuw afleveren wijzigt niets.
+        $again = $svc->deliver($wo, 100130, true, $user);
+        self::assertTrue($again['already_delivered']);
+        $row = Database::fetchOne('SELECT km_out FROM workorders WHERE id = ?', [$wo]);
+        self::assertSame(100120, (int) $row['km_out']);
+    }
+
+    public function testDeliverRefusedFromOpenOrCancelledAndBadKm(): void
+    {
+        $svc = new WorkorderService();
+        $user = ['user_id' => 1, 'name' => 'Test', 'role' => 'admin'];
+        foreach (['OPEN', 'IN_PROGRESS', 'CANCELLED'] as $status) {
+            $wo = $this->insertWorkorder($status, ['workorder_number' => 'WO-' . $status]);
+            try {
+                $svc->deliver($wo, 100120, true, $user);
+                self::fail("afleveren vanuit {$status} moet geweigerd worden");
+            } catch (ValidationException) {
+                self::addToAssertionCount(1);
+            }
+        }
+        $wo = $this->insertWorkorder('COMPLETED', ['workorder_number' => 'WO-KM']);
+        $this->expectException(ValidationException::class);
+        $svc->deliver($wo, 99999, true, $user);
+    }
+
+    public function testInvoiceFromDeliveredWorkorderKeepsDelivered(): void
+    {
+        $wo = $this->insertWorkorder('DELIVERED', ['delivered_at' => '2026-12-19 10:00:00']);
+        Database::execute(
+            "INSERT INTO workorder_lines
+                (workorder_id, type, description, quantity, unit_price, vat_percentage)
+             VALUES (?, 'arbeid', 'Werk', 1, 100, 21)",
+            [$wo]
+        );
+        $result = (new InvoiceService())->createFromWorkOrder($wo);
+        self::assertSame(121.0, (float) $result['invoice']['total']);
+        $row = Database::fetchOne('SELECT status FROM workorders WHERE id = ?', [$wo]);
+        self::assertSame('DELIVERED', $row['status'], 'geen statusregressie na facturatie');
+    }
+
+    public function testDeliveredMigrationAndRoutesClassified(): void
+    {
+        $migration = $this->repoFile('database/migration_v51_delivered_status.sql');
+        self::assertStringContainsString('DELIVERED', $migration);
+        self::assertStringContainsString('status_definitions', $migration);
+        self::assertStringContainsString('delivered_at', $migration);
+        foreach (['database/docker_init.sql', 'database/prod_init.sql'] as $init) {
+            self::assertStringContainsString(
+                'migration_v51_delivered_status.sql',
+                $this->repoFile($init),
+                $init
+            );
+        }
+        $routes = $this->repoFile('routes/workorders.php');
+        self::assertStringContainsString("'/api/v1/workorders/{id}/closure-checklist'", $routes);
+        self::assertStringContainsString("'/api/v1/workorders/{id}/deliver'", $routes);
+        $matrix = $this->repoFile('tests/Unit/HardcoreDemoModeTest.php');
+        self::assertStringContainsString(
+            "'GET /api/v1/workorders/{id}/closure-checklist' => 'allowed'",
+            $matrix
+        );
+        self::assertStringContainsString(
+            "'POST /api/v1/workorders/{id}/deliver' => 'allowed'",
+            $matrix
+        );
+    }
+
+    public function testPutStatusDeliveredIsConfirmedDeliveryPath(): void
+    {
+        $wo = $this->insertWorkorder('INVOICED', ['workorder_number' => 'WO-PUT']);
+        $result = (new WorkorderService())->update($wo, [
+            'status' => 'DELIVERED',
+            'km_out' => 100150,
+        ], ['user_id' => 1, 'name' => 'Test', 'role' => 'admin']);
+        self::assertSame('DELIVERED', $result['status']);
+        $row = Database::fetchOne('SELECT * FROM workorders WHERE id = ?', [$wo]);
+        self::assertSame('DELIVERED', $row['status']);
+        self::assertSame(100150, (int) $row['km_out']);
+        self::assertNotEmpty($row['delivered_at']);
     }
 }

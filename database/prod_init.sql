@@ -961,7 +961,8 @@ INSERT IGNORE INTO `schema_migrations` (`filename`) VALUES
   ('migration_v47_restore_cashbook_trigger.sql'),
   ('migration_v48_invoice_null_hardening.sql'),
   ('migration_v49_peppol_buyer_reference.sql'),
-  ('migration_v50_carpass_idempotency.sql');
+  ('migration_v50_carpass_idempotency.sql'),
+  ('migration_v51_delivered_status.sql');
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `sepay_transactions`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -2360,3 +2361,31 @@ ALTER TABLE carpass_observations
     ) STORED;
 ALTER TABLE carpass_observations
   ADD UNIQUE INDEX IF NOT EXISTS uq_carpass_active_workorder (active_workorder_id);
+
+-- v51: GP-082 afleverstatus DELIVERED
+-- (zie migration_v51_delivered_status.sql).
+ALTER TABLE workorders
+  MODIFY status ENUM('OPEN','IN_PROGRESS','WAITING_PARTS',
+                     'WAITING_APPROVAL','COMPLETED','INVOICED',
+                     'CANCELLED','DELIVERED') DEFAULT 'OPEN';
+
+ALTER TABLE workorders
+  ADD COLUMN IF NOT EXISTS delivered_at DATETIME NULL;
+
+INSERT INTO status_definitions
+  (status_code, display_name, can_transition_to, requires_approval,
+   sort_order, is_active)
+VALUES ('DELIVERED', 'Afgeleverd', '[]', 0, 65, 1)
+ON DUPLICATE KEY UPDATE
+  display_name = VALUES(display_name),
+  can_transition_to = VALUES(can_transition_to),
+  sort_order = VALUES(sort_order),
+  is_active = 1;
+
+UPDATE status_definitions
+   SET can_transition_to = '["INVOICED","DELIVERED"]'
+ WHERE status_code = 'COMPLETED';
+
+UPDATE status_definitions
+   SET can_transition_to = '["DELIVERED"]'
+ WHERE status_code = 'INVOICED';

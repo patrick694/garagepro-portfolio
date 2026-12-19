@@ -256,7 +256,16 @@ class WorkorderService extends Service
         if (in_array($existingStatus, ['INVOICED', 'CANCELLED', 'DELIVERED'], true)) {
             $blocked = [];
             foreach ($data as $field => $value) {
-                if (in_array($field, ['notes', 'status', 'status_change_reason'], true)) {
+                if (
+                    in_array(
+                        $field,
+                        ['notes', 'status', 'status_change_reason', 'acknowledge_open_items'],
+                        true
+                    )
+                ) {
+                    continue;
+                }
+                if ($field === 'km_out' && ($data['status'] ?? '') === 'DELIVERED') {
                     continue;
                 }
                 if ((string) ($value ?? '') !== (string) ($existing[$field] ?? '')) {
@@ -294,6 +303,44 @@ class WorkorderService extends Service
                 throw new ValidationException('Voertuig hoort niet bij deze klant');
             }
         }
+
+        // GP-082 compat: PUT {status: 'DELIVERED', km_out} is het
+        // bevestigde afleverpad (de UI toont de checklist +
+        // confirm met openstaande punten); het deliver-endpoint
+        // blijft het checklist-gated pad. Beide eindigen in
+        // deliver() met delivered_at + historie.
+        if (($data['status'] ?? '') === 'DELIVERED') {
+            $kmOut = isset($data['km_out']) && is_numeric($data['km_out'])
+                ? (int) $data['km_out'] : null;
+            $acknowledge = array_key_exists('acknowledge_open_items', $data)
+                ? (bool) $data['acknowledge_open_items'] : true;
+            $rest = $data;
+            unset(
+                $rest['status'],
+                $rest['status_change_reason'],
+                $rest['km_out'],
+                $rest['acknowledge_open_items']
+            );
+            // Alleen echt gewijzigde restvelden eerst toepassen.
+            $changed = [];
+            foreach ($rest as $field => $value) {
+                if ((string) ($value ?? '') !== (string) ($existing[$field] ?? '')) {
+                    $changed[$field] = $value;
+                }
+            }
+            if ($changed !== []) {
+                $this->repository->updateRecord($id, $changed);
+            }
+            $delivered = $this->deliver($id, $kmOut, $acknowledge, $user);
+            return [
+                'id' => $id,
+                'message' => 'Voertuig afgeleverd, dossier afgesloten',
+                'status' => $delivered['status'],
+                'already_delivered' => $delivered['already_delivered'],
+                'checklist' => $delivered['checklist'],
+            ];
+        }
+        unset($data['acknowledge_open_items']);
 
         $oldStatus = $existing['status'] ?? null;
         $newStatus = $data['status'] ?? null;
@@ -338,5 +385,256 @@ class WorkorderService extends Service
         }
 
         return $response;
+    }
+
+    /**
+     * GP-082: afsluitchecklist voor dossier-afsluiting/aflevering.
+     * Toont vóór het afleveren welke wettelijke/praktische stappen
+     * nog openstaan: werk afgerond, factuur aangemaakt + betaald,
+     * km-uit vastgelegd, Car-Pass verwerkt, registerboek-entry,
+     * geen revisie die op klantgoedkeuring wacht.
+     *
+     * @return array{workorder_id: int, status: string,
+     *               delivered_at: ?string, km_out: ?int,
+     *               items: array<int, array{key: string, label: string,
+     *               ok: bool, detail: string}>,
+     *               open_items: string[], all_ok: bool,
+     *               ready_to_deliver: bool}
+     */
+    public function closureChecklist(int $id): array
+    {
+        $wo = Database::fetchOne(
+            'SELECT w.*, v.license_plate, v.vin
+             FROM workorders w LEFT JOIN vehicles v ON v.id = w.vehicle_id
+             WHERE w.id = ?',
+            [$id]
+        );
+        if (!$wo) {
+            throw new ResourceNotFoundException('Werkorder niet gevonden');
+        }
+        $status = (string) ($wo['status'] ?? '');
+        $invoice = Database::fetchOne(
+            "SELECT id, invoice_number, payment_status FROM invoices
+             WHERE workorder_id = ?
+               AND COALESCE(type, 'factuur') = 'factuur'
+               AND COALESCE(payment_status, 'concept') <> 'geannuleerd'
+               AND deleted_at IS NULL
+             ORDER BY id DESC LIMIT 1",
+            [$id]
+        );
+        $carpass = Database::fetchOne(
+            'SELECT status FROM carpass_observations
+             WHERE workorder_id = ? ORDER BY id DESC LIMIT 1',
+            [$id]
+        );
+        $carpassStatus = (string) ($carpass['status'] ?? '');
+        $plate = trim((string) ($wo['license_plate'] ?? ''));
+        $vin = trim((string) ($wo['vin'] ?? ''));
+        $register = null;
+        if ($plate !== '' || $vin !== '') {
+            $conditions = [];
+            $params = [];
+            if ($plate !== '') {
+                $conditions[] = 'license_plate = ?';
+                $params[] = $plate;
+            }
+            if ($vin !== '') {
+                $conditions[] = 'chassis_number = ?';
+                $params[] = $vin;
+            }
+            $register = Database::fetchOne(
+                'SELECT id FROM garage_register WHERE '
+                . implode(' OR ', $conditions)
+                . ' ORDER BY id DESC LIMIT 1',
+                $params
+            );
+        }
+        $pending = Database::fetchOne(
+            "SELECT COUNT(*) AS c FROM workorder_revisions
+             WHERE workorder_id = ? AND status = 'pending'",
+            [$id]
+        );
+        $kmOut = !empty($wo['km_out']) ? (int) $wo['km_out'] : null;
+        $items = [
+            [
+                'key' => 'work_completed',
+                'label' => 'Werk afgerond',
+                'ok' => in_array($status, ['COMPLETED', 'INVOICED', 'DELIVERED'], true),
+                'detail' => 'Status: ' . $status,
+            ],
+            [
+                'key' => 'invoice_created',
+                'label' => 'Factuur aangemaakt',
+                'ok' => $invoice !== null,
+                'detail' => $invoice !== null
+                    ? 'Factuur ' . (string) $invoice['invoice_number']
+                    : 'Nog geen factuur voor dit werkorder',
+            ],
+            [
+                'key' => 'invoice_paid',
+                'label' => 'Factuur betaald',
+                'ok' => ($invoice['payment_status'] ?? '') === 'betaald',
+                'detail' => $invoice !== null
+                    ? 'Betaalstatus: ' . (string) $invoice['payment_status']
+                    : 'Geen factuur',
+            ],
+            [
+                'key' => 'km_out_recorded',
+                'label' => 'Kilometerstand bij aflevering vastgelegd',
+                'ok' => $kmOut !== null && $kmOut > 0,
+                'detail' => $kmOut !== null ? (string) $kmOut . ' km' : 'km-uit ontbreekt',
+            ],
+            [
+                'key' => 'carpass_processed',
+                'label' => 'Car-Pass verwerkt',
+                'ok' => in_array(
+                    $carpassStatus,
+                    ['processed', 'confirmed', 'corrected'],
+                    true
+                ),
+                'detail' => $carpassStatus !== ''
+                    ? 'Car-Pass status: ' . $carpassStatus
+                    : 'Geen Car-Pass-observatie voor dit werkorder',
+            ],
+            [
+                'key' => 'register_entry',
+                'label' => 'Registerboek-entry aanwezig',
+                'ok' => $register !== null,
+                'detail' => $register !== null
+                    ? 'Register-entry #' . (string) $register['id']
+                    : 'Geen register-entry voor dit voertuig',
+            ],
+            [
+                'key' => 'no_pending_revisions',
+                'label' => 'Geen revisie die op goedkeuring wacht',
+                'ok' => (int) ($pending['c'] ?? 0) === 0,
+                'detail' => (int) ($pending['c'] ?? 0) . ' openstaande revisie(s)',
+            ],
+        ];
+        $open = array_values(array_map(
+            static fn(array $item): string => $item['key'],
+            array_filter($items, static fn(array $item): bool => !$item['ok'])
+        ));
+        return [
+            'workorder_id' => $id,
+            'status' => $status,
+            'delivered_at' => $wo['delivered_at'] ?? null,
+            'km_out' => $kmOut,
+            'items' => $items,
+            'open_items' => $open,
+            'all_ok' => $open === [],
+            'ready_to_deliver' => in_array($status, ['COMPLETED', 'INVOICED'], true),
+        ];
+    }
+
+    /**
+     * GP-082: lever het voertuig af en sluit het dossier
+     * (status DELIVERED + delivered_at + km-uit + historie).
+     * Alleen vanuit COMPLETED/INVOICED. Openstaande
+     * checklist-punten blokkeren tenzij de gebruiker ze expliciet
+     * bevestigt (acknowledge_open_items) — dat wordt in de
+     * statushistorie vastgelegd. Idempotent bij herhaling.
+     *
+     * @param array<string, mixed> $user
+     * @return array{id: int, status: string, already_delivered: bool,
+     *               checklist: array<string, mixed>}
+     */
+    public function deliver(
+        int $id,
+        ?int $kmOut,
+        bool $acknowledgeOpenItems,
+        array $user
+    ): array {
+        $wo = $this->repository->findById($id);
+        if (!$wo) {
+            throw new ResourceNotFoundException('Werkorder niet gevonden');
+        }
+        $status = (string) ($wo['status'] ?? '');
+        if ($status === 'DELIVERED') {
+            return [
+                'id' => $id,
+                'status' => 'DELIVERED',
+                'already_delivered' => true,
+                'checklist' => $this->closureChecklist($id),
+            ];
+        }
+        if (!in_array($status, ['COMPLETED', 'INVOICED'], true)) {
+            throw new ValidationException(
+                'Alleen een afgerond of gefactureerd werkorder kan afgeleverd worden; '
+                . 'huidige status: ' . $status
+            );
+        }
+        if ($kmOut !== null) {
+            if ($kmOut < 0 || $kmOut > 9999999) {
+                throw new ValidationException('km_out is ongeldig');
+            }
+            $kmIn = !empty($wo['km_in']) ? (int) $wo['km_in'] : null;
+            if ($kmIn !== null && $kmOut > 0 && $kmOut < $kmIn) {
+                throw new ValidationException(
+                    'Kilometerstand bij aflevering mag niet kleiner zijn dan bij inname'
+                );
+            }
+        }
+        $checklist = $this->closureChecklist($id);
+        $open = $checklist['open_items'];
+        if ($kmOut !== null && $kmOut > 0) {
+            // km-uit wordt met deze aflevering vastgelegd.
+            $open = array_values(array_diff($open, ['km_out_recorded']));
+        }
+        if ($open !== [] && !$acknowledgeOpenItems) {
+            throw new ValidationException(
+                'Er staan nog punten open bij aflevering: ' . implode(', ', $open)
+                . '. Bevestig expliciet om toch af te leveren.'
+            );
+        }
+        $reason = 'Afgeleverd aan klant';
+        if ($open !== []) {
+            $reason .= '; openstaande punten bevestigd: ' . implode(', ', $open);
+        }
+        Database::beginTransaction();
+        try {
+            $stmt = Database::execute(
+                "UPDATE workorders
+                 SET status = 'DELIVERED', delivered_at = ?, km_out = ?, updated_at = ?
+                 WHERE id = ? AND status IN ('COMPLETED', 'INVOICED')",
+                [
+                    date('Y-m-d H:i:s'),
+                    $kmOut ?? $wo['km_out'] ?? null,
+                    date('Y-m-d H:i:s'),
+                    $id,
+                ]
+            );
+            if ($stmt->rowCount() === 0) {
+                throw new ValidationException(
+                    'Werkorder is intussen gewijzigd; vernieuw en probeer opnieuw'
+                );
+            }
+            Database::execute(
+                'INSERT INTO workorder_status_history
+                    (workorder_id, from_status, to_status, transition_type,
+                     reason, changed_by, changed_by_name, changed_by_role)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                [
+                    $id,
+                    $status,
+                    'DELIVERED',
+                    'forward',
+                    $reason,
+                    $user['user_id'] ?? null,
+                    $user['name'] ?? 'System',
+                    $user['role'] ?? null,
+                ]
+            );
+            Database::commit();
+        } catch (\Throwable $e) {
+            Database::rollback();
+            throw $e;
+        }
+        return [
+            'id' => $id,
+            'status' => 'DELIVERED',
+            'already_delivered' => false,
+            'checklist' => $this->closureChecklist($id),
+        ];
     }
 }

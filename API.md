@@ -1,6 +1,6 @@
 # GARAGEPRO — REST API Documentatie
 
-> Standalone PHP API (geen WordPress): 328 routes over 18 route-bestanden
+> Standalone PHP API (geen WordPress): 331 routes over 18 route-bestanden
 > in `routes/`, allemaal onder `/api/v1/`. Auth: JWT Bearer (1u access +
 > roterende refresh tokens), RBAC via `src/Config/Permissions.php`.
 > Database: MariaDB, schema + migraties v3–v46 in `database/`
@@ -33,6 +33,17 @@ Volledig contract: `docs/BELGISCHE_WETGEVING.md`. Samenvatting:
 - Garageregister: `POST /garage-register/{id}/correction`,
   `GET /garage-register/export`.
 - Audit: `GET /audit-log?limit=100` (admin; `per_page` is alias van `limit`).
+- Correctie/afsluiting (GP-080/GP-082/GP-083): werkorderkop en
+  werkregels bewerkbaar tot facturatie (daarna alleen notities);
+  `POST /invoices/{id}/reverse-payment` `{reason}` draait een
+  (deel)betaling terug met kasboek-correctie + audit (idempotent,
+  CODA-afgestemd → 422); factureren alleen vanuit COMPLETED/
+  DELIVERED (anders 422); `GET /workorders/{id}/closure-checklist`
+  toont openstaande punten (factuur/betaling/Car-Pass/register/
+  km-uit/revisies) en `POST /workorders/{id}/deliver`
+  `{km_out?, acknowledge_open_items?}` zet status DELIVERED
+  (migratie v51, `delivered_at`); PUT `{status:'DELIVERED',km_out}`
+  is het bevestigde afleverpad.
 - Werkbon-sync: `POST /workorders/{id}/notify-ready` (alleen
   COMPLETED/INVOICED; zonder e-mailkanaal `queued:false` + reden,
   poging wordt gelogd), `GET /workorders/{id}/payment-link`

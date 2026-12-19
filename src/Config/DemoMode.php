@@ -113,6 +113,7 @@ class DemoMode
         'POST /api/v1/workorder-revisions/{id}/reject',
         'POST /api/v1/workorders',
         'POST /api/v1/workorders/{id}/change-status',
+        'POST /api/v1/workorders/{id}/deliver',
         'POST /api/v1/workorders/{id}/inspection',
         'PUT /api/v1/bookings/{id}',
         'PUT /api/v1/car-hotel/{id}',

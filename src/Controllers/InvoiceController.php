@@ -381,9 +381,13 @@ class InvoiceController extends ResourceController
                     422
                 );
             }
-            if ($data['type'] === 'factuur' && ($wo['status'] ?? '') !== 'COMPLETED') {
+            if (
+                $data['type'] === 'factuur'
+                && !in_array($wo['status'] ?? '', ['COMPLETED', 'DELIVERED'], true)
+            ) {
                 return $this->error(
-                    'Alleen een afgerond werkorder (COMPLETED) kan gefactureerd worden',
+                    'Alleen een afgerond werkorder (COMPLETED) kan gefactureerd worden; '
+                    . 'huidige status: ' . (string) ($wo['status'] ?? 'onbekend'),
                     'VALIDATION_ERROR',
                     [],
                     422
