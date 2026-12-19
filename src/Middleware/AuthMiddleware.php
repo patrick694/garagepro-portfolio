@@ -44,7 +44,8 @@ class AuthMiddleware
 
         // Per-request check: gedeactiveerde user / rolwijziging direct effectief
         $user = \GaragePro\Core\Database::fetchOne(
-            'SELECT id, email, role, is_active, token_version FROM users WHERE id = ? LIMIT 1',
+            'SELECT id, email, role, is_active, token_version, must_change_password
+             FROM users WHERE id = ? LIMIT 1',
             [(int) ($payload['user_id'] ?? 0)]
         );
         // token_version: wachtwoord-/2FA-wijziging verhoogt de versie
@@ -59,6 +60,31 @@ class AuthMiddleware
         }
         $payload['role'] = $user['role'];
         $payload['email'] = $user['email'];
+
+        // must_change_password in echte productie: restricted sessie.
+        // Alleen eigen profiel lezen + wachtwoord wijzigen; al de
+        // rest 403 tot het wachtwoord gewijzigd is (ook voor tokens
+        // van vóór de vlag). Dev/demo worden niet beperkt.
+        if (
+            \GaragePro\Config\BootGuard::passwordChangeRequired(
+                \GaragePro\Config\Config::env(),
+                !empty($user['must_change_password'])
+            )
+        ) {
+            $allowed = ($request->getMethod() === 'GET'
+                    && $request->getPath() === '/api/v1/auth/me')
+                || ($request->getMethod() === 'POST'
+                    && $request->getPath() === '/api/v1/auth/change-password');
+            if (!$allowed) {
+                $response = new Response();
+                return $response->error(
+                    'Wijzig eerst je wachtwoord',
+                    'PASSWORD_CHANGE_REQUIRED',
+                    [],
+                    403
+                );
+            }
+        }
 
         $request->setAuthContext([
             'user_id' => (int) $user['id'],

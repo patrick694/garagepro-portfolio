@@ -177,8 +177,8 @@ class UserController extends Controller
 
             $isActive = !isset($data['is_active']) || $data['is_active'] ? 1 : 0;
             $insertStmt = $db->prepare(
-                'INSERT INTO users (email, password_hash, name, role, is_active, created_at)
-                 VALUES (:email, :password_hash, :name, :role, :is_active, NOW())'
+                'INSERT INTO users (email, password_hash, name, role, is_active, must_change_password, created_at)
+                 VALUES (:email, :password_hash, :name, :role, :is_active, 1, NOW())'
             );
             $insertStmt->execute([
                 ':email' => $email,
@@ -346,6 +346,10 @@ class UserController extends Controller
                 }
                 $fields[] = 'password_hash = :password_hash';
                 $params[':password_hash'] = $this->auth->hashPassword($pw);
+                // Door een ander gezet = tijdelijk (must-change in
+                // productie); eigen wijziging heft de vlag op.
+                $fields[] = 'must_change_password = :must_change';
+                $params[':must_change'] = $isSelf ? 0 : 1;
             }
 
             if (empty($fields)) {

@@ -945,7 +945,8 @@ INSERT IGNORE INTO `schema_migrations` (`filename`) VALUES
   ('migration_v42_vin_chassis.sql'),
   ('migration_v43_vin_register_fix.sql'),
   ('migration_v44_invoice_workorder_unique.sql'),
-  ('migration_v45_auth_hardening.sql');
+  ('migration_v45_auth_hardening.sql'),
+  ('migration_v46_must_change_password.sql');
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `sepay_transactions`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -2321,3 +2322,11 @@ UPDATE customer_portal_accounts
    SET reset_token = NULL, reset_expires = NULL
  WHERE reset_token IS NOT NULL
    AND reset_token NOT REGEXP '^[0-9a-f]{64}$';
+
+-- v46: must_change_password (zie migration_v46_must_change_password.sql)
+ALTER TABLE users
+  ADD COLUMN IF NOT EXISTS must_change_password TINYINT(1) NOT NULL DEFAULT 0;
+
+UPDATE users
+SET must_change_password = 1
+WHERE email = 'admin@garagepro.local';

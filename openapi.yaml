@@ -283,6 +283,25 @@ paths:
       responses:
         "200": {description: Uitgelogd, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
 
+  /auth/change-password:
+    post:
+      tags: [Authenticatie]
+      summary: Eigen wachtwoord wijzigen (huidig wachtwoord vereist; enige mutatie voor restricted must-change-sessie in productie)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              properties:
+                current_password: {type: string}
+                new_password: {type: string}
+      responses:
+        "200": {description: Gewijzigd, log opnieuw in, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "422": {$ref: "#/components/responses/ValidationError"}
+
   /auth/me:
     get:
       tags: [Authenticatie]

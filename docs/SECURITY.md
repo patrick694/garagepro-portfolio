@@ -77,6 +77,48 @@ on `GET /auth/me` / `GET /health/ping`, are presentation only.
 Never enable `DEMO_MODE` on a real deployment, and never run the
 public demo without it.
 
+## Production deployment (`docker-compose.prod.yml`)
+
+Real deployments use `docker-compose.prod.yml` with
+`.env.prod` (template: `.env.prod.example`, mode `600`):
+`APP_ENV=production`, `DEMO_MODE=false`, required secrets have
+no defaults (compose refuses to start without them, BootGuard
+refuses demo/placeholder or short values), and the app binds
+only `127.0.0.1:${APP_PORT:-8080}` — put a TLS reverse proxy in
+front. There are no demo ports and no demo secrets to fall back
+to.
+
+Mandatory first-boot checklist — the database still initialises
+from `database/docker_init.sql`, so it contains fictional demo
+data and the seeded demo admin (`must_change_password=1`):
+
+1. Login with the public demo password is blocked fail-closed
+   in real production (`403 DEMO_CREDENTIALS_BLOCKED`), even
+   before the admin is changed. Dev and the public demo
+   (`DEMO_MODE=true`) keep working with the demo login.
+2. Set an own (temporary) admin password on the server, e.g.
+   generate a bcrypt hash locally
+   (`php -r "echo password_hash('...', PASSWORD_BCRYPT, ['cost' => 12]), PHP_EOL;"`)
+   and update the `users` row for the admin e-mail in the prod
+   database, keeping `must_change_password=1` and bumping
+   `token_version`. Change the admin e-mail/name too.
+3. Log in with the temporary password: the session is
+   restricted (short token, no refresh token; only
+   `GET /auth/me` and `POST /auth/change-password` are allowed,
+   everything else returns `403 PASSWORD_CHANGE_REQUIRED`)
+   until the password is changed, then log in again normally.
+   The same restricted flow applies to any account an admin
+   creates or resets (temporary password = must-change), and
+   refresh tokens are refused while the flag is set.
+4. Remove or replace the seeded demo data (customers, vehicles,
+   work orders, invoices, …) before entering real data, run any
+   pending migrations (`bin/migrate.php`, watch
+   `migrations_pending` on `/health/ping`), and arrange the
+   encrypted offsite backup copy described below.
+
+Until step 4 is done this is a hardened starting point, not a
+clean production install: there is no seed-free schema yet.
+
 ## Client IP and Cloudflare
 
 `X-Forwarded-For` is only honoured from `TRUSTED_PROXIES`.

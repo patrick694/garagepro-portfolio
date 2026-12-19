@@ -210,7 +210,7 @@ class TwoFactorController extends Controller
             return $this->error($message, 'TWO_FACTOR_INVALID_CODE', [], 401);
         }
         $user = Database::fetchOne(
-            'SELECT id, email, name, role, is_active, token_version FROM users WHERE id = ? LIMIT 1',
+            'SELECT id, email, name, role, is_active, token_version, must_change_password FROM users WHERE id = ? LIMIT 1',
             [$result['user_id']]
         );
         if (!$user || !$user['is_active']) {

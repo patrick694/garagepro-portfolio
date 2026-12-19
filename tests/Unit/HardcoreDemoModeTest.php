@@ -218,6 +218,7 @@ class HardcoreDemoModeTest extends TestCase
         'POST /api/v1/auth/2fa/enable' => 'blocked',
         'POST /api/v1/auth/2fa/setup' => 'blocked',
         'POST /api/v1/auth/2fa/verify' => 'allowed',
+        'POST /api/v1/auth/change-password' => 'blocked',
         'POST /api/v1/auth/login' => 'allowed',
         'POST /api/v1/auth/logout' => 'allowed',
         'POST /api/v1/auth/refresh' => 'allowed',

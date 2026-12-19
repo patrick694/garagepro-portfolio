@@ -74,6 +74,21 @@ Tailscale Funnel). `garagepro-demo-reset.sh` resets the demo database to the
 seeded state; schedule it daily (systemd timer/cron) so visitors cannot leave
 the demo in a broken state.
 
+### Production stack
+
+For a real deployment use `docker-compose.prod.yml` (not the demo
+stacks): `cp .env.prod.example .env.prod`, fill in strong unique
+secrets, then
+`docker compose --env-file .env.prod -f docker-compose.prod.yml -p garagepro-prod up -d --build`.
+It runs `APP_ENV=production` with `DEMO_MODE=false`, refuses to
+start without real secrets, binds only `127.0.0.1:8080` (put a TLS
+reverse proxy in front), and blocks login with the public demo
+password fail-closed. The database still seeds fictional demo data
+and the demo admin, so follow the mandatory first-boot checklist
+in `docs/SECURITY.md` (set an own admin password on the server,
+change it via the restricted must-change flow, remove demo data)
+before real use.
+
 ## Screenshots
 
 ![Dashboard](docs/screenshots/dashboard.png)
@@ -135,7 +150,7 @@ src/
   Core/            Router, Database (PDO), Auth, Logger, MigrationRunner
   Events/ Jobs/    Domain events and background jobs
   Validators/      Input validation per resource
-database/          Schema + migrations (v3–v45 and counting), demo seed
+database/          Schema + migrations (v3–v46 and counting), demo seed
 docker/            Apache vhost; MariaDB 10.11 + PHP 8.4 in Compose
 tests/             PHPUnit unit tests + shell smoke/security tests
 docs/              Design docs, audits, diagrams, training material
@@ -144,11 +159,11 @@ docs/              Design docs, audits, diagrams, training material
 - **Backend:** PHP 8.4, PDO/MySQL (MariaDB 10.11), JWT auth
   (firebase/php-jwt), Google API client, Dompdf for invoice PDFs.
   No framework: custom router/controllers/services in `src/`.
-- **API:** REST under `/api/v1/` (327 routes over 18 route files at
+- **API:** REST under `/api/v1/` (328 routes over 18 route files at
   the time of writing; `grep -c "router->" routes/*.php` is the source
   of truth), documented in `API.md` and `openapi.yaml` (coverage is
   enforced by a test, so the spec cannot silently drift).
-- **Database:** 67 tables plus views after all migrations (v3–v45
+- **Database:** 67 tables plus views after all migrations (v3–v46
   and counting — see `database/migration_v*.sql`); foreign keys,
   indexes and data-integrity constraints are part of the migration chain.
 - **Security:** role-based access (admin, monteur, receptie, boekhouding),

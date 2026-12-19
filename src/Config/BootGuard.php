@@ -22,6 +22,59 @@ class BootGuard
 
     private const WEAK_PATTERN = '/demo|change[-_ ]?me|example|placeholder|your-secret|garagepro-dev/i';
 
+    /** Publiek bekende demo-login uit de seed (README/seed_demo.sql). */
+    public const DEMO_ADMIN_EMAIL = 'admin@garagepro.local';
+    private const DEMO_ADMIN_PASSWORD = 'demo1234';
+
+    /** @param array<string, mixed> $env */
+    public static function isDemoMode(array $env): bool
+    {
+        return in_array(
+            strtolower(trim((string) ($env['DEMO_MODE'] ?? ''))),
+            ['1', 'true', 'yes', 'on'],
+            true
+        );
+    }
+
+    /**
+     * Echte productie: APP_ENV=production zónder DEMO_MODE.
+     * De publieke demo draait ook production, maar met DEMO_MODE
+     * en fictieve data — daar blijft de demo-login werken.
+     *
+     * @param array<string, mixed> $env
+     */
+    public static function isRealProduction(array $env): bool
+    {
+        return ($env['APP_ENV'] ?? 'development') === 'production'
+            && !self::isDemoMode($env);
+    }
+
+    /**
+     * Fail-closed: in echte productie mag niemand inloggen met
+     * het publiek bekende demo-wachtwoord (ook niet om via een
+     * must-change-flow het account over te nemen). De operator
+     * zet eerst via de server een eigen (tijdelijk) wachtwoord.
+     *
+     * @param array<string, mixed> $env
+     */
+    public static function demoCredentialBlocked(array $env, string $password): bool
+    {
+        return self::isRealProduction($env)
+            && hash_equals(self::DEMO_ADMIN_PASSWORD, $password);
+    }
+
+    /**
+     * must_change_password wordt alleen in echte productie
+     * afgedwongen (restricted token, alleen wachtwoord wijzigen);
+     * dev/demo blijven volledig werken met de demo-login.
+     *
+     * @param array<string, mixed> $env
+     */
+    public static function passwordChangeRequired(array $env, bool $mustChange): bool
+    {
+        return $mustChange && self::isRealProduction($env);
+    }
+
     /**
      * @param array<string, mixed> $env
      */
@@ -41,11 +94,7 @@ class BootGuard
         // zwakke/korte demo-secrets zijn daar bewust toegestaan
         // (de DemoMode-guard beschermt de gevaarlijke acties).
         // Lege JWT blijft ook in demo een harde fout.
-        $demo = in_array(
-            strtolower(trim((string) ($env['DEMO_MODE'] ?? ''))),
-            ['1', 'true', 'yes', 'on'],
-            true
-        );
+        $demo = self::isDemoMode($env);
         if ($demo) {
             return;
         }

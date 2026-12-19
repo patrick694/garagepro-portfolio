@@ -74,6 +74,7 @@ class MigrationRunner
         'migration_v43_vin_register_fix.sql' => ['index', 'garage_register', 'idx_gr_chassis_plate'],
         'migration_v44_invoice_workorder_unique.sql' => ['trigger', 'invoices', 'trg_invoices_one_active_bi'],
         'migration_v45_auth_hardening.sql' => ['table', 'google_oauth_states', ''],
+        'migration_v46_must_change_password.sql' => ['column', 'users', 'must_change_password'],
     ];
 
     public function __construct(?Logger $logger = null, ?string $migrationsDir = null)

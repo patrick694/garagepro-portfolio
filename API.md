@@ -1,9 +1,9 @@
 # GARAGEPRO — REST API Documentatie
 
-> Standalone PHP API (geen WordPress): 327 routes over 18 route-bestanden
+> Standalone PHP API (geen WordPress): 328 routes over 18 route-bestanden
 > in `routes/`, allemaal onder `/api/v1/`. Auth: JWT Bearer (1u access +
 > roterende refresh tokens), RBAC via `src/Config/Permissions.php`.
-> Database: MariaDB, schema + migraties v3–v45 in `database/`
+> Database: MariaDB, schema + migraties v3–v46 in `database/`
 > (bron van waarheid: `database/migration_v*.sql`).
 > Machineleesbaar: `openapi.yaml` dekt alle routes (bewaakt door
 > `OpenApiCoverageTest`; genereer met `tools/generate_openapi.py`).
@@ -99,7 +99,7 @@ kan structureel aan hooguit één CODA-transactie hangen
 
 | Bestand | Module | # Routes |
 |---|---|---|
-| `routes/auth.php` | Authenticatie | 12 |
+| `routes/auth.php` | Authenticatie | 13 |
 | `routes/customers.php` | Klanten | 9 |
 | `routes/vehicles.php` | Voertuigen | 12 |
 | `routes/workorders.php` | Werkorders + Revisies | 32 |
