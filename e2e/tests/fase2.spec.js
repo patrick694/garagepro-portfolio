@@ -61,29 +61,38 @@ test('betaalpagina: token via fragment (#token= en kaal) werkt', async ({ page }
   expect(gezien.some(p => p.endsWith('/frag-token-2'))).toBeTruthy();
 });
 
-test('demo-mode guard: 403 bij mutatie toont fout, geen nep-succes', async ({ page }) => {
-  await page.route('**/api/v1/customers', async route => {
-    if (route.request().method() !== 'POST') return route.continue();
+test('demo-mode guard: banner zichtbaar en 403 bij settings-save', async ({ page }) => {
+  // Echt contract: settings/auth-me geven demo_mode, de server
+  // blokkeert gevoelige mutaties met 403 DEMO_MODE (normale
+  // garageflow blijft speelbaar). Hier gemockt op de settings-save.
+  await page.route('**/api/v1/settings', async route => {
+    const method = route.request().method();
+    if (method === 'GET') {
+      const res = await route.fetch();
+      const json = await res.json().catch(() => ({}));
+      json.data = { ...(json.data || {}), demo_mode: true };
+      return route.fulfill({ response: res, json });
+    }
     return route.fulfill({
       status: 403,
       contentType: 'application/json',
       body: JSON.stringify({
         success: false,
-        error: { code: 'DEMO_MODE', message: 'Demo-modus: wijzigingen zijn uitgeschakeld' },
+        error: { code: 'DEMO_MODE', message: 'Credential/IBAN-instellingen zijn uitgeschakeld in de demo' },
       }),
     });
   });
   await login(page);
-  await nav(page, 'Klanten', 'klanten');
-  await page.getByRole('button', { name: '+ Nieuwe Klant' }).click();
-  await expect(page.locator('#mo-new-klant')).toBeVisible();
-  await page.locator('#nkl-naam').fill(`Demo Guard ${stamp}`);
-  await page.getByRole('button', { name: 'Klant aanmaken' }).click();
-  // Modal blijft open met zichtbare fout; klant verschijnt niet.
-  await expect(page.locator('#nkl-err')).toBeVisible();
-  await expect(page.locator('#nkl-err')).toContainText(/Demo-modus|geen toegang|uitgeschakeld/i);
-  await expect(page.locator('#mo-new-klant')).toBeVisible();
-  await expect(page.locator('#klanten-list')).not.toContainText(`Demo Guard ${stamp}`);
+  const banner = page.locator('#gp-demo-banner');
+  await expect(banner).toBeVisible({ timeout: 15_000 });
+  await expect(banner).toContainText(/demo/i);
+
+  await nav(page, 'Instellingen', 'instellingen');
+  await expect(page.locator('#isp-btn')).toBeVisible({ timeout: 15_000 });
+  await page.locator('#isp-btn').click();
+  await expect(page.locator('#isp-msg')).toBeVisible();
+  await expect(page.locator('#isp-msg')).toContainText(/demo/i);
+  await expect(page.locator('#isp-msg')).not.toContainText('opgeslagen');
 });
 
 test('klantenfilter: filteren, wissen en refresh behoudt lijst', async ({ page }) => {
