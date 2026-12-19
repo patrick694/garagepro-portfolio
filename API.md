@@ -3,7 +3,8 @@
 > Standalone PHP API (geen WordPress): 325 routes over 18 route-bestanden
 > in `routes/`, allemaal onder `/api/v1/`. Auth: JWT Bearer (1u access +
 > roterende refresh tokens), RBAC via `src/Config/Permissions.php`.
-> Database: MariaDB, schema + migraties v3–v41 in `database/`.
+> Database: MariaDB, schema + migraties v3–v43 in `database/`
+> (bron van waarheid: `database/migration_v*.sql`).
 > Machineleesbaar: `openapi.yaml` dekt alle routes (bewaakt door
 > `OpenApiCoverageTest`; genereer met `tools/generate_openapi.py`).
 
@@ -117,36 +118,34 @@ kan structureel aan hooguit één CODA-transactie hangen
 | `routes/migrations.php` | Schema migraties | 3 |
 | `routes/reports.php` | Rapporten | 3 |
 
-### Migratie naar WordPress REST API
+## Base URL
 
 ```
-LEGACY                          →  WORDPRESS PLUGIN
-/api/v1/customers               →  /wp-json/garage/v1/customers
-/api/v1/workorders              →  /wp-json/garage/v1/workorders
-/api/v1/invoices                →  /wp-json/garage/v1/invoices
-...                                ...
-
-Auth: JWT custom                →  WordPress nonce + cookie / Application Passwords
-RBAC: Permissions.php           →  WordPress capabilities (add_cap)
+Lokaal (Docker): http://127.0.0.1:8099/api/v1
+Demo:            https://garagepro-demo.tail3e2d7c.ts.net/api/v1
 ```
 
----
+## Authentication
 
-## Base URL (Legacy)
-```
-Productie: https://garagepro.local/api/v1
-Lokaal:    http://localhost/api/v1
-```
-
-## Authentication (Legacy)
-Alle endpoints (behalve login) vereisen JWT Bearer token:
+Alle endpoints (behalve publieke booking/payment en login) vereisen
+een JWT Bearer-token:
 
 ```
-Authorization: Bearer <jwt_token>
+Authorization: Bearer <token>
 ```
 
-> **WP Plugin**: Authenticatie via WordPress nonces (admin) of Application Passwords (extern).
-> JWT wordt niet meer gebruikt na migratie.
+Access token 1 uur; refresh tokens roteren met reuse-detectie.
+Publieke betaallinks dragen het token in het URL-fragment
+(`/betaal#token=…`) zodat het niet in serverlogs of Referer belandt;
+de betaalpagina leest fragment, query en pad-vorm (in die volgorde
+van voorkeur voor nieuwe links: fragment).
+
+In demo-modus (`DEMO_MODE=true`, alleen de publieke demo-stack)
+blokkeert de server gevoelige mutaties met `403` + code `DEMO_MODE`
+(gebruikersbeheer, 2FA-wijziging, backup/restore, migraties,
+credential/IBAN-settings, uitgaande mail); de normale garageflow
+blijft speelbaar. `GET /auth/me` en `GET /health/ping` geven
+`demo_mode: bool` terug. Zie `docs/SECURITY.md`.
 
 ---
 
@@ -890,5 +889,5 @@ const createOrder = async (order: OrderRequest): Promise<void> => {
 
 ---
 
-**API Documentatie — Februari 2026 · Legacy endpoints worden gemigreerd naar /wp-json/garage/v1/**
+**API Documentatie — standalone PHP API onder `/api/v1/`; machineleesbaar contract in `openapi.yaml`**
 **Referentie: historische diagrammen in `docs/archive/diagrams/` + ERD.md + migrations**

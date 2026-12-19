@@ -135,7 +135,7 @@ src/
   Core/            Router, Database (PDO), Auth, Logger, MigrationRunner
   Events/ Jobs/    Domain events and background jobs
   Validators/      Input validation per resource
-database/          Schema + migrations v3–v37, demo seed
+database/          Schema + migrations (v3–v43 and counting), demo seed
 docker/            Apache vhost; MariaDB 10.11 + PHP 8.4 in Compose
 tests/             PHPUnit unit tests + shell smoke/security tests
 docs/              Design docs, audits, diagrams, training material
@@ -144,9 +144,12 @@ docs/              Design docs, audits, diagrams, training material
 - **Backend:** PHP 8.4, PDO/MySQL (MariaDB 10.11), JWT auth
   (firebase/php-jwt), Google API client, Dompdf for invoice PDFs.
   No framework: custom router/controllers/services in `src/`.
-- **API:** REST under `/api/v1/` (289 routes over 18 route files),
-  documented in `API.md` and `openapi.yaml`.
-- **Database:** 57 tables plus views after all migrations (v3–v37); foreign keys,
+- **API:** REST under `/api/v1/` (325 routes over 18 route files at
+  the time of writing; `grep -c "router->" routes/*.php` is the source
+  of truth), documented in `API.md` and `openapi.yaml` (coverage is
+  enforced by a test, so the spec cannot silently drift).
+- **Database:** 57 tables plus views after all migrations (v3–v43
+  and counting — see `database/migration_v*.sql`); foreign keys,
   indexes and data-integrity constraints are part of the migration chain.
 - **Security:** role-based access (admin, monteur, receptie, boekhouding),
   rate limiting, token handling, negative security smoke tests, and a
@@ -180,11 +183,13 @@ status workflow, all 20 modules seeded with fictional demo data, and a
 verified end-to-end flow (customer -> vehicle -> work order -> invoice
 -> payment).
 
-Quality gates on every push (PHP 8.4 + 8.5): 386 PHPUnit tests,
+Quality gates on every push (PHP 8.4 + 8.5): the full PHPUnit
+suite (390+ tests and growing — CI is the source of truth, not this
+number),
 PHPStan level 7 with zero errors over src, routes, bin, cron, public
 and tests (no baseline; iterable value types
 exempted), PSR-12 code style, composer audit, a gitleaks secrets scan
-a Docker boot test from an empty database (health, login, settings) and Playwright UI tests (login, module navigation, customer/workorder/invoice/planning/settings flows in e2e/).
+a Docker boot test from an empty database (health, login, settings), an end-to-end simulation job (`tools/simulate_workflow.py` against a fresh stack: customer → vehicle → work order → invoice → payment → legal chain) and Playwright UI tests in `e2e/` (login, module navigation, flows, public booking/payment, portal, demo-mode guard).
 
 Latest release: **v1.1.0** — complete/atomic backup-restore, multi-tab
 refresh serialization, accessibility fixes, data-integrity constraints
@@ -197,7 +202,7 @@ lazy-loaded Chart.js: initial transfer 496 KB → 94 KB), backend
 validation hardening (one error contract: 422 validation with Dutch
 messages, 400 invalid JSON, 405/409/413 where they belong) and a
 frontend security/UX round (escaping, action allowlist, modal focus,
-mobile layout) covered by extra Playwright tests. Latest round: error contract completed (INVALID_TRANSITION and domain errors 422, conflicts 409, upstream 502), pagination/job guards, status-history collation fix (migration v38), frontend tolerant of the error contract with no false successes and e2e self-cleanup (16 Playwright tests). Belgian-legislation round: Peppol BIS Billing 3.0 UBL generation/validation for invoices and credit notes, incoming UBL import, structured communication and EPC payment payload, immutable issued invoices with 10-year archive export, Car-Pass queue/retry with standard work descriptions, numbered immutable garage register with export, audit-log API, number-plate-first intake, planning per mechanic/lift with drag-and-drop, digital inspection with customer approval, auto-ready notification and portal payment link (migrations v39-v40, 21 Playwright tests). Remaining-points round: TOTP two-factor authentication with recovery codes, real Peppol SMP lookup, Storecove raw UBL, anonymous payment page with EPC QR, online booking with capacity and anti-spam, NL/FR/EN i18n structure for core screens, e-reporting 2028 preparatory export (migration v41, 28 Playwright tests). Commit/problem scan round: conventional-commit tooling (CONTRIBUTING, templates, CI message check, changelog generator), online-booking staff UI, payment-link remaining-amount fix, 2FA race and Peppol SMP SSRF hardening, Docker cron actually running (33 Playwright tests).
+mobile layout) covered by extra Playwright tests. Latest round: error contract completed (INVALID_TRANSITION and domain errors 422, conflicts 409, upstream 502), pagination/job guards, status-history collation fix (migration v38), frontend tolerant of the error contract with no false successes and e2e self-cleanup (16 Playwright tests). Belgian-legislation round: Peppol BIS Billing 3.0 UBL generation/validation for invoices and credit notes, incoming UBL import, structured communication and EPC payment payload, immutable issued invoices with 10-year archive export, Car-Pass queue/retry with standard work descriptions, numbered immutable garage register with export, audit-log API, number-plate-first intake, planning per mechanic/lift with drag-and-drop, digital inspection with customer approval, auto-ready notification and portal payment link (migrations v39-v40, 21 Playwright tests). Remaining-points round: TOTP two-factor authentication with recovery codes, real Peppol SMP lookup, Storecove raw UBL, anonymous payment page with EPC QR, online booking with capacity and anti-spam, NL/FR/EN i18n structure for core screens, e-reporting 2028 preparatory export (migration v41, 28 Playwright tests). Commit/problem scan round: conventional-commit tooling (CONTRIBUTING, templates, CI message check, changelog generator), online-booking staff UI, payment-link remaining-amount fix, 2FA race and Peppol SMP SSRF hardening, Docker cron actually running (33 Playwright tests). Master-expert phase 2 (on `main` since): central labor rate + local dates, accessible labels/filter retention, demo-mode server guard (`DEMO_MODE`, 403 `DEMO_MODE` for user management/2FA/backup/credentials/outgoing mail while the normal garage flow stays playable, demo banner in the UI), payment links with the token in the URL fragment (`/betaal#token=…`, never in server logs or Referer), fail-closed rate limiting for auth, UTC job-queue convention with explicit audit retention, VIN/chassis on invoice/Peppol/CODA matching (migration v42/v43), hardened CI (SHA-pinned actions, least-privilege permissions, simulation job) and a cleaned-up repo (dead scripts removed, historical diagrams archived under `docs/archive/`). See `docs/SECURITY.md` for the token-storage, demo-mode and retention decisions.
 
 - [x] Richer demo dataset (all modules)
 - [x] CI running tests, PHPStan and PHPCS on every push
@@ -210,7 +215,7 @@ mobile layout) covered by extra Playwright tests. Latest round: error contract c
 - [x] Live demo deployment (Tailscale Funnel, daily reset)
 - [x] Improvement round: complete/atomic backup-restore, multi-tab refresh
   serialization, accessibility, CHECK constraints + index cleanup (v35),
-  full OpenAPI coverage (289 operations, generator + coverage test),
+  full OpenAPI coverage (generator + coverage test),
   GET /auth/me + PATCH aliases, PHPStan level 7
 - [x] Further rounds: CODA/cashbook de-duplication (v36), strict
   unknown-fields everywhere, CSP without `unsafe-inline` for scripts
