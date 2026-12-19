@@ -105,7 +105,7 @@ betaalconfirm met bedrag (GP-022); deelbetaling-waarschuwing eerlijk
 nieuwe klant, typfout, eenmalig onderdeel, verkeerde betaling,
 dossier netjes afsluiten. Geen nieuwe P0.
 
-### GP-080 — Correctie onmogelijk in UI (P1, OPEN)
+### GP-080 — Correctie onmogelijk in UI (P1, VERIFIED 2026-12-19)
 - Werkregel, werkorderkop (klant/voertuig/monteur/km/omschrijving) en
   voertuig zijn niet bewerk- of verwijderbaar (alleen POST op
   `workorder-lines`, `werkorders.js:274`; geen edit-acties in
@@ -116,7 +116,7 @@ dossier netjes afsluiten. Geen nieuwe P0.
 - Oplossing: bewerken/verwijderen met guards (niet na facturatie),
   betaalcorrectie met auditspoor.
 
-### GP-081 — Intake-doodlopende weg nieuwe klant (P1, OPEN)
+### GP-081 — Intake-doodlopende weg nieuwe klant (P1, VERIFIED 2026-12-19)
 - Onbekende plaat → "Voertuig aanmaken", maar de modal eist een
   bestaande klant zonder "+ nieuwe klant" (`index.html:1196-1225`,
   `wetgeving.js:385-387`); de ingetypt plaat gaat verloren bij de
@@ -127,7 +127,7 @@ dossier netjes afsluiten. Geen nieuwe P0.
 - Oplossing: inline klant aanmaken vanuit voertuigmodal met
   plaat-behoud; vervolgacties na opslaan/factureren.
 
-### GP-082 — Geen dossier-afsluiting/aflevering (P1, OPEN)
+### GP-082 — Geen dossier-afsluiting/aflevering (P1, VERIFIED 2026-12-19)
 - Geen AFGELEVERD-status in de canonieke select
   (`utils.js:276-284`; handleiding beschrijft die wel, GP-025),
   geen afsluitchecklist (factuur betaald? Car-Pass? register? auto
@@ -136,7 +136,7 @@ dossier netjes afsluiten. Geen nieuwe P0.
 - Oplossing: afleverstatus + checklist die openstaande wettelijke
   stappen toont vóór afsluiten.
 
-### GP-083 — Factureren vanuit elke status (P1, OPEN)
+### GP-083 — Factureren vanuit elke status (P1, VERIFIED 2026-12-19)
 - "Factureer Werkbon" verschijnt zodra er ≥1 regel is, ongeacht
   status — ook OPEN of GEANNULEERD (`werkorders.js:212`) — met alleen
   een generieke confirm zonder bedrag/status
@@ -251,5 +251,8 @@ GP-029 (GP-081 is het concrete geval), GP-030 (monteur ziet
 (dashboard-intakelabel en werkorder-/factuurdetail hardcoded NL),
 GP-032 (GP-087 nieuw), GP-033 (GP-088 nieuw), GP-016/GP-022.
 Eindoordeel garagehouder: bekende-klant-route is balie-vriendelijk
-(22 handelingen); pilot-relevante UX-blokkers zijn GP-080/081/082/
-083. Geen nieuwe P0.
+(22 handelingen); pilot-relevante UX-blokkers GP-080/081/082/083
+zijn op 2026-12-19 VERIFIED (correctie-UI met guards, intake-
+vervolg, DELIVERED + afsluitchecklist incl. register_status op de
+WO-response, factuur-statusguard; bewijs in REMEDIATION_TRACKER
+en CHANGELOG_AUDIT, CI-run 50454606267 9/9). Geen nieuwe P0.

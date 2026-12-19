@@ -88,10 +88,10 @@ themadocument; VERIFIED = aangetoond met test of live bewijs.
 | GP-078 | 2026-12-19 | Geen pre-restore snapshot/volledigheidscheck; version/row_counts genegeerd, onbekende tabellen overgeslagen met succes, deelbackup-replace slaagt | JSON-restore | P2 | OPEN | Snapshot + volledigheidscheck vóór replace |
 | GP-079 | 2026-12-19 | Retentie 30d zonder maand/jaar; cleanup verwijdert laatste goede backup als backups 30d falen; wringt met 10-jaar plicht ⚖ | backup-retentie | P2 | OPEN | Maand/jaar-archief, laatste-goede beschermen |
 
-| GP-080 | 2026-12-19 | Correctie onmogelijk in UI: werkregel/WO-kop/voertuig niet bewerkbaar, betaling niet terug te draaien | werkorders/facturatie UI | P1 | OPEN | Edit/delete met guards + betaalcorrectie met audit |
-| GP-081 | 2026-12-19 | Intake-doodlopende weg nieuwe klant, plaat verloren, geen vervolgactie na opslaan/factureren | intake, klanten/voertuigen UI | P1 | OPEN | Inline klant + plaat-behoud + vervolgacties (verdiept GP-029) |
-| GP-082 | 2026-12-19 | Geen dossier-afsluiting: geen AFGELEVERD, geen checklist, km-uit alleen via Car-Pass | werkorders UI | P1 | OPEN | Afleverstatus + afsluitchecklist |
-| GP-083 | 2026-12-19 | Factureren vanuit elke status (ook OPEN/GEANNULEERD), confirm zonder bedrag | werkorders UI/backend | P1 | OPEN | Statusguard + confirm met bedrag/status |
+| GP-080 | 2026-12-19 | Correctie onmogelijk in UI: werkregel/WO-kop/voertuig niet bewerkbaar, betaling niet terug te draaien | werkorders/facturatie UI | P1 | VERIFIED | Werkregel/WO-kop/voertuig bewerken+verwijderen met guards (kop vast na INVOICED/CANCELLED/DELIVERED, alleen notities), betaling terugdraaien met kasboek-correctie+audit+idempotentie (CODA geweigerd); commits `405b968`/`c2a7be4`/`a5dff30`/`70828a9`/`204b716`; PHPUnit 576 tests/3877 assertions, PHPStan level 7 OK, PHPCS schoon; Playwright ux-gp080-083+flows+fase2 19/19; simulatie 72 PASS/0 WARN/0 FAIL; dev+demo rebuild, login dev/demo/publiek 200, demo-seed intact (6 klanten/7 voertuigen/6 werkorders/3 facturen/3 register); CI-run 50454606267 9/9 groen |
+| GP-081 | 2026-12-19 | Intake-doodlopende weg nieuwe klant, plaat verloren, geen vervolgactie na opslaan/factureren | intake, klanten/voertuigen UI | P1 | VERIFIED | Inline nieuwe klant vanuit voertuig/intake met plaat-behoud, vervolgpaneel na klant/voertuig opslaan en na factureren (landt in factuurdetail); i18n NL/FR/EN 776 sleutels; commits `405b968`/`c2a7be4`/`a5dff30`/`70828a9`/`204b716`; PHPUnit 576 tests/3877 assertions, PHPStan level 7 OK, PHPCS schoon; Playwright ux-gp080-083+flows+fase2 19/19; simulatie 72 PASS/0 WARN/0 FAIL; dev+demo rebuild, login dev/demo/publiek 200, demo-seed intact (6 klanten/7 voertuigen/6 werkorders/3 facturen/3 register); CI-run 50454606267 9/9 groen |
+| GP-082 | 2026-12-19 | Geen dossier-afsluiting: geen AFGELEVERD, geen checklist, km-uit alleen via Car-Pass | werkorders UI | P1 | VERIFIED | Status DELIVERED (migratie v51: delivered_at + status_definitions, op dev+demo aanwezig) alleen vanuit COMPLETED/INVOICED, afsluitchecklist backend+UI (werk/factuur/betaald/km-uit/Car-Pass/register/revisies), open punten alleen met expliciete bevestiging + historie, idempotent; register_status (kenteken/VIN-match) op WO-lijst/detail-response zodat het registerpunt echt toont (live demo 3 waar/3 onwaar, consistent met checklist-endpoint); commits `405b968`/`c2a7be4`/`a5dff30`/`70828a9`/`204b716`; PHPUnit 576 tests/3877 assertions, PHPStan level 7 OK, PHPCS schoon; Playwright ux-gp080-083+flows+fase2 19/19; simulatie 72 PASS/0 WARN/0 FAIL; dev+demo rebuild, login dev/demo/publiek 200, demo-seed intact (6 klanten/7 voertuigen/6 werkorders/3 facturen/3 register); CI-run 50454606267 9/9 groen |
+| GP-083 | 2026-12-19 | Factureren vanuit elke status (ook OPEN/GEANNULEERD), confirm zonder bedrag | werkorders UI/backend | P1 | VERIFIED | Backend weigert factureren tenzij COMPLETED/DELIVERED (DELIVERED blijft DELIVERED, geen regressie), UI toont factuurknop alleen bij COMPLETED met hint/checklist elders en confirm met bedrag+status; commits `405b968`/`c2a7be4`/`a5dff30`/`70828a9`/`204b716`; PHPUnit 576 tests/3877 assertions, PHPStan level 7 OK, PHPCS schoon; Playwright ux-gp080-083+flows+fase2 19/19; simulatie 72 PASS/0 WARN/0 FAIL; dev+demo rebuild, login dev/demo/publiek 200, demo-seed intact (6 klanten/7 voertuigen/6 werkorders/3 facturen/3 register); CI-run 50454606267 9/9 groen |
 | GP-084 | 2026-12-19 | Onderdeel alleen bestaand voorraadartikel exact, geen vrije regel/korting/12%, €0 stil ok | werkregel UI | P2 | OPEN | Vrije regel, inline artikel, korting, 12%, labels |
 | GP-085 | 2026-12-19 | Datakwaliteit te laat: geen duplicaatcheck, btw/VIN/plaat pas later blokkerend | klanten/voertuigen UI | P2 | OPEN | Duplicaatcheck + vroege waarschuwingen + plaatvalidatie |
 | GP-086 | 2026-12-19 | Werkverlies: modal sluiten/idle-lock zonder dirty-check, geen concept, scroll kwijt | frontend | P2 | OPEN | Dirty-confirm, conceptbewaring, scroll behouden |
@@ -113,13 +113,13 @@ themadocument; VERIFIED = aangetoond met test of live bewijs.
 
 ## Telling
 
-- VERIFIED: 25 (GP-001…GP-006, GP-019…GP-024, GP-034, GP-036…GP-041,
-  GP-053, GP-054, GP-066…GP-069)
+- VERIFIED: 29 (GP-001…GP-006, GP-019…GP-024, GP-034, GP-036…GP-041,
+  GP-053, GP-054, GP-066…GP-069, GP-080…GP-083)
 - BLOCKED: 2 (GP-007, GP-008 — externe accounts)
 - OPEN P0: geen (GP-001 VERIFIED op 2026-12-19, `d729af4`)
 - OPEN P1: GP-009…GP-013, GP-018 (bevestigd fase 3),
-  GP-076 (backup fase 7), GP-080…GP-083 (UX fase 5)
-  (GP-066…GP-069 VERIFIED 2026-12-19)
+  GP-076 (backup fase 7)
+  (GP-066…GP-069 en GP-080…GP-083 VERIFIED 2026-12-19)
 - OPEN P2/P3: de rest, incl. GP-042…GP-052, GP-055…GP-065,
   GP-070…GP-075 (België fase 4), GP-077…GP-079 (backup fase 7),
   GP-084…GP-092 (UX fase 5) en GP-093…GP-100 (tests fase 6) en GP-101 (pilot-checklist C3);

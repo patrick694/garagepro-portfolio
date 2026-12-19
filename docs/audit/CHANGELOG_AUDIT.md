@@ -3,6 +3,46 @@
 Wijzigingen die tijdens deze audit zijn doorgevoerd, nieuwste eerst.
 Reguliere releases staan in [../CHANGELOG.md](../CHANGELOG.md).
 
+## GP-080…GP-083 — correctie-UI, intake-vervolg, aflevering, factuur-guard (2026-12-19)
+
+- GP-080: werkregel, werkorderkop en voertuig bewerkbaar/
+  verwijderbaar in de UI met guards; kop ligt vast na
+  INVOICED/CANCELLED/DELIVERED (alleen notities, ongewijzigde
+  velden meesturen blijft ok). Betaling terugdraaien boekt een
+  kasboek-correctie met reden + audit, idempotent, CODA-betaling
+  geweigerd.
+- GP-081: inline nieuwe klant vanuit voertuig/intake zonder de
+  ingetypt plaat te verliezen; vervolgpaneel na klant/voertuig
+  opslaan en na factureren (landt in factuurdetail i.p.v. lijst).
+- GP-082: afleverstatus DELIVERED (migratie v51: `delivered_at` +
+  status_definitions) alleen vanuit COMPLETED/INVOICED, met
+  afsluitchecklist (werk afgerond, factuur aangemaakt/betaald,
+  km-uit, Car-Pass, registerboek, geen open revisies) in backend
+  (`closure-checklist`/`deliver`) én UI; openstaande punten alleen
+  met expliciete bevestiging, vastgelegd in statushistorie;
+  herhaald afleveren is idempotent. `register_status`
+  (kenteken/VIN-match tegen garage_register, één batch-query)
+  staat op de werkorder-lijst/detail-response zodat het
+  registerpunt in de UI echt groen/open toont i.p.v. "onbekend".
+- GP-083: factureren alleen vanuit COMPLETED (en DELIVERED zonder
+  statusregressie), backend-guard + UI-knop alleen bij COMPLETED,
+  confirm met bedrag en status.
+- CI-herstel in dezelfde batch: rauwe interpolatie in
+  optie-waarden ge-escaped (voertuigen/werkorders),
+  DELIVERED-badgekleur gelijk aan `.u457` (#0f766e) met
+  badge-test op 8 statussen, PHPStan-fouten in de
+  GP-080…083-test hersteld (Pdo\Sqlite-patroon, optionele
+  status-sleutel).
+- Bewijs: commits `405b968`, `c2a7be4`, `a5dff30`, `70828a9`,
+  `204b716`; PHPUnit 576 tests/3877 assertions OK, PHPStan
+  level 7 OK, PHPCS schoon; Playwright
+  ux-gp080-083+flows+fase2 19/19; simulatie 72 PASS/0 WARN/
+  0 FAIL; dev+demo rebuild (demo met `--env-file .env.demo`),
+  v51 op dev+demo aanwezig, login dev/demo/publiek 200,
+  register_status live consistent met checklist-endpoint,
+  demo-seed intact (6/7/6/3, register 3); CI-run 50454606267 9/9 groen.
+  Geen release.
+
 ## GP-006 — factuurnummer pas bij uitgifte (2026-12-19)
 
 - Conceptfactuur/-creditnota (handmatig, vanuit werkorder,
