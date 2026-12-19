@@ -109,6 +109,7 @@ themadocument; VERIFIED = aangetoond met test of live bewijs.
 | GP-098 | 2026-12-19 | Verweesde shell-tests 6 scripts/1.412 regels draaien nergens | tests/ | P3 | OPEN | Verwijderen of in CI hangen |
 | GP-099 | 2026-12-19 | Lokale tooling wijkt af van CI: gp-php-test mist composer/intl/apcu, PHPStan OOM 128M | tooling | P3 | OPEN | Commando documenteren / memoryLimit |
 | GP-100 | 2026-12-19 | Testoutput-ruis: RateLimiter DB-fout tegen SQLite, conditionele e2e-skip | tests | P3 | OPEN | Ruis weg, seed-plaat deterministisch |
+| GP-101 | 2026-12-19 | Geen basis-SLA/supportkanaal vastgelegd voor pilotgarage | commercieel, handleiding | P3 | OPEN | SLA/reactietijden/supportkanaal afspreken en vastleggen vóór pilotstart |
 
 ## Telling
 
@@ -121,7 +122,7 @@ themadocument; VERIFIED = aangetoond met test of live bewijs.
   GP-076 (backup fase 7), GP-080…GP-083 (UX fase 5)
 - OPEN P2/P3: de rest, incl. GP-042…GP-052, GP-055…GP-065,
   GP-070…GP-075 (België fase 4), GP-077…GP-079 (backup fase 7),
-  GP-084…GP-092 (UX fase 5) en GP-093…GP-100 (tests fase 6);
+  GP-084…GP-092 (UX fase 5) en GP-093…GP-100 (tests fase 6) en GP-101 (pilot-checklist C3);
   GP-014/GP-015 (fase 3), GP-016/GP-017 (fase 2) bevestigd OPEN;
   fase 4 bevestigde ook GP-006/GP-048, GP-011, GP-017, GP-037…GP-040,
   GP-049, GP-052, GP-055, GP-058, GP-059, GP-061 OPEN en

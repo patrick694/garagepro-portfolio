@@ -3,6 +3,20 @@
 Wijzigingen die tijdens deze audit zijn doorgevoerd, nieuwste eerst.
 Reguliere releases staan in [../CHANGELOG.md](../CHANGELOG.md).
 
+## Commerciële pilot-checklist (A–D) — 2026-12-19
+
+- Checklist van Patrick als basisstructuur opgenomen in
+  COMMERCIAL_READINESS.md (bestaande voorwaarden behouden), elk item
+  eerlijk afgevinkt tegen tracker/code/tests met GP-verwijzingen en
+  ⚖-markering. Alleen documentatie, geen code-fixes.
+- Stand: afgevinkt A8 (geen open P0) en C1 (E2E-rooktest in CI);
+  D bewust uitgesteld. A is NO-GO voor productie met echte data
+  zolang het facturatie-P1-cluster (GP-037…GP-041, GP-006/GP-048,
+  GP-067) en migraties/update (GP-050/GP-013) openstaan; Peppol
+  (GP-007) en Car-Pass (GP-008) blijven BLOCKED op externe accounts.
+- Nieuw tracker-item GP-101 (P3 OPEN): geen basis-SLA/supportkanaal
+  vastgelegd voor de pilotgarage (checklist C3).
+
 ## Vervolgprompt C (fase 5 + 6) — UI/UX en testdekking
 
 - Alleen documentatie, geen code-fixes/redesign: fase 5

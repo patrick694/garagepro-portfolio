@@ -24,7 +24,7 @@ haar onderwerp en wordt hier niet gedupliceerd:
 | [UI_UX_AUDIT.md](UI_UX_AUDIT.md) | Frontend, mobiel, i18n, toegankelijkheid |
 | [TEST_RESULTS.md](TEST_RESULTS.md) | Testbewijs incl. wegwerp-restore-test |
 | [COMMERCIAL_READINESS.md](COMMERCIAL_READINESS.md) | Eindoordeel en voorwaarden |
-| [REMEDIATION_TRACKER.md](REMEDIATION_TRACKER.md) | Alle bevindingen GP-001…GP-100 met status |
+| [REMEDIATION_TRACKER.md](REMEDIATION_TRACKER.md) | Alle bevindingen GP-001…GP-101 met status |
 | [CHANGELOG_AUDIT.md](CHANGELOG_AUDIT.md) | Wat er tijdens deze audit is gewijzigd |
 
 ## Werkwijze en statussen

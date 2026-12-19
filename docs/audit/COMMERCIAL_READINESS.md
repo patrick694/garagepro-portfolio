@@ -111,3 +111,150 @@ Pilot-voorwaarden voor backup, allemaal verplicht:
   GP-079 (retentie 30 dagen zonder maand/jaar-archief; cleanup kan
   de laatste goede backup verwijderen als backups 30 dagen falen;
   wringt met de 10-jaar bewaarplicht ⚖).
+
+## Commerciële pilot-checklist (eerste Belgische garage) — stand 2026-12-19
+
+Checklist van Patrick, hier als basisstructuur opgenomen. Bestaande
+voorwaarden hierboven blijven leidend; deze sectie vinkt elk item
+eerlijk af tegen tracker/code/tests en verwijst naar GP-nummers in
+[REMEDIATION_TRACKER.md](REMEDIATION_TRACKER.md). Geen item is
+afgevinkt op documentatie alleen.
+
+Legenda: `[x]` aantoonbaar klaar · `[~]` deels klaar (product of
+smalle scope bewezen, pilot-/operatorbewijs of restpunt open) ·
+`[ ]` open of BLOCKED · `[-]` bewust niet van toepassing voor de
+eerste pilot. ⚖ = externe juridische verificatie vereist.
+
+### A. Verplicht vóór productiegebruik (Go/No-Go)
+
+- [~] **Aparte installatie + database per garage** (geen gedeelde
+  klantdata). Productkant bewezen: seed-vrije prod-stack met eigen
+  DB-/uploads-/backup-volumes (GP-001 VERIFIED, wegwerp-prod-test
+  18/18). Open: isolatie is alleen deployment-niveau, gedeeld secret
+  maakt tokens uitwisselbaar en er is nog geen per-garage
+  provisioning-runbook (GP-063); hardcoded container-namen/poorten
+  bemoeilijken meerdere installaties op één host (GP-027). Voor de
+  pilotgarage moet de operator unieke secrets per installatie
+  aantonen.
+- [~] **HTTPS + veilige productieconfiguratie** (debug uit, sterke
+  unieke secrets, geen default wachtwoorden). Bewezen:
+  `docker-compose.prod.yml` zet `APP_DEBUG=false`, vereiste secrets
+  hebben geen defaults, BootGuard weigert zwakke/demo-secrets,
+  demo-wachtwoord is in productie geblokkeerd (GP-005 VERIFIED) en
+  `APP_ENV` is fail-closed (GP-054 VERIFIED). Open: de app bindt
+  alleen `127.0.0.1` en HTTPS/TLS-certificaat is een operatorstap
+  (reverse proxy) die nog niet op een pilotomgeving is aangetoond;
+  `ENCRYPTION_KEY` is nog optioneel met fallback (GP-062).
+- [~] **Backend-autorisatie geverifieerd** voor Administrator,
+  Mecanicien, Receptie en Boekhouding. RBAC met veld-filters is
+  backend afgedwongen en getest (o.a. HardcoreRbac), niet alleen
+  UI-verberging. Open: geen route-permissie-map-test die elke route
+  per rol bewijst (GP-014) en search lekt nog klant-PII aan de
+  monteur (GP-055). Volledig afvinken kan pas na GP-014 + GP-055.
+- [~] **Demo-modus strikt afgeschermd** (geen beheeracties of echte
+  exports/mailings). DEMO_MODE is deny-by-default met matrix-test
+  (nieuwe routes falen tot geclassificeerd). Open restpunt: demo
+  settings-PUT lekt nog volledige IBAN/BIC in de response
+  (GP-056).
+- [ ] **Factuurnummering, btw en creditnota's foutloos** en beveiligd
+  tegen dubbele nummers/betalingen. Open P1-cluster: nummergaten
+  bij verwijderd concept (GP-006 ⚖, GP-048 ⚖), NULL-status omzeilt
+  trigger/credit-cap (GP-037), offerte zet werkorder op INVOICED
+  (GP-038), uitgifte via mail/CODA omzeilt issued_at/hash
+  (GP-039), betaalpaden/kasboek inconsistent (GP-040), dubbele
+  inkooporders (GP-041) en btw-regime niet afgedwongen op lijnen
+  (GP-067 ⚖). Dit is een Go/No-Go-blokkade.
+- [ ] **Migrations getest op lege DB én kopie van bestaande
+  test-DB.** Deels bewezen: verse init + herhaalde v35–v47 zijn
+  idempotent, maar migraties op een echt lege DB falen bij v4 en
+  de runner mist lock/checksums (GP-050); update/rollback op een
+  kopie van bestaande data is niet geoefend (GP-013).
+- [~] **Back-up restore aantoonbaar getest** (BACK-UP RESTORE
+  VERIFIED, niet alleen een cronjob). Bewezen in smalle scope:
+  `tools/backup_restore_test.py` 34/34 PASS op wegwerp-stack
+  (JSON + mysqldump + negatieve checksum-test; GP-002/GP-003/
+  GP-004/GP-034 VERIFIED). Niet bewezen voor de pilot: versleutelde
+  offsite kopie (GP-018, verificatie BLOCKED op operator-keuze),
+  DR-runbook + secrets-escrow (GP-076), uploads-herstel (GP-035,
+  GP-077), pre-restore snapshot/volledigheid (GP-078) en retentie
+  versus 10-jaar bewaarplicht (GP-079 ⚖).
+- [x] **Geen openstaande P0-items** in
+  [REMEDIATION_TRACKER.md](REMEDIATION_TRACKER.md): alle P0
+  (GP-001, GP-002, GP-003, GP-005) zijn VERIFIED; telling in de
+  tracker bevestigt "OPEN P0: geen".
+
+**Go/No-Go-stand A: NO-GO voor productie met echte data** zolang
+A5 (facturatie-cluster) en A6 (migraties/update) openstaan en de
+`[~]`-items geen pilotbewijs hebben. Dat is consistent met het
+oordeel bovenaan: gecontroleerde pilot alleen onder alle
+voorwaarden, geen commerciële lancering.
+
+### B. Belangrijk vóór commerciële lancering
+
+- [~] **Peppol/Storecove-status glashelder** (UBL-generatie versus
+  echte live-verzending + contracten/accounts). De status zelf is
+  glashelder gedocumenteerd en gesplitst in
+  [BELGIAN_COMPLIANCE_AUDIT.md](BELGIAN_COMPLIANCE_AUDIT.md):
+  (1) generatie niet productiegeschikt (GP-066 BuyerReference,
+  GP-067 btw-regime), (2) transactie BLOCKED met codegaten
+  (GP-070/GP-071), (3) productie BLOCKED op Access Point-account,
+  API-key, test-ontvanger met delivered-bewijs en DPA (GP-007 ⚖).
+  Live-verzending is dus expliciet niet klaar.
+- [ ] **Car-Pass-koppeling en foutafhandeling/retries getest** met
+  duidelijke status voor de garagehouder. Productie BLOCKED op
+  overeenkomst/account (GP-008 ⚖); auto-flow stuurt alleen de
+  km-stand (GP-068 ⚖) en duplicaten/retry zijn niet idempotent
+  (GP-069 ⚖).
+- [ ] **GDPR-basis op orde**: privacystatement,
+  verwerkersovereenkomst (DPA), bewaartermijnen, export/verwijdering
+  ⚖. Export/anonimisering bestaat technisch, maar DPA/privacy/
+  voorwaarden ontbreken (GP-011 ⚖), de GDPR-productlaag is
+  onvolledig (GP-017 ⚖) en bewaartermijn-meldingen zijn
+  inconsistent 7 vs 10 jaar (GP-074 ⚖). Juridisch laten nakijken
+  blijft verplicht.
+- [ ] **Eenvoudige onboarding**: import van bestaande
+  klanten/voertuigen + korte handleiding zonder vakjargon. Import
+  ontbreekt (GP-010), handleiding loopt achter (GP-025) en er is
+  geen setup-checklist/help in de UI (GP-090); intake voor een
+  nieuwe klant is nog een doodlopende weg (GP-081).
+- [~] **Monitoring & foutlogging**: health-ping meldt `db_ok`,
+  `migrations_pending` en degraded-status (GP-019 VERIFIED) en het
+  cron-secret lekt niet meer via de healthcheck (GP-020 VERIFIED).
+  Open: geen alerting op backup-staleness, cron- of API-fouten
+  (GP-012) en security-auditlog dekt alleen 2FA-events (GP-058).
+
+### C. Gewenst voor verdere professionalisering
+
+- [x] **Geautomatiseerde E2E-rooktest** (nummerplaat → werkorder →
+  factuur → betaling) na elke update: `tools/simulate_workflow.py`
+  draait als CI-job bij elke push, naast Playwright; CI 8/8 groen
+  op HEAD. Restgaten buiten deze rooktest: geen MariaDB-API-
+  integratie in CI (GP-093) en restore-test nog niet in CI
+  (GP-097).
+- [ ] **Update- en rollbackprocedure** veilig terugdraaibaar:
+  niet geoefend op wegwerp-stack met pilot-dump (GP-013), mede
+  door GP-050 (migratieketen) en GP-078 (geen pre-restore
+  snapshot).
+- [ ] **Basis SLA / supportkanaal** vastgelegd voor de pilotgarage:
+  er is een support-sectie in de handleiding, maar geen vastgelegde
+  SLA, reactietijden of supportkanaal-afspraak (GP-101).
+
+### D. Optioneel (niet nodig voor eerste pilot)
+
+- [-] **Multi-tenant SaaS-architectuur**: bewust uitgesteld tot na
+  succesvolle losse pilotinstallaties; isolatie loopt via aparte
+  installatie + database per garage (zie A1, GP-063).
+- [-] **Uitgebreide analytics-dashboards of
+  enterprise-integraties**: bewust geen pilotvereiste; bestaande
+  statistieken volstaan voor de eerste garage.
+
+### Checklist-conclusie
+
+Afgevinkt: A8 (geen open P0) en C1 (E2E-rooktest in CI); D is
+bewust uitgesteld. De rest is `[~]` of `[ ]` met GP-verwijzing
+hierboven. Eerstvolgende stappen om A naar GO te brengen:
+facturatie-P1-cluster (GP-037…GP-041, GP-006/GP-048 ⚖, GP-067 ⚖),
+migraties/update oefenen (GP-050, GP-013), daarna pilotbewijs voor
+HTTPS/secrets (GP-062/GP-063), RBAC-afronding (GP-014/GP-055),
+demo-IBAN (GP-056) en backup-offsite/DR (GP-018/GP-076).
+
