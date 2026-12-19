@@ -830,3 +830,17 @@ details.gp-section summary{cursor:pointer;font-size:13px;font-weight:700;color:#
   .u355 .gp-lang-label>span{display:none}
   .gp-topbar-logout{padding:8px 10px}
 }
+
+/* GP-080..083: correctie/intake/aflevering. Benoemde gp-*-classes,
+   geen inline styles (CSP), mobiel zonder overflow. */
+.gp-edit-form{border:1px solid #3a3a3a;border-radius:10px;padding:12px;margin:12px 0;background:#1e1e1e}
+.gp-edit-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.gp-edit-wide{grid-column:1/-1}
+.gp-row-actions{display:flex;gap:6px;flex-wrap:wrap}
+.gp-row-actions button{min-height:36px;padding:6px 10px;font-size:12px}
+.gp-next-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.gp-next-actions button{min-height:44px}
+.gp-check-item{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid #2c2c2c;font-size:13px;color:#d4cbb8}
+.gp-check-item:last-child{border-bottom:0}
+.gp-table-wrap{overflow-x:auto;max-width:100%}
+@media (max-width:560px){.gp-edit-grid{grid-template-columns:1fr}.gp-row-actions button{flex:1 1 auto}}

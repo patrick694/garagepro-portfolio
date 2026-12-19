@@ -184,6 +184,8 @@ export function openNewKlant() {
   document.getElementById('nkl-land').value = 'Belgi\xeb';
   document.getElementById('nkl-gdpr').checked = false;
   document.getElementById('nkl-err').style.display = 'none';
+  const next = document.getElementById('nkl-next');
+  if (next) { next.classList.add('hidden'); next.innerHTML = ''; }
   nklToggleType();
   window.openModal('mo-new-klant');
 }
@@ -265,7 +267,27 @@ export async function saveKlant() {
         allKlanten.unshift(newKl);
       }
       renderKlanten();
-      window.closeModal('mo-new-klant');
+      if (id) {
+        window.closeModal('mo-new-klant');
+      } else {
+        // GP-081: succes + vervolgactie i.p.v. stil sluiten.
+        const newId = saved.id || saved.customer_id;
+        const next = document.getElementById('nkl-next');
+        btn.disabled = true;
+        if (next && newId) {
+          next.classList.remove('hidden');
+          next.innerHTML = `
+            <div class="gp-ok" role="status">✓ ${esc(t('intake.customerSaved', { name: naam }))}</div>
+            <div class="gp-next-actions">
+              <button class="btn-p" data-action-click="klantNextVoertuig" data-args-click='[${Number(newId)||0}]'>${esc(t('intake.nextVehicle'))}</button>
+              <button class="btn-g" data-action-click="klantNextWO" data-args-click='[${Number(newId)||0}]'>${esc(t('intake.nextWorkorder'))}</button>
+              <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-new-klant"]'>${esc(t('intake.nextClose'))}</button>
+            </div>`;
+          next.querySelector('button')?.focus();
+        } else {
+          window.closeModal('mo-new-klant');
+        }
+      }
     } else {
       errEl.textContent = apiErrorMessage(j, 'Fout bij opslaan');
       errEl.style.display = 'block';
@@ -343,6 +365,16 @@ export async function gdprAnonimiseerKlant(id, btn) {
   } finally { guardEnd(key); }
 }
 
+
+export function klantNextVoertuig(klantId) {
+  window.closeModal('mo-new-klant');
+  window.openNewVoertuig(klantId);
+}
+export function klantNextWO(klantId) {
+  window.closeModal('mo-new-klant');
+  window.openNewWOForKlant(klantId);
+}
+
 // Register globals
 window.renderKlanten = renderKlanten;
 window.showKlant = showKlant;
@@ -352,5 +384,7 @@ window.openNewKlant = openNewKlant;
 window.openEditKlant = openEditKlant;
 window.nklToggleType = nklToggleType;
 window.saveKlant = saveKlant;
+window.klantNextVoertuig = klantNextVoertuig;
+window.klantNextWO = klantNextWO;
 window.gdprExportKlant = gdprExportKlant;
 window.gdprAnonimiseerKlant = gdprAnonimiseerKlant;

@@ -96,6 +96,10 @@ const ALLOWED_ACTIONS = new Set([
   'show', 'showForgotPassword', 'showInstTab', 'showKlant', 'showKlantTab', 'showLeverancier',
   'showLogin', 'submitSignature', 'swPause', 'swStart', 'swStop', 'testIntegration',
   'toggleVCStatus', 'toggleWOView', 'toggleWoLineForm', 'triggerAutomation', 'twoFactorCopyRecovery',
+  'toggleWoEditHead', 'woEditKlantChange', 'saveWoEditHead', 'editWoLine', 'cancelWoLineEdit',
+  'saveWoLineEdit', 'deleteWoLine', 'deliverWO', 'reverseFactuurPayment', 'toggleInlineKlant',
+  'saveInlineKlant', 'voertuigNextWO', 'voertuigNextAfspraak', 'toggleVoertuigEdit',
+  'saveVoertuigEdit', 'deleteVoertuig', 'klantNextVoertuig', 'klantNextWO',
   'twoFactorCopySecret', 'twoFactorDisable', 'twoFactorDownloadRecovery', 'twoFactorEnable',
   'twoFactorRecoveryDone', 'twoFactorRecoverySaved', 'twoFactorSetup', 'updateBestStatus',
   'updateFactuurStatus', 'updateWOStatus', 'vtOpenDetail', 'wlStockInput', 'wlTypeChange'

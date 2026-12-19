@@ -26,6 +26,31 @@ function plateOfWo(wo) {
 let woView = 'kanban';
 const LABOR_VAT = 21;
 
+// GP-080/082/083: vergrendelde statussen (canoniek + legacy NL).
+// Bewerken kan tot facturatie/aflevering/annulering; daarna alleen
+// nog creditnota/nieuwe werkorder. De server dwingt dit ook af (422).
+const WO_LOCKED_STATUSES = ['INVOICED', 'CANCELLED', 'DELIVERED',
+  'GEFACTUREERD', 'GEANNULEERD', 'BETAALD', 'AFGELEVERD'];
+// Backend (InvoiceService::createFromWorkOrder, GP-083) factureert
+// alleen COMPLETED of DELIVERED (auto al mee vóór facturatie); de UI
+// spiegelt dat i.p.v. een knop te tonen die 422 geeft.
+const WO_INVOICEABLE_STATUSES = ['COMPLETED', 'DELIVERED'];
+const WO_DELIVERABLE_STATUSES = ['COMPLETED', 'INVOICED', 'KLAAR',
+  'AFGEWERKT', 'KWALITEITSCONTROLE', 'GEFACTUREERD', 'BETAALD'];
+let _currentLines = [];
+let _currentWoTotalIncl = 0;
+function woLocked(wo) { return WO_LOCKED_STATUSES.includes(wo?.status); }
+function invoiceForWo(woId) {
+  return (allFacturen || []).find(f =>
+    (f.workorder_id ?? f.work_order_id) == woId
+    && String(f.type || 'factuur').toLowerCase() !== 'creditnota'
+    && f.payment_status !== 'geannuleerd') || null;
+}
+function woMsgBox(id, html, cls) {
+  const el = document.getElementById(id);
+  if (el) el.innerHTML = `<div class="${cls || 'gp-ok'}" role="status">${esc(html)}</div>`;
+}
+
 export function renderWerkorders(list) {
   // Refresh (geen lijst) behoudt zoek-/statusfilter i.p.v. te resetten.
   if (list === undefined && (woFilter || woStatusFilter)) { applyWOFilter(); return; }
@@ -118,6 +143,9 @@ export async function openWO(id) {
   ]);
   if (seq !== _woDetailSeq) return; // nieuwere werkorder geopend: stale antwoord negeren
   const lines = linesResp.data?.items || [];
+  _currentLines = lines;
+  _currentWoTotalIncl = lines.reduce((sum, l) =>
+    sum + parseFloat(l.total || 0) * (1 + parseFloat(l.vat_percentage || 0) / 100), 0);
 
   // Huidige status altijd als optie tonen, ook als het een legacy
   // NL-flowcode is die niet in WO_STATUSES (canonieke Engelse codes)
@@ -158,9 +186,10 @@ export async function openWO(id) {
       <div>📍 Km uit: <strong>${wo.km_out ? parseInt(wo.km_out).toLocaleString()+' km' : '—'}</strong></div>
     </div>
     ${wo.description ? `<div class="card u387">${esc(wo.description)}</div>` : ''}
+    ${woEditHeadHTML(wo)}
     <div class="u235">
       <div class="sec u3">Werkregels (${lines.length})</div>
-      <button class="btn-p u121" data-action-click="toggleWoLineForm" data-args-click='[${Number(wo.id)||0}]'>+ Werkregel</button>
+      ${woLocked(wo) ? '' : `<button class="btn-p u121" data-action-click="toggleWoLineForm" data-args-click='[${Number(wo.id)||0}]'>+ Werkregel</button>`}
     </div>
     <div id="wo-add-line-form" class="u263">
       <div id="wl-stock-wrap" class="hidden gp-stock-wrap">
@@ -183,7 +212,8 @@ export async function openWO(id) {
       </div>
       <div id="wl-err" class="u97"></div>
     </div>
-    ${lines.length ? `<table class="tbl"><thead><tr><th>Type</th><th>Voorraad</th><th>Omschrijving</th><th>Aantal</th><th>Prijs/stuk</th><th>BTW%</th><th>Totaal excl.</th></tr></thead><tbody>
+    ${woLocked(wo) && lines.length ? `<div class="gp-warn" role="note">${esc(t('wo.lineLocked'))}</div>` : ''}
+    ${lines.length ? `<div class="gp-table-wrap"><table class="tbl"><thead><tr><th>Type</th><th>Voorraad</th><th>Omschrijving</th><th>Aantal</th><th>Prijs/stuk</th><th>BTW%</th><th>Totaal excl.</th>${woLocked(wo) ? '' : `<th>${esc(t('common.actions'))}</th>`}</tr></thead><tbody>
       ${lines.map(l => `<tr class="${l.from_stock ? 'u440' : 'u496'}">
         <td><span class="badge ${l.type==='arbeid' ? 'u444' : 'u447'}">${esc(l.type||'—')}</span></td>
         <td class="u411">${l.type==='onderdeel' ? `<label title="Uit eigen voorraad" class="${l.from_stock ? 'u510' : 'u511'}"><input type="checkbox" ${l.from_stock?'checked disabled':''} data-action-change="markUitEigenVoorraad" data-args-change='[${Number(l.id)||0},{"$this":1}]' class="${l.from_stock ? 'u438' : 'u439'}"> <span class="${l.from_stock ? 'u523' : 'u522'}">${l.from_stock?'✓ Eigen':'Eigen'}</span></label>` : '<span class="u185">—</span>'}</td>
@@ -192,24 +222,34 @@ export async function openWO(id) {
         <td class="u31">${fmtEur(l.unit_price)}</td>
         <td class="u408">${l.vat_percentage == null ? '—' : (parseFloat(l.vat_percentage) || 0).toFixed(0) + '%'}</td>
         <td class="${l.from_stock ? 'u537' : 'u538'}">${fmtEur(l.total)}</td>
+        ${woLocked(wo) ? '' : `<td><div class="gp-row-actions">
+          <button class="btn-g" data-action-click="editWoLine" data-args-click='[${Number(l.id)||0}]' aria-label="${esc(t('wo.lineEdit'))}: ${esc(l.description || '')}">✏️ ${esc(t('common.edit'))}</button>
+          <button class="btn-g" data-action-click="deleteWoLine" data-args-click='[${Number(l.id)||0},${Number(wo.id)||0},{"$this":1}]' aria-label="${esc(t('common.delete'))}: ${esc(l.description || '')}">🗑️ ${esc(t('common.delete'))}</button>
+        </div></td>`}
       </tr>`).join('')}
     </tbody><tfoot>
       ${(() => {
         const exclBtw = lines.reduce((s,l)=>s+parseFloat(l.total||0),0);
         const btwAmt  = lines.reduce((s,l)=>s+parseFloat(l.total||0)*parseFloat(l.vat_percentage||0)/100,0);
         const inclBtw = exclBtw + btwAmt;
-        return `<tr><td colspan="6" class="u144">Subtotaal excl. BTW</td><td class="u422">${fmtEur(exclBtw)}</td></tr>
-        <tr><td colspan="6" class="u144">BTW</td><td class="u421">${fmtEur(btwAmt)}</td></tr>
-        <tr class="u184"><td colspan="6" class="u415">TOTAAL incl. BTW</td><td class="u420">${fmtEur(inclBtw)}</td></tr>`;
+        return `<tr><td colspan="${woLocked(wo) ? 6 : 7}" class="u144">Subtotaal excl. BTW</td><td class="u422">${fmtEur(exclBtw)}</td></tr>
+        <tr><td colspan="${woLocked(wo) ? 6 : 7}" class="u144">BTW</td><td class="u421">${fmtEur(btwAmt)}</td></tr>
+        <tr class="u184"><td colspan="${woLocked(wo) ? 6 : 7}" class="u415">TOTAAL incl. BTW</td><td class="u420">${fmtEur(inclBtw)}</td></tr>`;
       })()}
-    </tfoot></table>`
+    </tfoot></table></div>`
     : '<div class="u190">Nog geen werkregels toegevoegd.</div>'}
+    <div id="wo-line-msg" aria-live="polite"></div>
+    ${woEditLineFormHTML(wo)}
     ${woWetgevingHTML(wo)}
     ${woInspectieHTML(wo)}
+    ${woDeliveryHTML(wo, lines)}
     <div class="u104">
       <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-wo"]'>Sluiten</button>
       ${lines.some(l => l.type === 'onderdeel') ? `<button id="btn-bestel-${Number(wo.id)||0}" class="btn-g u182" data-action-click="bestelOnderdelenFromWO" data-args-click='[${Number(wo.id)||0}]'>🛒 Bestel onderdelen</button>` : ''}
-      ${lines.length > 0 ? `<button class="btn-p" data-action-click="createInvoiceFromWO" data-args-click='[${Number(wo.id)||0}]'>📄 Factureer Werkbon</button>` : ''}
+      ${lines.length > 0 && WO_INVOICEABLE_STATUSES.includes(wo.status) && !invoiceForWo(wo.id)
+        ? `<button class="btn-p" id="wo-invoice-btn" data-action-click="createInvoiceFromWO" data-args-click='[${Number(wo.id)||0}]'>${esc(t('wo.invoiceBtn'))} · ${fmtEur(_currentWoTotalIncl)}</button>`
+        : (lines.length > 0 && !woLocked(wo)
+          ? `<span class="gp-plate-hint" id="wo-invoice-hint" role="note">${esc(t('wo.invoiceOnlyCompleted', { status: woStatusLabel(wo.status) }))}</span>` : '')}
       <button class="btn-g" data-action-click="registerFromWO" data-args-click='[${Number(wo.id)||0}]'>${esc(t('wo.registerIntake'))}</button>
       <button class="btn-g" data-action-click="__seq" data-args-click='[[["closeModal","mo-wo"],["show","facturatie",null]]]'>→ Facturatie</button>
     </div>`;
@@ -234,6 +274,8 @@ export function toggleWoLineForm(woId) {
 }
 
 export async function saveWoLijn(woId) {
+  const woGuard = allWO.find(w => w.id == woId);
+  if (woGuard && woLocked(woGuard)) { alert(t('wo.lineLocked')); return; }
   const desc  = document.getElementById('wl-desc').value.trim();
   const errEl = document.getElementById('wl-err');
   const btn   = document.getElementById('wl-save-btn');
@@ -409,6 +451,25 @@ export async function saveNewWO() {
 }
 
 export async function updateWOStatus(id, newStatus, withWarning = false) {
+  // GP-082: Afgeleverd alleen vanuit afgewerkt/gefactureerd en met
+  // checklist-bevestiging, ook via de handmatige status-select.
+  if (newStatus === 'DELIVERED') {
+    const woD = allWO.find(w => w.id == id);
+    const selD = document.getElementById('wo-status-sel-' + id);
+    if (!woD || !WO_DELIVERABLE_STATUSES.includes(woD.status)) {
+      alert(t('wo.deliverOnlyReady', { status: woStatusLabel(woD?.status) }));
+      if (selD && woD) selD.value = woD.status;
+      return false;
+    }
+    const openD = woDeliveryChecks(woD).filter(c => c.state !== 'done').map(c => c.label);
+    if (!confirm(t('wo.deliverConfirm', {
+      number: woD.workorder_number || ('#' + id),
+      open: openD.length ? openD.join(', ') : t('wo.deliverNoneOpen'),
+    }))) {
+      if (selD) selD.value = woD.status;
+      return false;
+    }
+  }
   if (withWarning) {
     const wo = allWO.find(w => w.id == id);
     if (wo && newStatus !== wo.status) {
@@ -515,7 +576,19 @@ export async function bestelOnderdelenFromWO(woId) {
 let _creatingInvoice = false;
 export async function createInvoiceFromWO(woId) {
   if (_creatingInvoice) return;
-  if (!confirm(t('msg.invoiceFromWoConfirm'))) return;
+  const wo = allWO.find(w => w.id == woId);
+  // GP-083: UI-guard spiegelt de backend; nooit factureren vanuit
+  // OPEN/GEANNULEERD/enz., ook niet via een oude gerenderde knop.
+  if (!wo || !WO_INVOICEABLE_STATUSES.includes(wo.status)) {
+    alert(t('wo.invoiceOnlyCompleted', { status: woStatusLabel(wo?.status) }));
+    return;
+  }
+  if (!confirm(t('wo.invoiceConfirm', {
+    number: wo.workorder_number || ('#' + woId),
+    status: woStatusLabel(wo.status),
+    count: _currentLines.length,
+    amount: fmtEur(_currentWoTotalIncl),
+  }))) return;
   _creatingInvoice = true;
   try {
     const r = await apiFetchRaw(`${API}/invoices/from-workorder/${woId}`, {
@@ -527,11 +600,23 @@ export async function createInvoiceFromWO(woId) {
       const inv   = j.data?.invoice || {};
       const lines = j.data?.lines  || [];
       allFacturen.unshift({ ...inv, lines });
+      const widx = allWO.findIndex(w => w.id == woId);
+      if (widx >= 0) allWO[widx].status = 'INVOICED';
+      renderWerkorders();
       window.closeModal('mo-wo');
       window.show('facturatie', null);
-      setTimeout(() => alert('✅ ' + t('msg.invoiceCreated', { nr: inv.invoice_number, count: lines.length })), 200);
+      // GP-081: land in het factuurdetail (vervolgactie), niet alleen
+      // in de lijst met een alert.
+      if (inv.id && window.openFactuurDetail) {
+        setTimeout(() => window.openFactuurDetail(inv.id), 200);
+      } else {
+        setTimeout(() => alert('✅ ' + t('msg.invoiceCreated', { nr: inv.invoice_number, count: lines.length })), 200);
+      }
     } else {
-      alert(t('msg.errorPrefix') + (j.error?.message || j.message || t('msg.unknownError')));
+      // Nette 422-melding van de server (statusguard/duplicaat).
+      alert(t('wo.invoiceFailed', {
+        error: apiErrorMessage(j, t('msg.unknownError')),
+      }));
     }
   } catch (e) {
     alert(t('msg.connRetry'));
@@ -630,7 +715,7 @@ function woWetgevingHTML(wo) {
   const termen = pick(wo, ['carpass_terms', 'standard_terms', 'standaardtermen']);
   const termList = (Array.isArray(termen) && termen.length ? termen : CARPASS_STANDAARDTERMEN)
     .map(t => (typeof t === 'string' ? t : (t?.label_nl || t?.label || ''))).filter(Boolean);
-  const klaar = ['COMPLETED', 'KLAAR', 'AFGEWERKT', 'KWALITEITSCONTROLE', 'AFGELEVERD'].includes(wo.status);
+  const klaar = ['COMPLETED', 'KLAAR', 'AFGEWERKT', 'KWALITEITSCONTROLE', 'AFGELEVERD', 'DELIVERED'].includes(wo.status);
   return `
   <div class="gp-section" aria-label="Car-Pass en afronding">
     <div class="gp-section-title">Afronding &amp; Car-Pass ${carpassBadge(wo)}</div>
@@ -1151,6 +1236,330 @@ export function registerFromWO(woId) {
 
 export { LABOR_VAT };
 
+
+// ── GP-080: werkorderkop + werkregel corrigeren ────────────────────
+// Contract (bestaand): PUT workorders/{id} {customer_id, vehicle_id,
+// customer_name, vehicle_info, assigned_to, monteur_name, km_in,
+// km_out, description, priority}; klantwissel alleen OPEN zonder
+// facturen (server 422). PUT/DELETE workorder-lines/{id}; server
+// weigert INVOICED/CANCELLED en boekt voorraad terug bij delete.
+function woEditHeadHTML(wo) {
+  if (woLocked(wo)) {
+    return `<div class="gp-warn" role="note">${esc(t('wo.editLocked'))}</div>`;
+  }
+  const klantOpts = allKlanten.slice(0, 500).map(k =>
+    `<option value="${Number(k.id)||0}"${k.id == wo.customer_id ? ' selected' : ''}>${esc(k.name)}</option>`).join('');
+  const vtOpts = (DATA.voertuigen || []).filter(v => v.customer_id == wo.customer_id)
+    .map(v => `<option value="${Number(v.id)||0}"${v.id == wo.vehicle_id ? ' selected' : ''}>${esc(v.license_plate || '')} – ${esc(v.make || '')} ${esc(v.model || '')}</option>`).join('');
+  const monteurOpts = (DATA.personeel || []).map(p =>
+    `<option value="${Number(p.id)||0}"${p.id == wo.assigned_to ? ' selected' : ''}>${esc(p.name || p.first_name || '#' + p.id)}</option>`).join('');
+  return `
+  <div class="gp-actions">
+    <button class="btn-g gp-touch" id="wo-edit-head-btn" data-action-click="toggleWoEditHead" aria-expanded="false" aria-controls="wo-edit-head-form">✏️ ${esc(t('wo.editHead'))}</button>
+    ${wo.vehicle_id ? `<button class="btn-g gp-touch" data-action-click="vtOpenDetail" data-args-click='[${Number(wo.vehicle_id)||0}]'>🚗 ${esc(t('vehicles.edit'))}</button>` : ''}
+  </div>
+  <div id="wo-edit-head-form" class="gp-edit-form hidden">
+    <div class="gp-edit-grid">
+      <div><label class="lbl" for="weh-klant">${esc(t('common.customer'))} *</label>
+        <select id="weh-klant" class="inp" data-action-change="woEditKlantChange">${klantOpts}</select></div>
+      <div><label class="lbl" for="weh-voertuig">${esc(t('common.vehicle'))} *</label>
+        <select id="weh-voertuig" class="inp">${vtOpts}</select></div>
+      <div><label class="lbl" for="weh-monteur">Monteur</label>
+        <select id="weh-monteur" class="inp"><option value="">—</option>${monteurOpts}</select></div>
+      <div><label class="lbl" for="weh-prioriteit">Prioriteit</label>
+        <select id="weh-prioriteit" class="inp">${['LOW','MEDIUM','HIGH','URGENT'].map(pr =>
+          `<option value="${pr}"${wo.priority === pr ? ' selected' : ''}>${pr}</option>`).join('')}</select></div>
+      <div><label class="lbl" for="weh-km-in">Km in</label>
+        <input id="weh-km-in" class="inp" type="number" min="0" value="${esc(wo.km_in ?? '')}"></div>
+      <div><label class="lbl" for="weh-km-out">Km uit</label>
+        <input id="weh-km-out" class="inp" type="number" min="0" value="${esc(wo.km_out ?? '')}"></div>
+      <div class="gp-edit-wide"><label class="lbl" for="weh-desc">${esc(t('common.description'))} *</label>
+        <textarea id="weh-desc" class="inp u18" rows="2">${esc(wo.description || '')}</textarea></div>
+    </div>
+    <div id="weh-msg" aria-live="polite"></div>
+    <div class="gp-actions">
+      <button class="btn-p gp-touch" id="weh-save-btn" data-action-click="saveWoEditHead" data-args-click='[${Number(wo.id)||0},{"$this":1}]'>${esc(t('common.save'))}</button>
+      <button class="btn-g gp-touch" data-action-click="toggleWoEditHead">${esc(t('common.cancel'))}</button>
+    </div>
+  </div>`;
+}
+
+export function toggleWoEditHead() {
+  const f = document.getElementById('wo-edit-head-form');
+  const btn = document.getElementById('wo-edit-head-btn');
+  if (!f) return;
+  const show = f.classList.contains('hidden');
+  f.classList.toggle('hidden', !show);
+  if (btn) btn.setAttribute('aria-expanded', String(show));
+  if (show) document.getElementById('weh-klant')?.focus();
+}
+
+export function woEditKlantChange() {
+  const klantId = document.getElementById('weh-klant')?.value;
+  const sel = document.getElementById('weh-voertuig');
+  if (!sel) return;
+  sel.innerHTML = (DATA.voertuigen || []).filter(v => v.customer_id == klantId)
+    .map(v => `<option value="${Number(v.id)||0}">${esc(v.license_plate || '')} – ${esc(v.make || '')} ${esc(v.model || '')}</option>`).join('');
+}
+
+export async function saveWoEditHead(woId, btn) {
+  const wo = allWO.find(w => w.id == woId);
+  if (!wo || woLocked(wo)) { woMsgBox('weh-msg', t('wo.editLocked'), 'gp-warn'); return; }
+  const klantId = parseInt(document.getElementById('weh-klant')?.value, 10);
+  const voertuigId = parseInt(document.getElementById('weh-voertuig')?.value, 10);
+  const desc = document.getElementById('weh-desc')?.value.trim() || '';
+  if (!klantId || !voertuigId || !desc) {
+    woMsgBox('weh-msg', t('wo.editFailed'), 'gp-warn'); return;
+  }
+  const kmInRaw = document.getElementById('weh-km-in')?.value;
+  const kmOutRaw = document.getElementById('weh-km-out')?.value;
+  if ((kmInRaw && parseInt(kmInRaw, 10) < 0) || (kmOutRaw && parseInt(kmOutRaw, 10) < 0)
+      || (kmInRaw && kmOutRaw && parseInt(kmOutRaw, 10) < parseInt(kmInRaw, 10))) {
+    woMsgBox('weh-msg', 'Km uit mag niet lager zijn dan km in.', 'gp-warn'); return;
+  }
+  if ((klantId != wo.customer_id || voertuigId != wo.vehicle_id)
+      && !confirm(t('wo.editCustomerChangeConfirm', { number: wo.workorder_number || ('#' + woId) }))) return;
+  const klant = allKlanten.find(k => k.id == klantId);
+  const voertuig = (DATA.voertuigen || []).find(v => v.id == voertuigId);
+  const monteurId = document.getElementById('weh-monteur')?.value;
+  const monteur = (DATA.personeel || []).find(p => p.id == monteurId);
+  const body = {
+    customer_id: klantId, vehicle_id: voertuigId,
+    customer_name: klant?.name || wo.customer_name || null,
+    vehicle_info: voertuig
+      ? [voertuig.make, voertuig.model, voertuig.license_plate].filter(Boolean).join(' ')
+      : wo.vehicle_info || null,
+    assigned_to: monteurId ? parseInt(monteurId, 10) : null,
+    monteur_name: monteur ? (monteur.name || monteur.first_name || null) : null,
+    priority: document.getElementById('weh-prioriteit')?.value || wo.priority,
+    km_in: kmInRaw ? parseInt(kmInRaw, 10) : null,
+    km_out: kmOutRaw ? parseInt(kmOutRaw, 10) : null,
+    description: desc,
+  };
+  if (btn) btn.disabled = true;
+  try {
+    const r = await apiFetchRaw(`${API}/workorders/${woId}`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
+      Object.assign(wo, body);
+      renderWerkorders();
+      await openWO(woId);
+      woMsgBox('wo-line-msg', t('wo.editSaved'));
+    } else {
+      woMsgBox('weh-msg', apiErrorMessage(j, t('wo.editFailed')), 'gp-err');
+      if (btn) btn.disabled = false;
+    }
+  } catch (e) {
+    woMsgBox('weh-msg', networkErrorMessage(e), 'gp-err');
+    if (btn) btn.disabled = false;
+  }
+}
+
+function woEditLineFormHTML(wo) {
+  if (woLocked(wo)) return '';
+  return `
+  <div id="wo-edit-line-form" class="gp-edit-form hidden">
+    <div class="gp-section-title">${esc(t('wo.lineEdit'))}</div>
+    <input type="hidden" id="wel-id">
+    <div class="gp-edit-grid">
+      <div><label class="lbl" for="wel-type">Type</label>
+        <select id="wel-type" class="inp"><option value="arbeid">Arbeid</option><option value="onderdeel">Onderdeel</option><option value="extern">Extern</option></select></div>
+      <div class="gp-edit-wide"><label class="lbl" for="wel-desc">Omschrijving *</label>
+        <input id="wel-desc" class="inp"></div>
+      <div><label class="lbl" for="wel-qty">Aantal</label>
+        <input id="wel-qty" class="inp" type="number" step="0.5" min="0"></div>
+      <div><label class="lbl" for="wel-price">Prijs (€)</label>
+        <input id="wel-price" class="inp" type="number" step="0.01" min="0"></div>
+      <div><label class="lbl" for="wel-vat">BTW%</label>
+        <select id="wel-vat" class="inp"><option value="21">21%</option><option value="12">12%</option><option value="6">6%</option><option value="0">0%</option></select></div>
+    </div>
+    <div id="wel-msg" aria-live="polite"></div>
+    <div class="gp-actions">
+      <button class="btn-p gp-touch" id="wel-save-btn" data-action-click="saveWoLineEdit" data-args-click='[${Number(wo.id)||0},{"$this":1}]'>${esc(t('common.save'))}</button>
+      <button class="btn-g gp-touch" data-action-click="cancelWoLineEdit">${esc(t('common.cancel'))}</button>
+    </div>
+  </div>`;
+}
+
+export function editWoLine(lineId) {
+  const l = _currentLines.find(x => x.id == lineId);
+  const f = document.getElementById('wo-edit-line-form');
+  if (!l || !f) return;
+  document.getElementById('wel-id').value = l.id;
+  document.getElementById('wel-type').value = l.type || 'arbeid';
+  document.getElementById('wel-desc').value = l.description || '';
+  document.getElementById('wel-qty').value = l.quantity ?? 1;
+  document.getElementById('wel-price').value = l.unit_price ?? 0;
+  const vatSel = document.getElementById('wel-vat');
+  const vat = String(parseFloat(l.vat_percentage ?? 21));
+  if (![...vatSel.options].some(o => o.value === vat)) {
+    const opt = document.createElement('option');
+    opt.value = vat; opt.textContent = vat + '%'; vatSel.appendChild(opt);
+  }
+  vatSel.value = vat;
+  f.classList.remove('hidden');
+  document.getElementById('wel-desc')?.focus();
+  f.scrollIntoView({ block: 'nearest' });
+}
+
+export function cancelWoLineEdit() {
+  document.getElementById('wo-edit-line-form')?.classList.add('hidden');
+}
+
+export async function saveWoLineEdit(woId, btn) {
+  const lineId = parseInt(document.getElementById('wel-id')?.value, 10);
+  const desc = document.getElementById('wel-desc')?.value.trim() || '';
+  const qty = parseFloat(document.getElementById('wel-qty')?.value);
+  const price = parseFloat(document.getElementById('wel-price')?.value);
+  const vat = parseFloat(document.getElementById('wel-vat')?.value);
+  if (!lineId || !desc || !(qty > 0) || !(price >= 0) || Number.isNaN(vat)) {
+    woMsgBox('wel-msg', t('wo.lineFailed'), 'gp-warn'); return;
+  }
+  if (btn) btn.disabled = true;
+  try {
+    const r = await apiFetchRaw(`${API}/workorder-lines/${lineId}`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        type: document.getElementById('wel-type')?.value,
+        description: desc, quantity: qty, unit_price: price, vat_percentage: vat,
+      }),
+    });
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
+      await openWO(woId);
+      woMsgBox('wo-line-msg', t('wo.lineSaved'));
+    } else {
+      woMsgBox('wel-msg', apiErrorMessage(j, t('wo.lineFailed')), 'gp-err');
+      if (btn) btn.disabled = false;
+    }
+  } catch (e) {
+    woMsgBox('wel-msg', networkErrorMessage(e), 'gp-err');
+    if (btn) btn.disabled = false;
+  }
+}
+
+export async function deleteWoLine(lineId, woId, btn) {
+  const l = _currentLines.find(x => x.id == lineId) || {};
+  if (!confirm(t('wo.lineDeleteConfirm', {
+    description: l.description || ('#' + lineId),
+    amount: fmtEur(l.total),
+    stock: l.from_stock ? t('wo.lineDeleteStock') : '',
+  }))) return;
+  if (btn) btn.disabled = true;
+  try {
+    const r = await apiFetchRaw(`${API}/workorder-lines/${lineId}`, { method: 'DELETE' });
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
+      await openWO(woId);
+      woMsgBox('wo-line-msg', t('wo.lineDeleted'));
+    } else {
+      woMsgBox('wo-line-msg', apiErrorMessage(j, t('wo.lineFailed')), 'gp-err');
+      if (btn) btn.disabled = false;
+    }
+  } catch (e) {
+    woMsgBox('wo-line-msg', networkErrorMessage(e), 'gp-err');
+    if (btn) btn.disabled = false;
+  }
+}
+
+// ── GP-082: dossier-afsluiting / afleverchecklist ──────────────────
+// Checklist is afgeleid van bestaande data (factuur in allFacturen,
+// Car-Pass-status, km_out). Register kent geen veld op de werkorder
+// in de lijst-response: eerlijk "onbekend" i.p.v. vals groen.
+// Afleveren = PUT workorders/{id} {status:'DELIVERED', km_out?}.
+// Benodigd backend-contract: DELIVERED in status-enum +
+// status_definitions (COMPLETED/INVOICED -> DELIVERED). Tot dan geeft
+// de server een nette 422 en blijft de status ongewijzigd.
+function woDeliveryChecks(wo) {
+  const inv = invoiceForWo(wo.id);
+  const cp = carpassStatusOf(wo);
+  const register = wo.register_status ?? wo.register_done;
+  return [
+    { key: 'ready', label: t('wo.checkReady'),
+      state: WO_DELIVERABLE_STATUSES.includes(wo.status)
+        || ['DELIVERED', 'AFGELEVERD'].includes(wo.status) ? 'done' : 'open' },
+    { key: 'invoice', label: t('wo.checkInvoice'),
+      state: inv || ['INVOICED', 'GEFACTUREERD', 'BETAALD'].includes(wo.status) ? 'done' : 'open' },
+    { key: 'paid', label: t('wo.checkPaid'),
+      state: inv?.payment_status === 'betaald' || wo.status === 'BETAALD' ? 'done' : 'open' },
+    { key: 'carpass', label: t('wo.checkCarpass'),
+      state: ['queued', 'sent', 'submitted', 'done', 'completed', 'ok', 'success'].includes(cp)
+        ? 'done' : (cp ? 'open' : 'unknown') },
+    { key: 'register', label: t('wo.checkRegister'),
+      state: register === undefined || register === null ? 'unknown'
+        : (register ? 'done' : 'open') },
+    { key: 'kmout', label: t('wo.checkKmOut'),
+      state: wo.km_out ? 'done' : 'open' },
+  ];
+}
+
+function woDeliveryHTML(wo) {
+  const checks = woDeliveryChecks(wo);
+  const delivered = ['DELIVERED', 'AFGELEVERD'].includes(wo.status);
+  const canDeliver = WO_DELIVERABLE_STATUSES.includes(wo.status);
+  const badge = st => st === 'done'
+    ? `<span class="badge u471">✓ ${esc(t('wo.checkDone'))}</span>`
+    : st === 'unknown'
+      ? `<span class="badge u492">? ${esc(t('wo.checkUnknown'))}</span>`
+      : `<span class="badge u179">! ${esc(t('wo.checkOpen'))}</span>`;
+  return `
+  <div class="gp-section" id="wo-delivery" aria-label="${esc(t('wo.deliveryTitle'))}">
+    <div class="gp-section-title">${esc(t('wo.deliveryTitle'))}</div>
+    <div class="gp-plate-hint">${esc(t('wo.deliveryIntro'))}</div>
+    <div>${checks.map(c => `<div class="gp-check-item" data-check="${esc(c.key)}" data-state="${esc(c.state)}"><span>${esc(c.label)}</span>${badge(c.state)}</div>`).join('')}</div>
+    <div id="wo-delivery-msg" aria-live="polite"></div>
+    ${delivered
+      ? `<div class="gp-ok" role="status">✓ ${esc(t('wo.deliveredDone'))}</div>`
+      : canDeliver
+        ? `<div class="gp-actions"><button class="btn-p gp-touch" id="wo-deliver-btn" data-action-click="deliverWO" data-args-click='[${Number(wo.id)||0},{"$this":1}]'>${esc(t('wo.deliverBtn'))}</button></div>`
+        : `<div class="gp-warn" role="note">${esc(t('wo.deliverOnlyReady', { status: woStatusLabel(wo.status) }))}</div>`}
+  </div>`;
+}
+
+export async function deliverWO(woId, btn) {
+  const wo = allWO.find(w => w.id == woId);
+  if (!wo || !WO_DELIVERABLE_STATUSES.includes(wo.status)) {
+    woMsgBox('wo-delivery-msg',
+      t('wo.deliverOnlyReady', { status: woStatusLabel(wo?.status) }), 'gp-warn');
+    return;
+  }
+  const open = woDeliveryChecks(wo).filter(c => c.state !== 'done')
+    .map(c => c.label);
+  if (!confirm(t('wo.deliverConfirm', {
+    number: wo.workorder_number || ('#' + woId),
+    open: open.length ? open.join(', ') : t('wo.deliverNoneOpen'),
+  }))) return;
+  const kmOutRaw = document.getElementById('wo-km-out')?.value
+    || document.getElementById('weh-km-out')?.value || '';
+  const body = { status: 'DELIVERED' };
+  if (kmOutRaw && parseInt(kmOutRaw, 10) >= 0) body.km_out = parseInt(kmOutRaw, 10);
+  if (btn) btn.disabled = true;
+  try {
+    const r = await apiFetchRaw(`${API}/workorders/${woId}`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
+      wo.status = 'DELIVERED';
+      if (body.km_out) wo.km_out = body.km_out;
+      renderWerkorders();
+      await openWO(woId);
+    } else {
+      woMsgBox('wo-delivery-msg', t('wo.deliverFailed', {
+        error: apiErrorMessage(j, t('msg.unknownError')),
+      }), 'gp-err');
+      if (btn) btn.disabled = false;
+    }
+  } catch (e) {
+    woMsgBox('wo-delivery-msg', networkErrorMessage(e), 'gp-err');
+    if (btn) btn.disabled = false;
+  }
+}
+
 // Register globals
 window.renderWerkorders = renderWerkorders;
 window.filterWO = filterWO;
@@ -1196,3 +1605,11 @@ window.wlStandaardTerm = wlStandaardTerm;
 window.woAutoKlaar = woAutoKlaar;
 window.woBetaallinkKopieer = woBetaallinkKopieer;
 window.inspectieGoedkeuring = inspectieGoedkeuring;
+window.toggleWoEditHead = toggleWoEditHead;
+window.woEditKlantChange = woEditKlantChange;
+window.saveWoEditHead = saveWoEditHead;
+window.editWoLine = editWoLine;
+window.cancelWoLineEdit = cancelWoLineEdit;
+window.saveWoLineEdit = saveWoLineEdit;
+window.deleteWoLine = deleteWoLine;
+window.deliverWO = deliverWO;

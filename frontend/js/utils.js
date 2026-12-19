@@ -218,6 +218,7 @@ export function woStatusBadge(s) {
     'WAITING_PARTS': 'u491',
     'WAITING_APPROVAL': 'u492',
     'COMPLETED': 'u471',
+    'DELIVERED': 'u457',
     'INVOICED': 'u459',
     'CANCELLED': 'u179',
   };
@@ -234,7 +235,7 @@ export function woStatusBadge(s) {
     VERVALLEN: 'Vervallen', GEANNULEERD: 'Geannuleerd',
     OPEN: 'Ontvangen', IN_PROGRESS: 'In Behandeling',
     WAITING_PARTS: 'Wacht Onderdelen', WAITING_APPROVAL: 'Wacht Goedkeuring',
-    COMPLETED: 'Klaar', INVOICED: 'Gefactureerd', CANCELLED: 'Geannuleerd',
+    COMPLETED: 'Klaar', DELIVERED: 'Afgeleverd', INVOICED: 'Gefactureerd', CANCELLED: 'Geannuleerd',
   };
   const cls = classMap[s] || 'u477';
   const label = labelMap[s] ? woStatusLabel(s) : (s || '—');
@@ -262,7 +263,7 @@ export const WO_COLS = [
   { keys: ['NIEUW', 'INGEPLANT', 'OPEN'], label: 'Ontvangen', labelKey: 'wo.status.OPEN', cls: 'u456' },
   { keys: ['DIAGNOSE', 'OFFERTE_MAKEN', 'ONDERDELEN_ONTVANGEN', 'WERKEN_GESTART', 'VERDER_WERKEN', 'IN_PROGRESS'], label: 'In Behandeling', labelKey: 'wo.status.IN_PROGRESS', cls: 'u479' },
   { keys: ['WACHT_GOEDKEURING', 'BESTELLEN', 'WACHT_ONDERDELEN', 'ONDERDELEN_BIJ_BESTELLEN', 'WERKEN_IN_PAUZE', 'BIJKOMENDE_DIAGNOSE', 'WAITING_PARTS', 'WAITING_APPROVAL'], label: 'Wacht', labelKey: 'wo.col.wait', cls: 'u455' },
-  { keys: ['AFGEWERKT', 'KWALITEITSCONTROLE', 'KLAAR', 'AFGELEVERD', 'COMPLETED'], label: 'Klaar', labelKey: 'wo.status.COMPLETED', cls: 'u443' },
+  { keys: ['AFGEWERKT', 'KWALITEITSCONTROLE', 'KLAAR', 'AFGELEVERD', 'COMPLETED', 'DELIVERED'], label: 'Klaar', labelKey: 'wo.status.COMPLETED', cls: 'u443' },
   { keys: ['GEFACTUREERD', 'BETAALD', 'INVOICED'], label: 'Gefactureerd', labelKey: 'wo.status.INVOICED', cls: 'u453' },
   { keys: ['GEANNULEERD', 'CANCELLED'], label: 'Geannuleerd', labelKey: 'wo.status.CANCELLED', cls: 'u454' },
 ];
@@ -279,6 +280,7 @@ export const WO_STATUSES = [
   { code: 'IN_PROGRESS', labelKey: 'wo.select.IN_PROGRESS', label: 'In behandeling', color: '#ca8a04', cls: 'u489' },
   { code: 'WAITING_PARTS', labelKey: 'wo.select.WAITING_PARTS', label: 'Wacht onderdelen', color: '#a16207', cls: 'u491' },
   { code: 'COMPLETED', labelKey: 'wo.select.COMPLETED', label: 'Afgewerkt', color: '#15803d', cls: 'u471' },
+  { code: 'DELIVERED', labelKey: 'wo.select.DELIVERED', label: 'Afgeleverd', color: '#15803d', cls: 'u457' },
   { code: 'INVOICED', labelKey: 'wo.select.INVOICED', label: 'Gefactureerd', color: '#065f46', cls: 'u459' },
   { code: 'CANCELLED', labelKey: 'wo.select.CANCELLED', label: 'Geannuleerd', color: '#b91c1c', cls: 'u179' },
 ];
@@ -287,7 +289,7 @@ export const WO_STATUS_SEQUENCE = [
   'NIEUW', 'INGEPLANT', 'DIAGNOSE', 'OFFERTE_MAKEN', 'WACHT_GOEDKEURING',
   'BESTELLEN', 'WACHT_ONDERDELEN', 'ONDERDELEN_ONTVANGEN', 'ONDERDELEN_BIJ_BESTELLEN',
   'WERKEN_GESTART', 'WERKEN_IN_PAUZE', 'VERDER_WERKEN', 'BIJKOMENDE_DIAGNOSE',
-  'KWALITEITSCONTROLE', 'AFGEWERKT', 'KLAAR', 'AFGELEVERD', 'GEFACTUREERD',
+  'KWALITEITSCONTROLE', 'AFGEWERKT', 'KLAAR', 'AFGELEVERD', 'DELIVERED', 'GEFACTUREERD',
   'BETAALD', 'GEANNULEERD', 'VERVALLEN',
 ];
 
@@ -307,7 +309,7 @@ const WO_STATUS_LABELS = {
   VERVALLEN: 'Vervallen', GEANNULEERD: 'Geannuleerd',
   OPEN: 'Ontvangen', IN_PROGRESS: 'In Behandeling',
   WAITING_PARTS: 'Wacht Onderdelen', WAITING_APPROVAL: 'Wacht Goedkeuring',
-  COMPLETED: 'Klaar', INVOICED: 'Gefactureerd', CANCELLED: 'Geannuleerd',
+  COMPLETED: 'Klaar', DELIVERED: 'Afgeleverd', INVOICED: 'Gefactureerd', CANCELLED: 'Geannuleerd',
 };
 export function woStatusLabel(code) {
   if (!code) return '—';
@@ -325,7 +327,7 @@ export function woStatusLevel(code) {
   // overgang van/naar OPEN e.d. een sprong van 50 stappen.
   const legacy = { OPEN: 'NIEUW', WAITING_APPROVAL: 'WACHT_GOEDKEURING',
     IN_PROGRESS: 'WERKEN_GESTART', WAITING_PARTS: 'WACHT_ONDERDELEN',
-    COMPLETED: 'KLAAR', INVOICED: 'GEFACTUREERD', CANCELLED: 'GEANNULEERD' };
+    COMPLETED: 'KLAAR', DELIVERED: 'AFGELEVERD', INVOICED: 'GEFACTUREERD', CANCELLED: 'GEANNULEERD' };
   const j = WO_STATUS_SEQUENCE.indexOf(legacy[code]);
   return j >= 0 ? j : 50;
 }
@@ -359,6 +361,7 @@ export const WO_STATUS_SELECT_CLASS = {
   'WAITING_PARTS': 'u552',
   'WAITING_APPROVAL': 'u553',
   'COMPLETED': 'u545',
+  'DELIVERED': 'u541',
   'INVOICED': 'u543',
   'CANCELLED': 'u549',
 };

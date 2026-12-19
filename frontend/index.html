@@ -1199,7 +1199,18 @@
     <div class="u40">
       <div class="u16">
         <div class="u1"><label class="lbl" for="nvt-klant">Klant *</label>
-          <select id="nvt-klant" class="inp u148"><option value="">— Selecteer klant —</option></select></div>
+          <select id="nvt-klant" class="inp u148"><option value="">— Selecteer klant —</option></select>
+          <div class="gp-actions"><button type="button" class="btn-g gp-touch" id="nvt-new-klant-btn" data-action-click="toggleInlineKlant" data-i18n="intake.newCustomer">＋ Nieuwe klant</button></div>
+          <div id="nvt-inline-klant" class="gp-edit-form hidden">
+            <div class="gp-section-title" data-i18n="intake.inlineTitle">Nieuwe klant aanmaken (plaat blijft bewaard)</div>
+            <div class="gp-edit-grid">
+              <div><label class="lbl" for="nvt-new-naam" data-i18n="intake.customerName">Naam klant *</label><input id="nvt-new-naam" class="inp" autocomplete="name"></div>
+              <div><label class="lbl" for="nvt-new-phone" data-i18n="intake.customerPhone">Telefoon</label><input id="nvt-new-phone" class="inp" type="tel" autocomplete="tel"></div>
+              <div><label class="lbl" for="nvt-new-email" data-i18n="intake.customerEmail">E-mail</label><input id="nvt-new-email" class="inp" type="email" autocomplete="email"></div>
+            </div>
+            <div class="gp-actions"><button type="button" class="btn-p gp-touch" id="nvt-inline-save" data-action-click="saveInlineKlant" data-args-click='[{"$this":1}]' data-i18n="intake.createCustomer">Klant aanmaken &amp; selecteren</button></div>
+          </div>
+        </div>
         <div><label class="lbl" for="nvt-kenteken">Kenteken *</label><input id="nvt-kenteken" class="inp u63" placeholder="1-ABC-234" data-action-input="__uppercase"></div>
         <div><label class="lbl" for="nvt-brandstof">Brandstof</label>
           <select id="nvt-brandstof" class="inp">
@@ -1217,7 +1228,8 @@
         <div class="u1"><label class="lbl" for="nvt-note">Notities</label>
           <textarea id="nvt-note" class="inp u18" rows="2"></textarea></div>
       </div>
-      <div id="nvt-err" class="u35"></div>
+      <div id="nvt-err" class="u35" aria-live="polite"></div>
+      <div id="nvt-next" class="hidden" aria-live="polite"></div>
       <div class="u23">
         <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-new-vt"]'>Annuleren</button>
         <button class="btn-p" id="nvt-btn" data-action-click="saveNewVoertuig">Voertuig toevoegen</button>
@@ -1278,7 +1290,8 @@
       <div class="u1"><label class="lbl" for="nkl-note">Notities</label><textarea class="inp u18" id="nkl-note" rows="2" placeholder="Interne notities…"></textarea></div>
       <div class="u1"><label class="u217"><input type="checkbox" id="nkl-gdpr"> GDPR-toestemming gegeven</label></div>
     </div>
-    <div id="nkl-err" class="u19"></div>
+    <div id="nkl-err" class="u19" aria-live="polite"></div>
+    <div id="nkl-next" class="hidden" aria-live="polite"></div>
     <input type="hidden" id="nkl-id">
     <div class="u24">
       <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-new-klant"]'>Annuleren</button>

@@ -209,10 +209,14 @@ export async function openFactuurDetail(id) {
       </table>
       ${f.notes ? `<div class="card u375">${esc(f.notes)}</div>` : ''}
       ${factuurWetgevingHTML(f, lines)}
-      ${statusBtns ? `<div class="u87">
+      ${(statusBtns || ['betaald', 'deels_betaald'].includes(ps)) ? `<div class="u87">
         <div class="u288">Betaalstatus wijzigen</div>
         ${payRow}
-        <div class="u103 gp-mt">${statusBtns}</div>
+        <div class="u103 gp-mt">${statusBtns}
+        ${['betaald', 'deels_betaald'].includes(ps)
+          ? `<button class="btn-g gp-touch" id="fd-reverse-payment" data-action-click="reverseFactuurPayment" data-args-click='[${Number(f.id)||0},{"$this":1}]'>${esc(t('inv.reversePayment'))}</button>` : ''}
+        </div>
+        <div id="fd-reverse-msg" aria-live="polite"></div>
       </div>` : ''}
       <div class="u23">
         <button class="btn-g" data-action-click="closeModal" data-args-click='["mo-fact-detail"]'>Sluiten</button>
@@ -1138,11 +1142,87 @@ function initFactuurExtras(f) {
   checkPeppolLookup(f.id, null, false);
 }
 
+
+// ── GP-080: betaling terugdraaien (correctie met auditspoor) ──────
+// Voorkeurscontract (backend-expert): POST invoices/{id}/reverse-payment
+//   {reason} -> factuur weer 'open', paid_date/payment_type gewist,
+//   kasboek-tegenboeking + audit-log met reden. Zolang dat endpoint
+//   ontbreekt (404/405) valt de UI terug op PUT invoices/{id}
+//   {payment_status:'open', payment_reversal_reason: reason}; weigert
+//   de server ook dat (422, huidige TRANSITIONS betaald->[betaald]),
+//   dan tonen we die melding eerlijk en verandert er niets lokaal.
+export async function reverseFactuurPayment(id, btn) {
+  const inv = allFacturen.find(x => x.id == id) || {};
+  const methodLabels = {
+    overschrijving: t('inv.payTransfer'), bank: t('inv.payBank'),
+    cash: t('inv.payCash'), kaart: t('inv.payCard'),
+  };
+  if (!confirm(t('inv.reverseConfirm', {
+    invoice: inv.invoice_number || ('#' + id),
+    amount: fmtEur(inv.total_amount || inv.total),
+    date: inv.paid_date ? fmtDate(inv.paid_date) : '—',
+    method: methodLabels[inv.payment_type] || inv.payment_type || '—',
+  }))) return;
+  const reason = (prompt(t('inv.reverseReason')) || '').trim();
+  const msg = document.getElementById('fd-reverse-msg');
+  const showMsg = (html, cls) => {
+    if (msg) msg.innerHTML = `<div class="${cls || 'gp-ok'}" role="status">${esc(html)}</div>`;
+  };
+  if (!reason) { showMsg(t('inv.reverseReasonRequired'), 'gp-warn'); return; }
+  if (btn) btn.disabled = true;
+  try {
+    let r = await apiFetchRaw(`${API}/invoices/${id}/reverse-payment`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason }),
+    });
+    let j = await readJson(r);
+    if (r.status === 404 || r.status === 405) {
+      r = await apiFetchRaw(`${API}/invoices/${id}`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ payment_status: 'open', payment_reversal_reason: reason }),
+      });
+      j = await readJson(r);
+      // Onbekend veld geweigerd? Dan zonder reden-veld opnieuw, zodat
+      // een backend die alleen de transitie opent ook werkt.
+      if (!isApiSuccess(r, j) && r.status === 422
+          && /payment_reversal_reason|onbekend/i.test(apiErrorMessage(j, ''))) {
+        r = await apiFetchRaw(`${API}/invoices/${id}`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ payment_status: 'open' }),
+        });
+        j = await readJson(r);
+      }
+    }
+    if (isApiSuccess(r, j)) {
+      const idx = allFacturen.findIndex(x => x.id == id);
+      if (idx >= 0) {
+        allFacturen[idx].payment_status = j.data?.payment_status || 'open';
+        allFacturen[idx].paid_date = j.data?.paid_date ?? null;
+      }
+      renderFacturen();
+      openFactuurDetail(id);
+      setTimeout(() => {
+        const m = document.getElementById('fd-reverse-msg');
+        if (m) m.innerHTML = `<div class="gp-ok" role="status">${esc(t('inv.reverseDone'))}</div>`;
+      }, 300);
+    } else {
+      showMsg(t('inv.reverseFailed', {
+        error: apiErrorMessage(j, t('msg.unknownError')),
+      }), 'gp-err');
+      if (btn) btn.disabled = false;
+    }
+  } catch (e) {
+    showMsg(networkErrorMessage(e), 'gp-err');
+    if (btn) btn.disabled = false;
+  }
+}
+
 // Register globals
 window.renderFacturen = renderFacturen;
 window.filterFacturen = filterFacturen;
 window.openFactuurDetail = openFactuurDetail;
 window.updateFactuurStatus = updateFactuurStatus;
+window.reverseFactuurPayment = reverseFactuurPayment;
 window.downloadFactuurPdf = downloadFactuurPdf;
 window.sendFactuurEmail = sendFactuurEmail;
 window.openNewFactuur = openNewFactuur;
