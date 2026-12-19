@@ -25,10 +25,6 @@ class CustomerPortalAuthController extends Controller
     {
         try {
             $ip = \GaragePro\Utils\SecurityHelper::getClientIp();
-            if (!\GaragePro\Utils\SecurityHelper::checkRateLimit("portal_login:{$ip}", 5, 300)) {
-                return $this->error('Te veel inlogpogingen. Probeer over 5 minuten opnieuw.', 'RATE_LIMITED', [], 429);
-            }
-
             $data = $this->getRequest()->getJson();
             if ($unknownError = $this->unknownFieldsError($data, ['email', 'password'])) {
                 return $unknownError;
@@ -41,6 +37,11 @@ class CustomerPortalAuthController extends Controller
 
             if (!$email || !$password) {
                 return $this->error('Email en wachtwoord zijn verplicht', 'VALIDATION_ERROR', [], 422);
+            }
+
+            $ip = \GaragePro\Utils\SecurityHelper::getClientIp();
+            if (!\GaragePro\Utils\SecurityHelper::checkRateLimit("portal_login:{$ip}", 5, 300)) {
+                return $this->error('Te veel inlogpogingen. Probeer over 5 minuten opnieuw.', 'RATE_LIMITED', [], 429);
             }
 
             // Per-email limiet naast per-IP (zoals staff-login)
@@ -111,9 +112,6 @@ class CustomerPortalAuthController extends Controller
     {
         try {
             $ip = \GaragePro\Utils\SecurityHelper::getClientIp();
-            if (!\GaragePro\Utils\SecurityHelper::checkRateLimit("portal_activate:{$ip}", 10, 600)) {
-                return $this->error('Te veel pogingen. Probeer later opnieuw.', 'RATE_LIMITED', [], 429);
-            }
             $data = $this->getRequest()->getJson();
             if ($unknownError = $this->unknownFieldsError($data, ['token', 'password'])) {
                 return $unknownError;
@@ -130,6 +128,16 @@ class CustomerPortalAuthController extends Controller
 
             if (strlen($password) < 8) {
                 return $this->error('Wachtwoord moet minimaal 8 tekens bevatten', 'VALIDATION_ERROR', [], 422);
+            }
+
+            $ip = \GaragePro\Utils\SecurityHelper::getClientIp();
+            if (!\GaragePro\Utils\SecurityHelper::checkRateLimit("portal_reset:{$ip}", 10, 600)) {
+                return $this->error('Te veel pogingen. Probeer later opnieuw.', 'RATE_LIMITED', [], 429);
+            }
+
+            $ip = \GaragePro\Utils\SecurityHelper::getClientIp();
+            if (!\GaragePro\Utils\SecurityHelper::checkRateLimit("portal_activate:{$ip}", 10, 600)) {
+                return $this->error('Te veel pogingen. Probeer later opnieuw.', 'RATE_LIMITED', [], 429);
             }
 
             $account = Database::fetchOne(
@@ -251,9 +259,6 @@ class CustomerPortalAuthController extends Controller
     {
         try {
             $ip = \GaragePro\Utils\SecurityHelper::getClientIp();
-            if (!\GaragePro\Utils\SecurityHelper::checkRateLimit("portal_reset:{$ip}", 10, 600)) {
-                return $this->error('Te veel pogingen. Probeer later opnieuw.', 'RATE_LIMITED', [], 429);
-            }
             $data = $this->getRequest()->getJson();
             if ($unknownError = $this->unknownFieldsError($data, ['token', 'password'])) {
                 return $unknownError;

@@ -31,19 +31,7 @@ class AuthController extends Controller
     public function login(): Response
     {
         try {
-            // Rate limiting — max 5 pogingen per IP per 5 minuten (atomisch, DB-backed)
             $ip = \GaragePro\Utils\SecurityHelper::getClientIp();
-            [$allowed, , $retryAfter] = \GaragePro\Utils\RateLimiter::check("login:{$ip}", 5, 300, failClosed: true);
-            if (!$allowed) {
-                $this->getLogger()->warning('Rate limit bereikt voor login', ['ip' => $ip]);
-                return $this->error(
-                    'Te veel inlogpogingen. Probeer over ' . ceil($retryAfter / 60) . ' minuten opnieuw.',
-                    'RATE_LIMITED',
-                    ['retry_after' => $retryAfter],
-                    429
-                )->setHeader('Retry-After', (string) $retryAfter);
-            }
-
             $data = $this->getRequest()->getJson();
             if ($unknownError = $this->unknownFieldsError($data, ['email', 'password'])) {
                 return $unknownError;
@@ -58,6 +46,19 @@ class AuthController extends Controller
 
             if ($email === '' || $password === '') {
                 return $this->error('Email en wachtwoord zijn verplicht', 'VALIDATION_ERROR', [], 422);
+            }
+
+            // Rate limiting — max 5 pogingen per IP per 5 minuten (atomisch, DB-backed)
+            $ip = \GaragePro\Utils\SecurityHelper::getClientIp();
+            [$allowed, , $retryAfter] = \GaragePro\Utils\RateLimiter::check("login:{$ip}", 5, 300, failClosed: true);
+            if (!$allowed) {
+                $this->getLogger()->warning('Rate limit bereikt voor login', ['ip' => $ip]);
+                return $this->error(
+                    'Te veel inlogpogingen. Probeer over ' . ceil($retryAfter / 60) . ' minuten opnieuw.',
+                    'RATE_LIMITED',
+                    ['retry_after' => $retryAfter],
+                    429
+                )->setHeader('Retry-After', (string) $retryAfter);
             }
 
             // Zoek gebruiker in database
@@ -272,14 +273,7 @@ class AuthController extends Controller
     public function refresh(): Response
     {
         try {
-            // Rate limiting — max 20 verzoeken per IP per minuut
             $ip = \GaragePro\Utils\SecurityHelper::getClientIp();
-            [$allowed, , $retryAfter] = \GaragePro\Utils\RateLimiter::check("refresh:{$ip}", 20, 60, failClosed: true);
-            if (!$allowed) {
-                return $this->error('Te veel verzoeken.', 'RATE_LIMITED', ['retry_after' => $retryAfter], 429)
-                    ->setHeader('Retry-After', (string) $retryAfter);
-            }
-
             $data = $this->getRequest()->getJson();
             if ($unknownError = $this->unknownFieldsError($data, ['refresh_token'])) {
                 return $unknownError;
@@ -287,6 +281,14 @@ class AuthController extends Controller
             $refreshToken = $data['refresh_token'] ?? null;
             if (!$refreshToken || !is_string($refreshToken)) {
                 return $this->unauthorized('Refresh token is verplicht');
+            }
+
+            // Rate limiting — max 20 verzoeken per IP per minuut
+            $ip = \GaragePro\Utils\SecurityHelper::getClientIp();
+            [$allowed, , $retryAfter] = \GaragePro\Utils\RateLimiter::check("refresh:{$ip}", 20, 60, failClosed: true);
+            if (!$allowed) {
+                return $this->error('Te veel verzoeken.', 'RATE_LIMITED', ['retry_after' => $retryAfter], 429)
+                    ->setHeader('Retry-After', (string) $retryAfter);
             }
 
             $db = Database::getInstance();

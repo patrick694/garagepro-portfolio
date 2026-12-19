@@ -215,4 +215,47 @@ class BackendFase2Test extends TestCase
         self::assertStringNotContainsString("'original_name' =>", $gdpr);
         self::assertStringContainsString('10 jaar', $gdpr);
     }
+
+    public function testBootGuardAndDeadCodeAndImportConfig(): void
+    {
+        $strong = [
+            'APP_ENV' => 'production',
+            'JWT_SECRET' => str_repeat('a', 40),
+            'CRON_SECRET' => str_repeat('b', 20),
+            'DB_PASSWORD' => 'sterk-wachtwoord',
+        ];
+        \GaragePro\Config\BootGuard::assertProductionSecrets($strong);
+        $this->expectNotToPerformAssertions();
+    }
+
+    public function testBootGuardRejectsShortSecretsButAllowsDemo(): void
+    {
+        $short = [
+            'APP_ENV' => 'production',
+            'JWT_SECRET' => 'kort',
+            'CRON_SECRET' => str_repeat('b', 20),
+            'DB_PASSWORD' => 'x',
+        ];
+        try {
+            \GaragePro\Config\BootGuard::assertProductionSecrets($short);
+            self::fail('korte JWT moet falen in productie');
+        } catch (\RuntimeException $e) {
+            self::assertStringContainsString('JWT_SECRET', $e->getMessage());
+        }
+        // Demo-uitzondering expliciet.
+        \GaragePro\Config\BootGuard::assertProductionSecrets(
+            $short + ['DEMO_MODE' => 'true']
+        );
+        $root = dirname(__DIR__, 2);
+        self::assertFileDoesNotExist($root . '/src/Adapters/AdapterFactory.php');
+        self::assertFileDoesNotExist($root . '/src/Core/Container.php');
+        self::assertFileDoesNotExist($root . '/database/schema_v1_DEPRECATED.sql');
+        $docker = (string) file_get_contents($root . '/Dockerfile');
+        self::assertStringContainsString('poppler-utils', $docker);
+        $import = (string) file_get_contents(
+            $root . '/src/Controllers/ImportIncomingController.php'
+        );
+        self::assertStringContainsString('NOT_IMPLEMENTED', $import);
+        self::assertStringNotContainsString('/path/to/', $import);
+    }
 }

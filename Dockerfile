@@ -1,7 +1,7 @@
 FROM php:8.4-apache
 
 # Install extensions
-RUN apt-get update && apt-get install -y --no-install-recommends libzip-dev unzip default-mysql-client curl cron \
+RUN apt-get update && apt-get install -y --no-install-recommends libzip-dev unzip default-mysql-client curl cron poppler-utils \
     && docker-php-ext-install pdo pdo_mysql zip \
     && a2enmod rewrite headers \
     && rm -rf /var/lib/apt/lists/*

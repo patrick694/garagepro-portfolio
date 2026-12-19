@@ -15,7 +15,18 @@ use GaragePro\Core\Response;
  */
 class ImportLegacyController extends Controller
 {
-    private const LEGACY_SCRIPT = '/var/www/garagepro/tools/legacy_import.py';
+    /**
+     * Legacy Excel-import is opt-in: zet LEGACY_IMPORT_SCRIPT naar
+     * een bestaand script. Zonder configuratie eerlijk 501.
+     */
+    private static function legacyScript(): ?string
+    {
+        $script = getenv('LEGACY_IMPORT_SCRIPT');
+        if ($script === false || $script === '') {
+            $script = (string) ($_ENV['LEGACY_IMPORT_SCRIPT'] ?? '');
+        }
+        return $script !== '' && is_file($script) ? $script : null;
+    }
 
     /**
      * POST /api/v1/import/legacy-invoices
@@ -54,18 +65,25 @@ class ImportLegacyController extends Controller
             }
             $execute = $data['execute'] ?? false;
 
-            if (!file_exists(self::LEGACY_SCRIPT)) {
-                return $this->error('Import script niet gevonden', 'INTERNAL_ERROR', [], 500);
+            $legacyScript = self::legacyScript();
+            if ($legacyScript === null) {
+                return $this->error(
+                    'Legacy Excel-import is niet geconfigureerd '
+                    . '(zet LEGACY_IMPORT_SCRIPT)',
+                    'NOT_IMPLEMENTED',
+                    [],
+                    501
+                );
             }
 
             $mode        = $execute ? 'execute' : 'preview';
             $descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
 
             $process = proc_open(
-                ['python3', self::LEGACY_SCRIPT, '--mode', $mode, '--type', $type],
+                ['python3', $legacyScript, '--mode', $mode, '--type', $type],
                 $descriptors,
                 $pipes,
-                dirname(self::LEGACY_SCRIPT)
+                dirname($legacyScript)
             );
 
             if (!is_resource($process)) {

@@ -6,9 +6,12 @@ namespace GaragePro\Utils;
 
 /**
  * Encryptie-at-rest voor credentials (sodium secretbox).
- * Sleutel: ENCRYPTION_KEY env (base64 32 bytes). Zonder ENCRYPTION_KEY
- * wordt afgeleid van JWT_SECRET (backcompat voor bestaande data; zet
- * ENCRYPTION_KEY zodat JWT-rotatie credentials niet onleesbaar maakt).
+ * Sleutel: ENCRYPTION_KEY env (base64 32 bytes; container-env wint
+ * van .env). Zonder ENCRYPTION_KEY wordt afgeleid van JWT_SECRET
+ * (backcompat voor bestaande data; zet ENCRYPTION_KEY zodat
+ * JWT-rotatie credentials niet onleesbaar maakt). Een gezette maar
+ * niet-base64-32-byte ENCRYPTION_KEY wordt via SHA-256 genormaliseerd
+ * (BootGuard eist in productie minimaal 32 tekens).
  * Geen van beide gezet = harde fout, nooit een hardcoded fallback.
  * Formaat: "enc:v1:" . base64(nonce . ciphertext). Plaintext blijft leesbaar.
  */
@@ -18,7 +21,10 @@ class Crypto
 
     private static function key(): string
     {
-        $env = $_ENV['ENCRYPTION_KEY'] ?? '';
+        $env = getenv('ENCRYPTION_KEY');
+        if ($env === false || $env === '') {
+            $env = (string) ($_ENV['ENCRYPTION_KEY'] ?? '');
+        }
         if ($env !== '') {
             $raw = base64_decode($env, true);
             if ($raw !== false && strlen($raw) === SODIUM_CRYPTO_SECRETBOX_KEYBYTES) {
@@ -26,7 +32,10 @@ class Crypto
             }
             return hash('sha256', $env, true);
         }
-        $secret = $_ENV['JWT_SECRET'] ?? '';
+        $secret = getenv('JWT_SECRET');
+        if ($secret === false || $secret === '') {
+            $secret = (string) ($_ENV['JWT_SECRET'] ?? '');
+        }
         if ($secret === '') {
             throw new \RuntimeException(
                 'ENCRYPTION_KEY (of JWT_SECRET) niet gezet: credentials kunnen niet versleuteld worden'

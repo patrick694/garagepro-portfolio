@@ -36,6 +36,19 @@ class BootGuard
                 'JWT_SECRET ontbreekt in productie (zet een sterke, unieke secret)'
             );
         }
+        // Expliciete demo-uitzondering: de publieke demo draait
+        // APP_ENV=production met DEMO_MODE=true en fictieve data;
+        // zwakke/korte demo-secrets zijn daar bewust toegestaan
+        // (de DemoMode-guard beschermt de gevaarlijke acties).
+        // Lege JWT blijft ook in demo een harde fout.
+        $demo = in_array(
+            strtolower(trim((string) ($env['DEMO_MODE'] ?? ''))),
+            ['1', 'true', 'yes', 'on'],
+            true
+        );
+        if ($demo) {
+            return;
+        }
         foreach (self::SECRET_KEYS as $key) {
             $value = (string) ($env[$key] ?? '');
             if ($value !== '' && preg_match(self::WEAK_PATTERN, $value) === 1) {
@@ -43,6 +56,31 @@ class BootGuard
                     "{$key} bevat een demo/placeholder-waarde in productie; vervang door een echte secret"
                 );
             }
+        }
+        // Minimumlengtes / niet-leeg in echte productie.
+        $minimums = [
+            'JWT_SECRET' => 32,
+            'CRON_SECRET' => 16,
+            'WEBHOOK_SECRET' => 16,
+            'ENCRYPTION_KEY' => 32,
+        ];
+        foreach ($minimums as $key => $min) {
+            $value = (string) ($env[$key] ?? '');
+            // WEBHOOK/ENCRYPTION zijn optioneel (Crypto valt dan
+            // terug op JWT-afleiding), maar áls ze gezet zijn
+            // moeten ze sterk genoeg zijn.
+            $optional = in_array($key, ['WEBHOOK_SECRET', 'ENCRYPTION_KEY'], true);
+            if ($value === '' && $optional) {
+                continue;
+            }
+            if (strlen($value) < $min) {
+                throw new \RuntimeException(
+                    "{$key} is te kort of leeg in productie (minimaal {$min} tekens)"
+                );
+            }
+        }
+        if ((string) ($env['DB_PASSWORD'] ?? '') === '') {
+            throw new \RuntimeException('DB_PASSWORD ontbreekt in productie');
         }
     }
 }

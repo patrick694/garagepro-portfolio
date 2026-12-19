@@ -15,14 +15,44 @@ use GaragePro\Services\ImportParserService;
  */
 class ImportIncomingController extends Controller
 {
-    private const BACKUP_DIR     = '/path/to/data legacy';
-    private const INCOMING_DIR   = self::BACKUP_DIR . '/incoming';
-    private const INCOMING_SUBDIRS = [
-        'incoming-export-1771272922',
-        'incoming-export-1771273068',
-        'incoming-export-1771273120',
-        'incoming-export-1771273157',
-    ];
+    /**
+     * Legacy incoming-map is opt-in via IMPORT_INCOMING_DIR
+     * (container-env wint van .env). Zonder configuratie geven
+     * deze endpoints eerlijk 501 i.p.v. een 404 op een hardcoded
+     * pad dat nergens bestaat. Subdirs: alle submappen van de
+     * incoming-map plus de map zelf.
+     */
+    private static function incomingDir(): ?string
+    {
+        $dir = getenv('IMPORT_INCOMING_DIR');
+        if ($dir === false || $dir === '') {
+            $dir = (string) ($_ENV['IMPORT_INCOMING_DIR'] ?? '');
+        }
+        return $dir !== '' && is_dir($dir) ? rtrim($dir, '/') : null;
+    }
+
+    /** @return string[] */
+    private static function incomingSubdirs(string $base): array
+    {
+        $dirs = [$base];
+        foreach (scandir($base) ?: [] as $entry) {
+            if ($entry !== '.' && $entry !== '..' && is_dir($base . '/' . $entry)) {
+                $dirs[] = $base . '/' . $entry;
+            }
+        }
+        return $dirs;
+    }
+
+    private function notConfigured(): Response
+    {
+        return $this->error(
+            'Legacy incoming-import is niet geconfigureerd '
+            . '(zet IMPORT_INCOMING_DIR); gebruik import/upload',
+            'NOT_IMPLEMENTED',
+            [],
+            501
+        );
+    }
 
     private ImportParserService $parser;
 
@@ -43,17 +73,14 @@ class ImportIncomingController extends Controller
             $this->requirePermission('invoice', 'index');
             $typeFilter = $this->getRequest()->getQuery('type', 'all');
 
-            if (!is_dir(self::INCOMING_DIR)) {
-                return $this->error('Incoming directory niet gevonden', 'NOT_FOUND', [], 404);
+            $incomingDir = self::incomingDir();
+            if ($incomingDir === null) {
+                return $this->notConfigured();
             }
-
             $files = [];
-            foreach (self::INCOMING_SUBDIRS as $subdir) {
-                $dir = self::INCOMING_DIR . '/' . $subdir;
-                if (!is_dir($dir)) {
-                    continue;
-                }
-                foreach (scandir($dir) as $f) {
+            foreach (self::incomingSubdirs($incomingDir) as $dir) {
+                $subdir = basename($dir);
+                foreach (scandir($dir) ?: [] as $f) {
                     if ($f === '.' || $f === '..' || str_starts_with($f, '_')) {
                         continue;
                     }
@@ -92,18 +119,20 @@ class ImportIncomingController extends Controller
     {
         try {
             $this->requirePermission('invoice', 'index');
-            if (!is_dir(self::BACKUP_DIR)) {
-                return $this->error('Backup directory niet gevonden', 'NOT_FOUND', [], 404);
+            $incomingDir = self::incomingDir();
+            if ($incomingDir === null) {
+                return $this->notConfigured();
             }
+            $backupDir = dirname($incomingDir);
             $files = [];
-            foreach (scandir(self::BACKUP_DIR) as $f) {
-                if ($f === '.' || $f === '..' || is_dir(self::BACKUP_DIR . '/' . $f)) {
+            foreach (scandir($backupDir) ?: [] as $f) {
+                if ($f === '.' || $f === '..' || is_dir($backupDir . '/' . $f)) {
                     continue;
                 }
                 $files[] = [
                     'filename' => $f,
                     'type'     => strtolower(pathinfo($f, PATHINFO_EXTENSION)),
-                    'size'     => filesize(self::BACKUP_DIR . '/' . $f),
+                    'size'     => filesize($backupDir . '/' . $f),
                 ];
             }
             return $this->success($files);
@@ -144,12 +173,12 @@ class ImportIncomingController extends Controller
                     return $this->error('type moet tekst zijn', 'VALIDATION_ERROR', [], 422);
                 }
                 $type = strtolower($data['type']);
-                foreach (self::INCOMING_SUBDIRS as $subdir) {
-                    $dir = self::INCOMING_DIR . '/' . $subdir;
-                    if (!is_dir($dir)) {
-                        continue;
-                    }
-                    foreach (scandir($dir) as $f) {
+                $incomingDir = self::incomingDir();
+                if ($incomingDir === null) {
+                    return $this->notConfigured();
+                }
+                foreach (self::incomingSubdirs($incomingDir) as $dir) {
+                    foreach (scandir($dir) ?: [] as $f) {
                         if (strtolower(pathinfo($f, PATHINFO_EXTENSION)) === $type) {
                             $filenames[] = $f;
                             if (count($filenames) >= $limit) {
@@ -160,12 +189,16 @@ class ImportIncomingController extends Controller
                 }
             }
 
+            $incomingDir = self::incomingDir();
+            if ($incomingDir === null) {
+                return $this->notConfigured();
+            }
             $results = [];
             foreach (array_slice($filenames, 0, $limit) as $filename) {
                 $filename = basename($filename);
                 $path = null;
-                foreach (self::INCOMING_SUBDIRS as $subdir) {
-                    $candidate = self::INCOMING_DIR . '/' . $subdir . '/' . $filename;
+                foreach (self::incomingSubdirs($incomingDir) as $dir) {
+                    $candidate = $dir . '/' . $filename;
                     if (file_exists($candidate)) {
                         $path = $candidate;
                         break;

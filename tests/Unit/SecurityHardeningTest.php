@@ -33,7 +33,7 @@ class SecurityHardeningTest extends TestCase
         $ini = $this->src('docker/garagepro.ini');
         self::assertStringContainsString('expose_php = Off', $ini);
         self::assertStringContainsString('upload_max_filesize = 20M', $ini);
-        self::assertStringContainsString('post_max_size = 25M', $ini);
+        self::assertStringContainsString('post_max_size = 105M', $ini);
         self::assertStringContainsString('open_basedir = /var/www/html/', $ini);
         // Shell-functies uit, maar proc_open moet blijven werken
         // (pdftotext, mysqldump-backup, legacy-import).

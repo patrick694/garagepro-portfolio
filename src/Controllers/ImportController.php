@@ -21,13 +21,8 @@ class ImportController extends Controller
     {
         return dirname(__DIR__, 2) . '/uploads/invoices';
     }
-    private const INCOMING_DIR   = '/path/to/data legacy/incoming';
-    private const INCOMING_SUBDIRS = [
-        'incoming-export-1771272922',
-        'incoming-export-1771273068',
-        'incoming-export-1771273120',
-        'incoming-export-1771273157',
-    ];
+    // Legacy incoming-map: opt-in via IMPORT_INCOMING_DIR,
+    // anders eerlijk 501 (zie ImportIncomingController).
     private const MAX_UPLOAD_SIZE = 20 * 1024 * 1024;
 
     private ImportParserService $parser;
@@ -154,9 +149,28 @@ class ImportController extends Controller
                 return $this->error('Ongeldige bestandsnaam', 'VALIDATION_ERROR', [], 422);
             }
 
+            $incomingDir = getenv('IMPORT_INCOMING_DIR');
+            if ($incomingDir === false || $incomingDir === '') {
+                $incomingDir = (string) ($_ENV['IMPORT_INCOMING_DIR'] ?? '');
+            }
+            if ($incomingDir === '' || !is_dir($incomingDir)) {
+                return $this->error(
+                    'Legacy incoming-import is niet geconfigureerd '
+                    . '(zet IMPORT_INCOMING_DIR); gebruik import/upload',
+                    'NOT_IMPLEMENTED',
+                    [],
+                    501
+                );
+            }
             $path = null;
-            foreach (self::INCOMING_SUBDIRS as $subdir) {
-                $candidate = self::INCOMING_DIR . '/' . $subdir . '/' . $filename;
+            $dirs = [rtrim($incomingDir, '/')];
+            foreach (scandir($incomingDir) ?: [] as $entry) {
+                if ($entry !== '.' && $entry !== '..' && is_dir($incomingDir . '/' . $entry)) {
+                    $dirs[] = rtrim($incomingDir, '/') . '/' . $entry;
+                }
+            }
+            foreach ($dirs as $dir) {
+                $candidate = $dir . '/' . $filename;
                 if (file_exists($candidate)) {
                     $path = $candidate;
                     break;

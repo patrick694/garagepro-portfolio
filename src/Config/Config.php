@@ -36,16 +36,53 @@ class Config
         return self::$instance;
     }
 
+    /**
+     * Effectieve omgeving: container-env (getenv, gezet door
+     * docker-compose) wint altijd van het .env-bestand dat
+     * public/index.php in $_ENV laadt. Zo kan een verouderde .env
+     * in de image nooit de compose-secrets overschrijven.
+     *
+     * @return array<string, string>
+     */
+    public static function env(): array
+    {
+        $env = [];
+        foreach ($_ENV as $key => $value) {
+            if (is_string($value)) {
+                $env[(string) $key] = $value;
+            }
+        }
+        foreach ([
+            'APP_ENV', 'APP_DEBUG', 'APP_TIMEZONE', 'APP_URL', 'DEMO_MODE',
+            'DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD',
+            'JWT_SECRET', 'JWT_EXPIRATION', 'ENCRYPTION_KEY',
+            'CRON_SECRET', 'WEBHOOK_SECRET', 'TRUSTED_PROXIES',
+            'MAIL_DRIVER', 'MAIL_HOST', 'MAIL_PORT', 'MAIL_USERNAME',
+            'MAIL_PASSWORD', 'MAIL_FROM_ADDRESS', 'MAIL_FROM_NAME',
+            'FRONTEND_URL', 'API_BASE_URL', 'LOG_LEVEL',
+            'GOOGLE_PROJECT_ID', 'GOOGLE_PROJECT_NUMBER',
+            'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI',
+            'IMPORT_INCOMING_DIR', 'LEGACY_IMPORT_SCRIPT',
+        ] as $key) {
+            $value = getenv($key);
+            if ($value !== false) {
+                $env[$key] = $value;
+            }
+        }
+        return $env;
+    }
+
     private function loadConfig(): void
     {
-        BootGuard::assertProductionSecrets($_ENV);
+        $env = self::env();
+        BootGuard::assertProductionSecrets($env);
         // Database
         $this->config['database'] = [
-            'host' => $_ENV['DB_HOST'] ?? 'localhost',
-            'port' => (int)($_ENV['DB_PORT'] ?? 3306),
-            'name' => $_ENV['DB_NAME'] ?? 'garagepro',
-            'user' => $_ENV['DB_USER'] ?? 'root',
-            'password' => $_ENV['DB_PASSWORD'] ?? '',
+            'host' => $env['DB_HOST'] ?? 'localhost',
+            'port' => (int)($env['DB_PORT'] ?? 3306),
+            'name' => $env['DB_NAME'] ?? 'garagepro',
+            'user' => $env['DB_USER'] ?? 'root',
+            'password' => $env['DB_PASSWORD'] ?? '',
             'charset' => 'utf8mb4',
         ];
 
@@ -53,21 +90,21 @@ class Config
         $this->config['app'] = [
             'name' => 'GaragePro',
             'version' => self::VERSION,
-            'environment' => $_ENV['APP_ENV'] ?? 'development',
-            'debug' => ($_ENV['APP_DEBUG'] ?? 'false') === 'true',
-            'timezone' => $_ENV['APP_TIMEZONE'] ?? 'Europe/Brussels',
+            'environment' => $env['APP_ENV'] ?? 'development',
+            'debug' => ($env['APP_DEBUG'] ?? 'false') === 'true',
+            'timezone' => $env['APP_TIMEZONE'] ?? 'Europe/Brussels',
         ];
 
         // API
         $this->config['api'] = [
-            'base_url' => $_ENV['API_BASE_URL'] ?? 'http://localhost/api/v1',
+            'base_url' => $env['API_BASE_URL'] ?? 'http://localhost/api/v1',
             'version' => 'v1',
             'timeout' => 30,
             'max_retries' => 3,
         ];
 
         // JWT — require a strong secret, never use default in production
-        $jwtSecret = $_ENV['JWT_SECRET'] ?? null;
+        $jwtSecret = $env['JWT_SECRET'] ?? null;
         if (empty($jwtSecret) || $jwtSecret === 'your-secret-key-change-in-production') {
             // Generate a persistent random secret if none configured
             $secretFile = dirname(__DIR__, 2) . '/.jwt_secret';
@@ -82,13 +119,13 @@ class Config
         $this->config['jwt'] = [
             'secret' => $jwtSecret,
             'algorithm' => 'HS256',
-            'expiration' => (int)($_ENV['JWT_EXPIRATION'] ?? 3600), // 1 uur access token (refresh roteert)
+            'expiration' => (int)($env['JWT_EXPIRATION'] ?? 3600), // 1 uur access token (refresh roteert)
             'refresh_expiration' => 2592000, // 30 dagen refresh token
         ];
 
         // CORS
-        $frontendUrl = $_ENV['FRONTEND_URL'] ?? 'https://garagepro.local';
-        $devOrigins = ($_ENV['APP_ENV'] ?? 'production') === 'development'
+        $frontendUrl = $env['FRONTEND_URL'] ?? 'https://garagepro.local';
+        $devOrigins = ($env['APP_ENV'] ?? 'production') === 'development'
             ? ['http://localhost:3000', 'http://localhost:5173']
             : [];
         $this->config['cors'] = [
@@ -104,26 +141,26 @@ class Config
 
         // Email
         $this->config['email'] = [
-            'driver' => $_ENV['MAIL_DRIVER'] ?? 'smtp',
-            'host' => $_ENV['MAIL_HOST'] ?? 'smtp.mailtrap.io',
-            'port' => (int)($_ENV['MAIL_PORT'] ?? 587),
-            'username' => $_ENV['MAIL_USERNAME'] ?? '',
-            'password' => $_ENV['MAIL_PASSWORD'] ?? '',
-            'from_address' => $_ENV['MAIL_FROM_ADDRESS'] ?? 'noreply@garagepro.local',
-            'from_name' => $_ENV['MAIL_FROM_NAME'] ?? 'GaragePro',
+            'driver' => $env['MAIL_DRIVER'] ?? 'smtp',
+            'host' => $env['MAIL_HOST'] ?? 'smtp.mailtrap.io',
+            'port' => (int)($env['MAIL_PORT'] ?? 587),
+            'username' => $env['MAIL_USERNAME'] ?? '',
+            'password' => $env['MAIL_PASSWORD'] ?? '',
+            'from_address' => $env['MAIL_FROM_ADDRESS'] ?? 'noreply@garagepro.local',
+            'from_name' => $env['MAIL_FROM_NAME'] ?? 'GaragePro',
         ];
 
         // Logging
         $this->config['logging'] = [
-            'level' => $_ENV['LOG_LEVEL'] ?? 'INFO',
+            'level' => $env['LOG_LEVEL'] ?? 'INFO',
             'channel' => 'app',
             'path' => dirname(__DIR__, 2) . '/logs',
         ];
 
         // Security
         $this->config['security'] = [
-            'cron_secret' => $_ENV['CRON_SECRET'] ?? '',
-            'webhook_secret' => $_ENV['WEBHOOK_SECRET'] ?? '',
+            'cron_secret' => $env['CRON_SECRET'] ?? '',
+            'webhook_secret' => $env['WEBHOOK_SECRET'] ?? '',
         ];
 
         // Pagination
@@ -133,13 +170,13 @@ class Config
         ];
 
         // Google Cloud
-        $appUrl = $_ENV['APP_URL'] ?? 'https://garagepro.local';
+        $appUrl = $env['APP_URL'] ?? 'https://garagepro.local';
         $this->config['google'] = [
-            'project_id' => $_ENV['GOOGLE_PROJECT_ID'] ?? 'your-google-project',
-            'project_number' => $_ENV['GOOGLE_PROJECT_NUMBER'] ?? '000000000000',
-            'client_id' => $_ENV['GOOGLE_CLIENT_ID'] ?? '',
-            'client_secret' => $_ENV['GOOGLE_CLIENT_SECRET'] ?? '',
-            'redirect_uri' => $_ENV['GOOGLE_REDIRECT_URI']
+            'project_id' => $env['GOOGLE_PROJECT_ID'] ?? 'your-google-project',
+            'project_number' => $env['GOOGLE_PROJECT_NUMBER'] ?? '000000000000',
+            'client_id' => $env['GOOGLE_CLIENT_ID'] ?? '',
+            'client_secret' => $env['GOOGLE_CLIENT_SECRET'] ?? '',
+            'redirect_uri' => $env['GOOGLE_REDIRECT_URI']
                 ?? ($appUrl . '/garagepro/api/v1/google/callback'),
             'app_url' => $appUrl,
             'application_name' => 'GaragePro Werkplaatsplanning',
