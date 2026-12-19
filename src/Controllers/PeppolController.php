@@ -7,6 +7,8 @@ namespace GaragePro\Controllers;
 use GaragePro\Core\Controller;
 use GaragePro\Core\Response;
 use GaragePro\Services\PeppolService;
+use GaragePro\Utils\RateLimiter;
+use GaragePro\Utils\SecurityHelper;
 
 /**
  * PeppolController — handles Peppol e-invoicing endpoints
@@ -284,6 +286,16 @@ class PeppolController extends Controller
     public function lookup(): Response
     {
         $this->requirePermission('peppol', 'lookup');
+        [$allowed, , $retryAfter] = RateLimiter::check(
+            'peppol-lookup:' . SecurityHelper::getClientIp(),
+            30,
+            300,
+            true
+        );
+        if (!$allowed) {
+            return $this->error('Te veel Peppol-lookups', 'RATE_LIMITED', ['retry_after' => $retryAfter], 429)
+                ->setHeader('Retry-After', (string) $retryAfter);
+        }
         $vat = (string) ($this->request->getQuery('vat') ?? '');
         if (trim($vat) === '') {
             return $this->error('Queryparameter vat is verplicht', 'VALIDATION_ERROR', [], 422);

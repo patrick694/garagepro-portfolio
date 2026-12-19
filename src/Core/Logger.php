@@ -82,6 +82,24 @@ class Logger
         $this->writeJson($level, $payload);
     }
 
+    /** Redacteer secrets/PII-sleutels recursief vóór het logbestand. */
+    public static function redactContext(array $context): array
+    {
+        $out = [];
+        foreach ($context as $key => $value) {
+            if (preg_match('/pass|token|secret|authorization|cookie|iban|credential|api_key/i', (string) $key)) {
+                $out[$key] = '***';
+            } elseif (is_array($value)) {
+                $out[$key] = self::redactContext($value);
+            } elseif (is_string($value) && mb_strlen($value) > 1000) {
+                $out[$key] = mb_substr($value, 0, 1000) . '…';
+            } else {
+                $out[$key] = $value;
+            }
+        }
+        return $out;
+    }
+
     // ── Internal ──────────────────────────────────────────────────────
 
     private function log(string $level, string $message, array $context): void
@@ -106,7 +124,7 @@ class Logger
         );
 
         if (!empty($context)) {
-            $payload['context'] = $context;
+            $payload['context'] = self::redactContext($context);
         }
 
         $this->writeJson($level, $payload);
@@ -125,6 +143,15 @@ class Logger
             JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
         );
 
+        // Rotatie: >10 MB schuift door (.1 t/m .3), geen onbegrensde groei.
+        if (is_file($this->logPath) && filesize($this->logPath) > 10 * 1024 * 1024) {
+            for ($i = 3; $i >= 1; $i--) {
+                $from = $i === 1 ? $this->logPath : $this->logPath . '.' . ($i - 1);
+                if (is_file($from)) {
+                    @rename($from, $this->logPath . '.' . $i);
+                }
+            }
+        }
         error_log($line . PHP_EOL, 3, $this->logPath);
     }
 }

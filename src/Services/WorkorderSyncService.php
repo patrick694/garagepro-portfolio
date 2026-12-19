@@ -165,6 +165,62 @@ class WorkorderSyncService
     }
 
     /**
+     * Strip EXIF/metadata (o.a. GPS) door hercodering met GD.
+     * Oriëntatie wordt eerst toegepast zodat foto's niet kantelen.
+     * Zonder GD of bij fout blijft het origineel staan (upload is
+     * al gevalideerd); gif wordt overgeslagen (animatie).
+     */
+    public static function stripExif(string $path, string $ext): bool
+    {
+        $ext = strtolower($ext);
+        if (!extension_loaded('gd') || $ext === 'gif' || !is_file($path)) {
+            return false;
+        }
+        $orientation = 1;
+        if (($ext === 'jpg' || $ext === 'jpeg') && function_exists('exif_read_data')) {
+            $exif = @exif_read_data($path);
+            $orientation = (int) ($exif['Orientation'] ?? 1);
+        }
+        $image = match ($ext) {
+            'jpg', 'jpeg' => @imagecreatefromjpeg($path),
+            'png' => @imagecreatefrompng($path),
+            'webp' => function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($path) : false,
+            default => false,
+        };
+        if ($image === false) {
+            return false;
+        }
+        $angle = match ($orientation) {
+            3 => 180,
+            6 => -90,
+            8 => 90,
+            default => 0,
+        };
+        if ($angle !== 0) {
+            $rotated = imagerotate($image, $angle, 0);
+            if ($rotated !== false) {
+                imagedestroy($image);
+                $image = $rotated;
+            }
+        }
+        $tmp = $path . '.stripped';
+        $ok = false;
+        if ($ext === 'jpg' || $ext === 'jpeg') {
+            $ok = imagejpeg($image, $tmp, 88);
+        } elseif ($ext === 'png') {
+            $ok = imagepng($image, $tmp, 6);
+        } elseif (function_exists('imagewebp')) {
+            $ok = imagewebp($image, $tmp, 88);
+        }
+        imagedestroy($image);
+        if (!$ok || !is_file($tmp) || filesize($tmp) === 0) {
+            @unlink($tmp);
+            return false;
+        }
+        return rename($tmp, $path);
+    }
+
+    /**
      * Normaliseer $_FILES['photos'] (photos[] of één bestand) naar een
      * lijst entries. UPLOAD_ERR_NO_FILE-entries worden overgeslagen.
      *
@@ -284,6 +340,7 @@ class WorkorderSyncService
                     }
                     throw new \RuntimeException('Foto opslaan mislukt');
                 }
+                self::stripExif($dir . '/' . $filename, (string) $photo['ext']);
                 $stored[] = $filename;
             }
         }

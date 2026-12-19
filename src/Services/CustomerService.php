@@ -123,6 +123,39 @@ class CustomerService extends Service
                 );
             }
 
+            // Contracten/signaturen/betaallinks/car-hotel/fleet:
+            // naam-velden anonimiseren, betaallinks intrekken.
+            Database::execute(
+                "UPDATE contracts SET customer_name = 'GDPR Verwijderd' WHERE customer_id = ?",
+                [$customerId]
+            );
+            Database::execute(
+                "UPDATE quote_signatures SET signer_name = 'GDPR Verwijderd', signer_ip = '0.0.0.0',"
+                . " user_agent = NULL, signature_data = ''"
+                . ' WHERE customer_id = ?',
+                [$customerId]
+            );
+            Database::execute(
+                "UPDATE quote_portal_emails SET email_to = 'gdpr-erased@removed' WHERE customer_id = ?",
+                [$customerId]
+            );
+            Database::execute(
+                'UPDATE invoice_payment_links SET revoked_at = NOW()'
+                . ' WHERE revoked_at IS NULL AND invoice_id IN'
+                . ' (SELECT id FROM invoices WHERE customer_id = ?)',
+                [$customerId]
+            );
+            if ($originalName !== null && trim($originalName) !== '') {
+                Database::execute(
+                    "UPDATE car_hotel_spots SET customer_name = 'GDPR Verwijderd' WHERE customer_name = ?",
+                    [$originalName]
+                );
+                Database::execute(
+                    "UPDATE fleet_vehicles SET customer_name = 'GDPR Verwijderd' WHERE customer_name = ?",
+                    [$originalName]
+                );
+            }
+
             // Geen PII (naam/e-mail) in het log.
             $this->logInfo('GDPR erasure completed', [
                 'customer_id' => $customerId,
@@ -169,6 +202,10 @@ class CustomerService extends Service
                 [(string) $customer['email']]
             );
         }
+        $signatures = Database::fetchAll(
+            "SELECT signer_name, signed_at, signer_ip FROM quote_signatures WHERE customer_id = ?",
+            [$customerId]
+        );
         $contracts = Database::fetchAll(
             "SELECT id, contract_number, type, start_date, end_date, amount, status
              FROM contracts WHERE customer_id = ?",
@@ -205,6 +242,7 @@ class CustomerService extends Service
             'workorders' => $workorders,
             'invoices' => $invoices,
             'contracts' => $contracts,
+            'quote_signatures' => $signatures,
             'portal_accounts' => $portalAccounts,
             'online_bookings' => $bookings,
         ];

@@ -58,10 +58,7 @@ class Config
             'DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD',
             'JWT_SECRET', 'JWT_EXPIRATION', 'ENCRYPTION_KEY',
             'CRON_SECRET', 'WEBHOOK_SECRET', 'TRUSTED_PROXIES', 'TRUST_CLOUDFLARE',
-            'MAIL_DRIVER', 'MAIL_HOST', 'MAIL_PORT', 'MAIL_USERNAME',
-            'MAIL_PASSWORD', 'MAIL_FROM_ADDRESS', 'MAIL_FROM_NAME',
             'FRONTEND_URL', 'API_BASE_URL', 'LOG_LEVEL',
-            'GOOGLE_PROJECT_ID', 'GOOGLE_PROJECT_NUMBER',
             'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI',
             'IMPORT_INCOMING_DIR', 'LEGACY_IMPORT_SCRIPT',
             ] as $key
@@ -97,14 +94,6 @@ class Config
             'timezone' => $env['APP_TIMEZONE'] ?? 'Europe/Brussels',
         ];
 
-        // API
-        $this->config['api'] = [
-            'base_url' => $env['API_BASE_URL'] ?? 'http://localhost/api/v1',
-            'version' => 'v1',
-            'timeout' => 30,
-            'max_retries' => 3,
-        ];
-
         // JWT — require a strong secret, never use default in production
         $jwtSecret = $env['JWT_SECRET'] ?? null;
         if (empty($jwtSecret) || $jwtSecret === 'your-secret-key-change-in-production') {
@@ -122,7 +111,6 @@ class Config
             'secret' => $jwtSecret,
             'algorithm' => 'HS256',
             'expiration' => (int)($env['JWT_EXPIRATION'] ?? 3600), // 1 uur access token (refresh roteert)
-            'refresh_expiration' => 2592000, // 30 dagen refresh token
         ];
 
         // CORS
@@ -135,27 +123,13 @@ class Config
                 [$frontendUrl],
                 $devOrigins
             ))),
-            'allowed_methods' => ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-            'allowed_headers' => ['Content-Type', 'Authorization', 'X-Request-ID'],
-            'expose_headers' => ['X-Total-Count', 'X-Page-Count'],
-            'max_age' => 86400,
         ];
 
-        // Email
-        $this->config['email'] = [
-            'driver' => $env['MAIL_DRIVER'] ?? 'smtp',
-            'host' => $env['MAIL_HOST'] ?? 'smtp.mailtrap.io',
-            'port' => (int)($env['MAIL_PORT'] ?? 587),
-            'username' => $env['MAIL_USERNAME'] ?? '',
-            'password' => $env['MAIL_PASSWORD'] ?? '',
-            'from_address' => $env['MAIL_FROM_ADDRESS'] ?? 'noreply@garagepro.local',
-            'from_name' => $env['MAIL_FROM_NAME'] ?? 'GaragePro',
-        ];
+        // E-mail loopt via Gmail (GmailService); geen SMTP-config.
 
         // Logging
         $this->config['logging'] = [
             'level' => $env['LOG_LEVEL'] ?? 'INFO',
-            'channel' => 'app',
             'path' => dirname(__DIR__, 2) . '/logs',
         ];
 
@@ -167,28 +141,18 @@ class Config
 
         // Pagination
         $this->config['pagination'] = [
-            'default_per_page' => 50,
             'max_per_page' => 100,
         ];
 
         // Google Cloud
         $appUrl = $env['APP_URL'] ?? 'https://garagepro.local';
         $this->config['google'] = [
-            'project_id' => $env['GOOGLE_PROJECT_ID'] ?? 'your-google-project',
-            'project_number' => $env['GOOGLE_PROJECT_NUMBER'] ?? '000000000000',
             'client_id' => $env['GOOGLE_CLIENT_ID'] ?? '',
             'client_secret' => $env['GOOGLE_CLIENT_SECRET'] ?? '',
             'redirect_uri' => $env['GOOGLE_REDIRECT_URI']
                 ?? ($appUrl . '/garagepro/api/v1/google/callback'),
             'app_url' => $appUrl,
             'application_name' => 'GaragePro Werkplaatsplanning',
-        ];
-
-        // Suppliers
-        $this->config['suppliers'] = [
-            'default_adapter' => 'mock',
-            'retry_failed_orders' => true,
-            'retry_interval' => 3600, // 1 hour
         ];
     }
 

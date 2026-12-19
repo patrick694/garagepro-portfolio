@@ -6,7 +6,9 @@ namespace GaragePro\Controllers;
 
 use GaragePro\Core\Controller;
 use GaragePro\Core\Response;
+use GaragePro\Core\Database;
 use GaragePro\Services\GmailService;
+use GaragePro\Utils\RateLimiter;
 
 /**
  * EmailController — Send emails via Gmail API
@@ -92,8 +94,39 @@ class EmailController extends Controller
         if (empty($body)) {
             return $this->error('Email inhoud is verplicht', 'VALIDATION_ERROR', [], 422);
         }
+        // Limieten + header-injectie guard.
+        if (preg_match('/[\r\n]/', $subject . $to) === 1 || mb_strlen($subject) > 200) {
+            return $this->error('Onderwerp ongeldig of te lang (max 200)', 'VALIDATION_ERROR', [], 422);
+        }
+        if (mb_strlen($body) > 100000 || ($html !== null && mb_strlen($html) > 200000)) {
+            return $this->error('Email inhoud te groot', 'VALIDATION_ERROR', [], 422);
+        }
+        // Quota per gebruiker: voorkomt spam/misbruik via gekaapt account.
+        [$allowed, , $retryAfter] = RateLimiter::check("email-send:{$userId}", 30, 3600, true);
+        if (!$allowed) {
+            return $this->error('E-maillimiet bereikt (30/uur)', 'RATE_LIMITED', ['retry_after' => $retryAfter], 429)
+                ->setHeader('Retry-After', (string) $retryAfter);
+        }
 
         $result = $this->gmail->sendEmail($userId, $to, $subject, $body, $html);
+        // Audit-spoor zonder inhoud-PII (alleen lengte + ontvanger).
+        try {
+            Database::execute(
+                "INSERT INTO notifications_log
+                    (recipient_email, event_type, subject, body, channel, status, error_message, reference_type, reference_id)
+                 VALUES (?, 'manual_email', ?, ?, 'EMAIL', ?, ?, 'user', ?)",
+                [
+                    $to,
+                    mb_substr($subject, 0, 255),
+                    '[handmatige e-mail, ' . mb_strlen($body) . ' tekens]',
+                    !empty($result['success']) ? 'SENT' : 'FAILED',
+                    !empty($result['success']) ? null : mb_substr((string) ($result['error'] ?? ''), 0, 512),
+                    $userId,
+                ]
+            );
+        } catch (\Throwable) {
+            // Audit mag verzending nooit breken.
+        }
 
         if ($result['success']) {
             return $this->success([

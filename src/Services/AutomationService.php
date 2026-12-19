@@ -494,15 +494,9 @@ class AutomationService
             file_put_contents($defaultsFile, "[mysqldump]\nuser={$dbUser}\npassword={$dbPass}\nhost={$dbHost}\n");
             chmod($defaultsFile, 0600);
 
-            // Build mysqldump command — wachtwoord zit in defaults file, niet in process list
-            // Veilige execution met proc_open (geen shell injection)
-            $descriptors = [
-                0 => ['pipe', 'r'],  // stdin
-                1 => ['file', $filepath, 'w'],  // stdout naar file
-                2 => ['pipe', 'w']   // stderr
-            ];
-
-            $process = proc_open(
+            // Build mysqldump command — wachtwoord zit in defaults file, niet in process list.
+            // Harde timeout (5 min): hangende dump blokkeert geen worker.
+            $run = \GaragePro\Utils\ProcessRunner::run(
                 [
                     'mysqldump',
                     '--defaults-extra-file=' . $defaultsFile,
@@ -510,23 +504,13 @@ class AutomationService
                     '--single-transaction',
                     '--routines',
                     '--triggers',
-                    $dbName
+                    $dbName,
                 ],
-                $descriptors,
-                $pipes
+                300,
+                $filepath
             );
-
-            if (!is_resource($process)) {
-                @unlink($defaultsFile);
-                $stats['errors']++;
-                $this->logger->error("Kan mysqldump niet starten");
-                return $stats;
-            }
-
-            fclose($pipes[0]);
-            $errorOutput = stream_get_contents($pipes[2]);
-            fclose($pipes[2]);
-            $exitCode = proc_close($process);
+            $errorOutput = $run['stderr'];
+            $exitCode = $run['exit'];
 
             // Verwijder defaults file onmiddellijk na gebruik
             @unlink($defaultsFile);

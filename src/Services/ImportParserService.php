@@ -21,17 +21,8 @@ class ImportParserService
     {
         $tmpFile = tempnam('/tmp', 'gp_pdf_');
 
-        $descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
-        $process = proc_open(['pdftotext', $path, $tmpFile], $descriptors, $pipes);
-
-        if (!is_resource($process)) {
-            return ['error' => 'pdftotext niet beschikbaar', 'type' => 'pdf'];
-        }
-
-        fclose($pipes[0]);
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-        $exitCode = proc_close($process);
+        $run = \GaragePro\Utils\ProcessRunner::run(['pdftotext', $path, $tmpFile], 15);
+        $exitCode = $run['exit'];
 
         if ($exitCode !== 0 || !file_exists($tmpFile)) {
             return ['error' => 'pdftotext extractie mislukt', 'type' => 'pdf'];

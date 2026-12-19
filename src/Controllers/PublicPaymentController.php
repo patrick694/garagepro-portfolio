@@ -18,6 +18,7 @@ use GaragePro\Utils\SecurityHelper;
  *          → {url, token, token_expires_at} (nieuwe link trekt oude in)
  *   DELETE /api/v1/invoices/{id}/payment-link  (auth) → {revoked: true}
  *   GET    /api/v1/public/payment/{token}      (publiek, rate-limited)
+ *   POST   /api/v1/public/payment {token}      (voorkeur: token niet in URL)
  *          → minimale factuurinfo, geen klant-PII
  */
 class PublicPaymentController extends Controller
@@ -113,7 +114,12 @@ class PublicPaymentController extends Controller
                 429
             )->setHeader('Retry-After', (string) $retryAfter);
         }
-        $token = (string) $this->getRequest()->getParam('token');
+        // Token bij voorkeur uit POST-body of header (niet in URL-logs);
+        // GET-pad blijft voor bestaande links werken.
+        $body = $this->getRequest()->getJson();
+        $token = (string) ($body['token']
+            ?? ($_SERVER['HTTP_X_PAYMENT_TOKEN'] ?? '')
+            ?: $this->getRequest()->getParam('token'));
         $invoiceId = $this->service()->resolve($token);
         if ($invoiceId === null) {
             return $this->notFound('Betaallink niet gevonden of verlopen');

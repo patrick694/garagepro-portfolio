@@ -89,9 +89,15 @@ class PaymentLinkService
         if (strtotime((string) $row['expires_at']) <= time()) {
             return null;
         }
+        // Throttle: hooguit 1 write per 5 min per link (hot-row DoS).
         $this->db->prepare(
             'UPDATE invoice_payment_links SET last_accessed_at = ? WHERE id = ?'
-        )->execute([date('Y-m-d H:i:s'), (int) $row['id']]);
+            . ' AND (last_accessed_at IS NULL OR last_accessed_at < ?)'
+        )->execute([
+            date('Y-m-d H:i:s'),
+            (int) $row['id'],
+            date('Y-m-d H:i:s', time() - 300),
+        ]);
         return (int) $row['invoice_id'];
     }
 

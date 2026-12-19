@@ -139,7 +139,14 @@ class SmpLookupService
         ) {
             return null;
         }
-        return $url;
+        // Host-normalisatie: lowercase host, geen trailing dot,
+        // standaardpoort 443 weg — cache/vergelijking stabiel.
+        $host = rtrim($host, '.');
+        $port = $parts['port'] ?? null;
+        $normalized = 'https://' . $host
+            . ($port !== null && $port !== 443 ? ':' . $port : '')
+            . ($parts['path'] ?? '');
+        return rtrim($normalized, '/');
     }
 
     /**

@@ -35,6 +35,21 @@ class WebhookController extends Controller
                 'event_type' => $data['event_type'] ?? 'unknown',
             ]);
 
+            // Replay-bescherming: timestamp-header (indien gestuurd)
+            // moet vers zijn; zonder timestamp blijft HMAC vereist.
+            $ts = $_SERVER['HTTP_X_WEBHOOK_TIMESTAMP'] ?? null;
+            if ($ts !== null && (!is_numeric($ts) || abs(time() - (int) $ts) > 300)) {
+                return $this->error('Webhook timestamp verlopen', 'REPLAY_REJECTED', [], 401);
+            }
+            [$allowed] = \GaragePro\Utils\RateLimiter::check(
+                'webhook:' . $supplierId . ':' . \GaragePro\Utils\SecurityHelper::getClientIp(),
+                60,
+                300,
+                true
+            );
+            if (!$allowed) {
+                return $this->error('Te veel webhooks', 'RATE_LIMITED', [], 429);
+            }
             // Validate webhook signature (if provided)
             if (!$this->validateWebhookSignature($data)) {
                 return $this->error('Invalid signature', 'INVALID_SIGNATURE', [], 401);

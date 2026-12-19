@@ -96,6 +96,7 @@ class DemoMode
         'POST /api/v1/portal/change-password',
         'POST /api/v1/portal/quotes/{id}/sign',
         'POST /api/v1/public/booking',
+        'POST /api/v1/public/payment',
         'POST /api/v1/replacement-vehicles',
         'POST /api/v1/stock',
         'POST /api/v1/suppliers',

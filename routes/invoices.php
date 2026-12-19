@@ -19,6 +19,7 @@ $router->get('/api/v1/invoices/{id}/peppol-lookup', 'PeppolController@invoiceLoo
 $router->post('/api/v1/invoices/{id}/payment-link', 'PublicPaymentController@createLink');
 $router->delete('/api/v1/invoices/{id}/payment-link', 'PublicPaymentController@revokeLink');
 $router->get('/api/v1/public/payment/{token}', 'PublicPaymentController@show');
+$router->post('/api/v1/public/payment', 'PublicPaymentController@show');
 $router->get('/api/v1/invoice-lines', 'InvoiceLineController@index');
 $router->post('/api/v1/invoice-lines', 'InvoiceLineController@store');
 $router->put('/api/v1/invoice-lines/{id}', 'InvoiceLineController@update');

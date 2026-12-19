@@ -28,6 +28,13 @@ define('GARAGEPRO_ROOT', dirname(__DIR__));
 
 require_once GARAGEPRO_ROOT . '/vendor/autoload.php';
 
+// Lockout: nooit twee instanties tegelijk (dubbele mails/boekingen).
+$lockHandle = fopen(sys_get_temp_dir() . '/garagepro-cron-apk-reminders.php.lock', 'c');
+if ($lockHandle === false || !flock($lockHandle, LOCK_EX | LOCK_NB)) {
+    echo '[cron] al actief, overgeslagen' . PHP_EOL;
+    exit(0);
+}
+
 // Laad .env als die bestaat
 $envFile = GARAGEPRO_ROOT . '/.env';
 if (file_exists($envFile)) {

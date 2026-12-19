@@ -1,9 +1,9 @@
 # GARAGEPRO — REST API Documentatie
 
-> Standalone PHP API (geen WordPress): 326 routes over 18 route-bestanden
+> Standalone PHP API (geen WordPress): 327 routes over 18 route-bestanden
 > in `routes/`, allemaal onder `/api/v1/`. Auth: JWT Bearer (1u access +
 > roterende refresh tokens), RBAC via `src/Config/Permissions.php`.
-> Database: MariaDB, schema + migraties v3–v44 in `database/`
+> Database: MariaDB, schema + migraties v3–v45 in `database/`
 > (bron van waarheid: `database/migration_v*.sql`).
 > Machineleesbaar: `openapi.yaml` dekt alle routes (bewaakt door
 > `OpenApiCoverageTest`; genereer met `tools/generate_openapi.py`).

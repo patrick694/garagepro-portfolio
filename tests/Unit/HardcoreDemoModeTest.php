@@ -153,6 +153,7 @@ class HardcoreDemoModeTest extends TestCase
         'GET /api/v1/portal/quotes/{id}' => 'allowed',
         'GET /api/v1/public/booking/slots' => 'allowed',
         'GET /api/v1/public/payment/{token}' => 'allowed',
+        'POST /api/v1/public/payment' => 'allowed',
         'GET /api/v1/replacement-vehicles' => 'allowed',
         'GET /api/v1/replacement-vehicles/{id}' => 'allowed',
         'GET /api/v1/reports/dashboard' => 'allowed',
