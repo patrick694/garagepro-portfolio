@@ -46,8 +46,40 @@ class InvoiceLineController extends ResourceController
             return $validationError;
         }
         try {
-            $id = $this->getRepo()->create($data);
-            InvoiceController::recalculateTotals((int)$data['invoice_id']);
+            Database::beginTransaction();
+            try {
+                // Lock factuurrij: status-check + lijn + totalen +
+                // credit-cap zijn één atomaire stap (geen race met
+                // uitgifte of parallelle lijnwijziging).
+                $locked = Database::fetchOne(
+                    'SELECT payment_status FROM invoices WHERE id = ? FOR UPDATE',
+                    [(int) $data['invoice_id']]
+                );
+                if (!$locked || ($locked['payment_status'] ?? '') !== 'concept') {
+                    Database::rollback();
+                    return $this->error(
+                        'Lijnen kunnen alleen op een conceptfactuur gewijzigd worden',
+                        'VALIDATION_ERROR',
+                        [],
+                        422
+                    );
+                }
+                $id = $this->getRepo()->create($data);
+                InvoiceController::recalculateTotals((int) $data['invoice_id']);
+                if (!InvoiceController::creditCapStillOk((int) $data['invoice_id'])) {
+                    Database::rollback();
+                    return $this->error(
+                        'Creditnota overschrijdt het totaal van de originele factuur',
+                        'CREDIT_LIMIT_EXCEEDED',
+                        [],
+                        422
+                    );
+                }
+                Database::commit();
+            } catch (\Throwable $e) {
+                Database::rollback();
+                throw $e;
+            }
             return $this->success(['id' => $id], 201);
         } catch (\Exception $e) {
             return $this->handleInternalError('Factuurlijn store error', $e);
@@ -77,8 +109,37 @@ class InvoiceLineController extends ResourceController
             return $validationError;
         }
         try {
-            $this->getRepo()->updateRecord($id, $data);
-            InvoiceController::recalculateTotals((int)$existing['invoice_id']);
+            Database::beginTransaction();
+            try {
+                $locked = Database::fetchOne(
+                    'SELECT payment_status FROM invoices WHERE id = ? FOR UPDATE',
+                    [(int) $existing['invoice_id']]
+                );
+                if (!$locked || ($locked['payment_status'] ?? '') !== 'concept') {
+                    Database::rollback();
+                    return $this->error(
+                        'Lijnen kunnen alleen op een conceptfactuur gewijzigd worden',
+                        'VALIDATION_ERROR',
+                        [],
+                        422
+                    );
+                }
+                $this->getRepo()->updateRecord($id, $data);
+                InvoiceController::recalculateTotals((int) $existing['invoice_id']);
+                if (!InvoiceController::creditCapStillOk((int) $existing['invoice_id'])) {
+                    Database::rollback();
+                    return $this->error(
+                        'Creditnota overschrijdt het totaal van de originele factuur',
+                        'CREDIT_LIMIT_EXCEEDED',
+                        [],
+                        422
+                    );
+                }
+                Database::commit();
+            } catch (\Throwable $e) {
+                Database::rollback();
+                throw $e;
+            }
             return $this->success(['id' => $id, 'message' => 'Factuurlijn bijgewerkt']);
         } catch (\Exception $e) {
             return $this->handleInternalError('Factuurlijn update error', $e);
@@ -96,8 +157,28 @@ class InvoiceLineController extends ResourceController
         if ($err = $this->guardConcept((int)$existing['invoice_id'])) {
             return $err;
         }
-        $this->getRepo()->deleteRecord($id);
-        InvoiceController::recalculateTotals((int)$existing['invoice_id'], true);
+        Database::beginTransaction();
+        try {
+            $locked = Database::fetchOne(
+                'SELECT payment_status FROM invoices WHERE id = ? FOR UPDATE',
+                [(int) $existing['invoice_id']]
+            );
+            if (!$locked || ($locked['payment_status'] ?? '') !== 'concept') {
+                Database::rollback();
+                return $this->error(
+                    'Lijnen kunnen alleen op een conceptfactuur gewijzigd worden',
+                    'VALIDATION_ERROR',
+                    [],
+                    422
+                );
+            }
+            $this->getRepo()->deleteRecord($id);
+            InvoiceController::recalculateTotals((int) $existing['invoice_id'], true);
+            Database::commit();
+        } catch (\Throwable $e) {
+            Database::rollback();
+            return $this->handleInternalError('Factuurlijn destroy error', $e);
+        }
         return $this->success(['message' => 'Factuurlijn verwijderd']);
     }
 }

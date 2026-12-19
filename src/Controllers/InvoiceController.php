@@ -150,6 +150,72 @@ class InvoiceController extends ResourceController
         ];
     }
 
+    /** Belgische btw-tarieven (enige geldige lijnpercentages). */
+    public static function validVatRate(mixed $value): bool
+    {
+        return is_numeric($value)
+            && in_array((float) $value, [0.0, 6.0, 12.0, 21.0], true);
+    }
+
+    /**
+     * Past een btw-bedrag bij subtotaal x een geldig tarief?
+     * Vrijgestelde regimes (marge/verlegging/vrijgesteld/
+     * intracommunautair) hebben 0 btw op de factuur.
+     */
+    public static function vatAmountConsistent(
+        float $subtotal,
+        float $vatAmount,
+        string $regime = 'standaard'
+    ): bool {
+        if ($regime !== 'standaard') {
+            return abs($vatAmount) < 0.005;
+        }
+        foreach ([0.0, 6.0, 12.0, 21.0] as $rate) {
+            if (abs(round($subtotal * $rate / 100, 2) - $vatAmount) <= 0.02) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Credit-cap hercontrole voor een bestaande creditnota
+     * (na lijnwijziging / bij uitgifte): totaal van alle
+     * creditnota's op het origineel mag het origineel niet
+     * overschrijden. Caller houdt transactie/lock vast.
+     */
+    public static function creditCapStillOk(int $creditInvoiceId): bool
+    {
+        $credit = Database::fetchOne(
+            'SELECT total, original_invoice_id, type FROM invoices WHERE id = ?',
+            [$creditInvoiceId]
+        );
+        if (
+            !$credit || ($credit['type'] ?? '') !== 'creditnota'
+            || empty($credit['original_invoice_id'])
+        ) {
+            return true;
+        }
+        $original = Database::fetchOne(
+            'SELECT total FROM invoices WHERE id = ? FOR UPDATE',
+            [(int) $credit['original_invoice_id']]
+        );
+        if (!$original) {
+            return false;
+        }
+        $credited = Database::fetchOne(
+            "SELECT COALESCE(SUM(total), 0) AS credited FROM invoices
+             WHERE original_invoice_id = ? AND type = 'creditnota'
+               AND payment_status <> 'geannuleerd' AND deleted_at IS NULL",
+            [(int) $credit['original_invoice_id']]
+        );
+        return !self::creditCapExceeded(
+            (float) $original['total'],
+            (float) ($credited['credited'] ?? 0),
+            0.0
+        );
+    }
+
     public function store(): Response
     {
         $this->requirePermission('invoice', 'store');
@@ -171,15 +237,46 @@ class InvoiceController extends ResourceController
                     || !is_numeric($line['quantity']) || !is_numeric($line['unit_price'])
                     || (float) $line['quantity'] <= 0 || (float) $line['unit_price'] < 0
                     || (isset($line['vat_percentage'])
-                        && (!is_numeric($line['vat_percentage'])
-                            || (float) $line['vat_percentage'] < 0
-                            || (float) $line['vat_percentage'] > 100))
+                        && !self::validVatRate($line['vat_percentage']))
                 ) {
                     return $this->error('Ongeldige factuurlijn', 'VALIDATION_ERROR', [], 422);
                 }
             }
         }
         unset($data['lines'], $data['total'], $data['total_amount'], $data['invoice_number']);
+
+        // Type/original zijn server-side: een creditnota ontstaat
+        // alleen via POST /{id}/credit-note (met cap-controle).
+        // Client-type creditnota + eigen original_invoice_id omzeilde
+        // de cap volledig.
+        if (($data['type'] ?? 'factuur') === 'creditnota') {
+            return $this->error(
+                'Een creditnota maak je via de creditnota-actie op de originele factuur',
+                'VALIDATION_ERROR',
+                [],
+                422
+            );
+        }
+        if (!empty($data['original_invoice_id'])) {
+            return $this->error(
+                'original_invoice_id is server-side en kan niet gezet worden',
+                'VALIDATION_ERROR',
+                [],
+                422
+            );
+        }
+        $data['original_invoice_id'] = null;
+
+        // Klant moet bestaan (FK-fout was een misleidende 500/422).
+        if (!empty($data['customer_id'])) {
+            $customer = Database::fetchOne(
+                'SELECT id FROM customers WHERE id = ?',
+                [(int) $data['customer_id']]
+            );
+            if (!$customer) {
+                return $this->error('Klant niet gevonden', 'VALIDATION_ERROR', [], 422);
+            }
+        }
 
         // Handmatige factuur start altijd als concept; betaald/verstuurd
         // kan alleen via de statusovergangen in update().
@@ -199,6 +296,24 @@ class InvoiceController extends ResourceController
         $data['subtotal'] = $totals['subtotal'];
         $data['vat_amount'] = $totals['vat_amount'];
         $data['total'] = $totals['total'];
+        // Zonder lijnen moet het btw-bedrag bij een Belgisch tarief
+        // (0/6/12/21) op het subtotaal passen; een verzonnen
+        // btw-bedrag (bv. 37%) is geen geldige factuur.
+        if (
+            ($lines === null || $lines === [])
+            && !self::vatAmountConsistent(
+                $totals['subtotal'],
+                $totals['vat_amount'],
+                (string) ($data['vat_regime'] ?? 'standaard')
+            )
+        ) {
+            return $this->error(
+                'Btw-bedrag past niet bij een Belgisch btw-tarief (0/6/12/21%)',
+                'VALIDATION_ERROR',
+                [],
+                422
+            );
+        }
 
         if (array_key_exists('vin', $data)) {
             $data['vin'] = Vin::normalize($data['vin']);
@@ -401,6 +516,33 @@ class InvoiceController extends ResourceController
         // Totalen zijn server-side: negeer clientwaarden, herbereken uit lijnen als die er zijn.
         // Werkorder-koppeling ligt vast (uniciteit via store/createFromWorkOrder).
         unset($data['subtotal'], $data['vat_amount'], $data['total'], $data['total_amount'], $data['invoice_number'], $data['workorder_id']);
+        // Type/original nooit client-zetbaar: concept-factuur naar
+        // creditnota omzetten omzeilde de credit-cap.
+        if (
+            isset($data['type'])
+            && (string) $data['type'] !== (string) ($existing['type'] ?? 'factuur')
+            && (string) $data['type'] === 'creditnota'
+        ) {
+            return $this->error(
+                'Een creditnota maak je via de creditnota-actie op de originele factuur',
+                'VALIDATION_ERROR',
+                [],
+                422
+            );
+        }
+        if (
+            array_key_exists('original_invoice_id', $data)
+            && (int) ($data['original_invoice_id'] ?? 0)
+                !== (int) ($existing['original_invoice_id'] ?? 0)
+        ) {
+            return $this->error(
+                'original_invoice_id is server-side en kan niet gewijzigd worden',
+                'VALIDATION_ERROR',
+                [],
+                422
+            );
+        }
+        unset($data['original_invoice_id']);
         if (($existing['payment_status'] ?? '') !== 'concept') {
             unset($data['customer_id'], $data['type']);
         }
@@ -457,19 +599,44 @@ class InvoiceController extends ResourceController
                 }
                 $this->recalculateTotals($id);
                 if ($from === 'concept' && in_array($to, ['open', 'verstuurd', 'betaald'], true)) {
+                    // Credit-cap opnieuw controleren bij uitgifte:
+                    // lijnen van een concept-creditnota kunnen intussen
+                    // opgeblazen zijn boven het origineel.
+                    if (!self::creditCapStillOk($id)) {
+                        Database::rollback();
+                        return $this->error(
+                            'Creditnota overschrijdt het totaal van de originele factuur',
+                            'CREDIT_LIMIT_EXCEEDED',
+                            [],
+                            422
+                        );
+                    }
                     $issued = $this->getRepo()->findById($id) ?? $existing;
                     $reference = (string) ($issued['structured_reference'] ?? '');
                     if ($reference === '') {
                         $reference = BelgianInvoice::structuredReference($id);
                     }
+                    // Archief-hash dekt de volledige snapshot incl.
+                    // lijnen, type, regime en VIN — niet alleen kop.
+                    $hashLines = Database::fetchAll(
+                        'SELECT description, quantity, unit_price, vat_percentage
+                         FROM invoice_lines WHERE invoice_id = ? ORDER BY id',
+                        [$id]
+                    );
                     $hash = hash('sha256', (string) json_encode([
                         $issued['invoice_number'] ?? '',
+                        $issued['type'] ?? '',
                         $issued['customer_id'] ?? '',
+                        $issued['original_invoice_id'] ?? '',
                         $issued['issue_date'] ?? '',
+                        $issued['service_date'] ?? '',
+                        $issued['vat_regime'] ?? '',
+                        $issued['vin'] ?? '',
                         $issued['subtotal'] ?? '',
                         $issued['vat_amount'] ?? '',
                         $issued['total'] ?? '',
                         $reference,
+                        $hashLines,
                     ]));
                     Database::execute(
                         'UPDATE invoices SET issued_at = COALESCE(issued_at, NOW()),'
@@ -830,10 +997,9 @@ class InvoiceController extends ResourceController
             }
             $csv = "\xEF\xBB\xBF";
             foreach ($rows as $row) {
-                $csv .= implode(';', array_map(
-                    static fn($v): string => '"' . str_replace('"', '""', (string) $v) . '"',
-                    $row
-                )) . "\r\n";
+                // Csv::row neutraliseert formule-injectie (=cmd e.d.
+                // in klantnaam) zoals alle andere exports.
+                $csv .= \GaragePro\Utils\Csv::row($row) . "\r\n";
             }
             return (new Response())->csv($csv, "factuurarchief-{$year}.csv");
         }

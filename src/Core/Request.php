@@ -52,6 +52,12 @@ class Request
         return $this->query[$key] ?? $default;
     }
 
+    /** Server-side queryparameter forceren (bv. ownership-filter). */
+    public function setQueryParam(string $key, string $value): void
+    {
+        $this->query[$key] = $value;
+    }
+
     public function getPost(?string $key = null, mixed $default = null): mixed
     {
         if ($key === null) {

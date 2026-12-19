@@ -20,6 +20,60 @@ class PlanningController extends ResourceController
         'date', 'start_time', 'end_time', 'color', 'status',
     ];
 
+    /**
+     * Overlap-check + schrijven atomair per medewerker/dag:
+     * zonder lock passeren twee gelijktijdige requests allebei de
+     * overlap-check en boeken dubbel. GET_LOCK serialiseert ze;
+     * de tweede ziet daarna de eerste rij en krijgt 422.
+     */
+    public function store(): \GaragePro\Core\Response
+    {
+        $data = $this->getRequest()->getJson();
+        return $this->withPlanningLock(
+            (int) ($data['employee_id'] ?? 0),
+            (string) ($data['date'] ?? ''),
+            fn(): \GaragePro\Core\Response => parent::store()
+        );
+    }
+
+    public function update(): \GaragePro\Core\Response
+    {
+        $id = (int) $this->getRequest()->getParam('id');
+        $existing = $this->getRepo()->findById($id);
+        $data = $this->getRequest()->getJson();
+        $merged = array_merge($existing ?? [], $data);
+        return $this->withPlanningLock(
+            (int) ($merged['employee_id'] ?? 0),
+            (string) ($merged['date'] ?? ''),
+            fn(): \GaragePro\Core\Response => parent::update()
+        );
+    }
+
+    private function withPlanningLock(
+        int $employeeId,
+        string $date,
+        callable $fn
+    ): \GaragePro\Core\Response {
+        if ($employeeId <= 0 || $date === '') {
+            return $fn();
+        }
+        $lockName = 'planning_' . $employeeId . '_' . $date;
+        $row = Database::fetchOne('SELECT GET_LOCK(?, 10) AS locked', [$lockName]);
+        if ((int) ($row['locked'] ?? 0) !== 1) {
+            return $this->error(
+                'Planning is bezet; probeer opnieuw',
+                'CONFLICT',
+                [],
+                409
+            );
+        }
+        try {
+            return $fn();
+        } finally {
+            Database::fetchOne('SELECT RELEASE_LOCK(?) AS released', [$lockName]);
+        }
+    }
+
     private function overlap(array $data, ?int $excludeId): bool
     {
         if (empty($data['employee_id']) || empty($data['date'])) {
