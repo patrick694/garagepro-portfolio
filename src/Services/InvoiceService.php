@@ -317,6 +317,7 @@ class InvoiceService extends Service
         self::assertIssuable($invoice);
         if (($invoice['payment_status'] ?? 'concept') === 'concept') {
             self::assertCreditCap($invoice);
+            self::assertRegimeLines($invoice);
         }
         if (empty($invoice['structured_reference'])) {
             $reference = BelgianInvoice::structuredReference($invoiceId);
@@ -359,6 +360,7 @@ class InvoiceService extends Service
             $current = (string) ($invoice['payment_status'] ?? 'concept');
             if ($current === 'concept' || $wasConcept) {
                 self::assertCreditCap($invoice);
+                self::assertRegimeLines($invoice);
             }
             $reference = (string) ($invoice['structured_reference'] ?? '');
             if ($reference === '') {
@@ -414,6 +416,32 @@ class InvoiceService extends Service
                 Database::rollback();
             }
             throw $e;
+        }
+    }
+
+    /**
+     * GP-067: een concept met lijnen die tegen het btw-regime ingaan
+     * (legacy of via een omweg ontstaan) mag niet uitgegeven worden;
+     * correctie kan nog zolang het een concept is. Al uitgegeven
+     * facturen worden hier niet geblokkeerd (idempotent pad).
+     *
+     * @param array<string, mixed> $invoice
+     */
+    private static function assertRegimeLines(array $invoice): void
+    {
+        $lines = Database::fetchAll(
+            'SELECT vat_percentage FROM invoice_lines WHERE invoice_id = ? ORDER BY id',
+            [(int) $invoice['id']]
+        );
+        if ($lines === []) {
+            return;
+        }
+        $errors = BelgianInvoice::regimeLineErrors(
+            $lines,
+            (string) ($invoice['vat_regime'] ?? 'standaard')
+        );
+        if ($errors !== []) {
+            throw new ValidationException(implode('; ', $errors));
         }
     }
 

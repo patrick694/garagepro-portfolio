@@ -77,17 +77,6 @@ class InvoiceValidator extends BaseValidator
             $this->integer($data, 'original_invoice_id');
             $this->minValue($data, 'original_invoice_id', 1);
         }
-
-        if (isset($data['vat_regime'])) {
-            $this->inArray($data, 'vat_regime', self::VAT_REGIMES);
-        }
-        if (!empty($data['service_date'])) {
-            $this->date($data, 'service_date');
-        }
-        if (isset($data['original_invoice_id'])) {
-            $this->integer($data, 'original_invoice_id');
-            $this->minValue($data, 'original_invoice_id', 1);
-        }
         $this->maxLength($data, 'customer_name', 255);
         $this->maxLength($data, 'notes', 5000);
 
@@ -158,6 +147,20 @@ class InvoiceValidator extends BaseValidator
 
         $this->maxLength($data, 'customer_name', 255);
         $this->maxLength($data, 'notes', 5000);
+
+        // GP-067: validateUpdate valideerde vat_regime/service_date
+        // niet, zodat een update een onzin-regime of datum kon zetten
+        // die create wel weigerde.
+        if (isset($data['vat_regime'])) {
+            $this->inArray($data, 'vat_regime', self::VAT_REGIMES);
+        }
+        if (!empty($data['service_date'])) {
+            $this->date($data, 'service_date');
+        }
+        if (isset($data['original_invoice_id'])) {
+            $this->integer($data, 'original_invoice_id');
+            $this->minValue($data, 'original_invoice_id', 1);
+        }
 
         if (!empty($data['vin']) && ($vinError = Vin::errorMessage($data['vin'])) !== null) {
             $this->addError('vin', $vinError);

@@ -34,6 +34,30 @@ class UblInvoiceBuilder
     public const SCHEME_BE_ENTERPRISE = '0208';
 
     /**
+     * EAS-schema voor een btw-nummer per land (Peppol-codelijst).
+     * BE valt normaal terug op 0208 (ondernemingsnummer); 9925 is
+     * BE:VAT als dat nummer ontbreekt.
+     *
+     * @var array<string, string>
+     */
+    private const VAT_EAS_SCHEMES = [
+        'AT' => '9914', 'BE' => '9925', 'BG' => '9926', 'HR' => '9934',
+        'CY' => '9928', 'CZ' => '9929', 'EE' => '9931', 'FI' => '0213',
+        'FR' => '9957', 'DE' => '9930', 'GR' => '9933', 'HU' => '9910',
+        'IE' => '9935', 'IT' => '9906', 'LV' => '9939', 'LT' => '9937',
+        'LU' => '9938', 'MT' => '9943', 'NL' => '9944', 'PL' => '9945',
+        'PT' => '9946', 'RO' => '9947', 'SK' => '9950', 'SI' => '9949',
+        'ES' => '9920', 'SE' => '9955', 'GB' => '9932',
+    ];
+
+    /** @var string[] EU-lidstaten (ISO 3166-1 alpha-2, GR voor Griekenland). */
+    private const EU_COUNTRIES = [
+        'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR',
+        'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL',
+        'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE',
+    ];
+
+    /**
      * Valideer de verplichte EN16931/BIS-velden. Lege array = geldig.
      *
      * @param array<string, mixed> $invoice sleutels: invoice_number, type
@@ -113,6 +137,33 @@ class UblInvoiceBuilder
         } elseif ((string) ($customer['country_code'] ?? 'BE') === 'BE') {
             foreach (BelgianInvoice::validateBelgianVat($customerVat) as $e) {
                 $errors[] = 'Klant: ' . lcfirst($e);
+            }
+        }
+
+        // GP-067: regime x lijnen. Verlegging met een 21%-lijn gaf
+        // AE met 21% in de UBL (BR-AE-05/BR-AE-09 fataal); marge gaf
+        // categorie S over het volledige bedrag. Nu weigert validate
+        // dat vóór er een UBL gebouwd wordt.
+        $regime = (string) ($invoice['vat_regime'] ?? 'standaard');
+        foreach (BelgianInvoice::regimeLineErrors($lines, $regime) as $e) {
+            $errors[] = $e;
+        }
+        if ($regime === 'intracommunautair') {
+            // BR-IC-11/12: leverdatum/-periode en land van bestemming
+            // zijn verplicht bij categorie K; een BE-klant is per
+            // definitie geen intracommunautaire levering. ⚖ De
+            // regime-keuze zelf blijft boekhouder-verificatie.
+            if (trim((string) ($invoice['service_date'] ?? '')) === '') {
+                $errors[] = 'Datum dienst/levering ontbreekt (verplicht bij '
+                    . 'intracommunautaire levering, BR-IC-11)';
+            }
+            $customerCountry = strtoupper((string) ($customer['country_code'] ?? 'BE'));
+            if ($customerCountry === 'BE') {
+                $errors[] = 'Intracommunautair regime met een Belgische klant '
+                    . 'kan niet: land van bestemming moet een andere EU-lidstaat zijn';
+            } elseif (!in_array($customerCountry, self::EU_COUNTRIES, true)) {
+                $errors[] = "Intracommunautair regime met klantland '{$customerCountry}' "
+                    . 'kan niet: geen EU-lidstaat';
             }
         }
 
@@ -215,6 +266,25 @@ class UblInvoiceBuilder
         $this->addParty($doc, $root, 'cac:AccountingSupplierParty', $supplier);
         $this->addParty($doc, $root, 'cac:AccountingCustomerParty', $customer);
 
+        if ($regime === 'intracommunautair') {
+            // BR-IC-11/12: leverdatum (BT-72) + land van bestemming
+            // (BT-80) expliciet in cac:Delivery, niet alleen af te
+            // leiden uit het klantadres.
+            $delivery = $this->add($doc, $root, 'cac:Delivery');
+            if (!empty($invoice['service_date'])) {
+                $this->add($doc, $delivery, 'cbc:ActualDeliveryDate', (string) $invoice['service_date']);
+            }
+            $location = $this->add($doc, $delivery, 'cac:DeliveryLocation');
+            $address = $this->add($doc, $location, 'cac:Address');
+            $countryEl = $this->add($doc, $address, 'cac:Country');
+            $this->add(
+                $doc,
+                $countryEl,
+                'cbc:IdentificationCode',
+                strtoupper((string) ($customer['country_code'] ?? 'BE'))
+            );
+        }
+
         if (!$isCredit) {
             $means = $this->add($doc, $root, 'cac:PaymentMeans');
             $this->add($doc, $means, 'cbc:PaymentMeansCode', '30');
@@ -244,9 +314,18 @@ class UblInvoiceBuilder
             $category = $this->add($doc, $subtotal, 'cac:TaxCategory');
             $this->add($doc, $category, 'cbc:ID', (string) $sub['category']);
             $this->add($doc, $category, 'cbc:Percent', $this->num((float) $sub['rate']));
-            $mentions = BelgianInvoice::legalMentions($regime);
-            if ($mentions !== [] && in_array($sub['category'], ['AE', 'E'], true)) {
-                $this->add($doc, $category, 'cbc:TaxExemptionReason', $mentions[0]);
+            // BR-AE-10/BR-E-10/BR-IC-10: vrijstellingscode (BT-121)
+            // en/of -tekst (BT-120) verplicht bij AE/E/K. UBL-volgorde:
+            // TaxExemptionReasonCode vóór TaxExemptionReason.
+            if (in_array($sub['category'], ['AE', 'E', 'K'], true)) {
+                $code = BelgianInvoice::exemptionReasonCode($regime);
+                if ($code !== null) {
+                    $this->add($doc, $category, 'cbc:TaxExemptionReasonCode', $code);
+                }
+                $mentions = BelgianInvoice::legalMentions($regime);
+                if ($mentions !== []) {
+                    $this->add($doc, $category, 'cbc:TaxExemptionReason', $mentions[0]);
+                }
             }
             $scheme = $this->add($doc, $category, 'cac:TaxScheme');
             $this->add($doc, $scheme, 'cbc:ID', 'VAT');
@@ -273,7 +352,7 @@ class UblInvoiceBuilder
             $item = $this->add($doc, $lineEl, 'cac:Item');
             $this->add($doc, $item, 'cbc:Name', (string) $line['description']);
             $category = $this->add($doc, $item, 'cac:ClassifiedTaxCategory');
-            $rate = (float) $line['vat_percentage'];
+            $rate = BelgianInvoice::effectiveVatRate((float) $line['vat_percentage'], $regime);
             $this->add($doc, $category, 'cbc:ID', BelgianInvoice::taxCategory($rate, $regime));
             $this->add($doc, $category, 'cbc:Percent', $this->num($rate));
             $scheme = $this->add($doc, $category, 'cac:TaxScheme');
@@ -440,13 +519,21 @@ class UblInvoiceBuilder
             $endpoint = $this->add($doc, $partyEl, 'cbc:EndpointID', $enterprise);
             $endpoint->setAttribute('schemeID', self::SCHEME_BE_ENTERPRISE);
         } elseif (!empty($party['vat_number'])) {
-            $endpoint = $this->add(
-                $doc,
-                $partyEl,
-                'cbc:EndpointID',
-                BelgianInvoice::normalizeVat((string) $party['vat_number'])
-            );
-            $endpoint->setAttribute('schemeID', '9932');
+            // EAS-code van het btw-nummer per land. Hier stond vast
+            // '9932', maar dat is GB:VAT — een NL/DE/FR-klant kreeg
+            // dus een Brits endpoint-schema. Onbekend land: geen
+            // endpoint in plaats van een fout schema (validate()
+            // meldt dat als fout, zie GP-066).
+            $scheme = self::VAT_EAS_SCHEMES[$country] ?? null;
+            if ($scheme !== null) {
+                $endpoint = $this->add(
+                    $doc,
+                    $partyEl,
+                    'cbc:EndpointID',
+                    BelgianInvoice::normalizeVat((string) $party['vat_number'])
+                );
+                $endpoint->setAttribute('schemeID', $scheme);
+            }
         }
         $partyName = $this->add($doc, $partyEl, 'cac:PartyName');
         $this->add($doc, $partyName, 'cbc:Name', (string) $party['name']);
@@ -464,7 +551,7 @@ class UblInvoiceBuilder
         }
         $legal = $this->add($doc, $partyEl, 'cac:PartyLegalEntity');
         $this->add($doc, $legal, 'cbc:RegistrationName', (string) $party['name']);
-        if ($enterprise !== null) {
+        if ($enterprise !== null && $country === 'BE') {
             $companyId = $this->add($doc, $legal, 'cbc:CompanyID', $enterprise);
             $companyId->setAttribute('schemeID', self::SCHEME_BE_ENTERPRISE);
         }

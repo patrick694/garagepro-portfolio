@@ -6,6 +6,7 @@ namespace GaragePro\Controllers;
 
 use GaragePro\Core\Database;
 use GaragePro\Core\Response;
+use GaragePro\Services\BelgianInvoice;
 use GaragePro\Validators\InvoiceLineValidator;
 
 class InvoiceLineController extends ResourceController
@@ -19,6 +20,29 @@ class InvoiceLineController extends ResourceController
     protected array $allowedColumns = [
         'invoice_id', 'description', 'quantity', 'unit_price', 'vat_percentage',
     ];
+
+    /**
+     * GP-067: een lijn mag niet tegen het btw-regime van de factuur
+     * ingaan (bv. 21% op een verlegging-factuur). $merged is de lijn
+     * zoals hij na de wijziging zou zijn.
+     *
+     * @param array<string, mixed> $merged
+     */
+    private function guardRegime(int $invoiceId, array $merged): ?Response
+    {
+        $inv = Database::fetchOne('SELECT vat_regime FROM invoices WHERE id = ?', [$invoiceId]);
+        $regime = (string) ($inv['vat_regime'] ?? 'standaard');
+        $errors = BelgianInvoice::regimeLineErrors([$merged], $regime);
+        if ($errors !== []) {
+            return $this->error(
+                implode('; ', $errors),
+                'VALIDATION_ERROR',
+                ['vat_percentage' => $errors],
+                422
+            );
+        }
+        return null;
+    }
 
     private function guardConcept(int $invoiceId): ?Response
     {
@@ -40,6 +64,9 @@ class InvoiceLineController extends ResourceController
             return $unknownError;
         }
         if ($err = $this->guardConcept((int)($data['invoice_id'] ?? 0))) {
+            return $err;
+        }
+        if ($err = $this->guardRegime((int)($data['invoice_id'] ?? 0), $data)) {
             return $err;
         }
         if ($validationError = $this->validatePayload($data, true)) {
@@ -104,6 +131,14 @@ class InvoiceLineController extends ResourceController
         unset($data['invoice_id']);
         if ($data === []) {
             return $this->error('Geen velden om bij te werken', 'VALIDATION_ERROR', [], 422);
+        }
+        if (
+            $err = $this->guardRegime(
+                (int)$existing['invoice_id'],
+                array_merge($existing, $data)
+            )
+        ) {
+            return $err;
         }
         if ($validationError = $this->validatePayload($data, false)) {
             return $validationError;

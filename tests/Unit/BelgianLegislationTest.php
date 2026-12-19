@@ -298,18 +298,23 @@ class BelgianLegislationTest extends TestCase
 
     public function testPdfHtmlLegalMentions(): void
     {
+        // GP-067: margeregeling vermeldt geen btw apart; de fixture
+        // is regime-consistent (0%-lijnen, btw 0) in plaats van de
+        // oude 21/6%-lijnen onder een marge-regime.
         $invoice = array_merge($this->invoice(), [
             'id' => 101,
             'vat_regime' => 'margeregeling',
             'subtotal' => 200.0,
-            'vat_amount' => 27.0,
-            'total' => 227.0,
+            'vat_amount' => 0.0,
+            'total' => 200.0,
             'customer' => [
                 'company_name' => 'Bakkerij Voorbeeld BV', 'first_name' => '', 'name' => '',
                 'address' => 'Demolaan 2', 'postal_code' => '2000', 'city' => 'Antwerpen',
                 'vat_number' => 'BE0987654394',
             ],
-            'lines' => $this->lines(),
+            'lines' => [
+                ['description' => 'Gebruikte wagen', 'quantity' => 1, 'unit_price' => 200.0, 'vat_percentage' => 0],
+            ],
         ]);
         $bedrijf = [
             'naam' => 'Garage Demo BV', 'rechtsvorm' => 'BV', 'adres' => 'Voorbeeldstraat 1',
@@ -321,7 +326,8 @@ class BelgianLegislationTest extends TestCase
         self::assertStringContainsString('Gestructureerde mededeling', $html);
         self::assertStringContainsString('Datum dienst', $html);
         self::assertStringContainsString('17/12/2026', $html);
-        self::assertStringContainsString('Maatstaf 21,0%', $html);
+        self::assertStringContainsString('Maatstaf 0,0%', $html);
+        self::assertStringNotContainsString('Maatstaf 21,0%', $html);
         self::assertStringContainsString('Totaal incl. btw', $html);
         self::assertStringContainsString('winstmarge', $html);
         self::assertStringContainsString('EPC-betaal-QR payload', $html);

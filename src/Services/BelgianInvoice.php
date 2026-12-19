@@ -203,35 +203,107 @@ class BelgianInvoice
      */
     public static function taxBreakdown(array $lines, string $vatRegime = 'standaard'): array
     {
-        $byRate = [];
+        $byKey = [];
         foreach ($lines as $line) {
-            $rate = (float) ($line['vat_percentage'] ?? 21);
+            // GP-067: niet-standaard regimes tonen nooit btw op de
+            // factuur. Een legacy-lijn met 21% onder verlegging/marge/
+            // vrijgesteld/intracommunautair mag in breakdown/PDF/UBL
+            // geen AE/E/K met 21% worden; validatie weigert zulke
+            // lijnen, en de breakdown dwingt hier 0% af als tweede laag.
+            $rate = self::effectiveVatRate((float) ($line['vat_percentage'] ?? 21), $vatRegime);
             $net = round((float) ($line['quantity'] ?? 1) * (float) ($line['unit_price'] ?? 0), 2);
-            $key = number_format($rate, 2, '.', '');
-            if (!isset($byRate[$key])) {
-                $byRate[$key] = [
+            $category = self::taxCategory($rate, $vatRegime);
+            $key = $category . ':' . number_format($rate, 2, '.', '');
+            if (!isset($byKey[$key])) {
+                $byKey[$key] = [
                     'rate' => $rate,
                     'taxable' => 0.0,
                     'vat' => 0.0,
-                    'category' => self::taxCategory($rate, $vatRegime),
+                    'category' => $category,
                 ];
             }
-            $byRate[$key]['taxable'] = round($byRate[$key]['taxable'] + $net, 2);
-            $byRate[$key]['vat'] = round($byRate[$key]['vat'] + round($net * $rate / 100, 2), 2);
+            $byKey[$key]['taxable'] = round($byKey[$key]['taxable'] + $net, 2);
+            $byKey[$key]['vat'] = round($byKey[$key]['vat'] + round($net * $rate / 100, 2), 2);
         }
-        ksort($byRate);
-        return array_values($byRate);
+        $breakdown = array_values($byKey);
+        usort(
+            $breakdown,
+            static fn(array $a, array $b): int =>
+                [$a['rate'], $a['category']] <=> [$b['rate'], $b['category']]
+        );
+        return $breakdown;
     }
 
-    /** EN16931 btw-categoriecode (UNCL5305). */
+    /**
+     * EN16931 btw-categoriecode (UNCL5305) per regime.
+     * ⚖ Regime-keuze zelf blijft boekhouder-verificatie; de code
+     * volgt de EN16931/Peppol-codelijst: verlegging=AE,
+     * intracommunautair=K (niet AE), vrijgesteld=E en
+     * margeregeling=E met VATEX-EU-F (geen eigen categorie; btw
+     * wordt niet apart vermeld, categorie S met volledig bedrag
+     * was fout).
+     */
     public static function taxCategory(float $rate, string $vatRegime = 'standaard'): string
     {
         return match ($vatRegime) {
-            'verlegging', 'intracommunautair' => 'AE',
-            'vrijgesteld' => 'E',
-            'margeregeling' => 'S',
+            'verlegging' => 'AE',
+            'intracommunautair' => 'K',
+            'vrijgesteld', 'margeregeling' => 'E',
             default => $rate > 0 ? 'S' : 'Z',
         };
+    }
+
+    /** VATEX-vrijstellingscode (BT-121) per regime, null = alleen tekst. */
+    public static function exemptionReasonCode(string $vatRegime): ?string
+    {
+        return match ($vatRegime) {
+            'verlegging' => 'VATEX-EU-AE',
+            'intracommunautair' => 'VATEX-EU-IC',
+            'margeregeling' => 'VATEX-EU-F',
+            default => null,
+        };
+    }
+
+    /** Effectief lijnpercentage: 0 zodra het regime geen btw toont. */
+    public static function effectiveVatRate(float $rate, string $vatRegime = 'standaard'): float
+    {
+        return $vatRegime === 'standaard' ? $rate : 0.0;
+    }
+
+    /**
+     * GP-067: regime x lijnen als één validatie. Lege array = ok.
+     * Standaard: alleen Belgische tarieven 0/6/12/21. Elk ander
+     * regime (marge/vrijgesteld/verlegging/intracommunautair):
+     * elke lijn moet 0% zijn, anders belandt er bv. AE met 21%
+     * in de UBL (BR-AE-05/BR-AE-09 fataal) of marge als S.
+     *
+     * @param array<int, array<string, mixed>> $lines
+     * @return string[] NL-foutmeldingen
+     */
+    public static function regimeLineErrors(array $lines, string $vatRegime): array
+    {
+        if (!in_array($vatRegime, self::VAT_REGIMES, true)) {
+            return ["Onbekend btw-regime '{$vatRegime}'"];
+        }
+        $errors = [];
+        foreach ($lines as $i => $line) {
+            $n = $i + 1;
+            if (!is_numeric($line['vat_percentage'] ?? null)) {
+                $errors[] = "Lijn {$n}: btw-tarief ontbreekt";
+                continue;
+            }
+            $rate = (float) $line['vat_percentage'];
+            if ($vatRegime === 'standaard') {
+                if (!in_array($rate, [0.0, 6.0, 12.0, 21.0], true)) {
+                    $errors[] = "Lijn {$n}: btw-tarief {$rate}% is geen Belgisch tarief (0, 6, 12 of 21)";
+                }
+            } elseif (abs($rate) > 0.0001) {
+                $errors[] = "Lijn {$n}: btw-tarief moet 0% zijn bij regime "
+                    . "'{$vatRegime}' (nu {$rate}%); er wordt geen btw "
+                    . 'apart vermeld onder dit regime';
+            }
+        }
+        return $errors;
     }
 
     // ── Wettelijke vermeldingen ───────────────────────────────────────

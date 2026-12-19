@@ -127,15 +127,25 @@ class CompanySettings
      * @param array<int, array<string, mixed>> $lines
      * @return array{subtotal: float, vat_amount: float, total: float}
      */
-    public static function totalsFromLines(array $lines, ?float $defaultVat = null): array
-    {
+    public static function totalsFromLines(
+        array $lines,
+        ?float $defaultVat = null,
+        string $vatRegime = 'standaard'
+    ): array {
         $defaultVat ??= self::vatRate();
         $subtotal = 0.0;
         $vatTotal = 0.0;
         foreach ($lines as $line) {
             $lineExcl = round((float) ($line['quantity'] ?? 1) * (float) ($line['unit_price'] ?? 0), 2);
             $subtotal += $lineExcl;
-            $vatTotal += round($lineExcl * (float) ($line['vat_percentage'] ?? $defaultVat) / 100, 2);
+            // GP-067: marge/vrijgesteld/verlegging/intracommunautair
+            // vermelden geen btw; totalen volgen het regime, niet een
+            // eventueel legacy-lijnpercentage.
+            $rate = BelgianInvoice::effectiveVatRate(
+                (float) ($line['vat_percentage'] ?? $defaultVat),
+                $vatRegime
+            );
+            $vatTotal += round($lineExcl * $rate / 100, 2);
         }
         $subtotal = round($subtotal, 2);
         $vatTotal = round($vatTotal, 2);

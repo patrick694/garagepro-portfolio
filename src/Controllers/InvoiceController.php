@@ -136,10 +136,14 @@ class InvoiceController extends ResourceController
      * @param array<int, array<string, mixed>>|null $lines
      * @return array{subtotal: float, vat_amount: float, total: float}
      */
-    public static function computeManualTotals(?array $lines, float $subtotal, float $vatAmount): array
-    {
+    public static function computeManualTotals(
+        ?array $lines,
+        float $subtotal,
+        float $vatAmount,
+        string $vatRegime = 'standaard'
+    ): array {
         if ($lines !== null && $lines !== []) {
-            return CompanySettings::totalsFromLines($lines);
+            return CompanySettings::totalsFromLines($lines, null, $vatRegime);
         } else {
             $subtotal = round($subtotal, 2);
             $vatAmount = round($vatAmount, 2);
@@ -293,10 +297,26 @@ class InvoiceController extends ResourceController
         $data['due_date'] = $data['due_date']
             ?? date('Y-m-d', (int) strtotime($data['issue_date'] . ' +' . CompanySettings::paymentDays() . ' days'));
 
+        // GP-067: regime x lijnen afdwingen bij aanmaak. Zonder dit
+        // kon verlegging/marge/vrijgesteld/intracommunautair met
+        // 21%-lijnen bestaan en als AE/E/K met 21% in de UBL belanden.
+        $regime = (string) ($data['vat_regime'] ?? 'standaard');
+        if ($lines !== null && $lines !== []) {
+            $regimeErrors = BelgianInvoice::regimeLineErrors($lines, $regime);
+            if ($regimeErrors !== []) {
+                return $this->error(
+                    implode('; ', $regimeErrors),
+                    'VALIDATION_ERROR',
+                    ['vat_regime' => $regimeErrors],
+                    422
+                );
+            }
+        }
         $totals = self::computeManualTotals(
             $lines,
             (float) ($data['subtotal'] ?? 0),
-            (float) ($data['vat_amount'] ?? 0)
+            (float) ($data['vat_amount'] ?? 0),
+            $regime
         );
         $data['subtotal'] = $totals['subtotal'];
         $data['vat_amount'] = $totals['vat_amount'];
@@ -603,6 +623,24 @@ class InvoiceController extends ResourceController
         if ($validationError = $this->validatePayload($data, false)) {
             return $validationError;
         }
+        // GP-067: regime-wijziging op een concept moet passen bij de
+        // bestaande lijnen (standaard 21% -> verlegging zonder de
+        // lijnen op 0% te zetten is precies de AE-21%-fout).
+        if ($from === 'concept' && isset($data['vat_regime'])) {
+            $existingLines = Database::fetchAll(
+                'SELECT vat_percentage FROM invoice_lines WHERE invoice_id = ? ORDER BY id',
+                [$id]
+            );
+            $regimeErrors = BelgianInvoice::regimeLineErrors($existingLines, $mergedRegime);
+            if ($regimeErrors !== []) {
+                return $this->error(
+                    implode('; ', $regimeErrors),
+                    'VALIDATION_ERROR',
+                    ['vat_regime' => $regimeErrors],
+                    422
+                );
+            }
+        }
         try {
             Database::beginTransaction();
             try {
@@ -742,7 +780,15 @@ class InvoiceController extends ResourceController
         if ($lines === [] && !$zeroWhenEmpty) {
             return;
         }
-        $totals = CompanySettings::totalsFromLines($lines);
+        $invoice = Database::fetchOne(
+            'SELECT vat_regime FROM invoices WHERE id = ?',
+            [$invoiceId]
+        );
+        $totals = CompanySettings::totalsFromLines(
+            $lines,
+            null,
+            (string) ($invoice['vat_regime'] ?? 'standaard')
+        );
         Database::execute(
             'UPDATE invoices SET subtotal = ?, vat_amount = ?, total = ? WHERE id = ?',
             [$totals['subtotal'], $totals['vat_amount'], $totals['total'], $invoiceId]
