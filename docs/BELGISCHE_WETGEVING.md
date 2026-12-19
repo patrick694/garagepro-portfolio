@@ -37,10 +37,40 @@ Statuswaarden overal: `queued | sent | delivered | failed`
 | `GET /api/v1/peppol/incoming/{id}` | Detail incl. `ubl_xml` |
 
 UBL: Invoice type 380 / CreditNote type 381, CustomizationID BIS 3.0,
-EndpointID `schemeID="0208"` met ondernemingsnummer, btw-uitsplitsing
-per tarief (`TaxSubtotal`), gestructureerde mededeling als
-`PaymentReference`/`PaymentID` (12 cijfers), datum dienst als
-`InvoicePeriod`, creditnota verwijst via `BillingReference`.
+EndpointID `schemeID="0208"` met ondernemingsnummer (buitenlandse
+klant: EAS-schema van het btw-nummer per land, bv. NL `9944`),
+btw-uitsplitsing per categorie+tarief (`TaxSubtotal`),
+gestructureerde mededeling als `cac:PaymentMeans/cbc:PaymentID`
+(12 cijfers, BT-83), datum dienst als `InvoicePeriod`, creditnota
+verwijst via `BillingReference`. Maximaal één document-`cbc:Note`
+(PEPPOL-EN16931-R002): wettelijke vermelding, VIN en notitie staan
+samen in die ene Note.
+
+Klantreferentie verplicht (GP-066): `buyer_reference` (BT-10) of
+`purchase_order_reference` (BT-13) moet ingevuld zijn, anders faalt
+Peppol-validatie met PEPPOL-EN16931-R003 (fatal bij het Access
+Point). De referentie komt van de klant en wordt niet verzonnen.
+Zetten via POST/PUT `/api/v1/invoices` (alleen concept wijzigbaar)
+of in het factuurdetail (Peppol-sectie); een creditnota erft de
+referenties van het origineel (migratie v49).
+
+Btw-regime × lijnen (GP-067) ⚖: `standaard` alleen 0/6/12/21%
+(categorie S, 0% = Z); `verlegging` (AE + VATEX-EU-AE),
+`intracommunautair` (K + VATEX-EU-IC, leverdatum + land van
+bestemming in `cac:Delivery`, klant in andere EU-lidstaat),
+`vrijgesteld` (E) en `margeregeling` (E + VATEX-EU-F) eisen
+0%-lijnen en vermelden geen btw apart. Dat wordt afgedwongen bij
+aanmaak, update, lijn-CRUD, uitgifte en UBL-validatie. De
+regime-keuze zelf blijft verificatie door de boekhouder ⚖.
+
+Validatieclaim, eerlijk: `POST /peppol/validate` is interne
+validatie (verplichte velden, regime, referenties), géén
+Schematron en geen Access-Point-controle. De officiële CEN
+EN16931 + Peppol BIS 3.0 Schematron en de UBL 2.1 XSD draaien als
+CI-gate op gegenereerde sample-UBL's per regime + creditnota
+(`tools/peppol_schematron_gate.py`, gepinde artefacten met
+SHA-256). Echte verzending blijft geblokkeerd tot er een Access
+Point-account is (GP-007).
 
 Fouten: validatie → **422** `VALIDATION_ERROR` met
 `details.errors[]` (NL, bv. "Klant heeft geen btw-nummer: Peppol
@@ -72,7 +102,8 @@ vat_percentage, line_amount}], created_at`.
 Nieuwe factuurvelden (POST/PUT `/api/v1/invoices`, alleen concept
 wijzigbaar): `service_date` (datum dienst), `vat_regime`
 (`standaard|margeregeling|vrijgesteld|verlegging|intracommunautair`),
-`original_invoice_id` (creditnota). Server zet
+`buyer_reference`, `purchase_order_reference` (GP-066, zie Peppol),
+`original_invoice_id` (creditnota, server-side). Server zet
 `structured_reference` (+++xxx/xxxx/xxxxx+++, mod97) bij aanmaak en
 `issued_at` + `archive_hash` bij uitgifte.
 

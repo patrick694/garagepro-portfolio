@@ -948,7 +948,8 @@ INSERT IGNORE INTO `schema_migrations` (`filename`) VALUES
   ('migration_v45_auth_hardening.sql'),
   ('migration_v46_must_change_password.sql'),
   ('migration_v47_restore_cashbook_trigger.sql'),
-  ('migration_v48_invoice_null_hardening.sql');
+  ('migration_v48_invoice_null_hardening.sql'),
+  ('migration_v49_peppol_buyer_reference.sql');
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `sepay_transactions`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -2459,3 +2460,9 @@ BEGIN
     END IF;
 END$$
 DELIMITER ;
+
+-- v49: GP-066 Peppol buyer/order reference
+-- (zie migration_v49_peppol_buyer_reference.sql).
+ALTER TABLE invoices
+  ADD COLUMN IF NOT EXISTS buyer_reference VARCHAR(100) NULL,
+  ADD COLUMN IF NOT EXISTS purchase_order_reference VARCHAR(100) NULL;

@@ -234,6 +234,7 @@ class VinChassisTest extends TestCase
             'service_date' => '2026-12-17',
             'structured_reference' => BelgianInvoice::structuredReference(101),
             'vat_regime' => 'standaard', 'vin' => self::EU_VIN,
+            'buyer_reference' => 'KLANTREF-42',
         ];
         $lines = [[
             'description' => 'Onderhoud', 'quantity' => 1,

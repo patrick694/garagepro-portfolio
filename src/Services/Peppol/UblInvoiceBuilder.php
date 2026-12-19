@@ -9,7 +9,11 @@ use GaragePro\Utils\Vin;
 
 /**
  * UblInvoiceBuilder — Peppol BIS Billing 3.0 (UBL 2.1, EN 16931)
- * generatie, validatie en parsing van inkomende UBL.
+ * generatie, interne validatie en parsing van inkomende UBL.
+ * Interne validatie is geen Schematron: de officiële CEN/Peppol-
+ * Schematron + UBL-XSD draaien als CI-gate op gegenereerde samples
+ * (tools/peppol_schematron_gate.py). Echte verzending vereist een
+ * Access Point-account (GP-007, BLOCKED).
  *
  * Pure klasse (geen DB): de caller levert genormaliseerde arrays aan.
  *  - validate(): NL-foutenlijst met verplichte EN16931-velden
@@ -63,6 +67,7 @@ class UblInvoiceBuilder
      * @param array<string, mixed> $invoice sleutels: invoice_number, type
      *        (factuur|creditnota), issue_date, due_date, service_date,
      *        structured_reference, vat_regime, original_invoice_number,
+     *        buyer_reference, purchase_order_reference,
      *        subtotal, vat_amount, total, notes
      * @param array<int, array<string, mixed>> $lines description, quantity,
      *        unit_price, vat_percentage
@@ -94,6 +99,23 @@ class UblInvoiceBuilder
         $reference = (string) ($invoice['structured_reference'] ?? '');
         if ($reference !== '' && !BelgianInvoice::isValidStructuredReference($reference)) {
             $errors[] = 'Gestructureerde mededeling is ongeldig (mod97-controle mislukt)';
+        }
+        // GP-066 / PEPPOL-EN16931-R003 (fatal): buyer reference
+        // (BT-10) of purchase order reference (BT-13) is verplicht.
+        // De referentie komt van de klant; zonder referentie is de
+        // UBL niet Peppol-verzendbaar en zegt validate dat nu ook,
+        // in plaats van vals "ok" te melden.
+        $buyerReference = trim((string) ($invoice['buyer_reference'] ?? ''));
+        $orderReference = trim((string) ($invoice['purchase_order_reference'] ?? ''));
+        if ($buyerReference === '' && $orderReference === '') {
+            $errors[] = 'Klantreferentie of bestelbonnummer ontbreekt '
+                . '(Peppol PEPPOL-EN16931-R003): vul de referentie in die '
+                . 'de klant opgaf (bv. bestelbonnummer of kostenplaats)';
+        }
+        foreach (['Klantreferentie' => $buyerReference, 'Bestelbonnummer' => $orderReference] as $label => $value) {
+            if (mb_strlen($value) > 100) {
+                $errors[] = "{$label} is langer dan 100 tekens";
+            }
         }
         if (
             !empty($invoice['vin'])
@@ -236,31 +258,48 @@ class UblInvoiceBuilder
             $this->add($doc, $root, 'cbc:DueDate', (string) $invoice['due_date']);
         }
         $this->add($doc, $root, $isCredit ? 'cbc:CreditNoteTypeCode' : 'cbc:InvoiceTypeCode', $isCredit ? '381' : '380');
-        foreach (BelgianInvoice::legalMentions($regime) as $mention) {
-            $this->add($doc, $root, 'cbc:Note', $mention);
-        }
+        // PEPPOL-EN16931-R002 (fatal): maximaal één document-Note.
+        // Wettelijke vermelding, VIN en vrije notitie gaan daarom in
+        // één Note; losse Notes werden afgekeurd zodra er twee van
+        // de drie aanwezig waren.
+        $noteParts = BelgianInvoice::legalMentions($regime);
         $vin = Vin::normalize($invoice['vin'] ?? null);
         if ($vin !== null) {
-            $this->add($doc, $root, 'cbc:Note', 'Chassisnummer (VIN): ' . $vin);
+            $noteParts[] = 'Chassisnummer (VIN): ' . $vin;
         }
         if (!empty($invoice['notes'])) {
-            $this->add($doc, $root, 'cbc:Note', (string) $invoice['notes']);
+            $noteParts[] = trim((string) $invoice['notes']);
+        }
+        $noteParts = array_values(array_filter($noteParts, static fn(string $part): bool => $part !== ''));
+        if ($noteParts !== []) {
+            $this->add($doc, $root, 'cbc:Note', implode(' | ', $noteParts));
         }
         $this->add($doc, $root, 'cbc:DocumentCurrencyCode', 'EUR');
         $reference = (string) ($invoice['structured_reference'] ?? '');
-        if ($reference !== '') {
-            // BT-83: gestructureerde mededeling als betalingsreferentie.
-            $this->add($doc, $root, 'cbc:PaymentReference', BelgianInvoice::structuredReferenceDigits($reference));
-        }
-        if ($isCredit && !empty($invoice['original_invoice_number'])) {
-            $billingRef = $this->add($doc, $root, 'cac:BillingReference');
-            $docRef = $this->add($doc, $billingRef, 'cac:InvoiceDocumentReference');
-            $this->add($doc, $docRef, 'cbc:ID', (string) $invoice['original_invoice_number']);
+        // GP-066: BT-10/BT-13 in UBL-volgorde (BuyerReference,
+        // InvoicePeriod, OrderReference, BillingReference). De
+        // gestructureerde mededeling (BT-83) staat alleen als
+        // cac:PaymentMeans/cbc:PaymentID in de UBL; een root-
+        // cbc:PaymentReference bestaat niet in UBL 2.1 en maakte
+        // elke UBL XSD-ongeldig.
+        $buyerReference = trim((string) ($invoice['buyer_reference'] ?? ''));
+        if ($buyerReference !== '') {
+            $this->add($doc, $root, 'cbc:BuyerReference', $buyerReference);
         }
         if (!empty($invoice['service_date'])) {
             $period = $this->add($doc, $root, 'cac:InvoicePeriod');
             $this->add($doc, $period, 'cbc:StartDate', (string) $invoice['service_date']);
             $this->add($doc, $period, 'cbc:EndDate', (string) $invoice['service_date']);
+        }
+        $orderReference = trim((string) ($invoice['purchase_order_reference'] ?? ''));
+        if ($orderReference !== '') {
+            $orderRef = $this->add($doc, $root, 'cac:OrderReference');
+            $this->add($doc, $orderRef, 'cbc:ID', $orderReference);
+        }
+        if ($isCredit && !empty($invoice['original_invoice_number'])) {
+            $billingRef = $this->add($doc, $root, 'cac:BillingReference');
+            $docRef = $this->add($doc, $billingRef, 'cac:InvoiceDocumentReference');
+            $this->add($doc, $docRef, 'cbc:ID', (string) $invoice['original_invoice_number']);
         }
 
         $this->addParty($doc, $root, 'cac:AccountingSupplierParty', $supplier);
@@ -414,7 +453,10 @@ class UblInvoiceBuilder
             'issue_date' => $text('/*/cbc:IssueDate'),
             'due_date' => $text('/*/cbc:DueDate'),
             'currency' => $text('/*/cbc:DocumentCurrencyCode') ?: 'EUR',
-            'payment_reference' => $text('/*/cbc:PaymentReference'),
+            'payment_reference' => $text('/*/cac:PaymentMeans/cbc:PaymentID')
+                ?: $text('/*/cbc:PaymentReference'),
+            'buyer_reference' => $text('/*/cbc:BuyerReference'),
+            'purchase_order_reference' => $text('/*/cac:OrderReference/cbc:ID'),
             'supplier_name' => $text('/*/cac:AccountingSupplierParty/cac:Party/cac:PartyName/cbc:Name')
                 ?: $text('/*/cac:AccountingSupplierParty/cac:Party/cac:PartyLegalEntity/cbc:RegistrationName'),
             'supplier_vat' => BelgianInvoice::normalizeVat(

@@ -33,6 +33,7 @@ class InvoiceController extends ResourceController
         'issue_date', 'due_date', 'paid_date', 'sent_date',
         'notes', 'tracked_status',
         'service_date', 'vat_regime', 'original_invoice_id', 'vin',
+        'buyer_reference', 'purchase_order_reference',
     ];
 
     private ?InvoiceService $invoiceService = null;
@@ -953,6 +954,8 @@ class InvoiceController extends ResourceController
             'vat_amount' => (float) ($invoice['vat_amount'] ?? 0),
             'total_incl_vat' => $total,
             'vat_regime' => $regime,
+            'buyer_reference' => $invoice['buyer_reference'] ?? null,
+            'purchase_order_reference' => $invoice['purchase_order_reference'] ?? null,
             'vin' => $vin,
             'vehicle' => $vehicleData,
             'legal_mentions' => BelgianInvoice::legalMentions($regime),
@@ -1124,8 +1127,9 @@ class InvoiceController extends ResourceController
                     'INSERT INTO invoices
                         (invoice_number, type, customer_id, workorder_id, subtotal,
                          vat_amount, total, payment_status, issue_date, due_date,
-                         service_date, vat_regime, original_invoice_id, notes, vin)
-                     VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                         service_date, vat_regime, original_invoice_id, notes, vin,
+                         buyer_reference, purchase_order_reference)
+                     VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                     [
                         'TMP-' . bin2hex(random_bytes(8)),
                         'creditnota',
@@ -1141,6 +1145,10 @@ class InvoiceController extends ResourceController
                         $id,
                         'Creditnota bij factuur ' . $original['invoice_number'],
                         $original['vin'] ?? null,
+                        // GP-066: creditnota erft de klantreferentie,
+                        // anders faalt ook zij op R003.
+                        $original['buyer_reference'] ?? null,
+                        $original['purchase_order_reference'] ?? null,
                     ]
                 );
                 $creditId = (int) Database::getInstance()->lastInsertId();

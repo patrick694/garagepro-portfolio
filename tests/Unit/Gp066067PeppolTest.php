@@ -286,6 +286,123 @@ class Gp066067PeppolTest extends TestCase
         ]));
     }
 
+    // ── GP-066: buyer/order reference (R003) ────────────────────────
+
+    public function testUblRequiresBuyerOrOrderReference(): void
+    {
+        $builder = new UblInvoiceBuilder();
+        $invoice = $this->invoice();
+        $invoice['buyer_reference'] = '';
+        $invoice['purchase_order_reference'] = '';
+        $errors = $builder->validate($invoice, $this->lines(21), $this->supplier(), $this->customer());
+        self::assertStringContainsString('PEPPOL-EN16931-R003', implode(' ', $errors));
+        try {
+            $builder->build($invoice, $this->lines(21), $this->supplier(), $this->customer());
+            self::fail('build zonder referentie moet gooien');
+        } catch (\InvalidArgumentException $e) {
+            self::assertStringContainsString('R003', $e->getMessage());
+        }
+        // Alleen witruimte telt niet als referentie (R008).
+        $invoice['buyer_reference'] = '   ';
+        self::assertNotSame(
+            [],
+            $builder->validate($invoice, $this->lines(21), $this->supplier(), $this->customer())
+        );
+    }
+
+    public function testUblBuyerReferenceAndOrderReference(): void
+    {
+        $builder = new UblInvoiceBuilder();
+        $xml = $builder->build($this->invoice(), $this->lines(21), $this->supplier(), $this->customer());
+        self::assertStringContainsString('<cbc:BuyerReference>KLANTREF-42</cbc:BuyerReference>', $xml);
+        self::assertStringNotContainsString('<cac:OrderReference>', $xml);
+        // Geen root-PaymentReference (bestaat niet in UBL 2.1, XSD-fataal);
+        // de OGM staat als PaymentMeans/PaymentID.
+        self::assertStringNotContainsString('PaymentReference', $xml);
+        self::assertStringContainsString('<cbc:PaymentID>', $xml);
+
+        $invoice = $this->invoice();
+        $invoice['buyer_reference'] = '';
+        $invoice['purchase_order_reference'] = 'PO-2026-7781';
+        $xml = $builder->build($invoice, $this->lines(21), $this->supplier(), $this->customer());
+        self::assertStringNotContainsString('<cbc:BuyerReference>', $xml);
+        self::assertMatchesRegularExpression(
+            '/<cac:OrderReference>\s*<cbc:ID>PO-2026-7781<\/cbc:ID>/',
+            $xml
+        );
+
+        $invoice['buyer_reference'] = 'KLANTREF-42';
+        $xml = $builder->build($invoice, $this->lines(21), $this->supplier(), $this->customer());
+        self::assertStringContainsString('<cbc:BuyerReference>KLANTREF-42</cbc:BuyerReference>', $xml);
+        self::assertStringContainsString('<cac:OrderReference>', $xml);
+        // UBL-volgorde: BuyerReference vóór OrderReference vóór partijen.
+        self::assertLessThan(strpos($xml, '<cac:OrderReference>'), strpos($xml, '<cbc:BuyerReference>'));
+        self::assertLessThan(
+            strpos($xml, '<cac:AccountingSupplierParty>'),
+            strpos($xml, '<cac:OrderReference>')
+        );
+    }
+
+    public function testUblCreditNoteHasBuyerReferenceAndSingleNote(): void
+    {
+        $invoice = $this->invoice('verlegging', 'creditnota');
+        $invoice['notes'] = 'Correctie na overleg';
+        $invoice['vin'] = 'WVWZZZ1KZAW000001';
+        $xml = (new UblInvoiceBuilder())->build(
+            $invoice,
+            $this->lines(0),
+            $this->supplier(),
+            $this->customer()
+        );
+        self::assertStringContainsString('<cbc:BuyerReference>KLANTREF-42</cbc:BuyerReference>', $xml);
+        $doc = new \DOMDocument();
+        $doc->loadXML($xml);
+        $xpath = new \DOMXPath($doc);
+        $xpath->registerNamespace('cbc', 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
+        $notes = $xpath->query('/*/cbc:Note');
+        self::assertNotFalse($notes);
+        // R002: wettelijke vermelding + VIN + notitie in één Note.
+        self::assertSame(1, $notes->length);
+        $noteNode = $notes->item(0);
+        $note = $noteNode instanceof \DOMNode ? $noteNode->nodeValue ?? '' : '';
+        self::assertStringContainsString('Btw verlegd', $note);
+        self::assertStringContainsString('Chassisnummer (VIN): WVWZZZ1KZAW000001', $note);
+        self::assertStringContainsString('Correctie na overleg', $note);
+    }
+
+    public function testIncomingUblParseReadsReferences(): void
+    {
+        $invoice = $this->invoice();
+        $invoice['purchase_order_reference'] = 'PO-2026-7781';
+        $xml = (new UblInvoiceBuilder())->build(
+            $invoice,
+            $this->lines(21),
+            $this->supplier(),
+            $this->customer()
+        );
+        $parsed = (new UblInvoiceBuilder())->parse($xml);
+        self::assertTrue($parsed['ok'], implode('; ', $parsed['errors']));
+        self::assertSame('KLANTREF-42', $parsed['data']['buyer_reference']);
+        self::assertSame('PO-2026-7781', $parsed['data']['purchase_order_reference']);
+        $digits = BelgianInvoice::structuredReferenceDigits(BelgianInvoice::structuredReference(101));
+        self::assertSame($digits, $parsed['data']['payment_reference']);
+    }
+
+    public function testMigrationV49ConsistentWithInit(): void
+    {
+        $root = dirname(__DIR__, 2);
+        foreach (
+            ['database/migration_v49_peppol_buyer_reference.sql',
+                  'database/docker_init.sql', 'database/prod_init.sql'] as $file
+        ) {
+            $sql = (string) file_get_contents($root . '/' . $file);
+            self::assertStringContainsString('buyer_reference', $sql, $file);
+            self::assertStringContainsString('purchase_order_reference', $sql, $file);
+        }
+        $runner = (string) file_get_contents($root . '/src/Core/MigrationRunner.php');
+        self::assertStringContainsString('migration_v49_peppol_buyer_reference.sql', $runner);
+    }
+
     public function testUblCreditNoteKeepsRegimeCategory(): void
     {
         $xml = (new UblInvoiceBuilder())->build(

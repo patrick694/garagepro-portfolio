@@ -78,6 +78,7 @@ class MigrationRunner
         'migration_v46_must_change_password.sql' => ['column', 'users', 'must_change_password'],
         'migration_v47_restore_cashbook_trigger.sql' => ['trigger_contains', 'cashbook_entries', 'trg_cashbook_no_delete', '@gp_restore'],
         'migration_v48_invoice_null_hardening.sql' => ['constraint', 'invoices', 'chk_invoices_due_date'],
+        'migration_v49_peppol_buyer_reference.sql' => ['column', 'invoices', 'buyer_reference'],
     ];
 
     public function __construct(?Logger $logger = null, ?string $migrationsDir = null)

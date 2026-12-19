@@ -575,6 +575,8 @@ class PeppolService extends Service
                 'structured_reference' => $invoice['structured_reference']
                     ?? BelgianInvoice::structuredReference((int) ($invoice['id'] ?? 0)),
                 'vat_regime' => $invoice['vat_regime'] ?? 'standaard',
+                'buyer_reference' => $invoice['buyer_reference'] ?? null,
+                'purchase_order_reference' => $invoice['purchase_order_reference'] ?? null,
                 'original_invoice_number' => $originalNumber,
                 'notes' => $invoice['notes'] ?? null,
                 'vin' => $vin,

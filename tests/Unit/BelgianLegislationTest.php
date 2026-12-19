@@ -74,6 +74,7 @@ class BelgianLegislationTest extends TestCase
             'service_date' => '2026-12-17',
             'structured_reference' => BelgianInvoice::structuredReference(101),
             'vat_regime' => 'standaard',
+            'buyer_reference' => 'KLANTREF-42',
             'original_invoice_number' => $type === 'creditnota' ? 'F-2026-0100' : '',
         ];
     }

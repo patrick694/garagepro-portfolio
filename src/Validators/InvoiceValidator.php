@@ -79,6 +79,8 @@ class InvoiceValidator extends BaseValidator
         }
         $this->maxLength($data, 'customer_name', 255);
         $this->maxLength($data, 'notes', 5000);
+        $this->maxLength($data, 'buyer_reference', 100);
+        $this->maxLength($data, 'purchase_order_reference', 100);
 
         // Chassisnummer: formaat hard zodra ingevuld; verplicht bij
         // margeregeling (verkoop gebruikt voertuig/goed), anders is
@@ -147,6 +149,8 @@ class InvoiceValidator extends BaseValidator
 
         $this->maxLength($data, 'customer_name', 255);
         $this->maxLength($data, 'notes', 5000);
+        $this->maxLength($data, 'buyer_reference', 100);
+        $this->maxLength($data, 'purchase_order_reference', 100);
 
         // GP-067: validateUpdate valideerde vat_regime/service_date
         // niet, zodat een update een onzin-regime of datum kon zetten

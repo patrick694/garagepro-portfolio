@@ -514,6 +514,9 @@ function factuurWetgevingHTML(f, lines) {
   const archive = (f.archive && typeof f.archive === 'object') ? f.archive : null;
   const serviceDate = pick(f, ['service_date', 'datum_dienst']);
   const vatRegime = pick(f, ['vat_regime', 'btw_regime']);
+  const buyerReference = pick(f, ['buyer_reference']);
+  const orderReference = pick(f, ['purchase_order_reference']);
+  const isConcept = String(f.payment_status || 'concept') === 'concept';
   const paymentDays = pick(f, ['payment_days', 'betaaltermijn_dagen']);
   const btwRows = btwPerTarief(f, lines);
   const validatie = factuurValidatie(f, lines, klant);
@@ -541,10 +544,22 @@ function factuurWetgevingHTML(f, lines) {
       ${pick(f, ['peppol_sent_at', 'sent_at']) ? `<div><div class="lbl">Verstuurd op</div><div>${fmtDate(pick(f, ['peppol_sent_at', 'sent_at']))}</div></div>` : ''}
       ${pick(f, ['peppol_delivered_at', 'delivered_at']) ? `<div><div class="lbl">Afgeleverd op</div><div>${fmtDate(pick(f, ['peppol_delivered_at', 'delivered_at']))}</div></div>` : ''}
       ${originalRef ? `<div><div class="lbl">Creditnota voor</div><div>${esc(originalRef)}</div></div>` : ''}
+      <div><div class="lbl">Klantreferentie (Peppol)</div><div>${buyerReference ? esc(buyerReference) : '— ontbreekt —'}</div></div>
+      <div><div class="lbl">Bestelbonnummer klant</div><div>${orderReference ? esc(orderReference) : '—'}</div></div>
       <div><div class="lbl">Peppol-registratie ontvanger</div>
         <div class="gp-peppol-lookup" id="peppol-lookup-status" aria-live="polite">Nog niet gecontroleerd</div></div>
     </div>
     ${peppolError ? `<div class="gp-err" role="alert">Peppol-fout: ${esc(peppolError)}</div>` : ''}
+    ${(!buyerReference && !orderReference) ? '<div class="gp-warn" role="alert">Geen klantreferentie of bestelbonnummer: Peppol weigert de factuur dan (regel PEPPOL-EN16931-R003). Vul de referentie in die de klant opgaf.</div>' : ''}
+    ${isConcept ? `<div class="gp-kv">
+      <div><div class="lbl"><label for="peppol-buyer-reference">Klantreferentie</label></div>
+        <input id="peppol-buyer-reference" type="text" maxlength="100" value="${esc(buyerReference || '')}" placeholder="bv. kostenplaats of contactcode"></div>
+      <div><div class="lbl"><label for="peppol-order-reference">Bestelbonnummer</label></div>
+        <input id="peppol-order-reference" type="text" maxlength="100" value="${esc(orderReference || '')}" placeholder="bv. PO-2026-7781"></div>
+    </div>
+    <div class="gp-actions">
+      <button class="btn-g gp-touch" data-action-click="savePeppolReferences" data-args-click='[${Number(f.id)||0},{"$this":1}]'>Referenties opslaan</button>
+    </div>` : ''}
     ${validatie.length ? `<div class="gp-warn" role="alert"><strong>Controleer vóór verzending:</strong><br>${validatie.map(esc).join('<br>')}</div>` : ''}
     <div id="peppol-actie-msg" aria-live="polite"></div>
     <div class="gp-actions">
@@ -641,6 +656,39 @@ export async function sendPeppolFactuur(id, btn, isRetry) {
   } finally { guardEnd(key); }
 }
 
+export async function savePeppolReferences(id, btn) {
+  const key = `peppol-references-${id}`;
+  if (!guardStart(key)) return;
+  if (btn) btn.disabled = true;
+  try {
+    const buyer = document.getElementById('peppol-buyer-reference')?.value?.trim() || null;
+    const order = document.getElementById('peppol-order-reference')?.value?.trim() || null;
+    const r = await apiFetchRaw(`${API}/invoices/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ buyer_reference: buyer, purchase_order_reference: order }),
+    });
+    const j = await readJson(r);
+    if (isApiSuccess(r, j)) {
+      const idx = allFacturen.findIndex(x => x.id == id);
+      if (idx >= 0) {
+        allFacturen[idx].buyer_reference = buyer;
+        allFacturen[idx].purchase_order_reference = order;
+      }
+      peppolMsg('Referenties opgeslagen.');
+      setTimeout(() => openFactuurDetail(id), 600);
+    } else {
+      peppolMsg(beErrorMessage(r.status, j, 'Referenties opslaan mislukt.'), 'gp-err');
+      if (btn) btn.disabled = false;
+    }
+  } catch (e) {
+    peppolMsg(networkErrorMessage(e), 'gp-err');
+    if (btn) btn.disabled = false;
+  } finally {
+    guardEnd(key);
+  }
+}
+
 export async function validatePeppolFactuur(id, btn) {
   const key = `peppol-validate-${id}`;
   if (!guardStart(key)) return;
@@ -657,7 +705,7 @@ export async function validatePeppolFactuur(id, btn) {
       if (Array.isArray(errors) && errors.length) {
         peppolMsg('UBL-validatie: ' + errors.map(e => typeof e === 'string' ? e : (e?.message || '')).filter(Boolean).join('; '), 'gp-warn');
       } else {
-        peppolMsg('UBL-validatie geslaagd — de factuur voldoet aan de Peppol-vereisten.');
+        peppolMsg('Interne UBL-validatie geslaagd. Dit is geen Schematron- of Access-Point-controle; echte verzending kan nog geweigerd worden.');
       }
     } else {
       peppolMsg(beErrorMessage(r.status, j, 'UBL-validatie mislukt.'), r.status === 422 ? 'gp-warn' : 'gp-err');
@@ -1102,6 +1150,7 @@ window.nfactCalcTotal = nfactCalcTotal;
 window.saveNewFactuur = saveNewFactuur;
 window.sendPeppolFactuur = sendPeppolFactuur;
 window.validatePeppolFactuur = validatePeppolFactuur;
+  window.savePeppolReferences = savePeppolReferences;
 window.downloadPeppolUBL = downloadPeppolUBL;
 window.createCreditnota = createCreditnota;
 window.exportFacturenArchief = exportFacturenArchief;
