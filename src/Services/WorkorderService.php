@@ -134,6 +134,7 @@ class WorkorderService extends Service
                     c.email AS customer_email,
                     c.phone AS customer_phone,
                     v.license_plate,
+                    v.vin AS vehicle_vin,
                     v.make AS vehicle_make,
                     v.model AS vehicle_model
                 FROM workorders w
@@ -144,6 +145,7 @@ class WorkorderService extends Service
 
         $items = Database::fetchAll($sql, $params);
         $items = array_map(fn(array $row): array => $this->hydrateRelations($row), $items);
+        $items = $this->attachRegisterStatus($items);
 
         return [
             'items' => $items,
@@ -163,6 +165,7 @@ class WorkorderService extends Service
                     c.email AS customer_email,
                     c.phone AS customer_phone,
                     v.license_plate,
+                    v.vin AS vehicle_vin,
                     v.make AS vehicle_make,
                     v.model AS vehicle_model
                 FROM workorders w
@@ -176,7 +179,68 @@ class WorkorderService extends Service
             return null;
         }
 
-        return $this->hydrateRelations($item);
+        return $this->attachRegisterStatus([$this->hydrateRelations($item)])[0];
+    }
+
+    /**
+     * GP-082: register_status (bool) op de werkorder-response zodat
+     * de afleverchecklist in de UI het registerboek-punt echt kan
+     * tonen i.p.v. "onbekend". Match op kenteken of VIN, zelfde
+     * logica als closureChecklist(). Eén batch-query met parameters
+     * (geen kolom-kolom-vergelijking: garage_register en vehicles
+     * hebben verschillende collaties, zie migratie v43).
+     *
+     * @param array<int, array<string, mixed>> $items
+     * @return array<int, array<string, mixed>>
+     */
+    private function attachRegisterStatus(array $items): array
+    {
+        $plates = [];
+        $vins = [];
+        foreach ($items as $row) {
+            $plate = trim((string) ($row['license_plate'] ?? ''));
+            $vin = trim((string) ($row['vehicle_vin'] ?? ''));
+            if ($plate !== '') {
+                $plates[$plate] = true;
+            }
+            if ($vin !== '') {
+                $vins[$vin] = true;
+            }
+        }
+        $foundPlates = [];
+        $foundVins = [];
+        if ($plates !== [] || $vins !== []) {
+            $conditions = [];
+            $params = [];
+            if ($plates !== []) {
+                $conditions[] = 'license_plate IN ('
+                    . implode(',', array_fill(0, count($plates), '?')) . ')';
+                $params = array_merge($params, array_keys($plates));
+            }
+            if ($vins !== []) {
+                $conditions[] = 'chassis_number IN ('
+                    . implode(',', array_fill(0, count($vins), '?')) . ')';
+                $params = array_merge($params, array_keys($vins));
+            }
+            $rows = Database::fetchAll(
+                'SELECT license_plate, chassis_number FROM garage_register WHERE '
+                . implode(' OR ', $conditions),
+                $params
+            );
+            foreach ($rows as $row) {
+                $foundPlates[trim((string) ($row['license_plate'] ?? ''))] = true;
+                $foundVins[trim((string) ($row['chassis_number'] ?? ''))] = true;
+            }
+            unset($foundPlates[''], $foundVins['']);
+        }
+        foreach ($items as $i => $row) {
+            $plate = trim((string) ($row['license_plate'] ?? ''));
+            $vin = trim((string) ($row['vehicle_vin'] ?? ''));
+            $items[$i]['register_status'] = ($plate !== '' && isset($foundPlates[$plate]))
+                || ($vin !== '' && isset($foundVins[$vin]));
+            unset($items[$i]['vehicle_vin']);
+        }
+        return $items;
     }
 
     private function buildWhere(array $filters): array
@@ -231,7 +295,8 @@ class WorkorderService extends Service
     }
 
     /**
-     * @return array{id: int, message: string, notification?: array<string, mixed>|null}
+     * @return array{id: int, message: string, status?: string,
+     *               notification?: array<string, mixed>|null}
      */
     public function update(int $id, array $data, array $user): array
     {

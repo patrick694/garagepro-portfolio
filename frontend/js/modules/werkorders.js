@@ -1268,7 +1268,7 @@ function woEditHeadHTML(wo) {
         <select id="weh-monteur" class="inp"><option value="">—</option>${monteurOpts}</select></div>
       <div><label class="lbl" for="weh-prioriteit">Prioriteit</label>
         <select id="weh-prioriteit" class="inp">${['LOW','MEDIUM','HIGH','URGENT'].map(pr =>
-          `<option value="${pr}"${wo.priority === pr ? ' selected' : ''}>${pr}</option>`).join('')}</select></div>
+          `<option value="${esc(pr)}"${wo.priority === pr ? ' selected' : ''}>${esc(pr)}</option>`).join('')}</select></div>
       <div><label class="lbl" for="weh-km-in">Km in</label>
         <input id="weh-km-in" class="inp" type="number" min="0" value="${esc(wo.km_in ?? '')}"></div>
       <div><label class="lbl" for="weh-km-out">Km uit</label>
@@ -1467,8 +1467,9 @@ export async function deleteWoLine(lineId, woId, btn) {
 
 // ── GP-082: dossier-afsluiting / afleverchecklist ──────────────────
 // Checklist is afgeleid van bestaande data (factuur in allFacturen,
-// Car-Pass-status, km_out). Register kent geen veld op de werkorder
-// in de lijst-response: eerlijk "onbekend" i.p.v. vals groen.
+// Car-Pass-status, km_out, register_status op de WO-response).
+// Ontbreekt register_status (oude response): eerlijk "onbekend"
+// i.p.v. vals groen.
 // Afleveren = PUT workorders/{id} {status:'DELIVERED', km_out?}.
 // Benodigd backend-contract: DELIVERED in status-enum +
 // status_definitions (COMPLETED/INVOICED -> DELIVERED). Tot dan geeft

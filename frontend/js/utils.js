@@ -280,7 +280,7 @@ export const WO_STATUSES = [
   { code: 'IN_PROGRESS', labelKey: 'wo.select.IN_PROGRESS', label: 'In behandeling', color: '#ca8a04', cls: 'u489' },
   { code: 'WAITING_PARTS', labelKey: 'wo.select.WAITING_PARTS', label: 'Wacht onderdelen', color: '#a16207', cls: 'u491' },
   { code: 'COMPLETED', labelKey: 'wo.select.COMPLETED', label: 'Afgewerkt', color: '#15803d', cls: 'u471' },
-  { code: 'DELIVERED', labelKey: 'wo.select.DELIVERED', label: 'Afgeleverd', color: '#15803d', cls: 'u457' },
+  { code: 'DELIVERED', labelKey: 'wo.select.DELIVERED', label: 'Afgeleverd', color: '#0f766e', cls: 'u457' },
   { code: 'INVOICED', labelKey: 'wo.select.INVOICED', label: 'Gefactureerd', color: '#065f46', cls: 'u459' },
   { code: 'CANCELLED', labelKey: 'wo.select.CANCELLED', label: 'Geannuleerd', color: '#b91c1c', cls: 'u179' },
 ];

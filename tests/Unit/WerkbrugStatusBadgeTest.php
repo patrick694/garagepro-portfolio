@@ -43,7 +43,7 @@ class WerkbrugStatusBadgeTest extends TestCase
             $entries,
             PREG_SET_ORDER
         );
-        self::assertCount(7, $entries, 'elke WO-status heeft color + cls');
+        self::assertCount(8, $entries, 'elke WO-status heeft color + cls (incl. DELIVERED, GP-082)');
 
         foreach ($entries as [, $code, $color, $cls]) {
             self::assertSame(

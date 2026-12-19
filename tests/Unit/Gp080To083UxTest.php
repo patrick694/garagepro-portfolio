@@ -31,17 +31,22 @@ final class Gp080To083UxTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->db = new \PDO('sqlite::memory:');
+        // Pdo\Sqlite (PHP 8.4+) i.p.v. de in 8.5 deprecated
+        // PDO::sqliteCreateFunction() (zelfde patroon als
+        // RemainingPointsTest).
+        $this->db = class_exists(\Pdo\Sqlite::class)
+            ? new \Pdo\Sqlite('sqlite::memory:')
+            : new \PDO('sqlite::memory:');
         $this->db->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
         $this->db->setAttribute(\PDO::ATTR_DEFAULT_FETCH_MODE, \PDO::FETCH_ASSOC);
-        if (method_exists($this->db, 'createFunction')) {
+        if ($this->db instanceof \Pdo\Sqlite) {
             $this->db->createFunction('NOW', static fn(): string => date('Y-m-d H:i:s'));
             $this->db->createFunction('CURDATE', static fn(): string => date('Y-m-d'));
         } else {
             $this->db->sqliteCreateFunction('NOW', static fn(): string => date('Y-m-d H:i:s'));
             $this->db->sqliteCreateFunction('CURDATE', static fn(): string => date('Y-m-d'));
         }
-        $this->db->exec('CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT)');
+        $this->db->exec('CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, email TEXT, phone TEXT)');
         $this->db->exec(
             'CREATE TABLE vehicles (id INTEGER PRIMARY KEY, customer_id INTEGER,
                 license_plate TEXT, vin TEXT, make TEXT, model TEXT, is_active INTEGER DEFAULT 1)'
@@ -520,6 +525,41 @@ final class Gp080To083UxTest extends TestCase
         );
     }
 
+    public function testWorkorderResponseCarriesRegisterStatus(): void
+    {
+        // GP-082: checklist-registerpunt in de UI leest register_status
+        // van de WO-response; match op kenteken én op VIN, geen
+        // vals groen zonder register-entry.
+        Database::execute(
+            'INSERT INTO garage_register (license_plate, chassis_number) VALUES (?, ?)',
+            ['1-AAA-111', null]
+        );
+        Database::execute("UPDATE vehicles SET vin = 'WP0ZZZ99ZTS392124' WHERE id = 3");
+        Database::execute(
+            'INSERT INTO garage_register (license_plate, chassis_number) VALUES (?, ?)',
+            ['9-ZZZ-999', 'WP0ZZZ99ZTS392124']
+        );
+        $withPlate = $this->insertWorkorder('COMPLETED', ['workorder_number' => 'WO-REG-1']);
+        $without = $this->insertWorkorder('COMPLETED', [
+            'workorder_number' => 'WO-REG-2', 'vehicle_id' => 2,
+        ]);
+        $withVin = $this->insertWorkorder('COMPLETED', [
+            'workorder_number' => 'WO-REG-3', 'vehicle_id' => 3, 'customer_id' => 2,
+        ]);
+        $svc = new WorkorderService();
+        self::assertTrue($svc->findByIdWithRelations($withPlate)['register_status']);
+        self::assertFalse($svc->findByIdWithRelations($without)['register_status']);
+        self::assertTrue($svc->findByIdWithRelations($withVin)['register_status']);
+        $list = $svc->listWithRelations(1, 50);
+        $byId = [];
+        foreach ($list['items'] as $item) {
+            $byId[(int) $item['id']] = $item['register_status'];
+        }
+        self::assertTrue($byId[$withPlate]);
+        self::assertFalse($byId[$without]);
+        self::assertTrue($byId[$withVin]);
+    }
+
     public function testPutStatusDeliveredIsConfirmedDeliveryPath(): void
     {
         $wo = $this->insertWorkorder('INVOICED', ['workorder_number' => 'WO-PUT']);
@@ -527,7 +567,7 @@ final class Gp080To083UxTest extends TestCase
             'status' => 'DELIVERED',
             'km_out' => 100150,
         ], ['user_id' => 1, 'name' => 'Test', 'role' => 'admin']);
-        self::assertSame('DELIVERED', $result['status']);
+        self::assertSame('DELIVERED', $result['status'] ?? null);
         $row = Database::fetchOne('SELECT * FROM workorders WHERE id = ?', [$wo]);
         self::assertSame('DELIVERED', $row['status']);
         self::assertSame(100150, (int) $row['km_out']);

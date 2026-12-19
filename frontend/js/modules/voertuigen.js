@@ -315,7 +315,7 @@ function voertuigEditHTML(v) {
   const klantOpts = allKlanten.slice(0, 500).map(k =>
     `<option value="${Number(k.id)||0}"${k.id == v.customer_id ? ' selected' : ''}>${esc(k.name)}</option>`).join('');
   const fuelOpts = ['', 'diesel', 'benzine', 'elektrisch', 'hybride', 'lpg'].map(f =>
-    `<option value="${f}"${(v.fuel_type || '') === f ? ' selected' : ''}>${f || 'Onbekend'}</option>`).join('');
+    `<option value="${esc(f)}"${(v.fuel_type || '') === f ? ' selected' : ''}>${esc(f || 'Onbekend')}</option>`).join('');
   return `
   <div id="vt-edit-form" class="gp-edit-form hidden">
     <div class="gp-section-title">${esc(t('vehicles.edit'))}</div>
