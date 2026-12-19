@@ -56,8 +56,8 @@ class CustomerPortalMiddleware
               LIMIT 1',
             [(int) ($payload['portal_account_id'] ?? 0)]
         );
-        // token_version: reset/wachtwoordwijziging maakt bestaande
-        // portaal-JWTs direct ongeldig.
+        // Versie-check: na een reset zijn bestaande portaal-JWTs
+        // direct ongeldig.
         if (
             !$account
             || (int) ($payload['tv'] ?? -1) !== (int) $account['token_version']
