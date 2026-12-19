@@ -144,7 +144,7 @@ docs/              Design docs, audits, diagrams, training material
 - **Backend:** PHP 8.4, PDO/MySQL (MariaDB 10.11), JWT auth
   (firebase/php-jwt), Google API client, Dompdf for invoice PDFs.
   No framework: custom router/controllers/services in `src/`.
-- **API:** REST under `/api/v1/` (325 routes over 18 route files at
+- **API:** REST under `/api/v1/` (326 routes over 18 route files at
   the time of writing; `grep -c "router->" routes/*.php` is the source
   of truth), documented in `API.md` and `openapi.yaml` (coverage is
   enforced by a test, so the spec cannot silently drift).
