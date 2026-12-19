@@ -146,7 +146,10 @@ class BackendFase2Test extends TestCase
         $mig = (string) file_get_contents(
             $root . '/database/migration_v44_invoice_workorder_unique.sql'
         );
-        self::assertStringContainsString('uk_invoices_active_workorder', $mig);
+        self::assertStringContainsString('trg_invoices_one_active_bi', $mig);
+        $parts = \GaragePro\Core\MigrationRunner::splitStatements($mig);
+        self::assertGreaterThanOrEqual(4, count($parts));
+        self::assertStringContainsString('CREATE TRIGGER', implode(' ', $parts));
     }
 
     public function testCsvFormulaInjectionAndHtmlEscape(): void

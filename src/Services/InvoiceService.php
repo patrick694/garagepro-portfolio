@@ -258,7 +258,7 @@ class InvoiceService extends Service
                 $db->commit();
             } catch (\PDOException $e) {
                 $db->rollBack();
-                if ((string) $e->getCode() === '23000') {
+                if (in_array((string) $e->getCode(), ['23000', '45000'], true)) {
                     throw new ValidationException('Dit werkorder is al gefactureerd');
                 }
                 throw $e;

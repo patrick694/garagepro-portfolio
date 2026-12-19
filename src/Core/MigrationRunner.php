@@ -72,7 +72,7 @@ class MigrationRunner
         'migration_v41_remaining_points.sql' => ['table', 'user_two_factor', ''],
         'migration_v42_vin_chassis.sql' => ['index', 'vehicles', 'uk_vehicles_vin_active'],
         'migration_v43_vin_register_fix.sql' => ['index', 'garage_register', 'idx_gr_chassis_plate'],
-        'migration_v44_invoice_workorder_unique.sql' => ['index', 'invoices', 'uk_invoices_active_workorder'],
+        'migration_v44_invoice_workorder_unique.sql' => ['trigger', 'invoices', 'trg_invoices_one_active_bi'],
     ];
 
     public function __construct(?Logger $logger = null, ?string $migrationsDir = null)
@@ -234,6 +234,12 @@ class MigrationRunner
                  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ?',
                 [$table, $name],
             ],
+            'trigger' => [
+                'SELECT COUNT(*) AS c FROM INFORMATION_SCHEMA.TRIGGERS
+                 WHERE TRIGGER_SCHEMA = DATABASE() AND EVENT_OBJECT_TABLE = ?
+                   AND TRIGGER_NAME = ?',
+                [$table, $name],
+            ],
             'constraint' => [
                 'SELECT COUNT(*) AS c FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
                  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND CONSTRAINT_NAME = ?',
@@ -317,7 +323,7 @@ class MigrationRunner
             $startTime = microtime(true);
             try {
                 $sql = (string) file_get_contents($file);
-                $statements = $this->splitStatements($sql);
+                $statements = self::splitStatements($sql);
 
                 // DDL doet in MariaDB een impliciete commit; transactie is
                 // best-effort voor de DML-delen en de tracking-insert.
@@ -388,11 +394,37 @@ class MigrationRunner
      *
      * @return string[]
      */
-    private function splitStatements(string $sql): array
+    /**
+     * Split SQL in statements, DELIMITER-bewust zodat triggers
+     * (BEGIN ... END$$) als één statement naar de DB gaan.
+     *
+     * @return string[]
+     */
+    public static function splitStatements(string $sql): array
     {
         $sql = (string) preg_replace('/--[^\n]*/', '', $sql);
         $sql = (string) preg_replace('/\/\*.*?\*\//s', '', $sql);
-        $parts = explode(';', $sql);
-        return array_values(array_filter(array_map('trim', $parts), static fn(string $s): bool => $s !== ''));
+        $delimiter = ';';
+        $statements = [];
+        $buffer = '';
+        foreach (explode("\n", $sql) as $line) {
+            if (preg_match('/^\s*DELIMITER\s+(\S+)\s*$/i', $line, $m) === 1) {
+                $delimiter = $m[1];
+                continue;
+            }
+            $buffer .= $line . "\n";
+            while (($pos = strpos($buffer, $delimiter)) !== false) {
+                $stmt = trim(substr($buffer, 0, $pos));
+                if ($stmt !== '') {
+                    $statements[] = $stmt;
+                }
+                $buffer = substr($buffer, $pos + strlen($delimiter));
+            }
+        }
+        $rest = trim($buffer);
+        if ($rest !== '') {
+            $statements[] = $rest;
+        }
+        return $statements;
     }
 }

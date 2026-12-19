@@ -2232,11 +2232,46 @@ ALTER TABLE garage_register
   ADD INDEX IF NOT EXISTS idx_gr_chassis_plate (chassis_number, license_plate);
 
 -- v44: race-hardening factuur-per-werkorder (zie migration_v44_invoice_workorder_unique.sql)
-ALTER TABLE invoices
-  ADD COLUMN IF NOT EXISTS active_workorder_id INT
-    GENERATED ALWAYS AS (
-      CASE WHEN type = 'factuur' AND payment_status <> 'geannuleerd'
-        AND deleted_at IS NULL THEN workorder_id ELSE NULL END
-    ) STORED;
-ALTER TABLE invoices
-  ADD UNIQUE INDEX IF NOT EXISTS uk_invoices_active_workorder (active_workorder_id);
+DROP TRIGGER IF EXISTS trg_invoices_one_active_bi;
+DROP TRIGGER IF EXISTS trg_invoices_one_active_bu;
+DELIMITER $$
+CREATE TRIGGER trg_invoices_one_active_bi
+BEFORE INSERT ON invoices
+FOR EACH ROW
+BEGIN
+    DECLARE existing_count INT DEFAULT 0;
+    DECLARE locked_id INT DEFAULT NULL;
+    IF NEW.type = 'factuur' AND NEW.payment_status <> 'geannuleerd'
+       AND NEW.deleted_at IS NULL AND NEW.workorder_id IS NOT NULL THEN
+        SELECT id INTO locked_id FROM workorders
+         WHERE id = NEW.workorder_id FOR UPDATE;
+        SELECT COUNT(*) INTO existing_count FROM invoices
+         WHERE workorder_id = NEW.workorder_id AND type = 'factuur'
+           AND payment_status <> 'geannuleerd' AND deleted_at IS NULL;
+        IF existing_count > 0 THEN
+            SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Dit werkorder is al gefactureerd';
+        END IF;
+    END IF;
+END$$
+CREATE TRIGGER trg_invoices_one_active_bu
+BEFORE UPDATE ON invoices
+FOR EACH ROW
+BEGIN
+    DECLARE existing_count INT DEFAULT 0;
+    DECLARE locked_id INT DEFAULT NULL;
+    IF NEW.type = 'factuur' AND NEW.payment_status <> 'geannuleerd'
+       AND NEW.deleted_at IS NULL AND NEW.workorder_id IS NOT NULL THEN
+        SELECT id INTO locked_id FROM workorders
+         WHERE id = NEW.workorder_id FOR UPDATE;
+        SELECT COUNT(*) INTO existing_count FROM invoices
+         WHERE workorder_id = NEW.workorder_id AND type = 'factuur'
+           AND payment_status <> 'geannuleerd' AND deleted_at IS NULL
+           AND id <> NEW.id;
+        IF existing_count > 0 THEN
+            SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Dit werkorder is al gefactureerd';
+        END IF;
+    END IF;
+END$$
+DELIMITER ;
