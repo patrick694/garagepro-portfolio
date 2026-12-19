@@ -136,16 +136,26 @@ Authorization: Bearer <token>
 
 Access token 1 uur; refresh tokens roteren met reuse-detectie.
 Publieke betaallinks dragen het token in het URL-fragment
-(`/betaal#token=…`) zodat het niet in serverlogs of Referer belandt;
-de betaalpagina leest fragment, query en pad-vorm (in die volgorde
-van voorkeur voor nieuwe links: fragment).
+(`/betaal#token=…) zodat het niet in serverlogs of Referer belandt;
+de betaalpagina stuurt het token daarna in een POST-body
+(`POST /public/payment {token}`), zodat het ook uit de API-request
+line blijft. Oude query/pad-vormen blijven werken voor eerder
+verstuurde links.
+
+Backup-export en restore zijn step-up acties (admin + huidig
+wachtwoord): `POST /backup {current_password}` en
+`POST /restore {…, current_password}`. De export bevat een
+SHA-256 `checksum` + `row_counts`; restore verifieert de checksum
+(als aanwezig) vóór er iets wijzigt (`422 CHECKSUM_MISMATCH`).
 
 In demo-modus (`DEMO_MODE=true`, alleen de publieke demo-stack)
-blokkeert de server gevoelige mutaties met `403` + code `DEMO_MODE`
-(gebruikersbeheer, 2FA-wijziging, backup/restore, migraties,
-credential/IBAN-settings, uitgaande mail); de normale garageflow
-blijft speelbaar. `GET /auth/me` en `GET /health/ping` geven
-`demo_mode: bool` terug. Zie `docs/SECURITY.md`.
+is de server deny-by-default: elke mutatie is geblokkeerd met
+`403` + code `DEMO_MODE` tenzij het route-template expliciet als
+veilige garageflow is geclassificeerd; gevoelige GETs
+(backup/credentials/exports/audit) zijn eveneens geblokkeerd en
+cron draait niet in de demo-container. `GET /auth/me` en
+`GET /health/ping` geven `demo_mode: bool` terug. Zie
+`docs/SECURITY.md`.
 
 Chassisnummer (VIN, 17 tekens): `vehicles.vin` (uniek onder actieve
 voertuigen), `invoices.vin` (verplicht bij margeregeling, automatisch

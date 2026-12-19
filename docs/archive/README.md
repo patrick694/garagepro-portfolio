@@ -11,6 +11,8 @@ see the root `README.md`, `API.md` and `docs/`.
 
 - `PROJECT_MASTERPLAN*.md`, `WEEK*_*.md`, `DAYPLUS1_*.md`,
   `TOMORROW_SPRINTBOARD_*.md` — sprint planning and status boards.
+- `SECURITY_AUDIT_2026-02.md`, `SECURITY_AUDIT_PHASE2_2026-02.md` —
+  February 2026 security audits of the legacy/WordPress-era setup.
 - `21_MODULE_EVALUATIE_*.md`, `MODULE_EVALUATIE_21.md`,
   `FORM_CONFORMANCE_AUDIT_*.md`, `UX_BENCHMARK_*.md` — audits and
   evaluations from the original build.

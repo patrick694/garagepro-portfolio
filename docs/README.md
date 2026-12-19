@@ -8,7 +8,8 @@ Current documentation (maintained):
   [`../openapi.yaml`](../openapi.yaml) is the machine-readable spec
   (coverage enforced by test).
 - [`SECURITY.md`](SECURITY.md) — security decisions: token storage,
-  payment-link fragments, demo mode, retention, headers.
+  payment links, demo mode, backups, container/CI hardening,
+  retention, GDPR/audit limits.
 - [`SIMULATIE.md`](SIMULATIE.md) — end-to-end simulation
   (`tools/simulate_workflow.py`, also a CI job).
 - [`BELGISCHE_WETGEVING.md`](BELGISCHE_WETGEVING.md) — Belgian
@@ -22,12 +23,12 @@ Current documentation (maintained):
   `tools/generate_changelog.py`).
 - [`RESTERENDE_PUNTEN.md`](RESTERENDE_PUNTEN.md) — remaining points
   / consciously deferred work.
-- [`SECURITY_AUDIT_PHASE2.md`](SECURITY_AUDIT_PHASE2.md) and
-  [`../SECURITY_AUDIT.md`](../SECURITY_AUDIT.md) — audit reports.
 - [`../ERD.md`](../ERD.md), [`../WORKFLOW.md`](../WORKFLOW.md) —
   data model and workflow reference.
 - [`screenshots/`](screenshots/) — README screenshots.
 
 Historical material (not maintained, kept for reference):
-[`archive/`](archive/) — sprint docs and diagrams from the original
-build, with its own index.
+[`archive/`](archive/) — sprint docs, diagrams and the February 2026
+security audits (`SECURITY_AUDIT_2026-02.md`,
+`SECURITY_AUDIT_PHASE2_2026-02.md`) from the original build, with its
+own index.

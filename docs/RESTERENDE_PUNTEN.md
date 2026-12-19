@@ -17,8 +17,8 @@ keer getoond bij `enable`. TOTP-replay wordt geweigerd via
 
 | Endpoint | Auth | Body → response |
 |---|---|---|
-| `POST /api/v1/auth/2fa/setup` | JWT | `{}` → `{secret, otpauth_url}`; 409 als 2FA al actief is |
-| `POST /api/v1/auth/2fa/enable` | JWT | `{code}` → `{enabled:true, recovery_codes[10]}`; 422 foute code/geen setup |
+| `POST /api/v1/auth/2fa/setup` | JWT + re-auth | `{password}` → `{secret, otpauth_url}`; 401 `REAUTH_REQUIRED` bij fout wachtwoord; 409 als 2FA al actief is |
+| `POST /api/v1/auth/2fa/enable` | JWT + re-auth | `{password, code}` → `{enabled:true, recovery_codes[10], token, refresh_token}` (verse tokens); 401 `REAUTH_REQUIRED`; 422 foute code/geen setup |
 | `POST /api/v1/auth/2fa/disable` | JWT | `{password, code}` → `{enabled:false}`; code = TOTP of recovery |
 | `GET /api/v1/auth/2fa/status` | JWT | `{enabled, recovery_codes_remaining}` |
 | `POST /api/v1/users/{id}/2fa/reset` | admin | `{}` → `{enabled:false, user_id}`; audit-log; eigen 2FA resetten via dit pad is verboden (422) |
@@ -93,9 +93,10 @@ de Storecove-adapter is met geïnjecteerd transport unit-getest.
 
 | Endpoint | Auth | Beschrijving |
 |---|---|---|
-| `POST /api/v1/invoices/{id}/payment-link` | JWT (invoice.update) | `{ttl_days?}` (1–90, default 30) → 201 `{url:"/betaal/<token>", token, token_expires_at}`. Nieuwe link trekt de oude in. Concept- of geannuleerde factuur → 422. |
+| `POST /api/v1/invoices/{id}/payment-link` | JWT (invoice.update) | `{ttl_days?}` (1–90, default 30) → 201 `{url:"/betaal#token=…", token, token_expires_at}`. Nieuwe link trekt de oude in. Concept- of geannuleerde factuur → 422. |
 | `DELETE /api/v1/invoices/{id}/payment-link` | JWT (invoice.update) | → `{revoked:true, revoked_count}` |
-| `GET /api/v1/public/payment/{token}` | publiek | Minimale factuurinfo (zie onder). Rate-limit 60/5min per IP. |
+| `POST /api/v1/public/payment` | publiek | `{token}` in de body (voorkeur: token niet in URL/logs). Minimale factuurinfo (zie onder). Rate-limit 60/5min per IP. |
+| `GET /api/v1/public/payment/{token}` | publiek | Legacy-vorm voor eerder verstuurde links; nieuwe links gebruiken fragment + POST. |
 
 Token: 32 random bytes, alleen de SHA-256 hash in de DB, met expiry en
 revoke. Onbekend/verlopen/ingetrokken → 404 (geen onderscheid).
@@ -105,8 +106,9 @@ epc_payload, status, due_date, company_name}` — geen klantnaam, adres of
 btw-nummer. `amount_due` is het **restbedrag** (totaal min al betaalde
 CODA-/kasboek-deelbetalingen) en is 0 met `epc_payload` null als de
 factuur betaald of geannuleerd is; `epc_payload` is null als
-IBAN/bedrag geen geldige EPC toelaat. De frontend-route is `/betaal/{token}` (de `url` in de
-create-response); de API haalt de data op via het public-endpoint.
+IBAN/bedrag geen geldige EPC toelaat. De frontend-route is
+`/betaal#token=… (fragment, nooit naar de server); de
+betaalpagina haalt de data op via `POST /public/payment {token}`.
 
 ## 5. Online boeken
 

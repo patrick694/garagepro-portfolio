@@ -1,9 +1,10 @@
 # Security decisions
 
 Living record of the deliberate security trade-offs in GaragePro.
-The audits themselves live in `SECURITY_AUDIT.md` (root) and
-`docs/SECURITY_AUDIT_PHASE2.md`; this file records the decisions
-that remain true after those audits.
+The February 2026 audit reports are archived under `docs/archive/`
+(historical, pre-dating the current Docker/PHP stack); this file
+records the decisions that remain true after the later hardening
+rounds, including the December 2026 hardcore round (migration v45).
 
 ## Token storage: localStorage (accepted trade-off)
 
@@ -38,33 +39,110 @@ Revisit if a server-rendered session or a BFF layer is ever added;
 until then, do not "fix" this by moving tokens to cookies without
 also adding CSRF protection.
 
-## Public payment links: token in the fragment
+## Public payment links: fragment + POST
 
-Payment links are `/betaal#token=…`. The fragment is never sent to
+Payment links are `/betaal#token=… The fragment is never sent to
 the server, so the token stays out of access logs, proxies and
-`Referer` headers. The payment page still accepts the older query
-and path forms so previously sent links keep working. The public
+`Referer` headers. The payment page sends the token in a POST body
+(`POST /api/v1/public/payment {token}`), so it also stays out of
+the API request line and access logs. The older query/path forms
+and `GET /public/payment/{token}` still work so previously sent
+links keep working, but new links never use them. The public
 payment endpoint returns only what is needed to pay (amount,
 structured communication, EPC payload, company name) — no customer
 PII — and links can be revoked; a fully paid invoice reports
 `amount_due: 0`.
 
-## Demo mode (`DEMO_MODE`)
+## Demo mode (`DEMO_MODE`): deny by default
 
 The public demo login is known, so the demo stack runs with
 `DEMO_MODE=true` (`docker-compose.demo.yml`). Enforcement is
-server-side in the router: sensitive mutations return `403` with
-code `DEMO_MODE` regardless of what the UI shows — user management,
-2FA changes, backup/restore (including the GET export), migrations,
-credential/IBAN settings and outgoing mail. The normal garage flow
-(customers, work orders, invoices, planning, …) stays fully
-playable, and the demo database resets daily. The frontend shows a
-demo banner and disables irreversible actions, driven by
-`demo_mode: bool` on `GET /auth/me` / `GET /health/ping` (and
-settings), but that is presentation only.
+server-side in the router and **deny-by-default**: a mutation is
+blocked with `403` + code `DEMO_MODE` unless its route template is
+explicitly allowlisted as safe local garage flow (customers, work
+orders, invoices, planning, … with fictional data). User
+management (including registration), 2FA changes, backup/restore,
+migrations, credential/IBAN settings, integrations, automation
+and outgoing mail are therefore blocked, as are sensitive GETs
+(backup, credentials, exports, audit log, integration settings).
+Matching is on the route template, so `/invoices/1abc/send` counts
+as invoice 1 and cannot slip past a numeric pattern. A new route
+is blocked in the demo until classified; a matrix test enforces
+that every route is classified. Cron does not run at all in the
+demo container (the entrypoint skips it), and the demo database
+plus visitor volumes (uploads/backups/logs) reset daily. The
+frontend demo banner/disabled actions, driven by `demo_mode: bool`
+on `GET /auth/me` / `GET /health/ping`, are presentation only.
 
 Never enable `DEMO_MODE` on a real deployment, and never run the
 public demo without it.
+
+## Client IP and Cloudflare
+
+`X-Forwarded-For` is only honoured from `TRUSTED_PROXIES`.
+`CF-Connecting-IP` is only honoured with `TRUST_CLOUDFLARE=true`
+**and** a trusted proxy hop; the demo sets it to `false` (it sits
+behind Tailscale Funnel, not Cloudflare), so a spoofed
+`CF-Connecting-IP` header there changes nothing. Only enable
+Cloudflare trust when Cloudflare really is the only ingress.
+
+## Backups: step-up, checksum, operator duties
+
+Backup export and restore are step-up actions: an admin token
+alone is not enough, the current password is required
+(`POST /api/v1/backup {current_password}`, restore likewise),
+rate-limited fail-closed. Exports carry a SHA-256 `checksum` over
+tables + uploads manifest and `row_counts`; restore verifies the
+checksum before changing anything (legacy backups without one
+still restore, without corruption detection). The checksum is
+integrity, not a signature — whoever can edit the file can
+recompute it. The scheduled mysqldump backup writes a
+`.sql.gz` (mode `0600`) plus a `.sha256` sidecar in the
+`backups` volume, rotated after 30 days.
+
+What the app deliberately does **not** do: backups are not
+encrypted and not copied offsite by GaragePro itself. That is an
+operator duty — copy the `backups` and `uploads` volumes (and the
+JSON export, if used) to encrypted offsite storage, and test a
+restore. Upload files are not inside the JSON export; the
+`uploads_manifest` (path/size/SHA-256) verifies a separate copy.
+
+## Containers and supply chain
+
+Uploads, backups and logs are named volumes in both Compose
+stacks, so they survive container recreation (the demo reset
+script removes the visitor volumes explicitly). App/db/tailscale
+run with `cap_drop: [ALL]` plus only the capabilities they need,
+`no-new-privileges`, pids/memory/CPU limits and a noexec tmpfs
+`/tmp`. `read_only` root filesystems are not used: the entrypoint
+writes cron configuration and Apache/cron need writable paths
+outside the volumes. Apache runs with `ServerTokens Prod`
+(`Server: Apache` remains — Apache cannot remove that header
+without mod_security). Base images are digest-pinned
+(PHP/MariaDB/Composer/Tailscale) and Dependabot proposes updates
+for Docker, Composer, npm and GitHub Actions; the Dockerfile also
+applies Debian security upgrades at build time. CI gates:
+`composer audit`, `npm audit --audit-level=high`, gitleaks over
+full history, and a Trivy scan of the built image (fixable
+HIGH/CRITICAL fails) with a CycloneDX SBOM artifact.
+
+## GDPR and audit: honest limits
+
+GDPR export (admin-only) and erasure anonymise the customer,
+portal account, bookings, mail logs, contracts, signatures and
+payment links, and revoke payment links. Deliberate legal
+retention remains: issued invoices and the garage register stay
+intact for the Belgian 10-year archive duty, so amounts, dates
+and vehicle identifiers (plate/VIN) linked to an anonymised
+customer can remain. Free-text fields (work-order descriptions,
+notes elsewhere) and inspection photo files are not scrubbed by
+erasure, and backups made before erasure still contain the data
+until rotation (30 days) — erasure is therefore not instant
+across backups. The audit API aggregates the garage-register,
+Peppol, invoice-mail and security audit logs; the security log
+currently records 2FA enable/disable/admin-reset events, not
+every admin action. Treat both as partial, not complete,
+compliance machinery.
 
 ## Retention
 
@@ -97,7 +175,11 @@ MIDI and motion sensors in both layers (kept identical, guarded by
 ## Secrets
 
 No secrets in the repo: gitleaks runs in CI over the full history,
-`.env*` is gitignored except `.env.example` (demo values only), and
-the demo stack generates its own secrets. Composer dependencies are
-audited in CI (`composer audit`) and CI actions are pinned to full
-commit SHAs with least-privilege `permissions: contents: read`.
+`.env*` is gitignored except `.env.example` (demo values only; keep
+real `.env` files at mode `600`), and the demo stack has its own
+secrets. CI actions are pinned to full commit SHAs with
+least-privilege `permissions: contents: read`. Configuration that
+does nothing is treated as a bug: env keys are either wired
+(`CORS_ALLOWED_ORIGINS`, `LOG_PATH`, `APP_TIMEZONE` are honoured)
+or removed (`JWT_ALGORITHM` is fixed to HS256 in code on purpose,
+so it is not an env knob).

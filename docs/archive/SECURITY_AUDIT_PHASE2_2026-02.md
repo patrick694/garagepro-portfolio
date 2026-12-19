@@ -1,3 +1,5 @@
+> **Historisch document (februari 2026).** Dit auditrapport beschrijft de toenmalige WordPress/legacy-opzet en is gearchiveerd; bevindingen en statussen zijn niet meer actueel. De huidige security-beslissingen staan in [`../SECURITY.md`](../SECURITY.md).
+
 # GaragePro Security Audit — Phase 2
 
 > **Datum:** 23 Februari 2026
