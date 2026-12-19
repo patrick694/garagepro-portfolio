@@ -94,9 +94,34 @@ components:
         order_number: {type: string, readOnly: true}
         customer_id: {type: integer}
         vehicle_id: {type: integer}
+        vin: {type: string, minLength: 17, maxLength: 17, description: "Chassisnummer van het werkorder-voertuig (alias chassis_number in registerboek)"}
         status: {type: string}
         description: {type: string}
         total_price: {type: number}
+
+    Invoice:
+      type: object
+      properties:
+        id: {type: integer, readOnly: true}
+        invoice_number: {type: string, readOnly: true}
+        type: {type: string, enum: [factuur, creditnota, offerte]}
+        customer_id: {type: integer}
+        workorder_id: {type: integer, nullable: true}
+        vin: {type: string, minLength: 17, maxLength: 17, nullable: true, description: "Chassisnummer; verplicht bij margeregeling, automatisch overgenomen van werkorder-voertuig"}
+        vat_regime: {type: string, enum: [standaard, margeregeling]}
+        payment_status: {type: string, enum: [concept, open, verstuurd, deels_betaald, betaald, vervallen, geannuleerd]}
+        total: {type: number}
+
+    GarageRegisterEntry:
+      type: object
+      properties:
+        id: {type: integer, readOnly: true}
+        sequence_number: {type: integer, readOnly: true}
+        license_plate: {type: string}
+        chassis_number: {type: string, minLength: 17, maxLength: 17}
+        vin: {type: string, minLength: 17, maxLength: 17, description: "Alias van chassis_number"}
+        code: {type: integer}
+        invoice_number: {type: string, nullable: true}
 
     StockItem:
       type: object
@@ -2949,6 +2974,7 @@ paths:
       tags: [Klantportaal]
       summary: Activate (portal)
       operationId: CustomerPortalAuthController_activate_post
+      security: []
       requestBody:
         content:
           application/json:
@@ -2964,6 +2990,7 @@ paths:
       tags: [Klantportaal]
       summary: Forgot password (portal)
       operationId: CustomerPortalAuthController_forgotPassword_post
+      security: []
       requestBody:
         content:
           application/json:
@@ -2979,6 +3006,7 @@ paths:
       tags: [Klantportaal]
       summary: Login (portal)
       operationId: CustomerPortalAuthController_login_post
+      security: []
       requestBody:
         content:
           application/json:
@@ -2994,6 +3022,7 @@ paths:
       tags: [Klantportaal]
       summary: Reset password (portal)
       operationId: CustomerPortalAuthController_resetPassword_post
+      security: []
       requestBody:
         content:
           application/json:
@@ -4456,6 +4485,7 @@ paths:
       tags: [Authenticatie]
       summary: Verify (auth)
       operationId: TwoFactorController_verify_post
+      security: []
       requestBody:
         content:
           application/json:
@@ -4544,6 +4574,7 @@ paths:
       tags: [Public]
       summary: Create (public)
       operationId: BookingController_create_post
+      security: []
       requestBody:
         content:
           application/json:
@@ -4559,6 +4590,7 @@ paths:
       tags: [Public]
       summary: Slots (public)
       operationId: BookingController_slots_get
+      security: []
       parameters:
         - {$ref: "#/components/parameters/PageQuery"}
         - {$ref: "#/components/parameters/PerPageQuery"}
@@ -4572,6 +4604,7 @@ paths:
       tags: [Public]
       summary: Detail ophalen (public)
       operationId: PublicPaymentController_show_get
+      security: []
       parameters:
         - {name: token, in: path, required: true, schema: {type: string}}
       responses:
@@ -4610,3 +4643,17 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
         "422": {$ref: "#/components/responses/ValidationError"}
+
+  /workorders/{id}/inspection/photos/{filename}:
+    get:
+      tags: [Werkorders]
+      summary: Inspection photo (workorders)
+      operationId: WorkorderController_inspectionPhoto_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+        - {name: filename, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ApiSuccess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}

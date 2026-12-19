@@ -1,9 +1,9 @@
 # GARAGEPRO — REST API Documentatie
 
-> Standalone PHP API (geen WordPress): 325 routes over 18 route-bestanden
+> Standalone PHP API (geen WordPress): 326 routes over 18 route-bestanden
 > in `routes/`, allemaal onder `/api/v1/`. Auth: JWT Bearer (1u access +
 > roterende refresh tokens), RBAC via `src/Config/Permissions.php`.
-> Database: MariaDB, schema + migraties v3–v43 in `database/`
+> Database: MariaDB, schema + migraties v3–v44 in `database/`
 > (bron van waarheid: `database/migration_v*.sql`).
 > Machineleesbaar: `openapi.yaml` dekt alle routes (bewaakt door
 > `OpenApiCoverageTest`; genereer met `tools/generate_openapi.py`).
@@ -102,7 +102,7 @@ kan structureel aan hooguit één CODA-transactie hangen
 | `routes/auth.php` | Authenticatie | 12 |
 | `routes/customers.php` | Klanten | 9 |
 | `routes/vehicles.php` | Voertuigen | 12 |
-| `routes/workorders.php` | Werkorders + Revisies | 31 |
+| `routes/workorders.php` | Werkorders + Revisies | 32 |
 | `routes/invoices.php` | Facturatie | 20 |
 | `routes/suppliers.php` | Leveranciers | 26 |
 | `routes/stock.php` | Voorraad | 7 |
@@ -146,6 +146,18 @@ blokkeert de server gevoelige mutaties met `403` + code `DEMO_MODE`
 credential/IBAN-settings, uitgaande mail); de normale garageflow
 blijft speelbaar. `GET /auth/me` en `GET /health/ping` geven
 `demo_mode: bool` terug. Zie `docs/SECURITY.md`.
+
+Chassisnummer (VIN, 17 tekens): `vehicles.vin` (uniek onder actieve
+voertuigen), `invoices.vin` (verplicht bij margeregeling, automatisch
+van het werkorder-voertuig), `fleet_vehicles.vin` en in het
+registerboek als `chassis_number` met `vin`-alias in responses/CSV.
+Inspectiefoto's: `GET /workorders/{id}/inspection/photos/{filename}`
+(geauthenticeerd, ownership-check; `photo_urls` in de
+inspectie-response). Legacy import-endpoints
+(`/import/incoming`, `/import/backup-files`, `/import/batch-parse`,
+`/import/parse-file`, `/import/legacy-*`) zijn opt-in via
+`IMPORT_INCOMING_DIR`/`LEGACY_IMPORT_SCRIPT` en geven anders
+`501 NOT_IMPLEMENTED`; `/import/upload` werkt altijd.
 
 ---
 
