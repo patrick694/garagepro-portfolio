@@ -214,7 +214,7 @@ Playwright UI tests in `e2e/` (login, module navigation, flows,
 public booking/payment, portal, demo-mode guard). Dependabot keeps
 the pinned Actions/Composer/npm/Docker dependencies fresh.
 
-Latest release: **v1.1.0** — complete/atomic backup-restore, multi-tab
+Latest release: **v1.2.0** — end-to-end workflow simulation, VIN/chassis as a core field, hardcore security round, master expert audit with permanent `docs/audit/` documentation, seed-free production install (GP-001), invoice P1 fixes, Peppol UBL Schematron gate and GP-006 invoice numbering at issue time. Honest status: ready for a controlled pilot under conditions; live Peppol/Car-Pass sending remains blocked on external accounts. Previous release v1.1.0 — complete/atomic backup-restore, multi-tab
 refresh serialization, accessibility fixes, data-integrity constraints
 (migration v35), full OpenAPI coverage and PHPStan level 7. Since then,
 on `main`: strict unknown-field rejection on all endpoints, the CSP

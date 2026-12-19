@@ -5,6 +5,113 @@ Gegenereerd uit conventional commits met `tools/generate_changelog.py`
 De oude WordPress-plugin-changelog (februari 2026) is vervangen; die staat
 nog in de git-historie van dit bestand.
 
+## v1.2.0 — 2026-12-19
+
+### Nieuw
+
+- **frontend:** inspectiefotos via geauthenticeerd endpoint (bb37eae)
+- **demo:** DEMO_MODE server-guard en betaaltoken in fragment (ef54e6c)
+- **frontend:** demo-banner, betaaltoken-fragment en portaal-logout (423ed73)
+- **backend:** CODA-match op exact VIN als referentie en VIN-contractdocs (47faf40)
+- **backend:** chassisnummer op factuur legal PDF en Peppol UBL (f85a86c)
+- **backend:** VIN verplicht in registerboek en primair bij Car-Pass (4b638b4)
+- **frontend:** VIN-controlecijferwaarschuwing en vloot-VIN verplicht (b76818c)
+- **backend:** chassisnummer ISO 3779-validatie en uniek actief voertuig (f636fb8)
+- **frontend:** VIN doorvoeren in werkorder, factuur en register (b94322a)
+- **frontend:** VIN als kernveld in voertuigen en intake (3ca014a)
+- **frontend:** stock-picker, ontvangst en betaalmiddel in UI (6d6bb86)
+- **tools:** end-to-end simulatie via API met SIM-marker (202d3f8)
+
+### Opgelost
+
+- **invoice:** GP-006 nummer en OGM pas bij uitgifte toekennen (6d3220f)
+- **peppol:** GP-066 buyer/order reference verplicht in UBL (b5ca183)
+- **invoice:** GP-067 btw-regime afdwingen op lijnen en UBL (135d647)
+- **inkoop:** GP-041 atomair claimen voorkomt dubbele orders (86e473f)
+- **invoice:** GP-040 een boekingsservice voor alle betaalpaden (cead735)
+- **invoice:** GP-039 een issueInvoice-pad voor alle uitgifte (4162f5a)
+- **invoice:** GP-038 offerte markeert werkorder niet meer (d52c18d)
+- **db:** GP-037 NULL-hardening facturen met migratie v48 (dd8c1d2)
+- **prod:** GP-001 seed-vrije productie-init met create-admin (d729af4)
+- **backend:** GP-036 SQLSTATE-retries, GP-053 auth-fallback, GP-054 APP_ENV fail-closed (fa58682)
+- **backup:** JSON-restore herstellen voor generated columns en kasboek (3528266)
+- **frontend:** betaalpagina, eindstatus-confirm, mobiele logout (5e0518e)
+- **auth:** demo-login blokkeren in productie met must-change flow (6f8a5cc)
+- **automation:** dagelijkse backup in runAll en health-ping degraded (0a5a1a2)
+- **security:** volumes, container-hardening en dode config (85dc245)
+- **security:** backup step-up re-auth, checksum en sidecar (4fb8bff)
+- **security:** 2FA re-auth, betaaltoken-POST, maskers en headers (90630d1)
+- **security:** timer-sanitatie, logout-opruiming, rol-UI en idle-lock (3d6ffb0)
+- **security:** actie-gadget, demo/disabled en origin-guard frontend (8e35527)
+- **security:** quota, EXIF-strip, cron-lock, betaaltoken POST en GDPR vollediger (36b168a)
+- **security:** race-claims voor voorraad, ontvangst, CODA, Peppol en Car-Pass (79d3939)
+- **security:** time-entry ownership, planning-lock en factuur mass-assignment dicht (a6ca32f)
+- **security:** RBAC veld-filters, ?all admin-only en integratie-instellingen admin (6db018a)
+- **security:** gitleaks-fingerprint voor false-positive commentaar (bc0bfcb)
+- **security:** gitleaks false-positive in commentaar herformuleren (9da614d)
+- **security:** token_version, portaal hash-only en Google one-time OAuth-state (v45) (3641bb8)
+- **security:** demo deny-by-default op route-template en CF-IP alleen in Cloudflare-modus (85390b8)
+- **frontend:** demo-vlag true wint van ping en settings (c4f4147)
+- **frontend:** demo-banner via health-ping contract (b82a54a)
+- **invoice:** v44 als triggers i.p.v. gegenereerde kolom (4b780a5)
+- **exports:** CSV-injectie, foto-endpoint, backup en GDPR (9b7e0d0)
+- **invoice:** races rond factuur, kasboek en register afdichten (f9efe8b)
+- **security:** rate-limiter fail-closed voor auth en last-admin guards (0b14e82)
+- **frontend:** labels, h1, afkapmeldingen en filterbehoud (d905bc7)
+- **queue:** UTC-conventie voor jobs en expliciete audit-retentie (15ffa25)
+- **frontend:** centraal uurtarief en lokale datum (07453a6)
+- **frontend:** stock-picker synct met backend VIN-context (cca486e)
+- **backend:** register-backfill collation-veilig in migratie v43 (f2abe4b)
+- **backend:** register-validatie, leverancier-guard, voorraadfix (2b1dc82)
+
+### Refactor
+
+- **backend:** dode import/code weg en config-hardening (ab98cd1)
+- **frontend:** i18n 2FA en meldingen, timers en junk-opruiming (6761a36)
+
+### Documentatie
+
+- **audit:** GP-066/GP-067 verified met schematron-bewijs (7a52295)
+- **audit:** commerciële pilot-checklist A-D met GP-bewijs (e486499)
+- **audit:** fase 5 en 6 UI/UX en testdekking (GP-080..GP-100) (475dfb7)
+- **audit:** fase 4 en 7 België en backup/restore (GP-066..GP-079) (3bf3f64)
+- **audit:** GP-001 VERIFIED na fix d729af4 (45022fd)
+- **audit:** GP-036/GP-053/GP-054 VERIFIED na fix fa58682 (56682a5)
+- **audit:** fase 2 en 3 verdieping DB en security (GP-036..GP-065) (2a2c56d)
+- **audit:** permanente master-auditdocumentatie in docs/audit (353793e)
+- **security:** huidige stand, audits gearchiveerd, cijfers actueel (db7f516)
+- **readme:** route-aantal 326 na foto-endpoint (db3c43e)
+- **api:** VIN-velden, publieke routes en fase2-contracten (42079c7)
+- cijfers actueel, security-beslissingen en docs-index (3d3d3a6)
+
+### Tests
+
+- **simulate:** GP-066 klantreferentie in peppol-flow (75f1fb1)
+- **backup:** wegwerp-restore-test voor JSON en mysqldump (ca6b242)
+- **frontend:** gitleaks-false-positive voor nep-token negeren (33cfbbe)
+- **security:** e2e externe URL via fetch-stub, betaallink-object (d9ced63)
+- **security:** negatieve e2e voor hardcore frontend (b9a7251)
+- **e2e:** demo-banner mock via health-ping en migraties v44 in README (e404862)
+- **e2e:** demo-guard test op echt contract (banner + settings 403) (22862e8)
+- **e2e:** fase2-dekking uurtarief, fragment-token, demo-guard, portaal en volledige flow (790d27a)
+- **tools:** VIN-checks in end-to-end simulatie (161eb3c)
+- **e2e:** VIN zichtbaarheid en validatie in de UI (540a193)
+
+### CI
+
+- **peppol:** GP-066 schematron+XSD gate op UBL-samples (fd1793f)
+- **security:** npm audit, Trivy-scan met SBOM, Dependabot, Playwright 1.66 (3fe11e0)
+- main-runs nooit annuleren via unieke concurrency-groep (763fa15)
+- hardening met pinning, permissions, timeouts en simulatie-job (7302397)
+
+### Onderhoud
+
+- **repo:** dode scripts verwijderen en diagrammen archiveren (b092dc0)
+
+### Stijl
+
+- **config:** phpcs-indentatie env-lijst (bf1a89c)
+
 ## v1.1.0 — 2026-12-18
 
 ### Nieuw

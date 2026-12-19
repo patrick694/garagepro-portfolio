@@ -18,7 +18,7 @@ class Config
      * VersionConsistencyTest bewaakt dat ze gelijk blijven.
      * Bij een release: eerst hier verhogen, dan de rest.
      */
-    public const VERSION = '1.1.0';
+    public const VERSION = '1.2.0';
 
     private static ?self $instance = null;
     private array $config = [];
