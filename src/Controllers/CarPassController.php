@@ -75,6 +75,23 @@ class CarPassController extends Controller
         if (empty($body)) {
             return $this->error('Geen data ontvangen', 'VALIDATION_ERROR', [], 422);
         }
+        foreach (['enterprise_number', 'entered_organisation'] as $field) {
+            if (!array_key_exists($field, $body) || $body[$field] === null || $body[$field] === '') {
+                continue;
+            }
+            if (
+                !is_scalar($body[$field])
+                || \GaragePro\Services\BelgianInvoice::enterpriseNumber((string) $body[$field]) === null
+            ) {
+                return $this->error(
+                    'Ondernemingsnummer is ongeldig — vul een geldig Belgisch'
+                    . ' ondernemingsnummer in (10 cijfers, eventueel met BE-prefix)',
+                    'VALIDATION_ERROR',
+                    [],
+                    422
+                );
+            }
+        }
 
         $result = $this->carpass->updateSettings($body);
 
@@ -103,23 +120,52 @@ class CarPassController extends Controller
 
     /**
      * POST /api/v1/carpass/submit/{id}
-     * Submit km observation for a workorder
-     * Body (optional): { "mileage": 123456 }
+     * Direct versturen via hetzelfde idempotente pad als de queue:
+     * observatie + statuscontrole + werkbeschrijving (GP-068/069).
+     * Body (optioneel): {mileage, work_description}; zonder body
+     * bouwt de service km/beschrijving uit werkbon + lijnen.
+     * Dubbele submit geeft de bestaande melding terug (duplicate).
      */
     public function submit(int $id): Response
     {
         $this->requirePermission('carpass', 'submit');
-
-        $body = $this->request->getJson();
-        $overrideMileage = isset($body['mileage']) ? (int) $body['mileage'] : null;
-
-        $result = $this->carpass->submitObservation($id, $overrideMileage);
-
+        $body = $this->queueBody();
+        if ($body instanceof Response) {
+            return $body;
+        }
+        $result = $this->carpass->submitObservation(
+            $id,
+            $body['mileage'],
+            $body['work_description']
+        );
         if ($result['success']) {
             return $this->success($result);
         }
+        return $this->submitError($result);
+    }
 
-        return $this->error($result['error'] ?? 'Verzending mislukt', 'SUBMIT_ERROR', [], 502);
+    /**
+     * Foutmapping: validatie 422, al-bezig 409, upstream 502.
+     *
+     * @param array<string, mixed> $outcome
+     */
+    private function submitError(array $outcome): Response
+    {
+        $code = (string) ($outcome['code'] ?? 'SUBMIT_ERROR');
+        if ($code === 'NOT_FOUND') {
+            return $this->notFound((string) ($outcome['error'] ?? 'Niet gevonden'));
+        }
+        $httpStatus = match ($code) {
+            'VALIDATION_ERROR', 'CARPASS_ISSUE' => 422,
+            'ALREADY_SENDING' => 409,
+            default => 502,
+        };
+        return $this->error(
+            (string) ($outcome['error'] ?? 'Verzending mislukt'),
+            $code,
+            [],
+            $httpStatus
+        );
     }
 
     /**
@@ -134,6 +180,9 @@ class CarPassController extends Controller
 
         if ($result['success']) {
             return $this->success($result);
+        }
+        if (($result['code'] ?? '') === 'NOT_FOUND') {
+            return $this->notFound('Car-Pass observatie niet gevonden');
         }
 
         return $this->error($result['error'] ?? 'Status ophalen mislukt', 'STATUS_ERROR', [], 502);
@@ -167,6 +216,9 @@ class CarPassController extends Controller
         if ($result['success']) {
             return $this->success($result);
         }
+        if (($result['code'] ?? '') === 'NOT_FOUND') {
+            return $this->notFound('Car-Pass observatie niet gevonden');
+        }
 
         return $this->error($result['error'] ?? 'Beschrijving verzenden mislukt', 'DESCRIPTION_ERROR', [], 502);
     }
@@ -184,13 +236,17 @@ class CarPassController extends Controller
             return $this->error('Geen correctiedata ontvangen', 'VALIDATION_ERROR', [], 422);
         }
 
-        $result = $this->carpass->submitCorrection($guid, $body);
+        $correction = $this->carpass->submitCorrection($guid, $body);
 
-        if ($result['success']) {
-            return $this->success($result);
+        if ($correction['success']) {
+            return $this->success($correction);
+        }
+        if (($correction['code'] ?? '') === 'VALIDATION_ERROR') {
+            $correctionError = (string) ($correction['error'] ?? 'Correctie ongeldig');
+            return $this->error($correctionError, 'VALIDATION_ERROR', [], 422);
         }
 
-        return $this->error($result['error'] ?? 'Correctie mislukt', 'CORRECTION_ERROR', [], 502);
+        return $this->error($correction['error'] ?? 'Correctie mislukt', 'CORRECTION_ERROR', [], 502);
     }
 
     /**
@@ -315,10 +371,18 @@ class CarPassController extends Controller
         }
         $mileage = null;
         if (array_key_exists('mileage', $body) && $body['mileage'] !== null) {
-            if (!is_numeric($body['mileage']) || (int) $body['mileage'] <= 0) {
-                return $this->error('mileage moet een positief getal zijn', 'VALIDATION_ERROR', [], 422);
+            $raw = $body['mileage'];
+            $isWhole = is_int($raw)
+                || (is_string($raw) && preg_match('/^\d+$/', trim($raw)) === 1);
+            if (!$isWhole || (int) $raw <= 0) {
+                return $this->error(
+                    'mileage moet een positief geheel getal zijn',
+                    'VALIDATION_ERROR',
+                    [],
+                    422
+                );
             }
-            $mileage = (int) $body['mileage'];
+            $mileage = (int) $raw;
         }
         $description = null;
         if (array_key_exists('work_description', $body) && $body['work_description'] !== null) {
@@ -343,7 +407,7 @@ class CarPassController extends Controller
         }
         return $this->error(
             (string) ($outcome['error'] ?? 'Klaarzetten mislukt'),
-            'VALIDATION_ERROR',
+            (string) ($outcome['code'] ?? 'VALIDATION_ERROR'),
             [],
             422
         );

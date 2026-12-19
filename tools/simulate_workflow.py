@@ -709,6 +709,51 @@ def main() -> int:
                      f"vin={(data or {}).get('vin')} "
                      f"identification={(data or {}).get('identification')}")
             sim.ids["carpass_queue"] = (data or {}).get("status")
+            carpass_observation_id = (data or {}).get("observation_id")
+            # GP-069: dubbele queue geeft dezelfde observatie terug.
+            status, data, payload, _ = api.data("POST", f"/carpass/queue/{wo_id}", {
+                "mileage": mileage + 999,
+                "work_description": f"{marker} dubbele queue mag niets wijzigen",
+            })
+            sim.step("carpass dubbele queue idempotent",
+                     status in (200, 201, 202)
+                     and (data or {}).get("duplicate") is True
+                     and (data or {}).get("observation_id") == carpass_observation_id,
+                     f"HTTP {status} duplicate={(data or {}).get('duplicate')} "
+                     f"observation_id={(data or {}).get('observation_id')}")
+            # GP-069: ongeldige body wordt geweigerd (422).
+            status, data, payload, _ = api.data("POST", f"/carpass/queue/{wo_id}", {
+                "mileage": -5,
+            })
+            sim.step("carpass ongeldige km geweigerd (422)", status == 422,
+                     f"HTTP {status}")
+            # GP-068: alleen in mock-modus direct versturen; de flow
+            # stuurt dan observatie + werkbeschrijving en controleert
+            # de status. Nooit een echte Car-Pass-call vanuit de sim.
+            status, settings, payload, _ = api.data("GET", "/carpass/settings")
+            if status == 200 and (settings or {}).get("mock_mode"):
+                status, data, payload, _ = api.data(
+                    "POST", f"/carpass/submit/{wo_id}", {})
+                sim.step("carpass submit + werkbeschrijving + status (mock)",
+                         status == 200
+                         and (data or {}).get("description_sent") is True
+                         and (data or {}).get("status") == "processed",
+                         f"HTTP {status} status={(data or {}).get('status')} "
+                         f"description_sent={(data or {}).get('description_sent')}")
+                status, data, payload, _ = api.data(
+                    "POST", f"/carpass/submit/{wo_id}", {})
+                sim.step("carpass dubbele submit idempotent",
+                         status == 200 and (data or {}).get("duplicate") is True,
+                         f"HTTP {status} duplicate={(data or {}).get('duplicate')}")
+                status, data, payload, _ = api.data(
+                    "POST", f"/carpass/retry/{wo_id}", {})
+                sim.step("carpass retry na verwerkt idempotent",
+                         status in (200, 201, 202)
+                         and (data or {}).get("duplicate") is True,
+                         f"HTTP {status} duplicate={(data or {}).get('duplicate')}")
+            else:
+                sim.step("carpass submit overgeslagen (geen mock-modus)",
+                         True, f"settings HTTP {status}", warn=True)
         else:
             err = ((payload or {}).get("error") or {}).get("message", "")
             sim.step("carpass queue", False,
@@ -716,8 +761,11 @@ def main() -> int:
             sim.findings.append(f"Car-Pass queue geweigerd (HTTP {status}): {err}")
             sim.ids["carpass_queue"] = f"geweigerd HTTP {status}"
         status, data, payload, _ = api.data("GET", f"/carpass/workorder-status/{wo_id}")
-        sim.step("carpass workorder-status", status == 200,
-                 f"HTTP {status} status={(data or {}).get('status')}")
+        sim.step("carpass workorder-status", status == 200
+                 and bool((data or {}).get("status_label")),
+                 f"HTTP {status} status={(data or {}).get('status')} "
+                 f"label={(data or {}).get('status_label')} "
+                 f"description_sent={((data or {}).get('observation') or {}).get('description_sent')}")
         sim.ids["carpass_status"] = (data or {}).get("status")
 
         # 17. Garageregister: genummerd + lock + export -------------------------------

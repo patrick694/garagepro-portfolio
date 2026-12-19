@@ -14,9 +14,13 @@ envelop: `{success, data, timestamp}` of
   van een JSON-factuur. Een echt Access Point blijft vereist voor
   productie-Peppol; er zijn geen credentials in de repo.
 - Car-Pass: `PUT /api/v1/carpass/settings` met `mock_mode: 1` +
-  `is_active: 1` simuleert observatie + werkbeschrijving.
+  `is_active: 1` + een geldig `enterprise_number` (in mock mag dat
+  een fictief nummer met geldig formaat zijn) simuleert observatie,
+  statuscontrole én werkbeschrijving, zonder netwerkverkeer.
   `auto_submit: 1` zet bij afronden van een werkbon (COMPLETED)
-  automatisch een observatie klaar.
+  automatisch een observatie klaar. Live productie blijft
+  onbevestigd zolang er geen echte Car-Pass-toegang is getest
+  (GP-008 BLOCKED).
 
 ## Factuurnummering: concept vs. definitief (GP-006) ⚖
 
@@ -161,21 +165,52 @@ wijzigbaar): `service_date` (datum dienst), `vat_regime`
 
 ## Car-Pass
 
-Statuswaarden: `queued | submitted | processed | issue | failed |
-rejected | confirmed` (op werkorder én observatie).
+Statuswaarden: `queued | sending | submitted | ongoing | processed |
+issue | failed | rejected | confirmed | corrected` (op werkorder én
+observatie), met Nederlandse `status_label` voor de garagehouder.
+
+Eén idempotent pad voor queue, directe submit, job en retry
+(GP-068/GP-069): de verzendflow stuurt de observatie, controleert
+daarna automatisch de status en verstuurt de werkbeschrijving
+(tenzij Car-Pass een probleem meldt), gevolgd door een laatste
+statuscontrole. Dubbele queue/submit/retry geeft de bestaande
+melding terug (`duplicate:true`) en verstuurt nooit een tweede
+observatie; hoogstens één actieve observatie per werkbon wordt in
+de database afgedwongen (migratie v50, unieke sleutel + werkbon-lock
++ sending-claim). Retry hergebruikt dezelfde rij met de
+oorspronkelijke km-stand, afleesdatum en werkbeschrijving (een
+expliciete body mag corrigeren) en behoudt `attempts`. Mislukt
+alleen de werkbeschrijving, dan hervat opnieuw proberen alleen
+status + beschrijving.
 
 | Endpoint | Beschrijving |
 |---|---|
 | `GET /api/v1/carpass/standard-terms` | `{activities[{main_activity, sub_activity, label_nl}], templates[]}` |
-| `POST /api/v1/carpass/queue/{workorderId}` | 202 klaarzetten; idempotent (`duplicate:true`) |
-| `POST /api/v1/carpass/retry/{workorderId}` | Alleen na `failed/issue/rejected` |
-| `GET /api/v1/carpass/workorder-status/{workorderId}` | `{status, observation{id, request_guid, vin, license_plate, odometer_reading, attempts, queued_at, last_attempt_at, description_sent, work_description, activities[], error}}` |
-| `POST /api/v1/carpass/submit/{id}` | Direct versturen (bestaand; hergebruikt queued-rij) |
-| `POST /api/v1/carpass/description/{guid}` | Werkbeschrijving; activiteit wordt gevalideerd tegen standaardtermen |
+| `POST /api/v1/carpass/queue/{workorderId}` | 202 klaarzetten; idempotent (`duplicate:true`, zelfde `observation_id`) |
+| `POST /api/v1/carpass/retry/{workorderId}` | Na `failed/issue/rejected` dezelfde rij opnieuw klaarzetten; vastgelopen queue/ontbrekende beschrijving hervatten; anders idempotent `duplicate:true` |
+| `GET /api/v1/carpass/workorder-status/{workorderId}` | `{status, status_label, description_pending, observation{id, request_guid, vin, license_plate, odometer_reading, odometer_reading_date, attempts, queued_at, last_attempt_at, carpass_status, status_label, description_sent, description_pending, work_description, activities[], error}}` |
+| `POST /api/v1/carpass/submit/{id}` | Direct versturen via hetzelfde pad: observatie + status + werkbeschrijving; dubbel → `duplicate:true` |
+| `GET /api/v1/carpass/status/{guid}` | Statuscontrole; in mock gesimuleerd (`ONGOING` + beschrijving gevraagd, daarna `PROCESSED`) |
+| `POST /api/v1/carpass/description/{guid}` | Werkbeschrijving; idempotent als al verstuurd; activiteit gevalideerd tegen standaardtermen |
 
-Klaarzetten bouwt de werkbeschrijving uit werkorder + lijnen en mapt
-activiteiten automatisch. VIN heeft voorrang, anders nummerplaat.
-Ontbrekende km-stand/VIN+plaat → 422 `VALIDATION_ERROR`.
+Queue/retry/submit accepteren een optionele body
+`{mileage, work_description}` (expliciete km-uit + beschrijving van
+de garagehouder). Zonder body bouwt de service de km-stand uit
+km-uit/km-in/voertuigstand en de werkbeschrijving uit werkbontekst
++ werklijnen; activiteiten worden automatisch gemapt. VIN heeft
+voorrang, anders nummerplaat.
+
+Validatie (422 `VALIDATION_ERROR`): werkbon moet `COMPLETED` of
+`INVOICED` zijn, km-stand positief en plausibel (niet lager dan
+km-in, geen absurde stand), geldig Belgisch ondernemingsnummer in
+de instellingen (ook in mock-modus) en VIN/nummerplaat aanwezig.
+Ongeldige body (bv. negatieve of niet-gehele `mileage`, onbekend
+veld) → eveneens 422; al-bezig → 409 `ALREADY_SENDING`;
+Car-Pass-probleem → 422 `CARPASS_ISSUE`; upstream-fout → 502.
+
+`carpass.log` bevat geen VIN, nummerplaat, ondernemingsnummer of
+guid (geredigeerd) en entries ouder dan 30 dagen worden bij elke
+schrijfactie verwijderd.
 
 ## Garageregister
 

@@ -40,6 +40,21 @@ class CarPassService extends Service
     private const SOFTWARE_NAME    = 'GaragePro DMS';
     private const SOFTWARE_VERSION = '2.0.0';
 
+    /** Statussen waarin een observatie actief is (één per werkbon, GP-069). */
+    public const ACTIVE_STATUSES = [
+        'queued', 'sending', 'submitted', 'ongoing', 'reviewing',
+        'waiting_div', 'processed', 'confirmed', 'corrected',
+    ];
+
+    /** Statussen waarna opnieuw proberen dezelfde rij hergebruikt. */
+    public const RETRYABLE_STATUSES = ['failed', 'error', 'issue', 'rejected'];
+
+    /** Plausibele bovengrens km-stand (sanity, geen wettelijke grens). */
+    public const MAX_MILEAGE = 2000000;
+
+    /** Bewaartermijn carpass.log in dagen (GP-069). */
+    public const LOG_RETENTION_DAYS = 30;
+
     private ?array $settings = null;
 
     // ────────────────────────────────────────────────────────────────────
@@ -84,7 +99,15 @@ class CarPassService extends Service
             }
             if (in_array($key, $allowed, true)) {
                 $sets[] = "{$key} = ?";
-                $params[] = $key === 'password' ? Crypto::encrypt((string) $value) : $value;
+                if ($key === 'password') {
+                    $params[] = Crypto::encrypt((string) $value);
+                } elseif (in_array($key, ['enterprise_number', 'entered_organisation'], true)) {
+                    // Genormaliseerd 10-cijferig ondernemingsnummer bewaren.
+                    $params[] = BelgianInvoice::enterpriseNumber((string) $value)
+                        ?? trim((string) $value);
+                } else {
+                    $params[] = $value;
+                }
             }
         }
 
@@ -171,14 +194,44 @@ class CarPassService extends Service
     }
 
     /**
-     * Submit a new observation (km reading) for a workorder
+     * Verstuur (of hervat) de Car-Pass-melding voor een werkbon.
      *
-     * @param int $workorderId  Workorder ID
-     * @param int|null $overrideMileage  Optional: override mileage (from frontend input)
+     * Eén idempotent pad voor directe submit, queue-job en retry
+     * (GP-069): een bestaande actieve observatie wordt nooit opnieuw
+     * als nieuwe observatie verstuurd. Staat de observatie al bij
+     * Car-Pass maar ontbreekt de werkbeschrijving nog, dan hervat
+     * deze flow alleen statuscontrole + werkbeschrijving (GP-068).
+     *
+     * @return array<string, mixed>
      */
-    public function submitObservation(int $workorderId, ?int $overrideMileage = null): array
-    {
+    public function submitObservation(
+        int $workorderId,
+        ?int $overrideMileage = null,
+        ?string $overrideDescription = null
+    ): array {
         \GaragePro\Config\DemoMode::assertNotDemo('Car-Pass');
+        $workorder = $this->fetchWorkorder($workorderId);
+        if (!$workorder) {
+            return [
+                'success' => false,
+                'error' => 'Werkorder niet gevonden',
+                'code' => 'NOT_FOUND',
+            ];
+        }
+        $latest = $this->latestObservation($workorderId);
+        $status = $latest ? (string) $latest['status'] : null;
+
+        // Al afgeronde melding blijft idempotent teruggeven, ook als
+        // de integratie intussen uitgeschakeld is (job-retry).
+        if (
+            $latest
+            && in_array($status, self::ACTIVE_STATUSES, true)
+            && (!empty($latest['description_sent'])
+                || in_array($status, ['processed', 'confirmed'], true))
+        ) {
+            return $this->duplicateResult($latest);
+        }
+
         $settings = $this->getSettings();
         if (empty($settings['is_active'])) {
             return ['success' => false, 'error' => 'Car-Pass integratie is niet actief'];
@@ -190,259 +243,418 @@ class CarPassService extends Service
             return ['success' => false, 'error' => 'Car-Pass credentials niet geconfigureerd'];
         }
 
-        // Get workorder + vehicle data
-        $workorder = Database::fetchOne(
-            "SELECT w.*, v.vin, v.license_plate, v.mileage, v.id AS vid
-             FROM workorders w
-             LEFT JOIN vehicles v ON v.id = w.vehicle_id
-             WHERE w.id = ?",
-            [$workorderId]
-        );
-
-        if (!$workorder) {
-            return ['success' => false, 'error' => 'Werkorder niet gevonden'];
+        if ($latest && in_array($status, self::ACTIVE_STATUSES, true)) {
+            if ($status === 'sending' && !$this->isStaleSending($latest)) {
+                return [
+                    'success' => false,
+                    'error' => 'Car-Pass verzending loopt al',
+                    'code' => 'ALREADY_SENDING',
+                    'observation_id' => (int) $latest['id'],
+                    'status' => 'sending',
+                ];
+            }
+            if ($status === 'queued' || $status === 'sending') {
+                // Klaargezette (of vastgelopen) observatie claimen en
+                // versturen met de vastgelegde km/datum/beschrijving;
+                // alleen een expliciete body mag die nog bijstellen.
+                $data = self::resolveRetryData($latest, $overrideMileage, $overrideDescription);
+                $error = $this->validateForSend($workorder, $data['mileage'], $settings);
+                if ($error !== null) {
+                    return $error;
+                }
+                if (!$this->claimObservation($latest)) {
+                    return [
+                        'success' => false,
+                        'error' => 'Car-Pass verzending loopt al',
+                        'code' => 'ALREADY_SENDING',
+                        'observation_id' => (int) $latest['id'],
+                    ];
+                }
+                return $this->sendClaimedObservation($workorder, $latest, $data, $settings);
+            }
+            // Observatie staat al bij Car-Pass.
+            if (!empty($latest['description_sent']) || in_array($status, ['processed', 'confirmed'], true)) {
+                return $this->duplicateResult($latest);
+            }
+            if (empty($latest['request_guid'])) {
+                return [
+                    'success' => false,
+                    'error' => 'Car-Pass observatie heeft geen requestGuid;'
+                        . ' gebruik opnieuw proberen op de werkbon',
+                    'code' => 'CARPASS_ISSUE',
+                    'observation_id' => (int) $latest['id'],
+                    'status' => $status,
+                ];
+            }
+            // Hervat alleen status + werkbeschrijving, geen nieuwe
+            // observatie (job-retry na een beschrijvingsfout).
+            if ($overrideDescription !== null && trim($overrideDescription) !== '') {
+                $description = mb_substr(trim($overrideDescription), 0, 1000);
+                Database::execute(
+                    'UPDATE carpass_observations SET work_description = ?, activities_json = ?'
+                    . ' WHERE id = ? AND description_sent = 0',
+                    [
+                        $description,
+                        json_encode((new CarPassActivityMapper())->map($description)),
+                        (int) $latest['id'],
+                    ]
+                );
+                $latest['work_description'] = $description;
+            }
+            return $this->completeSubmission($latest);
         }
 
+        if ($latest && in_array($status, ['issue', 'rejected'], true)) {
+            return [
+                'success' => false,
+                'error' => 'Car-Pass meldt een probleem met deze observatie;'
+                    . ' corrigeer of probeer opnieuw via de werkbon',
+                'code' => 'CARPASS_ISSUE',
+                'observation_id' => (int) $latest['id'],
+                'status' => $status,
+                'request_guid' => $latest['request_guid'],
+            ];
+        }
+
+        if ($latest && in_array($status, ['failed', 'error'], true)) {
+            // Job-retry/directe retry: dezelfde rij, oorspronkelijke
+            // km/datum/beschrijving (expliciete body mag corrigeren).
+            $data = self::resolveRetryData($latest, $overrideMileage, $overrideDescription);
+            $error = $this->validateForSend($workorder, $data['mileage'], $settings);
+            if ($error !== null) {
+                return $error;
+            }
+            if (!$this->claimObservation($latest)) {
+                return [
+                    'success' => false,
+                    'error' => 'Car-Pass verzending loopt al',
+                    'code' => 'ALREADY_SENDING',
+                    'observation_id' => (int) $latest['id'],
+                ];
+            }
+            return $this->sendClaimedObservation($workorder, $latest, $data, $settings);
+        }
+
+        // Nog geen observatie: rij aanmaken onder werkbon-lock zodat
+        // een gelijktijdige queue/submit geen tweede rij maakt.
+        $data = $this->prepareNewData($workorder, $overrideMileage, $overrideDescription);
+        $error = $this->validateForSend($workorder, $data['mileage'], $settings);
+        if ($error !== null) {
+            return $error;
+        }
         $identification = self::identification(
             $workorder['vin'] ?? null,
             $workorder['license_plate'] ?? null
         );
-        if (!$identification['ok']) {
-            return [
-                'success' => false,
-                'error' => $identification['error'],
-                'code' => 'VALIDATION_ERROR',
-            ];
-        }
-
-        // Priority: 1) override from request, 2) km_in from workorder, 3) vehicle mileage
-        $mileage = $overrideMileage
-            ?? (((int) ($workorder['km_in'] ?? 0)) > 0 ? (int) $workorder['km_in'] : null)
-            ?? (int) ($workorder['mileage'] ?? 0);
-
-        if ($mileage <= 0) {
-            return ['success' => false, 'error' => 'Kilometerstand is 0 — vul eerst de juiste km-stand in'];
-        }
-
-        // Save km_in on workorder if not yet set
-        if (empty($workorder['km_in']) || $overrideMileage) {
-            Database::execute(
-                "UPDATE workorders SET km_in = ? WHERE id = ?",
-                [$mileage, $workorderId]
-            );
-        }
-
-        // Update vehicle mileage if the new reading is higher
-        if (!empty($workorder['vid'])) {
-            $currentVehicleMileage = (int) ($workorder['mileage'] ?? 0);
-            if ($mileage > $currentVehicleMileage) {
-                Database::execute(
-                    "UPDATE vehicles SET mileage = ? WHERE id = ?",
-                    [$mileage, $workorder['vid']]
-                );
-            }
-        }
-
-        // Build observation payload
-        $payload = [
-            'odometerReading'        => $mileage,
-            'odometerReadingDate'    => date('Y-m-d'),
-            'observationType'        => 'REPAIR_MAINTENANCE_SERVICE',
-            'enterpriseOrganisation' => $settings['enterprise_number'],
-            'enteredOrganisation'    => $settings['entered_organisation'] ?: $settings['enterprise_number'],
-        ];
-
-        // Chassisnummer primair, nummerplaat alleen zonder VIN.
-        $payload = array_merge($payload, $identification['payload']);
-
-        $queued = Database::fetchOne(
-            "SELECT id, attempts FROM carpass_observations
-             WHERE workorder_id = ? AND status = 'queued' ORDER BY id DESC LIMIT 1",
-            [$workorderId]
+        $observation = $this->insertObservationLocked(
+            $workorder,
+            $identification,
+            $data,
+            'sending',
+            1,
+            false
         );
-        $queuedId = $queued ? (int) $queued['id'] : null;
-        if ($queuedId > 0) {
-            // Sending-claim: alleen wie queued->sending wint, verstuurt.
-            $claim = Database::execute(
-                "UPDATE carpass_observations SET status = 'sending',"
-                . ' attempts = attempts + 1, last_attempt_at = NOW()'
-                . " WHERE id = ? AND status = 'queued'",
-                [$queuedId]
-            );
-            if ($claim->rowCount() === 0) {
-                return ['success' => false, 'error' => 'Car-Pass verzending loopt al', 'code' => 'ALREADY_SENDING'];
-            }
-        } else {
-            $sending = Database::fetchOne(
-                "SELECT id FROM carpass_observations WHERE workorder_id = ? AND status = 'sending'"
-                . ' AND last_attempt_at > DATE_SUB(NOW(), INTERVAL 15 MINUTE) LIMIT 1',
-                [$workorderId]
-            );
-            if ($sending) {
-                return ['success' => false, 'error' => 'Car-Pass verzending loopt al', 'code' => 'ALREADY_SENDING'];
-            }
-            // Directe verzending: eerst sending-rij claimen, daarna
-            // werkt de bestaande update-flow op deze rij.
-            Database::execute(
-                "INSERT INTO carpass_observations (workorder_id, vehicle_id, vin, license_plate,"
-                . " odometer_reading, odometer_reading_date, observation_type, status, attempts, last_attempt_at)"
-                . " VALUES (?, ?, ?, ?, ?, ?, 'REPAIR_MAINTENANCE_SERVICE', 'sending', 1, NOW())",
-                [
-                    $workorderId,
-                    $workorder['vid'] ?? null,
-                    $identification['vin'],
-                    $workorder['license_plate'] ?? null,
-                    $mileage,
-                    date('Y-m-d'),
-                ]
-            );
-            $queuedId = (int) Database::lastInsertId();
+        if ($observation === null) {
+            // Race verloren: de andere aanvraag heeft de rij gemaakt;
+            // herlees en volg het idempotente pad hierboven.
+            return $this->submitObservation($workorderId, $overrideMileage, $overrideDescription);
         }
+        return $this->sendClaimedObservation($workorder, $observation, $data, $settings);
+    }
 
-        // Submit to Car-Pass API (of mock zonder netwerk/credentials)
+    /**
+     * Verstuur een geclaimde observatie (status sending) en rond af
+     * met statuscontrole + werkbeschrijving.
+     *
+     * @param array<string, mixed> $workorder
+     * @param array<string, mixed> $observation
+     * @param array{mileage: ?int, odometer_reading_date: ?string,
+     *              work_description: string, activities: array<int, mixed>} $data
+     * @param array<string, mixed> $settings
+     * @return array<string, mixed>
+     */
+    private function sendClaimedObservation(
+        array $workorder,
+        array $observation,
+        array $data,
+        array $settings
+    ): array {
+        $workorderId = (int) $workorder['id'];
+        $observationId = (int) $observation['id'];
+        $mileage = (int) $data['mileage'];
+        $readingDate = $data['odometer_reading_date'] ?: date('Y-m-d');
+        $identification = self::identification(
+            $workorder['vin'] ?? null,
+            $workorder['license_plate'] ?? null
+        );
+
+        // Vastgelegde data op de rij bijwerken vóór verzending, zodat
+        // een retry exact dezelfde melding herhaalt.
+        Database::execute(
+            'UPDATE carpass_observations SET vehicle_id = ?, vin = ?, license_plate = ?,'
+            . ' odometer_reading = ?, odometer_reading_date = ?, work_description = ?,'
+            . ' activities_json = ?, description_sent = 0, error_message = NULL'
+            . ' WHERE id = ?',
+            [
+                $workorder['vid'] ?? null,
+                $identification['vin'],
+                $identification['license_plate'],
+                $mileage,
+                $readingDate,
+                $data['work_description'],
+                json_encode($data['activities']),
+                $observationId,
+            ]
+        );
+        Database::execute(
+            "UPDATE workorders SET carpass_status = 'sending', km_out = ? WHERE id = ?",
+            [$mileage, $workorderId]
+        );
+
+        $payload = array_merge([
+            'odometerReading' => $mileage,
+            'odometerReadingDate' => $readingDate,
+            'observationType' => 'REPAIR_MAINTENANCE_SERVICE',
+            'enterpriseOrganisation' => BelgianInvoice::enterpriseNumber(
+                (string) ($settings['enterprise_number'] ?? '')
+            ),
+            'enteredOrganisation' => BelgianInvoice::enterpriseNumber(
+                (string) ($settings['entered_organisation'] ?? '')
+            ) ?? BelgianInvoice::enterpriseNumber(
+                (string) ($settings['enterprise_number'] ?? '')
+            ),
+        ], $identification['payload']);
+
         if (!empty($settings['mock_mode'])) {
-            $response = ['data' => ['requestGuid' => 'mock-' . $workorderId . '-' . $mileage]];
+            // Deterministische mock-guid per observatie: een retry van
+            // dezelfde rij levert dezelfde guid op, geen duplicaat.
+            $response = ['data' => ['requestGuid' => 'mock-' . $workorderId . '-' . $observationId]];
         } else {
             $response = $this->carpassRequest('POST', '/observation', $payload);
         }
 
-        // Save observation record
-        $observationData = [
-            'workorder_id'        => $workorderId,
-            'vehicle_id'          => $workorder['vid'] ?? null,
-            'vin'                 => $identification['vin'],
-            'license_plate'       => $workorder['license_plate'] ?? null,
-            'odometer_reading'    => $mileage,
-            'odometer_reading_date' => date('Y-m-d'),
-            'observation_type'    => 'REPAIR_MAINTENANCE_SERVICE',
-            'request_data'        => json_encode($payload),
-            'response_data'       => json_encode($response),
-        ];
-
         if (isset($response['success']) && $response['success'] === false) {
-            $observationData['status'] = 'error';
-            $observationData['error_message'] = $response['error'] ?? 'Onbekende fout';
-
-            if ($queuedId > 0) {
-                Database::execute(
-                    "UPDATE carpass_observations
-                     SET status = 'failed', error_message = ?, request_data = ?, response_data = ?
-                     WHERE id = ?",
-                    [
-                        $observationData['error_message'],
-                        $observationData['request_data'],
-                        $observationData['response_data'],
-                        $queuedId,
-                    ]
-                );
-            } else {
-                Database::execute(
-                    "INSERT INTO carpass_observations
-                     (workorder_id, vehicle_id, vin, license_plate, odometer_reading,
-                      odometer_reading_date, observation_type, status, error_message,
-                      request_data, response_data, attempts, last_attempt_at)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, NOW())",
-                    [
-                        $observationData['workorder_id'],
-                        $observationData['vehicle_id'],
-                        $observationData['vin'],
-                        $observationData['license_plate'],
-                        $observationData['odometer_reading'],
-                        $observationData['odometer_reading_date'],
-                        $observationData['observation_type'],
-                        'failed',
-                        $observationData['error_message'],
-                        $observationData['request_data'],
-                        $observationData['response_data'],
-                    ]
-                );
-            }
-
-            // Update workorder status
+            $errorMessage = (string) ($response['error'] ?? 'Onbekende fout');
+            Database::execute(
+                "UPDATE carpass_observations SET status = 'failed', error_message = ?,"
+                . ' request_data = ?, response_data = ? WHERE id = ?',
+                [
+                    $errorMessage,
+                    json_encode($payload),
+                    json_encode($response),
+                    $observationId,
+                ]
+            );
             Database::execute(
                 "UPDATE workorders SET carpass_status = 'failed' WHERE id = ?",
                 [$workorderId]
             );
-
-            return ['success' => false, 'error' => $observationData['error_message']];
+            return [
+                'success' => false,
+                'error' => $errorMessage,
+                'code' => 'SUBMIT_ERROR',
+                'observation_id' => $observationId,
+                'status' => 'failed',
+            ];
         }
 
-        // Success — store requestGuid
         $requestGuid = $response['data']['requestGuid'] ?? $response['requestGuid'] ?? null;
-
-        if ($queuedId > 0) {
+        if (!is_string($requestGuid) || $requestGuid === '') {
+            $errorMessage = 'Car-Pass gaf geen requestGuid terug';
             Database::execute(
-                "UPDATE carpass_observations
-                 SET vehicle_id = ?, request_guid = ?, vin = ?, license_plate = ?,
-                     odometer_reading = ?, odometer_reading_date = ?,
-                     status = 'submitted', error_message = NULL,
-                     request_data = ?, response_data = ?
-                 WHERE id = ?",
+                "UPDATE carpass_observations SET status = 'failed', error_message = ?,"
+                . ' request_data = ?, response_data = ? WHERE id = ?',
                 [
-                    $observationData['vehicle_id'],
-                    $requestGuid,
-                    $observationData['vin'],
-                    $observationData['license_plate'],
-                    $mileage,
-                    date('Y-m-d'),
-                    $observationData['request_data'],
+                    $errorMessage,
+                    json_encode($payload),
                     json_encode($response),
-                    $queuedId,
+                    $observationId,
                 ]
             );
-        } else {
             Database::execute(
-                "INSERT INTO carpass_observations
-                 (workorder_id, vehicle_id, request_guid, vin, license_plate,
-                  odometer_reading, odometer_reading_date, observation_type,
-                  status, request_data, response_data, attempts, last_attempt_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'submitted', ?, ?, 1, NOW())",
-                [
-                    $workorderId,
-                    $observationData['vehicle_id'],
-                    $requestGuid,
-                    $observationData['vin'],
-                    $observationData['license_plate'],
-                    $mileage,
-                    date('Y-m-d'),
-                    'REPAIR_MAINTENANCE_SERVICE',
-                    $observationData['request_data'],
-                    json_encode($response),
-                ]
+                "UPDATE workorders SET carpass_status = 'failed' WHERE id = ?",
+                [$workorderId]
             );
+            return [
+                'success' => false,
+                'error' => $errorMessage,
+                'code' => 'SUBMIT_ERROR',
+                'observation_id' => $observationId,
+                'status' => 'failed',
+            ];
         }
 
-        // Update workorder
         Database::execute(
-            "UPDATE workorders
-             SET carpass_status = 'submitted',
-                 carpass_request_guid = ?,
-                 carpass_submitted_at = NOW()
-             WHERE id = ?",
+            "UPDATE carpass_observations SET request_guid = ?, status = 'submitted',"
+            . ' error_message = NULL, request_data = ?, response_data = ? WHERE id = ?',
+            [
+                $requestGuid,
+                json_encode($payload),
+                json_encode($response),
+                $observationId,
+            ]
+        );
+        Database::execute(
+            "UPDATE workorders SET carpass_status = 'submitted',"
+            . ' carpass_request_guid = ?, carpass_submitted_at = NOW() WHERE id = ?',
             [$requestGuid, $workorderId]
         );
-
-        // Update vehicle's last reading
         if (!empty($workorder['vid'])) {
             Database::execute(
-                "UPDATE vehicles
-                 SET mileage = GREATEST(COALESCE(mileage, 0), ?),
-                     carpass_last_reading = ?,
-                     carpass_last_date = CURDATE()
-                 WHERE id = ?",
-                [$mileage, $mileage, $workorder['vid']]
+                'UPDATE vehicles SET mileage = GREATEST(COALESCE(mileage, 0), ?),'
+                . ' carpass_last_reading = ?, carpass_last_date = ? WHERE id = ?',
+                [$mileage, $mileage, $readingDate, $workorder['vid']]
             );
+        }
+
+        $observation['request_guid'] = $requestGuid;
+        $observation['status'] = 'submitted';
+        $observation['work_description'] = $data['work_description'];
+        $observation['activities_json'] = json_encode($data['activities']);
+        $observation['description_sent'] = 0;
+        $observation['odometer_reading'] = $mileage;
+        $observation['odometer_reading_date'] = $readingDate;
+
+        // GP-068: automatisch status controleren + werkbeschrijving
+        // versturen; niet alleen de kilometerstand.
+        return $this->completeSubmission($observation);
+    }
+
+    /**
+     * Rond een verstuurde observatie af: statuscontrole, daarna de
+     * werkbeschrijving (tenzij Car-Pass een probleem meldt of de
+     * beschrijving al verstuurd is), daarna een laatste statuscheck
+     * zodat de garagehouder de echte eindstatus ziet.
+     *
+     * @param array<string, mixed> $observation
+     * @return array<string, mixed>
+     */
+    private function completeSubmission(array $observation): array
+    {
+        $observationId = (int) $observation['id'];
+        $requestGuid = (string) $observation['request_guid'];
+
+        $statusResult = $this->checkStatus($requestGuid);
+        if (empty($statusResult['success'])) {
+            return [
+                'success' => false,
+                'error' => 'Observatie verstuurd naar Car-Pass, maar de statuscontrole'
+                    . ' mislukte: ' . (string) ($statusResult['error'] ?? 'onbekende fout')
+                    . '. Opnieuw proberen hervat zonder dubbele melding.',
+                'code' => 'STATUS_CHECK_FAILED',
+                'observation_id' => $observationId,
+                'request_guid' => $requestGuid,
+                'status' => 'submitted',
+                'description_sent' => !empty($observation['description_sent']),
+            ];
+        }
+
+        $localStatus = (string) ($statusResult['local_status'] ?? 'submitted');
+        $descriptionSent = !empty($observation['description_sent']);
+        if (in_array($localStatus, ['issue', 'rejected', 'failed'], true)) {
+            return [
+                'success' => true,
+                'observation_id' => $observationId,
+                'request_guid' => $requestGuid,
+                'status' => $localStatus,
+                'carpass_status' => $statusResult['status'] ?? null,
+                'description_sent' => $descriptionSent,
+                'description_required' => (bool) ($statusResult['description_required'] ?? false),
+                'issues' => $statusResult['issues'] ?? [],
+                'message' => 'Car-Pass meldt een probleem met deze observatie;'
+                    . ' zie de werkbon voor correctie of opnieuw proberen',
+            ];
+        }
+
+        $descriptionRequired = (bool) ($statusResult['description_required'] ?? false);
+        if (!$descriptionSent && ($descriptionRequired || $localStatus !== 'processed')) {
+            $description = trim((string) ($observation['work_description'] ?? ''));
+            if ($description === '') {
+                $description = self::buildWorkDescription(null, null, []);
+            }
+            $activities = json_decode((string) ($observation['activities_json'] ?? '[]'), true);
+            if (!is_array($activities) || $activities === []) {
+                $activities = (new CarPassActivityMapper())->map($description);
+            }
+            $descriptionResult = $this->submitDescription(
+                $requestGuid,
+                $activities,
+                [$description]
+            );
+            if (empty($descriptionResult['success'])) {
+                return [
+                    'success' => false,
+                    'error' => 'Observatie verstuurd naar Car-Pass, maar de'
+                        . ' werkbeschrijving mislukte: '
+                        . (string) ($descriptionResult['error'] ?? 'onbekende fout')
+                        . '. Opnieuw proberen verstuurt alleen de beschrijving.',
+                    'code' => 'DESCRIPTION_FAILED',
+                    'observation_id' => $observationId,
+                    'request_guid' => $requestGuid,
+                    'status' => $localStatus,
+                    'description_sent' => false,
+                    'description_required' => true,
+                ];
+            }
+            $descriptionSent = true;
+            $descriptionRequired = false;
+
+            // Laatste statuscheck: eindstatus voor de garagehouder.
+            $finalStatus = $this->checkStatus($requestGuid);
+            if (!empty($finalStatus['success'])) {
+                $localStatus = (string) ($finalStatus['local_status'] ?? $localStatus);
+                $statusResult = $finalStatus;
+            }
         }
 
         return [
-            'success'      => true,
+            'success' => true,
+            'observation_id' => $observationId,
             'request_guid' => $requestGuid,
-            'message'      => "Kilometerstand {$mileage} km verstuurd naar Car-Pass",
+            'status' => $localStatus,
+            'carpass_status' => $statusResult['status'] ?? null,
+            'description_sent' => $descriptionSent,
+            'description_required' => $descriptionRequired,
+            'message' => $descriptionSent
+                ? 'Kilometerstand en werkbeschrijving verstuurd naar Car-Pass'
+                : 'Kilometerstand verstuurd naar Car-Pass',
         ];
     }
 
     /**
-     * Check the status of a submitted observation
+     * Bestaande actieve observatie teruggeven zonder opnieuw te
+     * versturen (idempotentie voor dubbele submit/queue/retry).
+     *
+     * @param array<string, mixed> $observation
+     * @return array<string, mixed>
+     */
+    private function duplicateResult(array $observation): array
+    {
+        $status = (string) $observation['status'];
+        return [
+            'success' => true,
+            'duplicate' => true,
+            'observation_id' => (int) $observation['id'],
+            'request_guid' => $observation['request_guid'],
+            'status' => $status,
+            'status_label' => self::statusLabel($status),
+            'odometer_reading' => $observation['odometer_reading'] !== null
+                ? (int) $observation['odometer_reading'] : null,
+            'odometer_reading_date' => $observation['odometer_reading_date'] ?? null,
+            'description_sent' => !empty($observation['description_sent']),
+            'work_description' => $observation['work_description'] ?? null,
+            'message' => 'Car-Pass-melding bestaat al voor deze werkbon'
+                . ' — status: ' . self::statusLabel($status),
+        ];
+    }
+
+    /**
+     * Controleer de status van een verstuurde observatie.
+     * In mock-modus wordt de status gesimuleerd op basis van de
+     * lokale rij (beschrijving nog te versturen → ONGOING, daarna
+     * PROCESSED); er gaat dan geen echt HTTP-verkeer naar Car-Pass.
+     *
+     * @return array<string, mixed>
      */
     public function checkStatus(string $requestGuid): array
     {
@@ -451,87 +663,90 @@ class CarPassService extends Service
         if (empty($settings['is_active'])) {
             return ['success' => false, 'error' => 'Car-Pass integratie is niet actief'];
         }
+        $observation = Database::fetchOne(
+            'SELECT * FROM carpass_observations WHERE request_guid = ? ORDER BY id DESC LIMIT 1',
+            [$requestGuid]
+        );
+        if (!$observation) {
+            return [
+                'success' => false,
+                'error' => 'Car-Pass observatie niet gevonden',
+                'code' => 'NOT_FOUND',
+            ];
+        }
 
-        $response = $this->carpassRequest('GET', "/observation/{$requestGuid}/status");
-
-        if (isset($response['success']) && $response['success'] === false) {
-            return $response;
+        if (!empty($settings['mock_mode'])) {
+            $mock = self::mockStatus($observation);
+            $response = [
+                'status' => $mock['status'],
+                'descriptionToBeSent' => $mock['descriptionToBeSent'],
+                'mock' => true,
+            ];
+        } else {
+            $response = $this->carpassRequest('GET', "/observation/{$requestGuid}/status");
+            if (isset($response['success']) && $response['success'] === false) {
+                return $response;
+            }
         }
 
         $status = $response['status'] ?? $response['data']['status'] ?? 'UNKNOWN';
         $descriptionToBeSent = $response['descriptionToBeSent']
             ?? $response['data']['descriptionToBeSent'] ?? false;
-
-        // Map Car-Pass status to local status
-        $localStatus = $this->mapCarPassStatus($status);
-
-        // Update observation record
-        $updateFields = [
-            'carpass_status' => $status,
-            'status'         => $localStatus,
-        ];
-
-        // Handle issues
+        $localStatus = $this->mapCarPassStatus((string) $status);
         $issues = $response['issues'] ?? $response['data']['issues'] ?? [];
-        if (!empty($issues)) {
-            $issue = $issues[0]; // Primary issue
-            $updateFields['issue_type'] = $issue['type'] ?? null;
-            $updateFields['issue_description'] = $issue['description']['nl']
+        $issueType = null;
+        $issueDescription = null;
+        if (is_array($issues) && $issues !== []) {
+            $issue = $issues[0];
+            $issueType = $issue['type'] ?? null;
+            $issueDescription = $issue['description']['nl']
                 ?? $issue['description']['fr'] ?? null;
         }
-
-        // Handle rejection reason
-        if ($status === 'REJECTED') {
-            $rejectReason = $response['rejectReason']
-                ?? $response['data']['rejectReason'] ?? null;
-            if ($rejectReason) {
-                $updateFields['error_message'] = $rejectReason;
-            }
-        }
+        $rejectReason = $status === 'REJECTED'
+            ? ($response['rejectReason'] ?? $response['data']['rejectReason'] ?? null)
+            : null;
 
         Database::execute(
-            "UPDATE carpass_observations
-             SET carpass_status = ?, status = ?, issue_type = ?,
-                 issue_description = ?, error_message = COALESCE(?, error_message),
-                 response_data = ?
-             WHERE request_guid = ?",
+            'UPDATE carpass_observations SET carpass_status = ?, status = ?,'
+            . ' issue_type = ?, issue_description = ?,'
+            . ' error_message = COALESCE(?, error_message), response_data = ?'
+            . ' WHERE id = ?',
             [
-                $updateFields['carpass_status'],
-                $updateFields['status'],
-                $updateFields['issue_type'] ?? null,
-                $updateFields['issue_description'] ?? null,
-                $updateFields['error_message'] ?? null,
+                $status,
+                $localStatus,
+                $issueType,
+                $issueDescription,
+                $rejectReason,
                 json_encode($response),
-                $requestGuid,
+                (int) $observation['id'],
             ]
         );
-
-        // Update workorder status
-        $observation = Database::fetchOne(
-            "SELECT workorder_id FROM carpass_observations WHERE request_guid = ?",
-            [$requestGuid]
+        $woStatus = in_array($localStatus, ['processed', 'confirmed'], true)
+            ? 'processed' : $localStatus;
+        Database::execute(
+            'UPDATE workorders SET carpass_status = ? WHERE id = ?',
+            [$woStatus, $observation['workorder_id']]
         );
-        if ($observation) {
-            $woStatus = in_array($localStatus, ['processed', 'confirmed'])
-                ? 'processed' : $localStatus;
-            Database::execute(
-                "UPDATE workorders SET carpass_status = ? WHERE id = ?",
-                [$woStatus, $observation['workorder_id']]
-            );
-        }
 
         return [
-            'success'              => true,
-            'status'               => $status,
-            'local_status'         => $localStatus,
-            'description_required' => $descriptionToBeSent,
-            'issues'               => $issues,
-            'reject_reason'        => $response['rejectReason'] ?? null,
+            'success' => true,
+            'status' => $status,
+            'local_status' => $localStatus,
+            'status_label' => self::statusLabel($localStatus),
+            'description_required' => (bool) $descriptionToBeSent,
+            'description_sent' => !empty($observation['description_sent']),
+            'issues' => is_array($issues) ? $issues : [],
+            'reject_reason' => $rejectReason,
         ];
     }
 
     /**
-     * Submit work description for an observation
+     * Verstuur de werkbeschrijving voor een observatie.
+     * Idempotent: al verstuurd → duplicate zonder nieuwe API-call.
+     *
+     * @param array<int, mixed> $activities
+     * @param array<int, string> $jobDescriptions
+     * @return array<string, mixed>
      */
     public function submitDescription(
         string $requestGuid,
@@ -543,66 +758,99 @@ class CarPassService extends Service
         if (empty($settings['is_active'])) {
             return ['success' => false, 'error' => 'Car-Pass integratie is niet actief'];
         }
-
-        if (empty($activities)) {
+        $observation = Database::fetchOne(
+            'SELECT * FROM carpass_observations WHERE request_guid = ? ORDER BY id DESC LIMIT 1',
+            [$requestGuid]
+        );
+        if (!$observation) {
+            return [
+                'success' => false,
+                'error' => 'Car-Pass observatie niet gevonden',
+                'code' => 'NOT_FOUND',
+            ];
+        }
+        if (!empty($observation['description_sent'])) {
+            return [
+                'success' => true,
+                'duplicate' => true,
+                'description_sent' => true,
+                'message' => 'Werkbeschrijving was al verstuurd naar Car-Pass',
+            ];
+        }
+        if ($activities === []) {
             return ['success' => false, 'error' => 'Minstens één activiteit is verplicht'];
         }
-        if (empty($jobDescriptions)) {
+        $jobDescriptions = array_values(array_filter(
+            array_map(static fn(mixed $d): string => trim((string) $d), $jobDescriptions),
+            static fn(string $d): bool => $d !== ''
+        ));
+        if ($jobDescriptions === []) {
             return ['success' => false, 'error' => 'Minstens één werkbeschrijving is verplicht'];
         }
         $mapper = new CarPassActivityMapper();
         foreach ($activities as $activity) {
-            $main = (string) ($activity['mainActivity'] ?? $activity['main'] ?? $activity['code'] ?? '');
+            $main = is_array($activity)
+                ? (string) ($activity['mainActivity'] ?? $activity['main'] ?? $activity['code'] ?? '')
+                : '';
             if (!$mapper->isValidCode($main)) {
                 return ['success' => false, 'error' => "Onbekende Car-Pass activiteit: {$main}"];
             }
         }
+
+        $descriptionText = mb_substr(implode(' ', $jobDescriptions), 0, 1000);
         if (!empty($settings['mock_mode'])) {
             Database::execute(
                 'UPDATE carpass_observations SET description_sent = 1, work_description = ?,'
-                . ' activities_json = ? WHERE request_guid = ?',
-                [implode(' ', $jobDescriptions), json_encode($activities), $requestGuid]
+                . ' activities_json = ?, error_message = NULL WHERE id = ?',
+                [$descriptionText, json_encode($activities), (int) $observation['id']]
             );
-            return ['success' => true, 'message' => 'Werkbeschrijving verstuurd naar Car-Pass (mock)'];
+            return [
+                'success' => true,
+                'description_sent' => true,
+                'message' => 'Werkbeschrijving verstuurd naar Car-Pass (mock)',
+            ];
         }
 
-        // Format activities for Car-Pass API
         $formattedActivities = [];
         foreach ($activities as $activity) {
             $formattedActivities[] = [
                 'mainActivity' => $activity['mainActivity']
-                    ?? $activity['main'] ?? 'REPAIR_ADJUST',
-                'subActivity'  => $activity['subActivity']
+                    ?? $activity['main'] ?? $activity['code'] ?? 'REPAIR_ADJUST',
+                'subActivity' => $activity['subActivity']
                     ?? $activity['sub'] ?? 'OTHER',
             ];
         }
-
         $payload = [
-            'activities'      => $formattedActivities,
+            'activities' => $formattedActivities,
             'jobDescriptions' => array_map(
-                fn(string $desc) => mb_substr(trim($desc), 0, 500),
+                static fn(string $desc): string => mb_substr(trim($desc), 0, 500),
                 $jobDescriptions
             ),
         ];
-
         $response = $this->carpassRequest(
             'POST',
             "/observation/{$requestGuid}/description",
             $payload
         );
-
         if (isset($response['success']) && $response['success'] === false) {
+            Database::execute(
+                'UPDATE carpass_observations SET error_message = ? WHERE id = ?',
+                [
+                    (string) ($response['error'] ?? 'Werkbeschrijving versturen mislukt'),
+                    (int) $observation['id'],
+                ]
+            );
             return $response;
         }
 
-        // Mark description as sent
         Database::execute(
-            "UPDATE carpass_observations SET description_sent = 1 WHERE request_guid = ?",
-            [$requestGuid]
+            'UPDATE carpass_observations SET description_sent = 1, work_description = ?,'
+            . ' activities_json = ?, error_message = NULL WHERE id = ?',
+            [$descriptionText, json_encode($activities), (int) $observation['id']]
         );
-
         return [
             'success' => true,
+            'description_sent' => true,
             'message' => 'Werkbeschrijving verstuurd naar Car-Pass',
         ];
     }
@@ -618,13 +866,33 @@ class CarPassService extends Service
             return ['success' => false, 'error' => 'Car-Pass integratie is niet actief'];
         }
 
-        // Build correction payload
+        $correctedMileage = (int) ($correctionData['odometerReading'] ?? 0);
+        if ($correctedMileage <= 0 || $correctedMileage > self::MAX_MILEAGE) {
+            return [
+                'success' => false,
+                'error' => 'Kilometerstand in de correctie is ongeldig',
+                'code' => 'VALIDATION_ERROR',
+            ];
+        }
+        $enterprise = BelgianInvoice::enterpriseNumber(
+            (string) ($settings['enterprise_number'] ?? '')
+        );
+        if ($enterprise === null) {
+            return [
+                'success' => false,
+                'error' => 'Car-Pass ondernemingsnummer ontbreekt of is ongeldig'
+                    . ' — controleer de Car-Pass-instellingen',
+                'code' => 'VALIDATION_ERROR',
+            ];
+        }
         $payload = [
-            'odometerReading'        => (int) $correctionData['odometerReading'],
-            'odometerReadingDate'    => $correctionData['odometerReadingDate'] ?? date('Y-m-d'),
-            'observationType'        => 'REPAIR_MAINTENANCE_SERVICE',
-            'enterpriseOrganisation' => $settings['enterprise_number'],
-            'enteredOrganisation'    => $settings['entered_organisation'] ?: $settings['enterprise_number'],
+            'odometerReading' => $correctedMileage,
+            'odometerReadingDate' => $correctionData['odometerReadingDate'] ?? date('Y-m-d'),
+            'observationType' => 'REPAIR_MAINTENANCE_SERVICE',
+            'enterpriseOrganisation' => $enterprise,
+            'enteredOrganisation' => BelgianInvoice::enterpriseNumber(
+                (string) ($settings['entered_organisation'] ?? '')
+            ) ?? $enterprise,
         ];
 
         $identification = self::identification(
@@ -642,11 +910,13 @@ class CarPassService extends Service
         }
         $payload = array_merge($payload, $identification['payload']);
 
-        $response = $this->carpassRequest(
-            'POST',
-            "/observation/{$requestGuid}/correction",
-            $payload
-        );
+        $response = !empty($settings['mock_mode'])
+            ? ['data' => ['requestGuid' => $requestGuid], 'mock' => true]
+            : $this->carpassRequest(
+                'POST',
+                "/observation/{$requestGuid}/correction",
+                $payload
+            );
 
         if (isset($response['success']) && $response['success'] === false) {
             return $response;
@@ -695,10 +965,12 @@ class CarPassService extends Service
             return ['success' => false, 'error' => 'Car-Pass integratie is niet actief'];
         }
 
-        $response = $this->carpassRequest(
-            'POST',
-            "/observation/{$requestGuid}/confirm"
-        );
+        $response = !empty($settings['mock_mode'])
+            ? ['data' => ['requestGuid' => $requestGuid], 'mock' => true]
+            : $this->carpassRequest(
+                'POST',
+                "/observation/{$requestGuid}/confirm"
+            );
 
         if (isset($response['success']) && $response['success'] === false) {
             return $response;
@@ -858,12 +1130,16 @@ class CarPassService extends Service
     }
 
     /**
-     * Zet een Car-Pass observatie klaar (status queued + job).
-     * Idempotent: een bestaande queued/submitted/processed observatie
-     * voor dit werkorder wordt teruggegeven zonder nieuwe job.
+     * Zet een Car-Pass-melding klaar (queued + job) of geef de
+     * bestaande actieve melding terug. Idempotent en race-veilig
+     * (GP-069): de werkbon-rij wordt gelockt en de database bewaakt
+     * met een unieke sleutel dat er hoogstens één actieve observatie
+     * per werkbon bestaat (migratie v50).
      *
-     * @return array{success: bool, status?: string, observation_id?: int,
-     *               job_id?: int, duplicate?: bool, error?: string, code?: string}
+     * Expliciete body {mileage, work_description} wint; zonder body
+     * bouwt de service km/beschrijving uit werkbon + lijnen.
+     *
+     * @return array<string, mixed>
      */
     public function queueForWorkorder(
         int $workorderId,
@@ -873,122 +1149,169 @@ class CarPassService extends Service
     ): array {
         \GaragePro\Config\DemoMode::assertNotDemo('Car-Pass');
         $settings = $this->getSettings();
-        if (empty($settings['is_active'])) {
-            return ['success' => false, 'error' => 'Car-Pass integratie is niet actief', 'code' => 'VALIDATION_ERROR'];
+
+        $ownTx = !Database::inTransaction();
+        if ($ownTx) {
+            Database::beginTransaction();
         }
-        $workorder = Database::fetchOne(
-            'SELECT w.*, v.vin, v.license_plate, v.mileage, v.id AS vid
-             FROM workorders w LEFT JOIN vehicles v ON v.id = w.vehicle_id
-             WHERE w.id = ?',
-            [$workorderId]
-        );
-        if (!$workorder) {
-            return ['success' => false, 'error' => 'Werkorder niet gevonden', 'code' => 'NOT_FOUND'];
-        }
-        $identification = self::identification(
-            $workorder['vin'] ?? null,
-            $workorder['license_plate'] ?? null
-        );
-        if (!$identification['ok']) {
-            return [
-                'success' => false,
-                'error' => $identification['error'],
-                'code' => 'VALIDATION_ERROR',
-            ];
-        }
-        // UI-km (km uit) heeft voorrang, daarna km_in, dan voertuigstand.
-        $mileage = $overrideMileage
-            ?? (((int) ($workorder['km_in'] ?? 0)) > 0
-                ? (int) $workorder['km_in'] : (int) ($workorder['mileage'] ?? 0));
-        if ($mileage <= 0) {
-            return [
-                'success' => false,
-                'error' => 'Kilometerstand is 0 — vul eerst de juiste km-stand in',
-                'code' => 'VALIDATION_ERROR',
-            ];
-        }
-        $latest = Database::fetchOne(
-            'SELECT * FROM carpass_observations WHERE workorder_id = ? ORDER BY id DESC LIMIT 1',
-            [$workorderId]
-        );
-        if (
-            !$forceRetry && $latest
-            && in_array($latest['status'], ['queued', 'submitted', 'processed', 'confirmed'], true)
-        ) {
-            return [
-                'success' => true,
-                'status' => (string) $latest['status'],
-                'observation_id' => (int) $latest['id'],
-                'duplicate' => true,
-                'vin' => $identification['vin'],
-                'license_plate' => $identification['license_plate'],
-                'identification' => $identification['identification'],
-            ];
-        }
-        // Werkbeschrijving uit werkorder + lijnen, activiteiten gemapt.
-        $lineDescriptions = [];
         try {
-            $rows = Database::fetchAll(
-                'SELECT description FROM workorder_lines WHERE workorder_id = ? ORDER BY id',
+            // Serialiseer gelijktijdige queue/retry/submit-aanmaken
+            // voor dezelfde werkbon.
+            $locked = Database::fetchOne(
+                'SELECT id FROM workorders WHERE id = ? FOR UPDATE',
                 [$workorderId]
             );
-            $lineDescriptions = array_column($rows, 'description');
-        } catch (\Throwable) {
-            $lineDescriptions = [];
-        }
-        // UI-werkenbeschrijving heeft voorrang op de opgebouwde tekst.
-        $description = trim((string) ($overrideDescription ?? ''));
-        if ($description === '') {
-            $description = trim((string) ($workorder['description'] ?? ''));
-            if ($lineDescriptions !== []) {
-                $description = trim($description . ' ' . implode('; ', $lineDescriptions));
+            if (!$locked) {
+                if ($ownTx) {
+                    Database::rollback();
+                }
+                return [
+                    'success' => false,
+                    'error' => 'Werkorder niet gevonden',
+                    'code' => 'NOT_FOUND',
+                ];
             }
+            $workorder = $this->fetchWorkorder($workorderId);
+            $latest = $this->latestObservation($workorderId);
+            $status = $latest ? (string) $latest['status'] : null;
+
+            if ($latest && in_array($status, self::ACTIVE_STATUSES, true)) {
+                if ($ownTx) {
+                    Database::commit();
+                }
+                return $this->duplicateResult($latest) + [
+                    'vin' => $latest['vin'],
+                    'license_plate' => $latest['license_plate'],
+                    'identification' => !empty($latest['vin']) ? 'vin' : 'license_plate',
+                ];
+            }
+            if (empty($settings['is_active'])) {
+                if ($ownTx) {
+                    Database::rollback();
+                }
+                return [
+                    'success' => false,
+                    'error' => 'Car-Pass integratie is niet actief',
+                    'code' => 'VALIDATION_ERROR',
+                ];
+            }
+            if ($latest && in_array($status, ['issue', 'rejected'], true) && !$forceRetry) {
+                if ($ownTx) {
+                    Database::rollback();
+                }
+                return [
+                    'success' => false,
+                    'error' => 'Car-Pass meldt een probleem met deze observatie;'
+                        . ' corrigeer of probeer opnieuw via de werkbon',
+                    'code' => 'CARPASS_ISSUE',
+                    'observation_id' => (int) $latest['id'],
+                    'status' => $status,
+                ];
+            }
+
+            // Mislukte rij hergebruiken met oorspronkelijke data;
+            // nieuwe melding uit expliciete body of werkbon+lijnen.
+            $reuse = $latest && in_array($status, self::RETRYABLE_STATUSES, true);
+            $data = $reuse
+                ? self::resolveRetryData($latest, $overrideMileage, $overrideDescription)
+                : $this->prepareNewData($workorder, $overrideMileage, $overrideDescription);
+            $error = $this->validateForSend($workorder, $data['mileage'], $settings);
+            if ($error !== null) {
+                if ($ownTx) {
+                    Database::rollback();
+                }
+                return $error + ['code' => 'VALIDATION_ERROR'];
+            }
+            $identification = self::identification(
+                $workorder['vin'] ?? null,
+                $workorder['license_plate'] ?? null
+            );
+            $queuedPayload = array_merge([
+                'odometerReading' => $data['mileage'],
+                'odometerReadingDate' => $data['odometer_reading_date'],
+                'observationType' => 'REPAIR_MAINTENANCE_SERVICE',
+            ], $identification['payload']);
+
+            if ($reuse) {
+                Database::execute(
+                    "UPDATE carpass_observations SET status = 'queued', queued_at = NOW(),"
+                    . ' request_guid = NULL, carpass_status = NULL, issue_type = NULL,'
+                    . ' issue_description = NULL, description_sent = 0, error_message = NULL,'
+                    . ' vehicle_id = ?, vin = ?, license_plate = ?, odometer_reading = ?,'
+                    . ' odometer_reading_date = ?, work_description = ?, activities_json = ?,'
+                    . ' request_data = ? WHERE id = ?',
+                    [
+                        $workorder['vid'] ?? null,
+                        $identification['vin'],
+                        $identification['license_plate'],
+                        $data['mileage'],
+                        $data['odometer_reading_date'],
+                        $data['work_description'],
+                        json_encode($data['activities']),
+                        json_encode($queuedPayload),
+                        (int) $latest['id'],
+                    ]
+                );
+                $observationId = (int) $latest['id'];
+            } else {
+                Database::execute(
+                    'INSERT INTO carpass_observations'
+                    . ' (workorder_id, vehicle_id, vin, license_plate, odometer_reading,'
+                    . ' odometer_reading_date, observation_type, status, attempts,'
+                    . ' queued_at, work_description, activities_json, request_data)'
+                    . " VALUES (?, ?, ?, ?, ?, ?, 'REPAIR_MAINTENANCE_SERVICE', 'queued', 0,"
+                    . ' NOW(), ?, ?, ?)',
+                    [
+                        $workorderId,
+                        $workorder['vid'] ?? null,
+                        $identification['vin'],
+                        $identification['license_plate'],
+                        $data['mileage'],
+                        $data['odometer_reading_date'],
+                        $data['work_description'],
+                        json_encode($data['activities']),
+                        json_encode($queuedPayload),
+                    ]
+                );
+                $observationId = (int) Database::lastInsertId();
+            }
+            Database::execute(
+                "UPDATE workorders SET carpass_status = 'queued', km_out = ? WHERE id = ?",
+                [$data['mileage'], $workorderId]
+            );
+            $jobId = JobQueue::dispatch(new \GaragePro\Jobs\SubmitCarPassJob($workorderId));
+            if ($ownTx) {
+                Database::commit();
+                $ownTx = false;
+            }
+        } catch (\Throwable $e) {
+            if ($ownTx) {
+                Database::rollback();
+            }
+            // Unieke sleutel geraakt door een gelijktijdige aanvraag:
+            // geef de bestaande actieve observatie terug.
+            $latest = $this->latestObservation($workorderId);
+            if (
+                $latest
+                && in_array((string) $latest['status'], self::ACTIVE_STATUSES, true)
+                && $this->isDuplicateKeyError($e)
+            ) {
+                return $this->duplicateResult($latest);
+            }
+            throw $e;
         }
-        if ($description === '') {
-            $description = 'Onderhoud/herstelling uitgevoerd';
-        }
-        $activities = (new CarPassActivityMapper())->map($description);
-        // Payload zoals hij naar Car-Pass gaat (VIN primair), al bij
-        // het klaarzetten vastgelegd zodat zichtbaar is waarmee
-        // gemeld wordt.
-        $queuedPayload = array_merge([
-            'odometerReading' => $mileage,
-            'odometerReadingDate' => date('Y-m-d'),
-            'observationType' => 'REPAIR_MAINTENANCE_SERVICE',
-        ], $identification['payload']);
-        Database::execute(
-            "INSERT INTO carpass_observations
-             (workorder_id, vehicle_id, vin, license_plate, odometer_reading,
-              odometer_reading_date, observation_type, status, attempts,
-              queued_at, work_description, activities_json, request_data)
-             VALUES (?, ?, ?, ?, ?, ?, 'REPAIR_MAINTENANCE_SERVICE', 'queued', ?, NOW(), ?, ?, ?)",
-            [
-                $workorderId,
-                $workorder['vid'] ?? null,
-                $identification['vin'],
-                $workorder['license_plate'] ?? null,
-                $mileage,
-                date('Y-m-d'),
-                $forceRetry && $latest ? (int) ($latest['attempts'] ?? 0) : 0,
-                mb_substr($description, 0, 1000),
-                json_encode($activities),
-                json_encode($queuedPayload),
-            ]
-        );
-        $observationId = (int) Database::getInstance()->lastInsertId();
-        Database::execute(
-            "UPDATE workorders SET carpass_status = 'queued' WHERE id = ?",
-            [$workorderId]
-        );
-        $jobId = JobQueue::dispatch(new \GaragePro\Jobs\SubmitCarPassJob($workorderId));
+
         return [
             'success' => true,
             'status' => 'queued',
+            'status_label' => self::statusLabel('queued'),
             'observation_id' => $observationId,
             'job_id' => $jobId,
             'duplicate' => false,
-            'work_description' => mb_substr($description, 0, 1000),
-            'activities' => $activities,
+            'odometer_reading' => $data['mileage'],
+            'odometer_reading_date' => $data['odometer_reading_date'],
+            'work_description' => $data['work_description'],
+            'activities' => $data['activities'],
             'vin' => $identification['vin'],
             'license_plate' => $identification['license_plate'],
             'identification' => $identification['identification'],
@@ -997,24 +1320,73 @@ class CarPassService extends Service
         ];
     }
 
-    /** Retry alleen na failed/issue/rejected. */
+    /**
+     * Opnieuw proberen na failed/issue/rejected, of een vastgelopen
+     * melding hervatten. Dubbele retries maken nooit een tweede rij
+     * of tweede melding: dezelfde observatie wordt hergebruikt met
+     * de oorspronkelijke km/datum/beschrijving (expliciete body mag
+     * corrigeren) en attempts blijft behouden (GP-069).
+     *
+     * @return array<string, mixed>
+     */
     public function retryForWorkorder(
         int $workorderId,
         ?int $overrideMileage = null,
         ?string $overrideDescription = null
     ): array {
-        $latest = Database::fetchOne(
-            'SELECT status FROM carpass_observations WHERE workorder_id = ? ORDER BY id DESC LIMIT 1',
-            [$workorderId]
-        );
-        if (!$latest || !in_array($latest['status'], ['failed', 'error', 'issue', 'rejected'], true)) {
+        \GaragePro\Config\DemoMode::assertNotDemo('Car-Pass');
+        $latest = $this->latestObservation($workorderId);
+        if (!$latest) {
             return [
                 'success' => false,
-                'error' => 'Alleen een mislukte Car-Pass observatie kan opnieuw geprobeerd worden',
+                'error' => 'Alleen een mislukte Car-Pass observatie kan opnieuw'
+                    . ' geprobeerd worden',
                 'code' => 'VALIDATION_ERROR',
             ];
         }
-        return $this->queueForWorkorder($workorderId, true, $overrideMileage, $overrideDescription);
+        $status = (string) $latest['status'];
+        if (in_array($status, self::RETRYABLE_STATUSES, true)) {
+            $resolved = self::resolveRetryData($latest, $overrideMileage, $overrideDescription);
+            $outcome = $this->queueForWorkorder(
+                $workorderId,
+                true,
+                $resolved['mileage'],
+                $resolved['work_description']
+            );
+            if (!empty($outcome['success'])) {
+                $outcome['attempts'] = (int) ($latest['attempts'] ?? 0);
+            }
+            return $outcome;
+        }
+        if (in_array($status, self::ACTIVE_STATUSES, true)) {
+            // Al bezig/verstuurd: idempotent teruggeven. Alleen een
+            // vastgelopen queue of ontbrekende werkbeschrijving wordt
+            // hervat met een nieuwe job (de claim voorkomt dubbel
+            // versturen als er toch nog een job loopt).
+            $descriptionPending = empty($latest['description_sent'])
+                && !empty($latest['request_guid'])
+                && !in_array($status, ['processed', 'confirmed'], true);
+            $needsResume = $status === 'queued'
+                || ($status === 'sending' && $this->isStaleSending($latest))
+                || $descriptionPending;
+            $result = $this->duplicateResult($latest);
+            $result['description_pending'] = $descriptionPending;
+            if ($needsResume) {
+                $result['job_id'] = JobQueue::dispatch(
+                    new \GaragePro\Jobs\SubmitCarPassJob($workorderId)
+                );
+                $result['resumed'] = true;
+                $result['message'] = 'Car-Pass-melding wordt hervat'
+                    . ' — status: ' . self::statusLabel($status);
+            }
+            return $result;
+        }
+        return [
+            'success' => false,
+            'error' => 'Alleen een mislukte Car-Pass observatie kan opnieuw'
+                . ' geprobeerd worden',
+            'code' => 'VALIDATION_ERROR',
+        ];
     }
 
     /** Automatisch klaarzetten bij afronden werkbon (nooit fataal). */
@@ -1028,25 +1400,36 @@ class CarPassService extends Service
             if (empty($settings['is_active']) || empty($settings['auto_submit'])) {
                 return null;
             }
-            return $this->queueForWorkorder($workorderId);
+            $outcome = $this->queueForWorkorder($workorderId);
+            if (empty($outcome['success'])) {
+                error_log(
+                    "[CarPass] auto-queue WO#{$workorderId} geweigerd: "
+                    . (string) ($outcome['error'] ?? 'onbekende fout')
+                );
+            }
+            return $outcome;
         } catch (\Throwable $e) {
             error_log("[CarPass] auto-queue WO#{$workorderId} mislukt: {$e->getMessage()}");
             return null;
         }
     }
 
-    /** Laatste observatie-status voor een werkorder (frontend-badge). */
+    /**
+     * Laatste observatie-status voor een werkorder (frontend-badge
+     * en werkbon-detail voor de garagehouder).
+     *
+     * @return array<string, mixed>
+     */
     public function workorderStatus(int $workorderId): array
     {
-        $latest = Database::fetchOne(
-            'SELECT * FROM carpass_observations WHERE workorder_id = ? ORDER BY id DESC LIMIT 1',
-            [$workorderId]
-        );
+        $latest = $this->latestObservation($workorderId);
         if (!$latest) {
             return [
                 'success' => true,
                 'workorder_id' => $workorderId,
                 'status' => null,
+                'status_label' => self::statusLabel(null),
+                'description_pending' => false,
                 'observation' => null,
             ];
         }
@@ -1054,11 +1437,20 @@ class CarPassService extends Service
         if ($status === 'error') {
             $status = 'failed';
         }
+        $descriptionPending = empty($latest['description_sent'])
+            && !empty($latest['request_guid'])
+            && in_array(
+                $status,
+                ['submitted', 'ongoing', 'reviewing', 'waiting_div', 'corrected'],
+                true
+            );
         $activities = json_decode((string) ($latest['activities_json'] ?? '[]'), true);
         return [
             'success' => true,
             'workorder_id' => $workorderId,
             'status' => $status,
+            'status_label' => self::statusLabel($status),
+            'description_pending' => $descriptionPending,
             'observation' => [
                 'id' => (int) $latest['id'],
                 'request_guid' => $latest['request_guid'],
@@ -1066,10 +1458,14 @@ class CarPassService extends Service
                 'license_plate' => $latest['license_plate'],
                 'odometer_reading' => $latest['odometer_reading'] !== null
                     ? (int) $latest['odometer_reading'] : null,
+                'odometer_reading_date' => $latest['odometer_reading_date'] ?? null,
                 'attempts' => (int) ($latest['attempts'] ?? 0),
                 'queued_at' => $latest['queued_at'] ?? null,
                 'last_attempt_at' => $latest['last_attempt_at'] ?? null,
+                'carpass_status' => $latest['carpass_status'] ?? null,
+                'status_label' => self::statusLabel($status),
                 'description_sent' => (bool) ($latest['description_sent'] ?? false),
+                'description_pending' => $descriptionPending,
                 'work_description' => $latest['work_description'] ?? null,
                 'activities' => is_array($activities) ? $activities : [],
                 'error' => $latest['error_message'] ?? null,
@@ -1085,6 +1481,17 @@ class CarPassService extends Service
         \GaragePro\Config\DemoMode::assertNotDemo('Car-Pass');
         $settings = $this->getSettings();
         if (!empty($settings['mock_mode'])) {
+            $enterprise = BelgianInvoice::enterpriseNumber(
+                (string) ($settings['enterprise_number'] ?? '')
+            );
+            if ($enterprise === null) {
+                return [
+                    'success' => false,
+                    'error' => 'Mock-modus actief, maar het ondernemingsnummer'
+                        . ' ontbreekt of is ongeldig — vul het in bij de'
+                        . ' Car-Pass-instellingen',
+                ];
+            }
             return [
                 'success' => true,
                 'message' => 'Mock-modus actief (demo/test, geen echt Car-Pass-verkeer)',
@@ -1218,7 +1625,10 @@ class CarPassService extends Service
     }
 
     /**
-     * Log API request for debugging
+     * Log API-aanvraag voor debugging, met dataminimalisatie en
+     * bewaartermijn (GP-069): geen VIN/nummerplaat/ondernemings-
+     * nummer/guid in de log, entries ouder dan 30 dagen worden bij
+     * elke schrijfactie verwijderd.
      */
     private function logRequest(
         string $method,
@@ -1231,27 +1641,503 @@ class CarPassService extends Service
         if (!is_dir($logDir)) {
             mkdir($logDir, 0755, true);
         }
+        $logFile = $logDir . '/carpass.log';
 
+        $responseText = '(empty)';
+        if (is_string($response) && $response !== '') {
+            $decoded = json_decode($response, true);
+            $responseText = is_array($decoded)
+                ? (string) json_encode(self::redactLogData($decoded))
+                : '(niet-JSON antwoord, ' . strlen($response) . ' bytes)';
+        }
         $logEntry = sprintf(
             "[%s] %s %s → HTTP %d\nRequest: %s\nResponse: %s\n---\n",
             date('Y-m-d H:i:s'),
             $method,
-            $endpoint,
+            self::redactLogEndpoint($endpoint),
             $httpCode,
-            $data ? json_encode($data, JSON_PRETTY_PRINT) : '(none)',
-            is_string($response) ? mb_substr($response, 0, 2000) : '(empty)'
+            $data ? (string) json_encode(self::redactLogData($data)) : '(none)',
+            mb_substr($responseText, 0, 2000)
         );
 
-        file_put_contents(
-            $logDir . '/carpass.log',
-            $logEntry,
-            FILE_APPEND | LOCK_EX
+        $existing = '';
+        if (is_file($logFile)) {
+            $size = (int) filesize($logFile);
+            if ($size > 5_000_000) {
+                // Alleen de staart bewaren; prune verwijdert daarna
+                // alles ouder dan de bewaartermijn.
+                $handle = fopen($logFile, 'rb');
+                if ($handle !== false) {
+                    fseek($handle, -1_000_000, SEEK_END);
+                    $existing = (string) stream_get_contents($handle);
+                    fclose($handle);
+                }
+            } else {
+                $existing = (string) file_get_contents($logFile);
+            }
+        }
+        $pruned = self::pruneLogContent(
+            $existing,
+            time() - self::LOG_RETENTION_DAYS * 86400
         );
+        file_put_contents($logFile, $pruned . $logEntry, LOCK_EX);
     }
 
     // ────────────────────────────────────────────────────────────────────
     //  Helpers
     // ────────────────────────────────────────────────────────────────────
+
+    // ── Validatie / idempotentie-helpers (GP-068/GP-069) ─────────────
+
+    /**
+     * Controleer of een melding verstuurd mag worden: werkbon moet
+     * afgerond zijn, km-stand plausibel en het ondernemingsnummer
+     * (enterprise) geldig. Geeft een Nederlandse foutmelding voor de
+     * garagehouder terug, of null als alles klopt.
+     *
+     * @param array<string, mixed> $workorder
+     * @param array<string, mixed> $settings
+     */
+    public static function submissionError(
+        array $workorder,
+        ?int $mileage,
+        array $settings
+    ): ?string {
+        $woStatus = strtoupper((string) ($workorder['status'] ?? ''));
+        if (!in_array($woStatus, ['COMPLETED', 'INVOICED'], true)) {
+            return 'Werkbon moet eerst afgerond zijn voor de Car-Pass-melding'
+                . " (huidige status: {$woStatus})";
+        }
+        if ($mileage === null || $mileage <= 0) {
+            return 'Kilometerstand is 0 — vul eerst de juiste km-stand in';
+        }
+        if ($mileage > self::MAX_MILEAGE) {
+            return "Kilometerstand {$mileage} is onwaarschijnlijk hoog"
+                . ' — controleer op een typefout';
+        }
+        $kmIn = (int) ($workorder['km_in'] ?? 0);
+        if ($kmIn > 0 && $mileage < $kmIn) {
+            return "Kilometerstand {$mileage} is lager dan de km-in"
+                . " ({$kmIn}) op de werkbon — controleer de stand";
+        }
+        $enterprise = BelgianInvoice::enterpriseNumber(
+            (string) ($settings['enterprise_number'] ?? '')
+        );
+        if ($enterprise === null) {
+            return 'Car-Pass ondernemingsnummer ontbreekt of is ongeldig'
+                . ' — vul een geldig Belgisch ondernemingsnummer in'
+                . ' bij de Car-Pass-instellingen';
+        }
+        $entered = trim((string) ($settings['entered_organisation'] ?? ''));
+        if ($entered !== '' && BelgianInvoice::enterpriseNumber($entered) === null) {
+            return 'Car-Pass ondernemingsnummer (entered organisation)'
+                . ' is ongeldig — controleer de Car-Pass-instellingen';
+        }
+        return null;
+    }
+
+    /**
+     * Werkbeschrijving: expliciete tekst wint, anders werkbontekst
+     * + werklijnen, anders een eerlijke standaardtekst (nooit leeg).
+     *
+     * @param array<int, mixed> $lineDescriptions
+     */
+    public static function buildWorkDescription(
+        ?string $explicit,
+        ?string $workorderDescription,
+        array $lineDescriptions
+    ): string {
+        $explicit = trim((string) $explicit);
+        if ($explicit !== '') {
+            return mb_substr($explicit, 0, 1000);
+        }
+        $parts = [];
+        $workorderDescription = trim((string) $workorderDescription);
+        if ($workorderDescription !== '') {
+            $parts[] = $workorderDescription;
+        }
+        foreach ($lineDescriptions as $line) {
+            $line = trim((string) $line);
+            if ($line !== '' && !in_array($line, $parts, true)) {
+                $parts[] = $line;
+            }
+        }
+        $description = trim(implode('; ', $parts));
+        if ($description === '') {
+            $description = 'Onderhoud/herstelling uitgevoerd';
+        }
+        return mb_substr($description, 0, 1000);
+    }
+
+    /**
+     * Retry-data: oorspronkelijke km/datum/beschrijving/activiteiten
+     * van de bestaande observatie, tenzij de garagehouder expliciet
+     * een correctie meegeeft. De afleesdatum wordt nooit herberekend.
+     *
+     * @param array<string, mixed> $latest
+     * @return array{mileage: ?int, odometer_reading_date: ?string,
+     *               work_description: string, activities: array<int, mixed>}
+     */
+    public static function resolveRetryData(
+        array $latest,
+        ?int $overrideMileage,
+        ?string $overrideDescription
+    ): array {
+        $mileage = $overrideMileage
+            ?? (isset($latest['odometer_reading'])
+                ? (int) $latest['odometer_reading'] : null);
+        $description = trim((string) $overrideDescription);
+        if ($description !== '') {
+            $description = mb_substr($description, 0, 1000);
+            $activities = (new CarPassActivityMapper())->map($description);
+        } else {
+            $description = trim((string) ($latest['work_description'] ?? ''));
+            if ($description === '') {
+                $description = self::buildWorkDescription(null, null, []);
+            }
+            $activities = json_decode((string) ($latest['activities_json'] ?? '[]'), true);
+            if (!is_array($activities) || $activities === []) {
+                $activities = (new CarPassActivityMapper())->map($description);
+            }
+        }
+        $date = $latest['odometer_reading_date'] ?? null;
+        return [
+            'mileage' => $mileage,
+            'odometer_reading_date' => is_string($date) && $date !== '' ? $date : null,
+            'work_description' => $description,
+            'activities' => $activities,
+        ];
+    }
+
+    /**
+     * Gesimuleerde Car-Pass-status in mock-modus: zolang de
+     * werkbeschrijving niet verstuurd is vraagt Car-Pass erom
+     * (ONGOING), daarna is de observatie verwerkt (PROCESSED).
+     *
+     * @param array<string, mixed> $observation
+     * @return array{status: string, descriptionToBeSent: bool, local_status: string}
+     */
+    public static function mockStatus(array $observation): array
+    {
+        if (!empty($observation['description_sent'])) {
+            return [
+                'status' => 'PROCESSED',
+                'descriptionToBeSent' => false,
+                'local_status' => 'processed',
+            ];
+        }
+        return [
+            'status' => 'ONGOING',
+            'descriptionToBeSent' => true,
+            'local_status' => 'ongoing',
+        ];
+    }
+
+    /** Nederlandse status voor de garagehouder. */
+    public static function statusLabel(?string $status): string
+    {
+        return match (strtolower((string) $status)) {
+            'queued', 'pending' => 'in wachtrij',
+            'sending' => 'wordt verstuurd',
+            'submitted', 'sent' => 'doorgestuurd',
+            'ongoing', 'reviewing', 'waiting_div' => 'in verwerking bij Car-Pass',
+            'processed' => 'verwerkt',
+            'confirmed', 'delivered', 'ok' => 'bevestigd',
+            'corrected' => 'gecorrigeerd',
+            'issue' => 'probleem — actie nodig',
+            'rejected' => 'geweigerd',
+            'failed', 'error' => 'mislukt',
+            'superseded' => 'vervangen door nieuwere melding',
+            default => 'nog niet doorgestuurd',
+        };
+    }
+
+    /**
+     * Dataminimalisatie voor carpass.log (GP-069): VIN, nummerplaat,
+     * ondernemingsnummer en guid worden nooit gelogd.
+     */
+    public static function redactLogData(mixed $data): mixed
+    {
+        if (!is_array($data)) {
+            return $data;
+        }
+        $sensitive = [
+            'vin', 'licenseplate', 'license_plate', 'enterpriseorganisation',
+            'enteredorganisation', 'enterprise_number', 'requestguid',
+            'request_guid', 'username', 'password',
+        ];
+        $out = [];
+        foreach ($data as $key => $value) {
+            if (in_array(strtolower((string) $key), $sensitive, true)) {
+                $out[$key] = '***';
+            } elseif (is_array($value)) {
+                $out[$key] = self::redactLogData($value);
+            } else {
+                $out[$key] = $value;
+            }
+        }
+        return $out;
+    }
+
+    /** Guid in een endpoint-pad redigeren voor de log. */
+    public static function redactLogEndpoint(string $endpoint): string
+    {
+        return (string) preg_replace(
+            '#(/observation/)[^/]+#',
+            '$1***',
+            $endpoint
+        );
+    }
+
+    /**
+     * Bewaartermijn carpass.log: entries ouder dan de cutoff
+     * (standaard 30 dagen) worden verwijderd.
+     */
+    public static function pruneLogContent(string $content, int $cutoffTimestamp): string
+    {
+        $entries = preg_split("/\n---\n/", $content) ?: [];
+        $kept = [];
+        foreach ($entries as $entry) {
+            $entry = trim($entry);
+            if ($entry === '') {
+                continue;
+            }
+            if (preg_match('/^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\]/', $entry, $m) !== 1) {
+                continue;
+            }
+            $timestamp = strtotime($m[1]);
+            if ($timestamp !== false && $timestamp >= $cutoffTimestamp) {
+                $kept[] = $entry;
+            }
+        }
+        return $kept === [] ? '' : implode("\n---\n", $kept) . "\n---\n";
+    }
+
+    /** @return array<string, mixed>|null */
+    private function fetchWorkorder(int $workorderId): ?array
+    {
+        return Database::fetchOne(
+            'SELECT w.*, v.vin, v.license_plate, v.mileage, v.id AS vid'
+            . ' FROM workorders w LEFT JOIN vehicles v ON v.id = w.vehicle_id'
+            . ' WHERE w.id = ?',
+            [$workorderId]
+        );
+    }
+
+    /** @return array<string, mixed>|null */
+    private function latestObservation(int $workorderId): ?array
+    {
+        return Database::fetchOne(
+            'SELECT * FROM carpass_observations WHERE workorder_id = ?'
+            . ' ORDER BY id DESC LIMIT 1',
+            [$workorderId]
+        );
+    }
+
+    /**
+     * Validatie vóór verzending/klaarzetten als resultaat-array.
+     *
+     * @param array<string, mixed> $workorder
+     * @param array<string, mixed> $settings
+     * @return array<string, mixed>|null
+     */
+    private function validateForSend(array $workorder, ?int $mileage, array $settings): ?array
+    {
+        $identification = self::identification(
+            $workorder['vin'] ?? null,
+            $workorder['license_plate'] ?? null
+        );
+        if (!$identification['ok']) {
+            return [
+                'success' => false,
+                'error' => $identification['error'],
+                'code' => 'VALIDATION_ERROR',
+            ];
+        }
+        $error = self::submissionError($workorder, $mileage, $settings);
+        if ($error !== null) {
+            return [
+                'success' => false,
+                'error' => $error,
+                'code' => 'VALIDATION_ERROR',
+            ];
+        }
+        return null;
+    }
+
+    /**
+     * Data voor een nieuwe melding: expliciete body wint, anders
+     * km-in/voertuigstand en werkbontekst + werklijnen.
+     *
+     * @param array<string, mixed> $workorder
+     * @return array{mileage: ?int, odometer_reading_date: string,
+     *               work_description: string, activities: array<int, mixed>}
+     */
+    private function prepareNewData(
+        array $workorder,
+        ?int $overrideMileage,
+        ?string $overrideDescription
+    ): array {
+        $mileage = $overrideMileage
+            ?? (((int) ($workorder['km_out'] ?? 0)) > 0 ? (int) $workorder['km_out'] : null)
+            ?? (((int) ($workorder['km_in'] ?? 0)) > 0 ? (int) $workorder['km_in'] : null)
+            ?? (((int) ($workorder['mileage'] ?? 0)) > 0 ? (int) $workorder['mileage'] : null);
+        $lineDescriptions = [];
+        try {
+            $rows = Database::fetchAll(
+                'SELECT description FROM workorder_lines WHERE workorder_id = ? ORDER BY id',
+                [(int) $workorder['id']]
+            );
+            $lineDescriptions = array_column($rows, 'description');
+        } catch (\Throwable) {
+            $lineDescriptions = [];
+        }
+        $description = self::buildWorkDescription(
+            $overrideDescription,
+            isset($workorder['description']) ? (string) $workorder['description'] : null,
+            $lineDescriptions
+        );
+        $readingDate = date('Y-m-d');
+        $completedDate = $workorder['completed_date'] ?? null;
+        if (
+            is_string($completedDate)
+            && preg_match('/^\d{4}-\d{2}-\d{2}/', $completedDate) === 1
+            && substr($completedDate, 0, 10) <= $readingDate
+        ) {
+            $readingDate = substr($completedDate, 0, 10);
+        }
+        return [
+            'mileage' => $mileage,
+            'odometer_reading_date' => $readingDate,
+            'work_description' => $description,
+            'activities' => (new CarPassActivityMapper())->map($description),
+        ];
+    }
+
+    /**
+     * Nieuwe observatierij aanmaken onder werkbon-lock. Geeft null
+     * als een gelijktijdige aanvraag al een actieve rij maakte.
+     *
+     * @param array<string, mixed> $workorder
+     * @param array<string, mixed> $identification
+     * @param array{mileage: ?int, odometer_reading_date: ?string,
+     *              work_description: string, activities: array<int, mixed>} $data
+     * @return array<string, mixed>|null
+     */
+    private function insertObservationLocked(
+        array $workorder,
+        array $identification,
+        array $data,
+        string $status,
+        int $attempts,
+        bool $dispatchJob
+    ): ?array {
+        $workorderId = (int) $workorder['id'];
+        $ownTx = !Database::inTransaction();
+        if ($ownTx) {
+            Database::beginTransaction();
+        }
+        try {
+            Database::fetchOne(
+                'SELECT id FROM workorders WHERE id = ? FOR UPDATE',
+                [$workorderId]
+            );
+            $latest = $this->latestObservation($workorderId);
+            if (
+                $latest
+                && in_array((string) $latest['status'], self::ACTIVE_STATUSES, true)
+            ) {
+                if ($ownTx) {
+                    Database::commit();
+                }
+                return null;
+            }
+            Database::execute(
+                'INSERT INTO carpass_observations'
+                . ' (workorder_id, vehicle_id, vin, license_plate, odometer_reading,'
+                . ' odometer_reading_date, observation_type, status, attempts,'
+                . ' queued_at, last_attempt_at, work_description, activities_json)'
+                . " VALUES (?, ?, ?, ?, ?, ?, 'REPAIR_MAINTENANCE_SERVICE', ?, ?,"
+                . ' NOW(), NOW(), ?, ?)',
+                [
+                    $workorderId,
+                    $workorder['vid'] ?? null,
+                    $identification['vin'],
+                    $identification['license_plate'],
+                    $data['mileage'],
+                    $data['odometer_reading_date'] ?: date('Y-m-d'),
+                    $status,
+                    $attempts,
+                    $data['work_description'],
+                    json_encode($data['activities']),
+                ]
+            );
+            $observationId = (int) Database::lastInsertId();
+            if ($dispatchJob) {
+                JobQueue::dispatch(new \GaragePro\Jobs\SubmitCarPassJob($workorderId));
+            }
+            if ($ownTx) {
+                Database::commit();
+                $ownTx = false;
+            }
+        } catch (\Throwable $e) {
+            if ($ownTx) {
+                Database::rollback();
+            }
+            if ($this->isDuplicateKeyError($e)) {
+                return null;
+            }
+            throw $e;
+        }
+        return $this->latestObservation($workorderId)
+            ?? ['id' => $observationId, 'workorder_id' => $workorderId, 'status' => $status];
+    }
+
+    /**
+     * Atomische claim: alleen wie de statusovergang wint verstuurt.
+     *
+     * @param array<string, mixed> $observation
+     */
+    private function claimObservation(array $observation): bool
+    {
+        $status = (string) $observation['status'];
+        if ($status === 'sending') {
+            // Vastgelopen verzending (>15 min) opnieuw claimen.
+            $claim = Database::execute(
+                "UPDATE carpass_observations SET attempts = attempts + 1,"
+                . ' last_attempt_at = NOW() WHERE id = ?'
+                . " AND status = 'sending'"
+                . ' AND last_attempt_at < DATE_SUB(NOW(), INTERVAL 15 MINUTE)',
+                [(int) $observation['id']]
+            );
+            return $claim->rowCount() > 0;
+        }
+        $claim = Database::execute(
+            "UPDATE carpass_observations SET status = 'sending',"
+            . ' attempts = attempts + 1, last_attempt_at = NOW()'
+            . ' WHERE id = ? AND status = ?',
+            [(int) $observation['id'], $status]
+        );
+        return $claim->rowCount() > 0;
+    }
+
+    /** @param array<string, mixed> $observation */
+    private function isStaleSending(array $observation): bool
+    {
+        $lastAttempt = $observation['last_attempt_at'] ?? null;
+        if (!is_string($lastAttempt) || $lastAttempt === '') {
+            return true;
+        }
+        $timestamp = strtotime($lastAttempt . ' UTC');
+        return $timestamp === false || $timestamp < time() - 900;
+    }
+
+    private function isDuplicateKeyError(\Throwable $e): bool
+    {
+        return str_contains($e->getMessage(), 'Duplicate entry')
+            || str_contains($e->getMessage(), 'uq_carpass_active_workorder')
+            || (string) $e->getCode() === '23000';
+    }
 
     /**
      * Map Car-Pass API status to local enum

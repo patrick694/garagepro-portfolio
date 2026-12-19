@@ -594,6 +594,7 @@ async function syncCarpassDetail(wo) {
     const d = statusResp?.data;
     if (d) {
       if (d.status) wo.carpass_status = d.status;
+      wo.carpass_description_pending = !!d.description_pending;
       const obs = d.observation;
       if (obs) {
         wo.carpass = obs;
@@ -640,6 +641,7 @@ function woWetgevingHTML(wo) {
         <input id="wo-km-out" class="inp" type="number" min="0" value="${esc(wo.km_out || '')}" placeholder="Km-stand bij aflevering"></div>
     </div>
     ${error ? `<div class="gp-err" role="alert">Car-Pass-fout: ${esc(error)}</div>` : ''}
+    ${wo.carpass ? `<div class="gp-kv"><div><div class="lbl">Werkbeschrijving</div><div>${wo.carpass.description_sent ? 'Doorgestuurd naar Car-Pass' : (wo.carpass_description_pending ? 'Nog niet doorgestuurd — opnieuw proberen verstuurt alleen de beschrijving' : 'Nog niet doorgestuurd')}</div></div></div>` : ''}
     <div class="gp-actions">
       <div class="gp-intake-field">
         <label class="lbl" for="wo-carpass-term">Werkenbeschrijving — standaardterm</label>
@@ -656,7 +658,7 @@ function woWetgevingHTML(wo) {
     <div id="wo-wetgeving-msg" aria-live="polite"></div>
     <div class="gp-actions">
       <button class="btn-p gp-touch" data-action-click="carpassSave" data-args-click='[${Number(wo.id)||0},{"$this":1}]'>Car-Pass doorsturen</button>
-      ${['failed', 'error', 'issue', 'rejected'].includes(status)
+      ${['failed', 'error', 'issue', 'rejected'].includes(status) || wo.carpass_description_pending
         ? `<button class="btn-g gp-touch" data-action-click="carpassRetry" data-args-click='[${Number(wo.id)||0},{"$this":1}]'>Car-Pass opnieuw proberen</button>` : ''}
       ${klaar ? `<button class="btn-g gp-touch" data-action-click="woAutoKlaar" data-args-click='[${Number(wo.id)||0},{"$this":1}]'>Bericht: auto klaar</button>` : ''}
       <button class="btn-g gp-touch" data-action-click="woBetaallinkKopieer" data-args-click='[${Number(wo.id)||0},{"$this":1}]'>Betaallink kopiëren</button>

@@ -84,6 +84,11 @@ class BackendErrorContractTest extends TestCase
                 }
             }
         }
+        // GP-068/GP-069: Car-Pass submit mapt validatie 422, al-bezig
+        // 409 en upstream (default) 502 in submitError().
+        $carpass = $this->src('src/Controllers/CarPassController.php');
+        self::assertStringContainsString("'ALREADY_SENDING' => 409", $carpass);
+        self::assertStringContainsString('default => 502', $carpass);
     }
 
     public function testChangeStatusRejectsNonStringStatusAndReason(): void

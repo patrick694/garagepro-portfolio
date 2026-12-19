@@ -176,16 +176,22 @@ export function peppolBadge(f) {
 const CARPASS_LABELS = {
   queued: ['u68', 'Car-Pass: in wachtrij'],
   pending: ['u68', 'Car-Pass: in wachtrij'],
+  sending: ['u68', 'Car-Pass: wordt verstuurd'],
   sent: ['u463', 'Car-Pass: doorgestuurd'],
   submitted: ['u463', 'Car-Pass: doorgestuurd'],
+  ongoing: ['u463', 'Car-Pass: in verwerking'],
+  reviewing: ['u463', 'Car-Pass: in verwerking'],
+  waiting_div: ['u463', 'Car-Pass: in verwerking'],
   processed: ['u32', 'Car-Pass: verwerkt'],
-  issue: ['u179', 'Car-Pass: probleem'],
+  corrected: ['u32', 'Car-Pass: gecorrigeerd'],
+  issue: ['u179', 'Car-Pass: probleem — actie nodig'],
   rejected: ['u179', 'Car-Pass: geweigerd'],
   delivered: ['u32', 'Car-Pass: bevestigd'],
   confirmed: ['u32', 'Car-Pass: bevestigd'],
   ok: ['u32', 'Car-Pass: bevestigd'],
   failed: ['u179', 'Car-Pass: mislukt'],
   error: ['u179', 'Car-Pass: mislukt'],
+  superseded: ['u34', 'Car-Pass: vervangen door nieuwere melding'],
   not_sent: ['u34', 'Car-Pass: nog niet doorgestuurd'],
 };
 

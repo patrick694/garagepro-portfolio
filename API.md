@@ -22,8 +22,14 @@ Volledig contract: `docs/BELGISCHE_WETGEVING.md`. Samenvatting:
   legal_mentions, structured_reference, epc_payload, archive),
   `POST /invoices/{id}/credit-note`, `GET /invoices/archive-export`.
 - Car-Pass: `GET /carpass/standard-terms`,
-  `POST /carpass/queue|retry/{workorderId}` (optionele body
-  `{mileage, work_description}`), `GET /carpass/workorder-status/{workorderId}`.
+  `POST /carpass/queue|retry|submit/{workorderId}` (optionele body
+  `{mileage, work_description}`; één idempotent pad dat observatie,
+  statuscontrole en werkbeschrijving automatisch afrondt, dubbel →
+  `duplicate:true`), `GET /carpass/workorder-status/{workorderId}`
+  (met `status_label` en `description_pending`). Werkbon moet
+  COMPLETED/INVOICED zijn; ongeldige km/ondernemingsnummer → 422.
+  Zie `docs/BELGISCHE_WETGEVING.md` (GP-068/GP-069; live productie
+  onbevestigd, GP-008 BLOCKED).
 - Garageregister: `POST /garage-register/{id}/correction`,
   `GET /garage-register/export`.
 - Audit: `GET /audit-log?limit=100` (admin; `per_page` is alias van `limit`).
