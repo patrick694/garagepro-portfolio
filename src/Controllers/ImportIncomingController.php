@@ -69,6 +69,7 @@ class ImportIncomingController extends Controller
      */
     public function incoming(): Response
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Import');
         try {
             $this->requirePermission('invoice', 'index');
             $typeFilter = $this->getRequest()->getQuery('type', 'all');
@@ -117,6 +118,7 @@ class ImportIncomingController extends Controller
      */
     public function backupFiles(): Response
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Import');
         try {
             $this->requirePermission('invoice', 'index');
             $incomingDir = self::incomingDir();
@@ -149,6 +151,7 @@ class ImportIncomingController extends Controller
      */
     public function batchParse(): Response
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Import');
         try {
             $this->requirePermission('invoice', 'store');
             $data = $this->getRequest()->getJson();

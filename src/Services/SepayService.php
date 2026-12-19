@@ -83,6 +83,7 @@ CiomXPrKbr6nkxHM1EMuP47kCBf/LsQP
 
     public function updateSettings(array $data): array
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Sepay');
         $fields = [];
         $params = [];
 
@@ -123,6 +124,7 @@ CiomXPrKbr6nkxHM1EMuP47kCBf/LsQP
      */
     public function generateKeyPair(): array
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Sepay');
         $config = [
             'private_key_bits' => 2048,
             'private_key_type' => OPENSSL_KEYTYPE_RSA,
@@ -229,6 +231,7 @@ CiomXPrKbr6nkxHM1EMuP47kCBf/LsQP
      */
     public function startTransaction(float $amount, ?string $factuurId = null, ?int $werkorderId = null, ?string $merchantRef = null): array
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Sepay');
         $settings = $this->getFullSettings();
         $this->validateSettings($settings);
 
@@ -419,6 +422,7 @@ CiomXPrKbr6nkxHM1EMuP47kCBf/LsQP
      */
     public function cancelTransaction(string $transactionRef, bool $force = false): array
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Sepay');
         $settings = $this->getFullSettings();
         $this->validateSettings($settings);
 

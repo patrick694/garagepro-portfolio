@@ -36,6 +36,7 @@ class ImportLegacyController extends Controller
      */
     public function legacyInvoices(): Response
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Import');
         return $this->runLegacyScript('invoices');
     }
 
@@ -46,6 +47,7 @@ class ImportLegacyController extends Controller
      */
     public function legacyIncoming(): Response
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Import');
         return $this->runLegacyScript('incoming');
     }
 

@@ -46,6 +46,12 @@ if (file_exists($envFile)) {
 
 use GaragePro\Services\KeuringReminderService;
 
+// Demo: cron-acties (mail/automatisering) draaien nooit in DEMO_MODE.
+if (\GaragePro\Config\DemoMode::enabled()) {
+    echo '[cron] DEMO_MODE: overgeslagen' . PHP_EOL;
+    exit(0);
+}
+
 // ── Logging helper ────────────────────────────────────────────────────────────
 
 $logFile = GARAGEPRO_ROOT . '/logs/cron_apk.log';

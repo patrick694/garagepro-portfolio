@@ -298,7 +298,17 @@ class SettingsController extends Controller
             $row = Database::fetchOne("SELECT {$sqlColumns} FROM company_settings WHERE id = 1");
             // Lege tabel (verse/demo installatie zonder seed-rij) is geen
             // fout: geef de defaults terug zodat de UI kan opslaan.
-            return $this->success(self::normalizePayload($row ?? []));
+            $payload = self::normalizePayload($row ?? []);
+            if (\GaragePro\Config\DemoMode::enabled()) {
+                // Demo-login is publiek: IBAN/BIC nooit volledig tonen.
+                foreach (['iban', 'bic'] as $field) {
+                    $value = (string) ($payload[$field] ?? '');
+                    $payload[$field] = $value === ''
+                        ? ''
+                        : str_repeat('*', max(0, strlen($value) - 4)) . substr($value, -4);
+                }
+            }
+            return $this->success($payload);
         } catch (\Throwable $e) {
             return $this->handleInternalError('Settings get error', $e);
         }

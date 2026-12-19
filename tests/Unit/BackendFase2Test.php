@@ -100,7 +100,7 @@ class BackendFase2Test extends TestCase
         self::assertNotNull($b('GET', '/api/v1/backup'));
         self::assertNotNull($b('POST', '/api/v1/restore'));
         self::assertNotNull($b('POST', '/api/v1/migrations/run'));
-        self::assertNull($b('GET', '/api/v1/migrations/status'));
+        self::assertNotNull($b('GET', '/api/v1/migrations/status'), 'deny-by-default: gevoelige GET dicht');
         self::assertNotNull($b('PUT', '/api/v1/settings', ['iban']));
         self::assertNull($b('PUT', '/api/v1/settings', ['company_name']));
         self::assertNotNull($b('PUT', '/api/v1/peppol/settings', ['api_key']));

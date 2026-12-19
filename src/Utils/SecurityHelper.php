@@ -82,6 +82,10 @@ class SecurityHelper
      * hops worden overgeslagen, de eerste niet-vertrouwde hop is de
      * client. Zo kan een client geen IP spoofen door zelf een
      * XFF-header mee te sturen (die komt links van de echte hop).
+     *
+     * CF-Connecting-IP telt alleen met TRUST_CLOUDFLARE=true: achter
+     * een niet-Cloudflare proxy (bv. Tailscale Funnel) kan de client
+     * die header zelf zetten en zo rate-limits/audit-IP spoofen.
      */
     public static function getClientIp(): string
     {
@@ -97,8 +101,18 @@ class SecurityHelper
                 ? $_SERVER['HTTP_X_FORWARDED_FOR'] : null,
             isset($_SERVER['HTTP_CF_CONNECTING_IP']) && is_string($_SERVER['HTTP_CF_CONNECTING_IP'])
                 ? $_SERVER['HTTP_CF_CONNECTING_IP'] : null,
-            $trusted
+            $trusted,
+            self::trustCloudflare()
         );
+    }
+
+    private static function trustCloudflare(): bool
+    {
+        $raw = getenv('TRUST_CLOUDFLARE');
+        if ($raw === false || $raw === '') {
+            $raw = (string) ($_ENV['TRUST_CLOUDFLARE'] ?? '');
+        }
+        return in_array(strtolower(trim($raw)), ['1', 'true', 'yes', 'on'], true);
     }
 
     /**
@@ -110,12 +124,16 @@ class SecurityHelper
         string $remote,
         ?string $forwardedFor,
         ?string $cfConnectingIp,
-        array $trusted
+        array $trusted,
+        bool $trustCloudflare = false
     ): string {
         if (!self::isTrustedProxy($remote, $trusted)) {
             return $remote;
         }
-        if ($cfConnectingIp !== null && self::isValidIp($cfConnectingIp)) {
+        // Alleen in expliciete Cloudflare-modus: anders is deze
+        // header client-gecontroleerd zodra er een trusted private
+        // proxy (Tailscale/docker) tussen zit.
+        if ($trustCloudflare && $cfConnectingIp !== null && self::isValidIp($cfConnectingIp)) {
             return $cfConnectingIp;
         }
         if ($forwardedFor === null || trim($forwardedFor) === '') {

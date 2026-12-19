@@ -46,6 +46,12 @@ if (file_exists($envFile)) {
 use GaragePro\Services\Invoice\InvoiceDataProvider;
 use GaragePro\Services\InvoiceEmailService;
 
+// Demo: cron-acties (mail/automatisering) draaien nooit in DEMO_MODE.
+if (\GaragePro\Config\DemoMode::enabled()) {
+    echo '[cron] DEMO_MODE: overgeslagen' . PHP_EOL;
+    exit(0);
+}
+
 // ── Logging helper ────────────────────────────────────────────────────────────
 
 $logLine = function (string $level, string $message, array $context = []): void {

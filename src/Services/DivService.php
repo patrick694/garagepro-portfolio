@@ -71,6 +71,7 @@ class DivService
 
     public function updateSettings(array $data): bool
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('DIV');
         $allowed = self::SETTINGS_FIELDS;
 
         $sets = [];
@@ -122,6 +123,7 @@ class DivService
      */
     public function testConnection(): array
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('DIV');
         $settings = $this->getSettings();
 
         $issues = [];

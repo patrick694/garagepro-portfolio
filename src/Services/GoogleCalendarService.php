@@ -55,6 +55,7 @@ class GoogleCalendarService extends Service
      */
     public function getAuthUrl(int $userId): string
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Google-integratie');
         // Build signed state to prevent CSRF attacks
         $stateData = (string) json_encode([
             'user_id' => $userId,
@@ -110,6 +111,7 @@ class GoogleCalendarService extends Service
      */
     public function handleCallback(string $code, int $userId): bool
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Google-integratie');
         try {
             $token = $this->client->fetchAccessTokenWithAuthCode($code);
 
@@ -214,6 +216,7 @@ class GoogleCalendarService extends Service
      */
     public function disconnect(int $userId): bool
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Google-integratie');
         try {
             if ($this->loadTokens($userId)) {
                 $this->client->revokeToken();
@@ -250,6 +253,7 @@ class GoogleCalendarService extends Service
      */
     public function syncPlanningItem(int $userId, array $item): ?string
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Google-integratie');
         $calendar = $this->getCalendarService($userId);
         if (!$calendar) {
             return null;
@@ -298,6 +302,7 @@ class GoogleCalendarService extends Service
      */
     public function deletePlanningItem(int $userId, string $googleEventId): bool
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Google-integratie');
         $calendar = $this->getCalendarService($userId);
         if (!$calendar) {
             return false;
@@ -322,6 +327,7 @@ class GoogleCalendarService extends Service
      */
     public function syncAll(int $userId): array
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Google-integratie');
         $calendar = $this->getCalendarService($userId);
         if (!$calendar) {
             return ['success' => false, 'error' => 'Niet verbonden met Google Agenda'];
@@ -427,6 +433,7 @@ class GoogleCalendarService extends Service
      */
     public function importFromGoogle(int $userId, string $dateFrom, string $dateTo): array
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Google-integratie');
         $calendar = $this->getCalendarService($userId);
         if (!$calendar) {
             return ['success' => false, 'error' => 'Niet verbonden met Google Agenda'];

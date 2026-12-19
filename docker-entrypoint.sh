@@ -11,7 +11,7 @@ umask 027
 : > /etc/garagepro-cron.env
 for var in $(compgen -e); do
     case "$var" in
-        APP_*|DB_*|JWT_*|LOG_*|CORS_*|CRON_*|WEBHOOK_*|API_*|FRONTEND_*|ENCRYPTION_*|TRUSTED_*|MAIL_*)
+        APP_*|DB_*|JWT_*|LOG_*|CORS_*|CRON_*|WEBHOOK_*|API_*|FRONTEND_*|ENCRYPTION_*|TRUSTED_*|TRUST_*|MAIL_*|DEMO_*)
             printf '%s=%q\n' "$var" "${!var}" >> /etc/garagepro-cron.env
             ;;
     esac
@@ -24,6 +24,14 @@ chmod 640 /etc/garagepro-cron.env
 # API_BASE wijst naar de eigen container: API_BASE_URL uit de compose
 # (https://garagepro.local/...) is van binnenuit niet bereikbaar en
 # is bedoeld als publieke URL in links/e-mails.
+# Demo: geen cron (automation/jobs/reminders zijn in DEMO_MODE toch
+# geblokkeerd; de daemon zou alleen maar 403s produceren).
+if [ "${DEMO_MODE:-}" = "true" ] || [ "${DEMO_MODE:-}" = "1" ]; then
+    echo "[entrypoint] DEMO_MODE: cron uitgeschakeld"
+    echo "[entrypoint] Start: $*"
+    exec "$@"
+fi
+
 cat > /etc/cron.d/garagepro << CRONEOF
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin

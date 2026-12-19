@@ -62,6 +62,7 @@ class PeppolService extends Service
 
     public function updateSettings(array $data): bool
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Peppol');
         $allowed = self::SETTINGS_FIELDS;
 
         $sets = [];
@@ -148,6 +149,7 @@ class PeppolService extends Service
      */
     public function sendInvoice(int $invoiceId): array
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Peppol');
         if (!$this->isConfigured()) {
             return ['success' => false, 'error' => 'Peppol niet geconfigureerd. Ga naar Instellingen → Integraties.'];
         }
@@ -664,6 +666,7 @@ class PeppolService extends Service
      */
     public function queueInvoice(int $invoiceId, bool $isRetry = false): array
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Peppol');
         $invoice = Database::fetchOne('SELECT * FROM invoices WHERE id = ?', [$invoiceId]);
         if (!$invoice) {
             return ['success' => false, 'error' => 'Factuur niet gevonden', 'code' => 'NOT_FOUND'];
@@ -705,6 +708,7 @@ class PeppolService extends Service
      */
     public function lookupParticipant(string $vatNumber): array
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Peppol');
         try {
             $db = Database::getInstance();
         } catch (\Throwable) {
@@ -750,6 +754,7 @@ class PeppolService extends Service
      */
     public function importIncomingUbl(string $xml): array
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Peppol');
         $parsed = (new UblInvoiceBuilder())->parse($xml);
         if (!$parsed['ok']) {
             return [
@@ -853,6 +858,7 @@ class PeppolService extends Service
      */
     public function testConnection(): array
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Peppol');
         if ($this->accessPointName() === 'mock') {
             return [
                 'success' => true,

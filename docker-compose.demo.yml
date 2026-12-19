@@ -54,7 +54,10 @@ services:
       # private ranges) en 127.0.0.1 bereikbaar: vertrouw die hops
       # zodat X-Forwarded-For de echte client-IP geeft voor
       # rate-limiting. Overschrijfbaar via .env.demo.
-      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.16.0.0/12,10.0.0.0/8,192.168.0.0/16}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.16.0.0/12}
+      # Geen Cloudflare voor de demo (Tailscale Funnel): CF-Connecting-IP
+      # is hier client-gecontroleerd en wordt dus nooit vertrouwd.
+      TRUST_CLOUDFLARE: "false"
       MAIL_DRIVER: ${MAIL_DRIVER:-smtp}
       MAIL_HOST: ${MAIL_HOST:-}
       MAIL_PORT: ${MAIL_PORT:-587}

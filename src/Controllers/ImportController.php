@@ -39,6 +39,7 @@ class ImportController extends Controller
      */
     public function upload(): Response
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Import');
         try {
             $this->requirePermission('invoice', 'store');
 
@@ -128,6 +129,7 @@ class ImportController extends Controller
      */
     public function parseFile(): Response
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Import');
         try {
             $this->requirePermission('invoice', 'store');
             $data = $this->getRequest()->getJson();

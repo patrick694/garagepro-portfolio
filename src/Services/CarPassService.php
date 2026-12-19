@@ -73,6 +73,7 @@ class CarPassService extends Service
 
     public function updateSettings(array $data): bool
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Car-Pass');
         $allowed = self::SETTINGS_FIELDS;
 
         $sets = [];
@@ -174,6 +175,7 @@ class CarPassService extends Service
      */
     public function submitObservation(int $workorderId, ?int $overrideMileage = null): array
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Car-Pass');
         $settings = $this->getSettings();
         if (empty($settings['is_active'])) {
             return ['success' => false, 'error' => 'Car-Pass integratie is niet actief'];
@@ -410,6 +412,7 @@ class CarPassService extends Service
      */
     public function checkStatus(string $requestGuid): array
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Car-Pass');
         $settings = $this->getSettings();
         if (empty($settings['is_active'])) {
             return ['success' => false, 'error' => 'Car-Pass integratie is niet actief'];
@@ -501,6 +504,7 @@ class CarPassService extends Service
         array $activities,
         array $jobDescriptions
     ): array {
+        \GaragePro\Config\DemoMode::assertNotDemo('Car-Pass');
         $settings = $this->getSettings();
         if (empty($settings['is_active'])) {
             return ['success' => false, 'error' => 'Car-Pass integratie is niet actief'];
@@ -574,6 +578,7 @@ class CarPassService extends Service
      */
     public function submitCorrection(string $requestGuid, array $correctionData): array
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Car-Pass');
         $settings = $this->getSettings();
         if (empty($settings['is_active'])) {
             return ['success' => false, 'error' => 'Car-Pass integratie is niet actief'];
@@ -650,6 +655,7 @@ class CarPassService extends Service
      */
     public function confirmObservation(string $requestGuid): array
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Car-Pass');
         $settings = $this->getSettings();
         if (empty($settings['is_active'])) {
             return ['success' => false, 'error' => 'Car-Pass integratie is niet actief'];
@@ -686,6 +692,7 @@ class CarPassService extends Service
      */
     public function getVehicleHistory(string $requestGuid, string $language = 'NL'): array
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Car-Pass');
         $settings = $this->getSettings();
         if (empty($settings['is_active'])) {
             return ['success' => false, 'error' => 'Car-Pass integratie is niet actief'];
@@ -713,6 +720,9 @@ class CarPassService extends Service
      */
     public function getActivities(bool $refresh = false): array
     {
+        if (\GaragePro\Config\DemoMode::enabled()) {
+            return ['success' => true, 'activities' => $this->getDefaultActivities()];
+        }
         // Return cached if available and not forcing refresh
         if (!$refresh) {
             $cached = Database::fetchAll(
@@ -827,6 +837,7 @@ class CarPassService extends Service
         ?int $overrideMileage = null,
         ?string $overrideDescription = null
     ): array {
+        \GaragePro\Config\DemoMode::assertNotDemo('Car-Pass');
         $settings = $this->getSettings();
         if (empty($settings['is_active'])) {
             return ['success' => false, 'error' => 'Car-Pass integratie is niet actief', 'code' => 'VALIDATION_ERROR'];
@@ -976,6 +987,9 @@ class CarPassService extends Service
     public function queueIfAutoEnabled(int $workorderId): ?array
     {
         try {
+            if (\GaragePro\Config\DemoMode::enabled()) {
+                return null;
+            }
             $settings = $this->getSettings();
             if (empty($settings['is_active']) || empty($settings['auto_submit'])) {
                 return null;
@@ -1034,6 +1048,7 @@ class CarPassService extends Service
      */
     public function testConnection(): array
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Car-Pass');
         $settings = $this->getSettings();
         if (!empty($settings['mock_mode'])) {
             return [

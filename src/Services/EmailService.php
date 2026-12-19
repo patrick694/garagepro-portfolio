@@ -70,6 +70,9 @@ class EmailService
      */
     public function send(string $to, string $subject, string $html, ?string $text = null): array
     {
+        if (\GaragePro\Config\DemoMode::enabled()) {
+            return ['success' => false, 'error' => 'Uitgaande mail is uitgeschakeld in de demo'];
+        }
         if (!$this->systemUserId) {
             $this->logger->warning('Email niet verzonden — geen admin user gevonden', [
                 'to' => $to,

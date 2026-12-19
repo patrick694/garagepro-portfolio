@@ -159,22 +159,6 @@ class Router
             return $response;
         }
 
-        // Demo-guard: publieke demo-login mag geen gebruikersbeheer,
-        // 2FA, backup/restore, migraties, credentials/IBAN of mail.
-        if (\GaragePro\Config\DemoMode::enabled()) {
-            $reason = \GaragePro\Config\DemoMode::blockedReason(
-                $method,
-                $path,
-                \GaragePro\Config\DemoMode::bodyKeys($request->getJson())
-            );
-            if ($reason !== null) {
-                $response = new Response();
-                $response->error($reason, 'DEMO_MODE', [], 403);
-                $this->logger->request($response->getStatusCode(), RequestContext::durationMs());
-                return $response;
-            }
-        }
-
         $allowedMethods = [];
         foreach ($this->routes as $route) {
             $matches = [];
@@ -185,6 +169,24 @@ class Router
                 $allowedMethods[] = $route['method'];
                 continue;
             }
+            // Demo-guard op het route-template (niet op het concrete
+            // pad): deny-by-default, zie DemoMode. Pas na een echte
+            // route-match, zodat onbekende paden gewoon 404/405 geven
+            // en parameters als 1abc niet langs een \d+-regex glippen.
+            if (\GaragePro\Config\DemoMode::enabled()) {
+                $reason = \GaragePro\Config\DemoMode::blockedReason(
+                    $method,
+                    $route['path'],
+                    \GaragePro\Config\DemoMode::bodyKeys($request->getJson())
+                );
+                if ($reason !== null) {
+                    $response = new Response();
+                    $response->error($reason, 'DEMO_MODE', [], 403);
+                    $this->logger->request($response->getStatusCode(), RequestContext::durationMs());
+                    return $response;
+                }
+            }
+
             array_shift($matches); // Remove full match
 
             $request->setParams(

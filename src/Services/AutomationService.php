@@ -465,6 +465,7 @@ class AutomationService
      */
     public function processBackup(): array
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Automatisering');
         $stats = ['success' => false, 'filename' => '', 'size' => 0, 'errors' => 0, 'cleaned' => 0];
         $defaultsFile = '';
 
@@ -611,6 +612,7 @@ class AutomationService
      */
     public function processCleanup(): array
     {
+        \GaragePro\Config\DemoMode::assertNotDemo('Automatisering');
         $stats = ['deleted' => [], 'anonymized' => [], 'errors' => 0];
 
         // ── Stap 1: Anonimiseer PII in logs ouder dan 6 maanden ──
