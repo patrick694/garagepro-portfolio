@@ -202,7 +202,7 @@ GP-007/GP-008 (externe accounts).
   `Gp037To041InvoiceTest` GP-039-tests (eerst rood), volledige suite
   groen.
 
-### GP-040 — Betaalpaden kasboek inconsistent (P1, OPEN)
+### GP-040 — Betaalpaden kasboek inconsistent (P1, VERIFIED)
 - Datum: 2026-12-19. Module/bestanden: Sepay `autoMarkPaid`, kasboek,
   `InvoiceController`, `CodaService`.
 - Bevinding: Sepay markeert betaald zonder kasboekregel; een handmatige
@@ -212,6 +212,15 @@ GP-007/GP-008 (externe accounts).
 - Risico: factuurstatus en kasboek lopen uiteen.
 - Oplossing: één boekingsservice, atomair en idempotent, voor alle
   betaalpaden.
+- Fix 2026-12-19: `PaymentBookingService` met
+  `bookPaidRemaining()` (betaald + kasboek-restbedrag, rij-lock,
+  idempotent), `recalculate()` (CODA + handmatige boekingen,
+  concept wordt uitgegeven) en `syncForCashbookEntry()`. Handmatig
+  betaald zetten, Sepay `autoMarkPaid` (boekt nu ook kasboek),
+  CODA-reconcile en kasboek-store/soft-delete (status-sync in
+  dezelfde transactie) lopen erdoorheen. Bewijs:
+  `Gp037To041InvoiceTest` GP-040-tests (eerst rood: service
+  ontbrak), volledige suite groen.
 
 ### GP-041 — Inkoop vanuit werkorder: dubbele orders mogelijk (P1, OPEN)
 - Datum: 2026-12-19. Module/bestanden: inkoopmodule, `order_items`.

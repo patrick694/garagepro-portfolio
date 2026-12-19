@@ -84,7 +84,8 @@ class AuditV2Batch6Test extends TestCase
     {
         $code = $this->src('src/Controllers/InvoiceController.php');
         self::assertStringContainsString("in_array(\$from, ['betaald', 'geannuleerd'], true)", $code);
-        self::assertStringContainsString('factuur_betaling', $code);
+        // GP-040: kasboekboeking via PaymentBookingService.
+        self::assertStringContainsString('PaymentBookingService::bookPaidRemaining', $code);
         self::assertStringContainsString('zeroWhenEmpty', $code);
         // GP-039: sent_date wordt in issueInvoice gezet (COALESCE).
         self::assertStringContainsString(

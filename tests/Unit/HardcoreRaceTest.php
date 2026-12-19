@@ -48,7 +48,8 @@ final class HardcoreRaceTest extends TestCase
         self::assertFalse(SepayService::amountMatches(121.00, null));
         $src = $this->source('src/Services/SepayService.php');
         self::assertStringNotContainsString('log and continue', $src);
-        self::assertStringContainsString("payment_status = 'betaald'", $src);
+        // GP-040: Sepay boekt betaald + kasboek via PaymentBookingService.
+        self::assertStringContainsString('PaymentBookingService::bookPaidRemaining', $src);
     }
 
     public function testSendingClaimsEnLocks(): void

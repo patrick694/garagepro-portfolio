@@ -83,6 +83,11 @@ class AuditV2Batch3Test extends TestCase
             '/function manualMatch.*?unreconcileTransaction.*?setMatch/s',
             $code
         );
-        self::assertStringContainsString('paid_date = ?', $code);
+        // GP-040: status/paid_date-herberekening in PaymentBookingService.
+        self::assertStringContainsString('PaymentBookingService::recalculate', $code);
+        $booking = (string) file_get_contents(
+            dirname(__DIR__, 2) . '/src/Services/PaymentBookingService.php'
+        );
+        self::assertStringContainsString('paid_date = ?', $booking);
     }
 }

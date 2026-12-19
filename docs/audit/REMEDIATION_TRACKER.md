@@ -46,7 +46,7 @@ themadocument; VERIFIED = aangetoond met test of live bewijs.
 | GP-037 | 2026-12-19 | NULL type/payment_status omzeilt v44-trigger + credit-cap | `invoices`, v44-trigger | P1 | VERIFIED | migratie v48: backfill + NOT NULL/defaults + CHECKs (due/km/uren), COALESCE-trigger/-queries; Gp037To041InvoiceTest + verse-DB-probe (NULL/due/km/uren/dup geweigerd) |
 | GP-038 | 2026-12-19 | Offerte met workorder_id zet WO op INVOICED | factuurmodule | P1 | VERIFIED | alleen type=factuur markeert (EXISTS-guard), type/klant vast bij WO-koppeling, release telt alleen actieve facturen, destroy FOR UPDATE + hercontrole; Gp037To041InvoiceTest |
 | GP-039 | 2026-12-19 | Uitgifte via mail/CODA omzeilt issued_at/hash/referentie | mail, CodaService, factuur | P1 | VERIFIED | één InvoiceService::issueInvoice()/prepareIssue() voor update/mail/markAsSent/CODA; structured_reference bij createFromWorkOrder + contract; Gp037To041InvoiceTest |
-| GP-040 | 2026-12-19 | Betaalpaden kasboek inconsistent (Sepay/handmatig/delete) | Sepay, kasboek, CODA | P1 | OPEN | Eén boekingsservice, atomair + idempotent |
+| GP-040 | 2026-12-19 | Betaalpaden kasboek inconsistent (Sepay/handmatig/delete) | Sepay, kasboek, CODA | P1 | VERIFIED | PaymentBookingService (bookPaidRemaining/recalculate/syncForCashbookEntry) voor handmatig/Sepay/CODA/kasboek-store+soft-delete, atomair + idempotent; Gp037To041InvoiceTest |
 | GP-041 | 2026-12-19 | Inkoop uit WO: dubbele orders mogelijk | inkoop, `order_items` | P1 | OPEN | Atomair claimen in transactie |
 | GP-042 | 2026-12-19 | Geen composite FK klant↔voertuig↔WO↔factuur | schema kern | P2 | OPEN | Composite FK / klant verplicht op voertuig |
 | GP-043 | 2026-12-19 | Ontbrekende FK's (o.a. order_id, correction_of_id) | schema | P2 | OPEN | FK's toevoegen, types gelijktrekken (probe 999999) |
@@ -113,12 +113,12 @@ themadocument; VERIFIED = aangetoond met test of live bewijs.
 
 ## Telling
 
-- VERIFIED: 18 (GP-001…GP-005, GP-019…GP-024, GP-034, GP-036…GP-039,
+- VERIFIED: 19 (GP-001…GP-005, GP-019…GP-024, GP-034, GP-036…GP-040,
   GP-053, GP-054)
 - BLOCKED: 2 (GP-007, GP-008 — externe accounts)
 - OPEN P0: geen (GP-001 VERIFIED op 2026-12-19, `d729af4`)
 - OPEN P1: GP-006, GP-009…GP-013, GP-018 (bevestigd fase 3),
-  GP-040…GP-041 (database fase 2), GP-066…GP-069 (België fase 4),
+  GP-041 (database fase 2), GP-066…GP-069 (België fase 4),
   GP-076 (backup fase 7), GP-080…GP-083 (UX fase 5)
 - OPEN P2/P3: de rest, incl. GP-042…GP-052, GP-055…GP-065,
   GP-070…GP-075 (België fase 4), GP-077…GP-079 (backup fase 7),

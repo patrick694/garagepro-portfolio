@@ -739,11 +739,9 @@ class CodaService
     }
 
     /**
-     * Pure statusafleiding uit het totaal ontvangen bedrag.
-     * Betaald alleen bij (vrijwel) volledige betaling; deels bij een
-     * deelbetaling; bij nul ontvangen draait een eerder betaald/deels
-     * terug naar verstuurd/open (of vervallen als de termijn verstreken
-     * is). Concept/open/verstuurd/geannuleerd zonder betaling blijven.
+     * Pure statusafleiding; implementatie in PaymentBookingService
+     * (GP-040, één boekingsservice), deze wrapper houdt bestaande
+     * aanroepen/tests werkend.
      */
     public static function computePaymentStatus(
         float $invoiceTotal,
@@ -753,91 +751,24 @@ class CodaService
         ?string $dueDate,
         ?string $today = null
     ): string {
-        if ($currentStatus === 'geannuleerd') {
-            return $currentStatus;
-        }
-        if ($invoiceTotal > 0 && $totalPaid >= $invoiceTotal - 0.01) {
-            return 'betaald';
-        }
-        if ($totalPaid > 0.005) {
-            return 'deels_betaald';
-        }
-        if (in_array($currentStatus, ['betaald', 'deels_betaald', 'vervallen'], true)) {
-            $today ??= date('Y-m-d');
-            if ($sentDate !== null && $sentDate !== '' && $dueDate !== null && $dueDate !== '' && $dueDate < $today) {
-                return 'vervallen';
-            }
-            return ($sentDate !== null && $sentDate !== '') ? 'verstuurd' : 'open';
-        }
-        return $currentStatus;
+        return PaymentBookingService::computePaymentStatus(
+            $invoiceTotal,
+            $totalPaid,
+            $currentStatus,
+            $sentDate,
+            $dueDate,
+            $today
+        );
     }
 
     /**
-     * Herbereken factuurstatus + paid_date uit de som van ontvangen
-     * betalingen: geboekte CODA-transacties plus handmatige
-     * kasboekboekingen voor deze factuur die niet aan een CODA-tx
-     * hangen (een gekoppelde handmatige boeking telt al via de CODA-som;
-     * dubbel tellen zou een deelbetaling als volledig laten lijken).
-     * Zo draait het ontkoppelen van een CODA-match een handmatig
-     * betaalde factuur niet terug naar open. Draait mee in de
-     * transactie van de caller (reconcile/unreconcile), zodat boeking
-     * en status atomair zijn. paid_date = laatste CODA-betaaldatum bij
-     * volledig betaald (anders de bestaande), anders NULL.
+     * Herbereken factuurstatus via de gedeelde boekingsservice
+     * (GP-040). Draait mee in de transactie van de caller
+     * (reconcile/unreconcile), zodat boeking en status atomair zijn.
      */
     private function recalculateInvoicePaymentStatus(int $invoiceId): void
     {
-        $invoice = Database::fetchOne(
-            'SELECT id, invoice_number, total, payment_status, sent_date, due_date, paid_date
-             FROM invoices WHERE id = ?',
-            [$invoiceId]
-        );
-        if (!$invoice || ($invoice['payment_status'] ?? '') === 'geannuleerd') {
-            return;
-        }
-
-        $paid = Database::fetchOne(
-            'SELECT COALESCE(SUM(amount), 0) AS total_paid, MAX(transaction_date) AS last_paid_date
-             FROM coda_transactions
-             WHERE matched_invoice_id = ? AND is_reconciled = 1 AND amount > 0',
-            [$invoiceId]
-        );
-        $totalPaid = (float) ($paid['total_paid'] ?? 0);
-        if (!empty($invoice['invoice_number'])) {
-            $manual = Database::fetchOne(
-                "SELECT COALESCE(SUM(CASE WHEN type = 'uit' THEN -amount ELSE amount END), 0) AS net
-                 FROM cashbook_entries
-                 WHERE reference = ? AND category = 'factuur_betaling' AND deleted_at IS NULL
-                   AND id NOT IN (
-                       SELECT cashbook_entry_id FROM coda_transactions
-                       WHERE cashbook_entry_id IS NOT NULL AND is_reconciled = 1
-                   )",
-                [(string) $invoice['invoice_number']]
-            );
-            $totalPaid += max(0.0, (float) ($manual['net'] ?? 0));
-        }
-
-        $status = self::computePaymentStatus(
-            (float) $invoice['total'],
-            $totalPaid,
-            (string) $invoice['payment_status'],
-            $invoice['sent_date'] ?? null,
-            $invoice['due_date'] ?? null
-        );
-        $paidDate = $status === 'betaald'
-            ? (($paid['last_paid_date'] ?? null) ?: ($invoice['paid_date'] ?? null) ?: date('Y-m-d'))
-            : null;
-
-        // GP-039: een conceptfactuur die via CODA betaald/deels
-        // betaald wordt, is daarmee uitgegeven — issued_at/hash/
-        // referentie via de gedeelde service, niet alleen status.
-        if (($invoice['payment_status'] ?? '') === 'concept' && $status !== 'concept') {
-            InvoiceService::issueInvoice($invoiceId, $status);
-        }
-
-        Database::execute(
-            'UPDATE invoices SET payment_status = ?, paid_date = ? WHERE id = ?',
-            [$status, $paidDate, $invoiceId]
-        );
+        PaymentBookingService::recalculate($invoiceId);
     }
 
     // ═══ BESTANDEN ══════════════════════════════════════════════════════

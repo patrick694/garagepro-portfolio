@@ -15,6 +15,7 @@ use GaragePro\Services\BelgianInvoice;
 use GaragePro\Services\CompanySettings;
 use GaragePro\Services\CodaService;
 use GaragePro\Services\InvoiceService;
+use GaragePro\Services\PaymentBookingService;
 use GaragePro\Utils\Vin;
 use GaragePro\Validators\InvoiceValidator;
 
@@ -646,63 +647,16 @@ class InvoiceController extends ResourceController
                         );
                     }
                 }
-                // Handmatig op betaald zetten boekt ook in het kasboek
-                // (CODA-boekingen doen dat al; zonder dit ontbreekt de
-                // ontvangst in het kasboek). Alleen het restbedrag:
-                // wat al via CODA of een eerdere handmatige boeking
-                // binnenkwam, wordt niet nog eens geboekt (een
-                // CODA-deelbetaling + handmatig betaald boekte vroeger
-                // deel + volledig totaal). Komt de banktransactie later
-                // alsnog via CODA binnen, dan koppelt CodaService die
-                // aan deze boeking i.p.v. dubbel te boeken.
+                // GP-040: handmatig op betaald zetten boekt het
+                // restbedrag in het kasboek via de gedeelde
+                // boekingsservice (zelfde pad als Sepay/CODA).
                 if ($to === 'betaald' && $from !== 'betaald') {
                     $fresh = $this->getRepo()->findById($id) ?? $existing;
-                    $ref = (string) ($fresh['invoice_number'] ?? ('#' . $id));
-                    $manualNet = Database::fetchOne(
-                        "SELECT COALESCE(SUM(CASE WHEN type = 'uit' THEN -amount ELSE amount END), 0) AS net
-                         FROM cashbook_entries
-                         WHERE reference = ? AND category = 'factuur_betaling' AND deleted_at IS NULL",
-                        [$ref]
+                    PaymentBookingService::bookPaidRemaining(
+                        $id,
+                        (string) ($data['payment_type'] ?? $fresh['payment_type'] ?? 'bank'),
+                        $data['paid_date'] ?? $fresh['paid_date'] ?? date('Y-m-d')
                     );
-                    $codaPaid = Database::fetchOne(
-                        'SELECT COALESCE(SUM(amount), 0) AS paid FROM coda_transactions
-                         WHERE matched_invoice_id = ? AND is_reconciled = 1 AND amount > 0',
-                        [$id]
-                    );
-                    // Een aan CODA gekoppelde handmatige boeking zit in
-                    // beide sommen; tel hem één keer (via CODA).
-                    $linkedManual = Database::fetchOne(
-                        "SELECT COALESCE(SUM(cb.amount), 0) AS linked
-                         FROM cashbook_entries cb
-                         JOIN coda_transactions ct ON ct.cashbook_entry_id = cb.id
-                         WHERE cb.reference = ? AND cb.category = 'factuur_betaling'
-                           AND cb.type = 'in' AND cb.deleted_at IS NULL
-                           AND ct.is_reconciled = 1",
-                        [$ref]
-                    );
-                    $alreadyBooked = (float) ($manualNet['net'] ?? 0)
-                        + (float) ($codaPaid['paid'] ?? 0)
-                        - (float) ($linkedManual['linked'] ?? 0);
-                    $remaining = CodaService::remainingBookingAmount(
-                        (float) ($fresh['total'] ?? 0),
-                        $alreadyBooked
-                    );
-                    if ($remaining > 0) {
-                        Database::execute(
-                            'INSERT INTO cashbook_entries
-                                (date, type, amount, description, category, reference, payment_method, created_at)
-                             VALUES (?, ?, ?, ?, ?, ?, ?, NOW())',
-                            [
-                                $data['paid_date'] ?? $fresh['paid_date'] ?? date('Y-m-d'),
-                                'in',
-                                $remaining,
-                                'Betaling factuur ' . $ref,
-                                'factuur_betaling',
-                                $ref,
-                                (string) ($data['payment_type'] ?? $fresh['payment_type'] ?? 'bank'),
-                            ]
-                        );
-                    }
                 }
                 // Annuleren van de enige factuur: werkorder terug naar
                 // COMPLETED, anders blijft het permanent onfactureerbaar.

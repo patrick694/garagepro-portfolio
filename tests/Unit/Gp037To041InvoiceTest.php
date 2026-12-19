@@ -8,6 +8,7 @@ use GaragePro\Controllers\InvoiceController;
 use GaragePro\Exceptions\ValidationException;
 use GaragePro\Services\Invoice\InvoiceDataProvider;
 use GaragePro\Services\InvoiceService;
+use GaragePro\Services\PaymentBookingService;
 use GaragePro\Core\Database;
 use PHPUnit\Framework\TestCase;
 
@@ -333,11 +334,99 @@ final class Gp037To041InvoiceTest extends TestCase
         self::assertGreaterThanOrEqual(2, substr_count($svc, 'issueInvoice'));
         // createFromWorkOrder zet structured_reference bij aanmaak.
         self::assertStringContainsString('structured_reference', $svc);
+        // CODA loopt via PaymentBookingService::recalculate (GP-040),
+        // die conceptfacturen uitgeeft via issueInvoice.
         $coda = $this->repoFile('src/Services/CodaService.php');
-        self::assertStringContainsString('issueInvoice', $coda);
+        self::assertStringContainsString('PaymentBookingService::recalculate', $coda);
+        $booking = $this->repoFile('src/Services/PaymentBookingService.php');
+        self::assertStringContainsString('InvoiceService::issueInvoice', $booking);
         $contract = $this->repoFile('src/Services/AutomationService.php');
         self::assertStringContainsString('structured_reference', $contract);
         $controller = $this->repoFile('src/Controllers/InvoiceController.php');
         self::assertStringContainsString('InvoiceService::issueInvoice', $controller);
+    }
+
+    // ── GP-040: betaalpaden kasboek inconsistent ───────────────────
+
+    private function cashbookCount(string $reference): int
+    {
+        $row = Database::fetchOne(
+            "SELECT COUNT(*) AS c FROM cashbook_entries
+             WHERE reference = ? AND category = 'factuur_betaling'
+               AND deleted_at IS NULL",
+            [$reference]
+        );
+        return (int) ($row['c'] ?? 0);
+    }
+
+    public function testGp040BookPaidRemainingBoektKasboekEnIsIdempotent(): void
+    {
+        $id = $this->insertInvoice([
+            'invoice_number' => '2026-0400', 'payment_status' => 'verstuurd',
+        ]);
+        $booked = PaymentBookingService::bookPaidRemaining($id, 'sepay');
+        self::assertSame(121.0, $booked);
+        $row = $this->invoiceRow($id);
+        self::assertSame('betaald', $row['payment_status']);
+        self::assertNotEmpty($row['paid_date']);
+        self::assertSame(1, $this->cashbookCount('2026-0400'));
+        // Tweede aanroep (Sepay-poll/handmatig dubbel) boekt niets bij.
+        self::assertSame(0.0, PaymentBookingService::bookPaidRemaining($id, 'sepay'));
+        self::assertSame(1, $this->cashbookCount('2026-0400'));
+    }
+
+    public function testGp040BookPaidRemainingBoektAlleenRestNaCodaDeelbetaling(): void
+    {
+        $id = $this->insertInvoice([
+            'invoice_number' => '2026-0401', 'payment_status' => 'deels_betaald',
+        ]);
+        Database::execute(
+            'INSERT INTO coda_transactions
+                (amount, matched_invoice_id, is_reconciled, transaction_date)
+             VALUES (50, ?, 1, ?)',
+            [$id, '2026-12-10']
+        );
+        self::assertSame(71.0, PaymentBookingService::bookPaidRemaining($id, 'bank'));
+        self::assertSame('betaald', $this->invoiceRow($id)['payment_status']);
+    }
+
+    public function testGp040HandmatigeKasboekregelEnSoftDeleteHerberekenenStatus(): void
+    {
+        $id = $this->insertInvoice(['invoice_number' => '2026-0402']);
+        Database::execute(
+            "INSERT INTO cashbook_entries
+                (date, type, amount, description, category, reference, payment_method)
+             VALUES ('2026-12-05', 'in', 121, 'Betaling', 'factuur_betaling',
+                     '2026-0402', 'cash')"
+        );
+        $entryId = (int) Database::lastInsertId();
+        PaymentBookingService::syncForCashbookEntry([
+            'category' => 'factuur_betaling', 'reference' => '2026-0402',
+        ]);
+        $row = $this->invoiceRow($id);
+        self::assertSame('betaald', $row['payment_status']);
+        self::assertNotEmpty($row['issued_at'], 'betaling op concept geeft ook uit');
+        self::assertNotEmpty($row['archive_hash']);
+        // Soft-delete van de boeking draait de status terug.
+        Database::execute(
+            'UPDATE cashbook_entries SET deleted_at = ? WHERE id = ?',
+            ['2026-12-06 10:00:00', $entryId]
+        );
+        PaymentBookingService::recalculate($id);
+        $row = $this->invoiceRow($id);
+        self::assertNotSame('betaald', $row['payment_status']);
+        self::assertEmpty($row['paid_date']);
+    }
+
+    public function testGp040AlleBetaalpadenDoorBoekingsservice(): void
+    {
+        $sepay = $this->repoFile('src/Services/SepayService.php');
+        self::assertStringContainsString('PaymentBookingService::bookPaidRemaining', $sepay);
+        $cashbook = $this->repoFile('src/Controllers/CashbookController.php');
+        self::assertStringContainsString('PaymentBookingService::syncForCashbookEntry', $cashbook);
+        $controller = $this->repoFile('src/Controllers/InvoiceController.php');
+        self::assertStringContainsString('PaymentBookingService::bookPaidRemaining', $controller);
+        $coda = $this->repoFile('src/Services/CodaService.php');
+        self::assertStringContainsString('PaymentBookingService::recalculate', $coda);
     }
 }

@@ -785,19 +785,38 @@ CiomXPrKbr6nkxHM1EMuP47kCBf/LsQP
     private function autoMarkPaid(string $transactionRef): void
     {
         $tx = Database::fetchOne("
-            SELECT factuur_id, werkorder_id FROM sepay_transactions WHERE transaction_ref = ?
+            SELECT factuur_id, werkorder_id, amount FROM sepay_transactions WHERE transaction_ref = ?
         ", [$transactionRef]);
 
-        if ($tx && $tx['factuur_id']) {
-            // Alleen betaald markeren als het transactiebedrag het
-            // volledige factuurbedrag dekt; conditioneel tegen races.
-            Database::execute(
-                "UPDATE invoices SET payment_status = 'betaald', paid_date = CURDATE()"
-                . " WHERE id = ? AND payment_status IN ('open', 'verstuurd', 'vervallen', 'deels_betaald')"
-                . ' AND ABS(total - (SELECT amount FROM sepay_transactions WHERE transaction_ref = ?)) < 0.01',
-                [(int) $tx['factuur_id'], $transactionRef]
-            );
+        if (!$tx || !$tx['factuur_id']) {
+            return;
         }
+        $invoice = Database::fetchOne(
+            'SELECT total, payment_status FROM invoices WHERE id = ? AND deleted_at IS NULL',
+            [(int) $tx['factuur_id']]
+        );
+        if (!$invoice) {
+            return;
+        }
+        // Alleen betaald markeren als het transactiebedrag het
+        // volledige factuurbedrag dekt en de factuur nog open staat
+        // (of al betaald is: dan is boeken idempotent een no-op).
+        $open = in_array(
+            $invoice['payment_status'] ?? '',
+            ['concept', 'open', 'verstuurd', 'vervallen', 'deels_betaald', 'betaald'],
+            true
+        );
+        if (!$open || abs((float) $invoice['total'] - (float) $tx['amount']) >= 0.01) {
+            return;
+        }
+        // GP-040: betaald + kasboekregel atomair via de gedeelde
+        // boekingsservice; eerder markeerde Sepay alleen de status.
+        PaymentBookingService::bookPaidRemaining(
+            (int) $tx['factuur_id'],
+            'sepay',
+            date('Y-m-d'),
+            'Sepay betaling factuur'
+        );
     }
 
     // ── Helpers ───────────────────────────────────────────────────────

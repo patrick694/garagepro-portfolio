@@ -89,8 +89,15 @@ class CashbookCodaDedupTest extends TestCase
         // Ontkoppelen van een handmatige boeking: geen tegenboeking.
         self::assertStringContainsString("=== 'factuur_betaling'", $code);
         self::assertStringContainsString('if (!$manualLinked)', $code);
-        // Status-herberekening telt handmatige boekingen mee.
-        self::assertStringContainsString('cashbook_entry_id IS NOT NULL AND is_reconciled = 1', $code);
+        // Status-herberekening telt handmatige boekingen mee
+        // (GP-040: in PaymentBookingService::recalculate).
+        $booking = (string) file_get_contents(
+            dirname(__DIR__, 2) . '/src/Services/PaymentBookingService.php'
+        );
+        self::assertStringContainsString(
+            'cashbook_entry_id IS NOT NULL AND is_reconciled = 1',
+            $booking
+        );
     }
 
     public function testManualPaidBooksOnlyRemainder(): void
@@ -98,9 +105,13 @@ class CashbookCodaDedupTest extends TestCase
         $code = (string) file_get_contents(
             dirname(__DIR__, 2) . '/src/Controllers/InvoiceController.php'
         );
-        self::assertStringContainsString('CodaService::remainingBookingAmount', $code);
-        self::assertStringContainsString('$remaining,', $code);
-        self::assertStringNotContainsString('(float) $fresh[\'total\'],', $code);
+        // GP-040: restbedrag-boeking in PaymentBookingService.
+        self::assertStringContainsString('PaymentBookingService::bookPaidRemaining', $code);
+        $booking = (string) file_get_contents(
+            dirname(__DIR__, 2) . '/src/Services/PaymentBookingService.php'
+        );
+        self::assertStringContainsString('CodaService::remainingBookingAmount', $booking);
+        self::assertStringContainsString('$remaining,', $booking);
     }
 
     public function testMigrationV36UniqueIndexEverywhere(): void

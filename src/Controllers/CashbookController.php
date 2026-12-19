@@ -6,6 +6,7 @@ namespace GaragePro\Controllers;
 
 use GaragePro\Core\Response;
 use GaragePro\Core\Database;
+use GaragePro\Services\PaymentBookingService;
 use GaragePro\Validators\CashbookValidator;
 
 /**
@@ -71,6 +72,49 @@ class CashbookController extends ResourceController
         }
     }
 
+
+    /**
+     * POST /api/v1/cashbook — aanmaak + factuurstatus-sync (GP-040).
+     *
+     * Een handmatige regel `factuur_betaling` met factuurnummer als
+     * referentie werkt de factuurstatus bij in dezelfde transactie;
+     * eerder bleef de factuur open staan terwijl het geld geboekt was.
+     */
+    public function store(): Response
+    {
+        try {
+            $this->requirePermission('cashbook', 'store');
+            $data = $this->getRequest()->getJson();
+            if ($unknownError = $this->rejectUnknownFields($data)) {
+                return $unknownError;
+            }
+            if ($validationError = $this->validatePayload($data, true)) {
+                return $validationError;
+            }
+            if ($guard = $this->beforeStoreGuard($data)) {
+                return $guard;
+            }
+            $data = $this->beforeStore($data);
+            Database::beginTransaction();
+            try {
+                $id = $this->getRepo()->create($data);
+                PaymentBookingService::syncForCashbookEntry($data);
+                Database::commit();
+            } catch (\Throwable $e) {
+                Database::rollback();
+                throw $e;
+            }
+            $created = $this->getRepo()->findById((int) $id);
+            return $this->success($created ?? ['id' => $id], 201);
+        } catch (\GaragePro\Exceptions\AuthenticationException $e) {
+            return $this->error($e->getMessage(), 'AUTH_ERROR', [], 401);
+        } catch (\GaragePro\Exceptions\AuthorizationException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            return $this->handleInternalError('Kasboekregel store error', $e);
+        }
+    }
+
     /**
      * PUT /api/v1/cashbook/{id} — GEBLOKKEERD
      * Kasboekregels mogen niet gewijzigd worden. Maak een correctieboeking.
@@ -104,10 +148,25 @@ class CashbookController extends ResourceController
                 return $this->error('Kasboekregel is al verwijderd', 'ALREADY_DELETED', [], 409);
             }
 
-            // Soft-delete: zet deleted_at timestamp
-            $db = Database::getInstance();
-            $stmt = $db->prepare("UPDATE {$this->table} SET deleted_at = NOW() WHERE id = :id");
-            $stmt->execute([':id' => $id]);
+            // Soft-delete + factuurstatus herberekenen in één
+            // transactie (GP-040): een verwijderde factuurbetaling
+            // mag de factuur niet betaald laten staan.
+            Database::beginTransaction();
+            try {
+                $claim = Database::execute(
+                    "UPDATE {$this->table} SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL",
+                    [date('Y-m-d H:i:s'), $id]
+                );
+                if ($claim->rowCount() === 0) {
+                    Database::rollback();
+                    return $this->error('Kasboekregel is al verwijderd', 'ALREADY_DELETED', [], 409);
+                }
+                PaymentBookingService::syncForCashbookEntry($existing);
+                Database::commit();
+            } catch (\Throwable $e) {
+                Database::rollback();
+                throw $e;
+            }
 
             $this->logger->info('Kasboekregel soft-deleted door admin', ['id' => $id]);
 
