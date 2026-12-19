@@ -61,7 +61,7 @@ class Config
             'FRONTEND_URL', 'API_BASE_URL', 'LOG_LEVEL', 'LOG_PATH',
             'CORS_ALLOWED_ORIGINS',
             'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI',
-            'IMPORT_INCOMING_DIR', 'LEGACY_IMPORT_SCRIPT',
+            'IMPORT_INCOMING_DIR', 'LEGACY_IMPORT_SCRIPT', 'LEGACY_IMPORT_ENABLED',
             ] as $key
         ) {
             $value = getenv($key);

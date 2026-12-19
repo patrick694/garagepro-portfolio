@@ -32,20 +32,17 @@ class Response
         // CSV/PDF-downloads overschrijven dit waar nodig.
         $this->headers['Cache-Control'] = 'no-store';
 
-        // CORS headers — valideer origin tegen whitelist
+        // CORS: één centrale implementatie (incl. X-Cron-Key),
+        // gedeeld met de preflight in public/index.php.
         $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-        if ($origin) {
-            $allowedOrigins = Config::getInstance()->get('cors.allowed_origins', []);
-            if (in_array($origin, $allowedOrigins, true)) {
-                $this->headers['Access-Control-Allow-Origin'] = $origin;
-                $this->headers['Access-Control-Allow-Methods'] = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
-                $this->headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, X-Request-ID';
-                $this->headers['Access-Control-Allow-Credentials'] = 'true';
-                $this->headers['Access-Control-Max-Age'] = '86400';
-            }
-            // Vary: Origin zodat caches niet fout origin serveren
-            $this->headers['Vary'] = 'Origin';
-        }
+        $allowedOrigins = Config::getInstance()->get('cors.allowed_origins', []);
+        $this->headers = array_merge(
+            $this->headers,
+            SecurityHelper::corsHeaders(
+                is_string($origin) ? $origin : '',
+                is_array($allowedOrigins) ? $allowedOrigins : []
+            )
+        );
 
         // Security headers
         $secureHeaders = SecurityHelper::getSecurityHeaders();

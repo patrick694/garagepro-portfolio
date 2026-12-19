@@ -224,6 +224,36 @@ class SecurityHelper
     }
 
     /**
+     * Enige CORS-implementatie voor index.php (OPTIONS-preflight)
+     * en Response (API-responses). Eerder zetten beide lagen hun
+     * eigen headers en waren ze al gedrift: de preflight stond
+     * X-Cron-Key toe, de echte response niet. Alleen een exact
+     * toegestane origin krijgt Allow-*-headers; Vary: Origin
+     * staat er altijd bij zodra er een Origin-header is, zodat
+     * caches nooit een antwoord voor een andere origin serveren.
+     *
+     * @param string[] $allowedOrigins
+     * @return array<string, string>
+     */
+    public static function corsHeaders(?string $origin, array $allowedOrigins): array
+    {
+        if ($origin === null || $origin === '') {
+            return [];
+        }
+        $headers = ['Vary' => 'Origin'];
+        if (!in_array($origin, $allowedOrigins, true)) {
+            return $headers;
+        }
+        return array_merge($headers, [
+            'Access-Control-Allow-Origin' => $origin,
+            'Access-Control-Allow-Methods' => 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+            'Access-Control-Allow-Headers' => 'Content-Type, Authorization, X-Request-ID, X-Cron-Key',
+            'Access-Control-Allow-Credentials' => 'true',
+            'Access-Control-Max-Age' => '86400',
+        ]);
+    }
+
+    /**
      * Get secure headers
      */
     public static function getSecurityHeaders(): array

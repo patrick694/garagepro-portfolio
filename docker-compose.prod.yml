@@ -94,6 +94,10 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_REDIRECT_URI: ${APP_URL}/api/v1/google/callback
+      # Legacy Excel-import: default uit in productie; alleen
+      # bewust aanzetten (LEGACY_IMPORT_ENABLED=true + scriptpad).
+      LEGACY_IMPORT_ENABLED: ${LEGACY_IMPORT_ENABLED:-false}
+      LEGACY_IMPORT_SCRIPT: ${LEGACY_IMPORT_SCRIPT:-}
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost/api/v1/health/ping || exit 1"]
       interval: 30s

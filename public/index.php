@@ -87,12 +87,14 @@ foreach (\GaragePro\Utils\SecurityHelper::getSecurityHeaders() as $name => $valu
 }
 
 $allowedOrigins = $config->get('cors.allowed_origins', []);
-if ($origin && in_array($origin, $allowedOrigins, true)) {
-    header("Access-Control-Allow-Origin: {$origin}");
-    header("Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS");
-    header("Access-Control-Allow-Headers: Content-Type, Authorization, X-Request-ID, X-Cron-Key");
-    header("Access-Control-Allow-Credentials: true");
-    header("Access-Control-Max-Age: 86400");
+// Eén centrale CORS-implementatie, gedeeld met Response.
+foreach (
+    \GaragePro\Utils\SecurityHelper::corsHeaders(
+        is_string($origin) ? $origin : '',
+        is_array($allowedOrigins) ? $allowedOrigins : []
+    ) as $name => $value
+) {
+    header("{$name}: {$value}");
 }
 
 // Handle OPTIONS

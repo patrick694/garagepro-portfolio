@@ -12,9 +12,39 @@ use GaragePro\Core\Response;
  *
  * Wraps de legacy_import.py helper voor factuur- en inkomende-factuur-imports.
  * Ondersteunt preview (dry-run) en execute modus.
+ *
+ * Achter een feature flag (externe audit): dit endpoint start een
+ * extern Python-script dat direct in de database schrijft, dus in
+ * productie/demo staat het default UIT en moet de operator het
+ * expliciet aanzetten met LEGACY_IMPORT_ENABLED=true (naast
+ * LEGACY_IMPORT_SCRIPT). In development/testing staat het default
+ * aan zodat de bestaande lokale flow niet breekt. Een expliciete
+ * LEGACY_IMPORT_ENABLED wint altijd van de default. Verwijderen
+ * was de andere optie; de flag is minst brekend omdat de import
+ * voor bestaande installaties een echte migratieroute kan zijn.
  */
 class ImportLegacyController extends Controller
 {
+    /**
+     * Pure flag-beslissing (testbaar). Fail-closed whitelist zoals
+     * BootGuard: alleen development/testing krijgt de default aan;
+     * productie, demo en onbekende APP_ENV default uit.
+     *
+     * @param array<string, mixed> $env
+     */
+    public static function enabled(array $env): bool
+    {
+        $flag = strtolower(trim((string) ($env['LEGACY_IMPORT_ENABLED'] ?? '')));
+        if ($flag !== '') {
+            return in_array($flag, ['1', 'true', 'yes', 'on'], true);
+        }
+        return in_array(
+            \GaragePro\Config\BootGuard::normalizedEnv($env),
+            ['development', 'testing'],
+            true
+        );
+    }
+
     /**
      * Legacy Excel-import is opt-in: zet LEGACY_IMPORT_SCRIPT naar
      * een bestaand script. Zonder configuratie eerlijk 501.
@@ -57,6 +87,15 @@ class ImportLegacyController extends Controller
     private function runLegacyScript(string $type): Response
     {
         try {
+            if (!self::enabled(\GaragePro\Config\Config::env())) {
+                return $this->error(
+                    'Legacy Excel-import is uitgeschakeld '
+                    . '(zet LEGACY_IMPORT_ENABLED=true om ze bewust aan te zetten)',
+                    'FEATURE_DISABLED',
+                    [],
+                    403
+                );
+            }
             $this->requirePermission('invoice', 'update');
             $data = $this->getRequest()->getJson();
             if ($unknownError = $this->unknownFieldsError($data, ['execute'])) {
