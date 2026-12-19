@@ -140,7 +140,9 @@ test('boekingspagina: uitgeschakeld, plaat verplicht, dubbele aanvraag', async (
 
   await page.locator('#book-plate').fill('1-ABC-123');
   await page.locator('#book-submit').click();
-  await expect(page.locator('#book-msg')).toContainText('bestaat al een aanvraag');
+  // Duplicate wordt bewust generiek getoond (geen enumeratie).
+  await expect(page.locator('#book-msg')).toContainText('net door iemand anders genomen');
+  await expect(page.locator('#book-msg')).not.toContainText('bestaat al');
   expect(posts).toBe(1);
 });
 

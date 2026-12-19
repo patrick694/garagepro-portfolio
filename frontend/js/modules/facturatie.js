@@ -1087,3 +1087,4 @@ window.generatePaymentLink = generatePaymentLink;
 window.copyPaymentLink = copyPaymentLink;
 window.revokePaymentLink = revokePaymentLink;
 window.checkPeppolLookup = checkPeppolLookup;
+window.normalizePaymentUrl = normalizePaymentUrl;
