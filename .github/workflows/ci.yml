@@ -13,8 +13,12 @@ permissions:
 # Nieuwe push op dezelfde branch/PR annuleert de vorige run;
 # op main laten we runs altijd afmaken (release-bewijs).
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  # Main krijgt een unieke groep per run (nooit annuleren; een
+  # expressie die string-'false' oplevert blijkt truthy en
+  # annuleerde main-runs). Branches/PRs delen een groep en
+  # annuleren de vorige run.
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.run_id || 'shared' }}
+  cancel-in-progress: true
 
 # Actions zijn op volledige commit-SHA gepind (versie in commentaar);
 # bewust bijwerken = SHA + commentaar samen aanpassen.
