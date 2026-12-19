@@ -3,6 +3,23 @@
 Wijzigingen die tijdens deze audit zijn doorgevoerd, nieuwste eerst.
 Reguliere releases staan in [../CHANGELOG.md](../CHANGELOG.md).
 
+## Vervolgprompt B (fase 4 + 7) — België en backup/restore
+
+- Alleen documentatie, geen code-fixes: fase 4 (België,
+  GP-066…GP-075) in BELGIAN_COMPLIANCE_AUDIT.md en fase 7
+  (backup/restore, GP-076…GP-079); tracker uitgebreid tot GP-079.
+- Geen nieuwe P0. Nieuwe P1: GP-066…GP-069 (Peppol-generatie,
+  btw-regime, Car-Pass-flow/duplicaten) en GP-076 (DR-runbook +
+  secrets-escrow). Peppol-status expliciet gesplitst in generatie
+  (niet productiegeschikt), transactie (BLOCKED + GP-070/GP-071) en
+  productie (BLOCKED, GP-007-voorwaarden); Car-Pass BLOCKED
+  (GP-008) met onvolledige auto-flow.
+- Bewijs: België-suites 20/141, 40/354 en 59/483 assertions OK
+  (1 warning); restore-test opnieuw 34/34 PASS (~63 s, wegwerp,
+  checksum-negatief 422, JSON zonder users, mysqldump volledig).
+  BACK-UP FUNCTION AVAILABLE ja; BACK-UP RESTORE VERIFIED ja in
+  smalle scope. Zie TEST_RESULTS.md en COMMERCIAL_READINESS.md.
+
 ## GP-001 — seed-vrije productie-installatie (2026-12-19)
 
 - `d729af4` fix(prod): demo-seedblokken in `docker_init.sql`

@@ -59,3 +59,55 @@ factuur → betaling/CODA), Belgische modules (Peppol-UBL, Car-Pass-queue,
 register, OGM/EPC), securityhouding (2FA, RBAC-veld-filters, DEMO_MODE,
 step-up backup met checksum), bewezen restore, MIT-licentie en een
 publieke demo met fictieve data.
+
+## Vervolgprompt B (fase 4 + 7, 2026-12-19) — oordeel ongewijzigd, voorwaarden scherper
+
+Het eindoordeel hierboven blijft staan: gecontroleerde pilot alleen
+onder alle voorwaarden, geen commerciële lancering. Fase 4 en 7
+voegen geen P0 toe, maar maken twee voorwaarden concreter en zwaarder.
+
+**Peppol/Car-Pass (voorwaarde 3).** Peppol is nu expliciet gesplitst:
+(1) generatie niet productiegeschikt (GP-066 ontbrekende
+BuyerReference/OrderReference, geen Schematron; GP-067 btw-regime
+niet afgedwongen), (2) transactie BLOCKED (GP-007) met GP-070/GP-071,
+(3) productie BLOCKED op voorwaarden (Access Point-account van een
+juridische entiteit, API-key sandbox→prod, eigen Belgisch nummer,
+test-ontvanger met `delivered`-bewijs, Schematron-CI-gate na
+GP-066/GP-067, inkomende webhook/polling, DPA ⚖). Car-Pass blijft
+BLOCKED (GP-008: overeenkomst per vestiging beta/prod,
+ondernemingsnummer, testobservatie in beta, actuele
+activiteitencodes, ⚖ plichten) en de auto-flow meldt alleen de
+km-stand (GP-068) met duplicaten-risico (GP-069). In een pilot zijn
+Peppol en Car-Pass dus óf aantoonbaar werkend, óf schriftelijk buiten
+scope met een afgesproken alternatief voor de wettelijke plichten ⚖.
+Ook nieuw: boekhoudexport/e-reporting tellen verkeerd (GP-072 ⚖),
+inkomende UBL is alleen upload (GP-073), register-vormgaten
+(GP-075 ⚖) en GDPR-gaten (GP-011/GP-017 ⚖) blijven pilot-relevant.
+
+**Backup (voorwaarde 2).** Restore is opnieuw geoefend:
+34/34 PASS in ~63 s op een wegwerp-stack (zie
+[TEST_RESULTS.md](TEST_RESULTS.md)). Daarmee: BACK-UP FUNCTION
+AVAILABLE ja; BACK-UP RESTORE VERIFIED ja in smalle scope
+(seed/wegwerp) — niet voor uploads, encryptie/offsite,
+productieschaal, niet-lege productie, PITR of serververlies met
+secrets. GP-002/GP-003/GP-004/GP-034 zijn opnieuw VERIFIED.
+Pilot-voorwaarden voor backup, allemaal verplicht:
+
+- GP-018 ingericht én geoefend: versleuteld offsite-doel met aparte
+  sleutel, gekozen door de operator; verificatie daarvan is BLOCKED
+  tot die keuze er is en een restore ermee is geoefend.
+- GP-076 (P1 OPEN): DR-runbook voor serververlies inclusief
+  secrets-escrow (`ENCRYPTION_KEY`/`.env.prod`); zonder sleutel
+  verliest een dump credentials/2FA.
+- GP-012: alerting op backup-staleness en health.
+- Restore geoefend op pilot-datavolume, niet alleen seed-schaal.
+- Verder OPEN en pilot-relevant: GP-035 (uploads), GP-058
+  (auditlog), GP-062 (ENCRYPTION_KEY optioneel), GP-013
+  (update/rollback), plus nieuw GP-077 (restore-test dekt
+  sidecar/permissies/uploads niet; manifest niet-recursief en
+  ongecontroleerd), GP-078 (geen pre-restore snapshot of
+  volledigheidscheck; `version`/`row_counts` genegeerd; onbekende
+  tabellen overgeslagen met succes; deelbackup-replace slaagt) en
+  GP-079 (retentie 30 dagen zonder maand/jaar-archief; cleanup kan
+  de laatste goede backup verwijderen als backups 30 dagen falen;
+  wringt met de 10-jaar bewaarplicht ⚖).

@@ -24,7 +24,7 @@ haar onderwerp en wordt hier niet gedupliceerd:
 | [UI_UX_AUDIT.md](UI_UX_AUDIT.md) | Frontend, mobiel, i18n, toegankelijkheid |
 | [TEST_RESULTS.md](TEST_RESULTS.md) | Testbewijs incl. wegwerp-restore-test |
 | [COMMERCIAL_READINESS.md](COMMERCIAL_READINESS.md) | Eindoordeel en voorwaarden |
-| [REMEDIATION_TRACKER.md](REMEDIATION_TRACKER.md) | Alle bevindingen GP-001…GP-035 met status |
+| [REMEDIATION_TRACKER.md](REMEDIATION_TRACKER.md) | Alle bevindingen GP-001…GP-079 met status |
 | [CHANGELOG_AUDIT.md](CHANGELOG_AUDIT.md) | Wat er tijdens deze audit is gewijzigd |
 
 ## Werkwijze en statussen
@@ -72,3 +72,18 @@ De restore-test slaagde, waardoor een begeleide pilot met één garage
 verantwoord is zodra de voorwaardenlijst is afgevinkt en geverifieerd.
 Zonder die voorwaarden — of voor onbegeleide verkoop aan meerdere
 klanten — is het oordeel NIET PRODUCTIEKLAAR.
+
+## Vervolgprompt B (fase 4 + 7, 2026-12-19)
+
+België en backup/restore zijn verdiept; tracker loopt nu tot GP-079,
+eindoordeel ongewijzigd. Peppol-generatie is niet productiegeschikt
+(GP-066/GP-067), transactie en productie zijn BLOCKED (GP-007, met
+GP-070/GP-071); Car-Pass is BLOCKED (GP-008) en de auto-flow meldt
+alleen de km-stand (GP-068/GP-069). Backup-restore is opnieuw
+geoefend (34/34 PASS, wegwerp): functie beschikbaar en restore
+geverifieerd in smalle scope, maar DR bij serververlies met secrets
+(GP-076), versleuteld offsite (GP-018) en restore-volledigheid
+(GP-077…GP-079) blijven open pilot-voorwaarden. Detail:
+[BELGIAN_COMPLIANCE_AUDIT.md](BELGIAN_COMPLIANCE_AUDIT.md),
+[TEST_RESULTS.md](TEST_RESULTS.md),
+[COMMERCIAL_READINESS.md](COMMERCIAL_READINESS.md).

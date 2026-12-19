@@ -67,3 +67,145 @@ vóór commercieel gebruik.
 - Car-Pass: welke activiteiten, termijnen en vermeldingen (GP-008).
 - Peppol: registratie- en formaatplichten, e-reporting vanaf 2028
   (nu alleen export; wet nog niet definitief).
+
+## Vervolgprompt B (fase 4) — verdieping België (2026-12-19)
+
+Alleen documentatie, geen code-fix. Gedraaide tests: BelgianLegislation
+20 tests / 141 assertions OK; Remaining/Vin/HardcoreTimeInvoice
+40 / 354 OK; AuditV2/Backend/Rbac/Automation/CarPassMapper 59 / 483 OK
+(1 warning). Groene tests bewijzen de onderstaande gaten niet weg:
+ze dekken deze paden kennelijk niet (zie ook GP-026).
+
+Correctie op de claim hierboven: "Peppol BIS 3.0 UBL met validatie"
+is te sterk. Interne validatie is geen Schematron-validatie en de
+generatie is in huidige vorm **niet productiegeschikt** (GP-066,
+GP-067). Lees de Peppol-status gesplitst:
+
+1. **Generatie: niet productiegeschikt** — GP-066 (ontbrekende
+   referenties, geen Schematron) en GP-067 (btw-regime niet
+   afgedwongen) kunnen fatale afkeuring bij de ontvanger geven.
+2. **Transactie: BLOCKED + open gaten** — GP-007 (geen echt Access
+   Point bewezen), plus GP-070 (geannuleerd/verwijderd verstuurbaar)
+   en GP-071 (Storecove-beperkingen).
+3. **Productie: BLOCKED op voorwaarden** — zie GP-007 hieronder.
+
+### GP-066 — UBL mist BuyerReference/OrderReference; geen Schematron (P1, OPEN)
+- Bevinding: gegenereerde UBL bevat geen `BuyerReference` en geen
+  `OrderReference`; dat is een fatale overtreding van
+  PEPPOL-EN16931-R003. De interne `validate` voert geen
+  Schematron-validatie uit en vangt dit dus niet.
+- Risico: facturen worden bij verzending/ontvangst afgekeurd, terwijl
+  de interne validatie "ok" meldt — valse zekerheid.
+- Oplossing: referentie verplicht maken (of expliciete fallback die
+  aan de regel voldoet), officiële Schematron als CI-gate opnemen en
+  de claim "Peppol BIS 3.0 met validatie" afzwakken tot dat bewezen is.
+
+### GP-067 — Btw-regime niet afgedwongen tegen factuurlijnen (P1, OPEN) ⚖
+- Bevinding: het gekozen btw-regime wordt niet afgedwongen met de
+  lijnen. Bij verlegging (AE) kan toch 21% in de UBL belanden
+  (overtreding van de BR-AE-regels); bij margeregeling staat
+  categorie S met het volledige bedrag. `validateUpdate` valideert
+  `vat_regime` en `service_date` niet.
+- Risico: ⚖ foutieve btw-vermelding op factuur/UBL; boekhouder moet
+  regime-keuze en vermelding verifiëren.
+- Oplossing: regime × lijnen als één validatie afdwingen bij aanmaak
+  én update, met tests per regime (standaard, verlegging, marge).
+
+### GP-068 — Car-Pass-auto-flow stuurt alleen kilometerstand (P1, OPEN) ⚖
+- Bevinding: de automatische flow meldt alleen de km-stand aan;
+  `submitDescription`/`checkStatus` worden nooit automatisch
+  aangeroepen, `description_sent` blijft 0. De mock simuleert geen
+  beschrijving, dus tests merken dit niet.
+- Risico: ⚖ onvolledige Car-Pass-melding als de beschrijving
+  verplicht is voor de activiteit; extern verifiëren (GP-008).
+- Oplossing: beschrijving + statuscontrole in de auto-flow opnemen,
+  mock uitbreiden zodat het pad echt getest wordt.
+
+### GP-069 — Car-Pass-duplicaten en ontbrekende controles (P1, OPEN) ⚖
+- Bevinding: directe submit omzeilt de queue-idempotentie; een retry
+  maakt een nieuwe rij met geresette attempts; de queue heeft geen
+  lock/unique tegen races; bij retry worden datum/km herberekend.
+  Er is geen controle op werkorder-status, km-sanity of
+  ondernemingsnummer (enterprise). `carpass.log` bevat VIN en
+  kenteken zonder retentiebeleid.
+- Risico: dubbele of afwijkende meldingen; ⚖ persoonsgegevens in een
+  log zonder bewaartermijn.
+- Oplossing: één idempotent pad (ook voor directe submit), unieke
+  sleutel + lock in de queue, retry met oorspronkelijke datum/km,
+  invoervalidatie, log-retentie en dataminimalisatie.
+
+### GP-070 — Geannuleerde/verwijderde factuur via Peppol verstuurbaar (P2, OPEN)
+- Bevinding: een geannuleerde of soft-deleted factuur kan nog via
+  Peppol worden verstuurd.
+- Oplossing: statusguard in het verzendpad + regressietest.
+
+### GP-071 — Storecove-koppeling beperkt en niet idempotent (P2, OPEN)
+- Bevinding: land/taal hardgecodeerd `BE:EN`, waardoor een
+  buitenlandse klant onmogelijk is; de idempotency-guid bevat
+  `updated_at`, zodat een wijziging een dubbele submission kan geven;
+  er is geen webhook/polling voor de verzendstatus.
+- Oplossing: land/taal uit klantgegevens, stabiele idempotency-sleutel
+  per factuurversie, status-terugkoppeling via webhook of polling.
+
+### GP-072 — Boekhoudexport en e-reporting tellen verkeerd (P2, OPEN) ⚖
+- Bevinding: het maandrapport telt concept- en geannuleerde facturen
+  mee en mist creditnota's en een deleted-filter; e-reporting telt
+  geannuleerde facturen positief mee en het archief neemt offertes
+  mee. Er is geen btw-aangifte of klantenlisting.
+- Risico: ⚖ cijfers voor boekhouder/aangifte kloppen niet; welke
+  rapporten verplicht zijn, extern verifiëren.
+- Oplossing: één definitie van "uitgereikte factuur" voor alle
+  exports, creditnota's correct verwerken, rapportagescope met
+  boekhouder vastleggen.
+
+### GP-073 — Inkomende UBL zonder ontvanger-/rekencontrole (P2, OPEN)
+- Bevinding: inkomende UBL is alleen een upload; er is geen controle
+  dat de ontvanger klopt, dat bedragen rekenkundig kloppen, of dat
+  het document verder verwerkt wordt.
+- Oplossing: ontvanger- en arithmetiekvalidatie bij import en een
+  verwerkingsstatus (ontvangen/geboekt/geweigerd).
+
+### GP-074 — Bewaartermijn-meldingen inconsistent: 7 vs 10 jaar (P3, OPEN) ⚖
+- Bevinding: meldingen over bewaartermijn spreken elkaar tegen
+  (7 tegenover 10 jaar).
+- Oplossing: ⚖ juiste termijn per documentcategorie extern
+  bevestigen en overal gelijk trekken.
+
+### GP-075 — Registerboek: geen auto-lock, geen codelijst, gaten onzichtbaar (P2, OPEN) ⚖
+- Bevinding: het register vergrendelt niet automatisch; de code is
+  een vrij getal 0–127 zonder codelijst; de btw van de aannemer
+  (contractor) wordt niet gevalideerd; de export toont gaten pas
+  vanaf `min(sequence)`, dus een ontbrekend begin valt niet op; er
+  zijn geen FK's naar werkorder/factuur.
+- Risico: ⚖ register voldoet mogelijk niet aan vormvereisten;
+  onvolledigheid blijft onzichtbaar.
+- Oplossing: auto-lock, gevalideerde codelijst, btw-validatie,
+  gatendetectie vanaf 1, FK's waar passend; vorm extern verifiëren.
+
+### Bestaand opnieuw bevestigd (fase 4)
+- GP-006/GP-048 (factuurnummering, P1/P2 OPEN ⚖) ongewijzigd.
+- GP-007 (Peppol, P1 BLOCKED ⚖): productie vereist een Access
+  Point-account van een juridische entiteit (afzender), API-key van
+  sandbox naar productie, een eigen Belgisch nummer als
+  ontvanger/verzender, een test-ontvanger met bewijs van `delivered`,
+  een Schematron-CI-gate ná GP-066/GP-067, inkomende webhook/polling
+  en een DPA met de boekhouder ⚖.
+- GP-008 (Car-Pass, P1 BLOCKED ⚖): productie vereist een
+  overeenkomst per vestiging (beta/prod), ondernemingsnummer, een
+  testobservatie in beta, actuele activiteitencodes en ⚖ bevestiging
+  van de plichten per activiteit. Samen met GP-068/GP-069 is ook de
+  codekant nog niet pilot-klaar voor automatische melding.
+- GP-011 (P1 OPEN ⚖): geen DPA/privacyverklaring/voorwaarden.
+- GP-017 (P2 OPEN ⚖): GDPR-export onvolledig met hardgecodeerde
+  controller; erasure-gaten voor o.a. `peppol_id`, foto's, uploads,
+  logs en backups.
+- Verder OPEN bevestigd: GP-037…GP-040, GP-049, GP-052, GP-055,
+  GP-058, GP-059, GP-061.
+
+Eerlijke samenvatting fase 4: Peppol-generatie is niet
+productiegeschikt (GP-066/GP-067), Peppol-transactie en -productie
+zijn BLOCKED (GP-007) met open gaten GP-070/GP-071; Car-Pass is
+BLOCKED (GP-008) én de auto-flow is onvolledig (GP-068/GP-069);
+GDPR blijft onvolledig (GP-011/GP-017); het register heeft
+vormgaten (GP-075); e-reporting is export-only met telfouten
+(GP-072) tot de wet definitief is ⚖.

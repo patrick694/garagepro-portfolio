@@ -110,3 +110,28 @@ totaal 40 tests, 750 assertions, alles OK. Snippets voor
 Permissions/BootGuard/DemoMode/SMP bevestigden GP-054 en GP-061.
 Kanttekening GP-026 blijft: string-asserties zijn een blinde vlek
 (search-RBAC GP-055 zat niet in de dekking).
+
+## Fase 4 + 7 verdieping (vervolgprompt B, 2026-12-19) — alleen docs
+
+België (read-only gedraaid): BelgianLegislation 20 tests / 141
+assertions OK; Remaining/Vin/HardcoreTimeInvoice 40 / 354 OK;
+AuditV2/Backend/Rbac/Automation/CarPassMapper 59 / 483 OK met
+1 warning. Nieuwe bevindingen GP-066…GP-075 staan in
+[BELGIAN_COMPLIANCE_AUDIT.md](BELGIAN_COMPLIANCE_AUDIT.md); de groene
+suites dekken die paden niet af (GP-026 blijft gelden).
+
+Backup/restore opnieuw geoefend: `timeout 900 python3
+tools/backup_restore_test.py` → **34/34 PASS, exit 0, ~63 s**, op een
+wegwerp-stack die daarna is opgeruimd; dev/demo bleven gezond.
+Bevestigd: negatieve checksum-test geeft 422; JSON-restore brengt
+marker en factuur terug, users bewust niet (GP-034); mysqldump
+brengt marker én gebruiker terug.
+
+Eerlijke scope van dat bewijs — **BACK-UP FUNCTION AVAILABLE: ja**
+(JSON met step-up/checksum/manifest + mysqldump `.sql.gz` met
+sidecar via cron) en **BACK-UP RESTORE VERIFIED: ja, in smalle
+scope** (seed/wegwerp). Niet bewezen: uploads-herstel, versleutelde
+offsite-backup, productieschaal, restore over een niet-lege
+productie-DB, point-in-time recovery, en serververlies inclusief
+secrets. Zie GP-076…GP-079 in de tracker en
+[COMMERCIAL_READINESS.md](COMMERCIAL_READINESS.md).

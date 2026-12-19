@@ -73,6 +73,21 @@ themadocument; VERIFIED = aangetoond met test of live bewijs.
 | GP-064 | 2026-12-19 | Register geeft access-token nieuwe user aan admin | auth | P3 | OPEN | Geen token in response, dode code weg, expiratie-cap |
 | GP-065 | 2026-12-19 | Login IP-teller reset na succes (spraying), lockout-DoS | login rate-limit | P3 | OPEN | Teller niet volledig resetten, vertraging i.p.v. blokkade |
 
+| GP-066 | 2026-12-19 | UBL mist BuyerReference/OrderReference (PEPPOL-EN16931-R003 fatal), interne validate mist Schematron | Peppol UBL-generatie/validatie | P1 | OPEN | Referentie verplicht + Schematron-CI-gate; claim afzwakken |
+| GP-067 | 2026-12-19 | Btw-regime niet afgedwongen met lijnen (AE toch 21% in UBL/BR-AE, marge cat. S volledig bedrag, validateUpdate mist vat_regime/service_date) ⚖ | factuurmodule, Peppol UBL | P1 | OPEN | Regime × lijnen afdwingen bij create+update, tests per regime |
+| GP-068 | 2026-12-19 | Car-Pass-auto-flow stuurt alleen km; submitDescription/checkStatus nooit automatisch, description_sent blijft 0, mock simuleert geen beschrijving ⚖ | Car-Pass-module | P1 | OPEN | Beschrijving+status in auto-flow, mock uitbreiden |
+| GP-069 | 2026-12-19 | Car-Pass-duplicaten: direct submit omzeilt queue-idempotentie, retry nieuwe rij/attempts reset, queue-race zonder lock/unique, datum/km herberekend, geen WO-status/km-sanity/enterprise-validatie, carpass.log VIN/plaat zonder retentie ⚖ | Car-Pass queue/log | P1 | OPEN | Eén idempotent pad, unique+lock, vaste retry-data, validatie, log-retentie |
+| GP-070 | 2026-12-19 | Geannuleerde/soft-deleted factuur via Peppol verstuurbaar | Peppol verzendpad | P2 | OPEN | Statusguard + regressietest |
+| GP-071 | 2026-12-19 | Storecove hardgecodeerd BE:EN (buitenlandse klant onmogelijk), idempotency-guid bevat updated_at (dubbele submission), geen webhook/polling | Storecove-koppeling | P2 | OPEN | Land/taal uit klant, stabiele sleutel, status-terugkoppeling |
+| GP-072 | 2026-12-19 | Boekhoudexport telt concept/geannuleerd, mist creditnota/deleted-filter; e-reporting telt geannuleerd positief, archief neemt offertes; geen btw-aangifte/klantenlisting ⚖ | exports, e-reporting | P2 | OPEN | Eén definitie uitgereikte factuur, scope met boekhouder |
+| GP-073 | 2026-12-19 | Inkomende UBL alleen upload, geen ontvanger-/arithmetiek-/verwerkingscontrole | inkomende UBL | P2 | OPEN | Validatie + verwerkingsstatus bij import |
+| GP-074 | 2026-12-19 | Bewaartermijn-meldingen 7 vs 10 jaar inconsistent ⚖ | retentie-meldingen | P3 | OPEN | Termijn per categorie extern bevestigen, gelijk trekken |
+| GP-075 | 2026-12-19 | Register geen auto-lock, code 0–127 zonder codelijst, btw contractor on gevalideerd, export-gaten vanaf min(sequence), geen FK WO/factuur ⚖ | registerboek | P2 | OPEN | Auto-lock, codelijst, validatie, gatendetectie vanaf 1, FK's |
+| GP-076 | 2026-12-19 | Geen DR-runbook serververlies + secrets-escrow (ENCRYPTION_KEY/.env.prod); dump zonder sleutel verliest credentials/2FA | backup, ops | P1 | OPEN | Runbook + escrow inrichten en oefenen (met GP-018) |
+| GP-077 | 2026-12-19 | Restore-test dekt sidecar/permissies/uploads niet; manifest niet-recursief en ongecontroleerd | backup_restore_test, manifest | P2 | OPEN | Test uitbreiden, manifest recursief controleren |
+| GP-078 | 2026-12-19 | Geen pre-restore snapshot/volledigheidscheck; version/row_counts genegeerd, onbekende tabellen overgeslagen met succes, deelbackup-replace slaagt | JSON-restore | P2 | OPEN | Snapshot + volledigheidscheck vóór replace |
+| GP-079 | 2026-12-19 | Retentie 30d zonder maand/jaar; cleanup verwijdert laatste goede backup als backups 30d falen; wringt met 10-jaar plicht ⚖ | backup-retentie | P2 | OPEN | Maand/jaar-archief, laatste-goede beschermen |
+
 ## Telling
 
 - VERIFIED: 15 (GP-001…GP-005, GP-019…GP-024, GP-034, GP-036,
@@ -80,8 +95,16 @@ themadocument; VERIFIED = aangetoond met test of live bewijs.
 - BLOCKED: 2 (GP-007, GP-008 — externe accounts)
 - OPEN P0: geen (GP-001 VERIFIED op 2026-12-19, `d729af4`)
 - OPEN P1: GP-006, GP-009…GP-013, GP-018 (bevestigd fase 3),
-  GP-037…GP-041 (database fase 2)
-- OPEN P2/P3: de rest, incl. GP-042…GP-052 en GP-055…GP-065;
-  GP-014/GP-015 (fase 3), GP-016/GP-017 (fase 2) bevestigd OPEN
+  GP-037…GP-041 (database fase 2), GP-066…GP-069 (België fase 4),
+  GP-076 (backup fase 7)
+- OPEN P2/P3: de rest, incl. GP-042…GP-052, GP-055…GP-065,
+  GP-070…GP-075 (België fase 4) en GP-077…GP-079 (backup fase 7);
+  GP-014/GP-015 (fase 3), GP-016/GP-017 (fase 2) bevestigd OPEN;
+  fase 4 bevestigde ook GP-006/GP-048, GP-011, GP-017, GP-037…GP-040,
+  GP-049, GP-052, GP-055, GP-058, GP-059, GP-061 OPEN en
+  GP-007/GP-008 BLOCKED; fase 7 bevestigde GP-002/GP-003/GP-004/
+  GP-034 opnieuw VERIFIED en GP-013/GP-018/GP-035/GP-058/GP-062 OPEN
+  (GP-018-verificatie BLOCKED op operator-keuze versleuteld
+  offsite-doel + aparte sleutel + restore oefenen)
 
 Eindoordeel en pilot-voorwaarden: [COMMERCIAL_READINESS.md](COMMERCIAL_READINESS.md).
