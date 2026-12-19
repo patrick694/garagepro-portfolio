@@ -103,12 +103,17 @@ export async function refreshData(force = false) {
   ]);
   // Uurtarief uit de server-instellingen (niet alleen localStorage).
   try {
-    const s = await apiFetchMeta('settings');
+    const [s, ping] = await Promise.all([
+      apiFetchMeta('settings'),
+      apiFetchMeta('health/ping'),
+    ]);
     if (s?.data?.labor_rate !== undefined) setLaborRate(s.data.labor_rate);
-    // Tolerant demo-contract: alleen zetten als de server het stuurt.
-    const dm = s?.data?.demo_mode ?? s?.demo_mode;
+    // Demo-contract: health/ping (en auth/me) geven demo_mode;
+    // settings tolerant meenemen. Alleen zetten als boolean.
+    const dm = ping?.data?.demo_mode ?? ping?.demo_mode
+      ?? s?.data?.demo_mode ?? s?.demo_mode;
     if (typeof dm === 'boolean') setDemoMode(dm);
-  } catch (e) { /* settings optioneel */ }
+  } catch (e) { /* settings/ping optioneel */ }
 
   // Extract items array from various API response shapes
   function items(r) {
